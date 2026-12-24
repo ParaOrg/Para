@@ -1,10 +1,10 @@
 import * as z from 'zod/mini';
 
 import type { ContributionMark } from './contribution-events';
-import { everyPage, inChunks, inOne, readAvailable, RECORDINGS_A_READ } from './listed-reads';
+import { everyPage, inChunks, readAvailable, RECORDINGS_A_READ } from './listed-reads';
 import { BATCH_COLUMNS, batchSchema, decodeTrail, lngLat, type TrailPoint } from './point-batches';
 import { requireSupabase } from './supabase';
-import type { Told } from './unavailable-recordings';
+import type { Tell } from './unavailable-recordings';
 
 /** Batches of points asked for in one request: each holds up to 600 points. */
 const BATCHES_A_READ = 20;
@@ -86,12 +86,12 @@ async function readFlagged(batches: readonly FlaggedBatch[]): Promise<ListedFlag
  * The stops flagged in the recordings listed, never a withdrawn one's. A stop is kept as its time
  * alone, so the points of the batch it fell in are read to place it, and no others.
  */
-export async function fetchListedFlags(ids: readonly string[]): Promise<Told<ListedFlags[]>> {
+export async function fetchListedFlags(ids: readonly string[], tell: Tell): Promise<ListedFlags[]> {
   const chunks = await Promise.all(
     inChunks(ids, RECORDINGS_A_READ).map(async (chunk) => {
-      const { value: marksOfEach, available, refused } = await readAvailable(chunk);
+      const marksOfEach = await readAvailable(chunk, tell);
       const marked = new Map([...marksOfEach].filter(([, marks]) => marks.length > 0));
-      if (marked.size === 0) return { value: [], available, refused };
+      if (marked.size === 0) return [];
       const heads = headsSchema.parse(
         await everyPage((from, to) =>
           requireSupabase()
@@ -103,16 +103,14 @@ export async function fetchListedFlags(ids: readonly string[]): Promise<Told<Lis
             .range(from, to),
         ),
       );
-      const value = [...marked].flatMap(([id, marks]) =>
+      return [...marked].flatMap(([id, marks]) =>
         batchesFlagged(
           heads.filter((head) => head.contribution_id === id),
           marks,
         ),
       );
-      return { value, available, refused };
     }),
   );
-  const flagged = inOne(chunks);
-  const reads = await Promise.all(inChunks(flagged.value, BATCHES_A_READ).map(readFlagged));
-  return { ...flagged, value: reads.flat() };
+  const reads = await Promise.all(inChunks(chunks.flat(), BATCHES_A_READ).map(readFlagged));
+  return reads.flat();
 }

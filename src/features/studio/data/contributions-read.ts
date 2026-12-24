@@ -10,7 +10,7 @@ import {
 } from './contribution-rows';
 import { BATCH_COLUMNS, batchSchema, decodeTrail, lngLat, type TrailPoint } from './point-batches';
 import { requireSupabase } from './supabase';
-import type { Told } from './unavailable-recordings';
+import type { Tell } from './unavailable-recordings';
 import { isUploadAvailable } from './upload-available';
 
 /** How far back the Contributors map looks, in days. */
@@ -31,6 +31,8 @@ export interface ContributionList {
   isCut: boolean;
 }
 
+const idsSchema = z.array(z.object({ id: z.string() }));
+
 /**
  * The recordings received in the last `days`, newest first, the hidden ones only
  * when asked for. Editors only: anyone else reads none.
@@ -41,10 +43,11 @@ export interface ContributionList {
 export async function fetchContributions(
   days: ContributionPeriod,
   showHidden: boolean,
+  tell: Tell,
   now = Date.now(),
-): Promise<Told<ContributionList>> {
+): Promise<ContributionList> {
   const since = now - days * 86_400_000;
-  const newest = (isWithdrawn: boolean) => {
+  const newest = async (isWithdrawn: boolean) => {
     const all = requireSupabase()
       .from('contribution')
       .select(isWithdrawn ? WITHDRAWN_COLUMNS : AVAILABLE_COLUMNS)
@@ -52,26 +55,18 @@ export async function fetchContributions(
     const half = isWithdrawn
       ? all.not('consent_withdrawn_at', 'is', null)
       : all.is('consent_withdrawn_at', null);
-    return (showHidden ? half : half.is('hidden_at', null))
+    const { data, error } = await (showHidden ? half : half.is('hidden_at', null))
       .order('received_at', { ascending: false })
       .order('id')
       .limit(CONTRIBUTION_LIMIT + 1);
+    if (error) throw new Error(`The recordings could not be read: ${error.message}`);
+    const ids = idsSchema.parse(data).map(({ id }) => id);
+    tell(isWithdrawn ? { withdrawn: ids } : { available: ids });
+    return z.array(contributionRowSchema).parse(data);
   };
-  const [available, withdrawn] = await Promise.all([newest(false), newest(true)]);
-  const error = available.error ?? withdrawn.error;
-  if (error) throw new Error(`The recordings could not be read: ${error.message}`);
-  const allRows = newestFirst(
-    z.array(contributionRowSchema).parse(available.data),
-    z.array(contributionRowSchema).parse(withdrawn.data),
-  );
+  const allRows = newestFirst(...(await Promise.all([newest(false), newest(true)])));
   const contributions = allRows.slice(0, CONTRIBUTION_LIMIT);
-  const idsOf = (isAvailable: boolean) =>
-    contributions.filter((c) => c.isAvailable === isAvailable).map((c) => c.id);
-  return {
-    value: { contributions, since, isCut: allRows.length > CONTRIBUTION_LIMIT },
-    available: idsOf(true),
-    withdrawn: idsOf(false),
-  };
+  return { contributions, since, isCut: allRows.length > CONTRIBUTION_LIMIT };
 }
 
 const hintoSchema = z.pipe(
@@ -112,9 +107,9 @@ const eventsRowSchema = z.object({
  */
 export async function fetchContributionDetail(
   id: string,
-): Promise<Told<ContributionDetail | null>> {
-  const asked = await isUploadAvailable(id);
-  if (!asked.value) return { ...asked, value: null };
+  tell: Tell,
+): Promise<ContributionDetail | null> {
+  if (!(await isUploadAvailable(id, tell))) return null;
   const client = requireSupabase();
   const [batches, hintos, events] = await Promise.all([
     client.from('point_batch').select(BATCH_COLUMNS).eq('contribution_id', id).order('seq'),
@@ -129,11 +124,10 @@ export async function fetchContributionDetail(
   if (hintos.error) throw new Error(`The hintos could not be read: ${hintos.error.message}`);
   if (events.error) throw new Error(`The marks could not be read: ${events.error.message}`);
   const row = z.array(eventsRowSchema).parse(events.data)[0];
-  const detail = {
+  return {
     trail: decodeTrail(z.array(batchSchema).parse(batches.data)),
     hintos: z.array(hintoSchema).parse(hintos.data),
     marks: marksOf(row?.events),
     parts: row ? partsOf(row.events, Date.parse(row.started_at), Date.parse(row.ended_at)) : [],
   };
-  return { ...asked, value: detail };
 }

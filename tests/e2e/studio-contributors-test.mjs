@@ -1167,6 +1167,26 @@ check(
 
 mendList();
 
+// Said by the first half of a read, whose second half then fails.
+await startAgain();
+const waitingAll = Number(await waitingCount());
+withdraw(C4);
+mendList = failListReads();
+const hintosUrl = /\/rest\/v1\/hinto\?/;
+await page.route(hintosUrl, (route) => route.abort());
+await page.getByRole('button', { name: 'Hintos' }).click();
+check(
+  'a no from a read that then failed takes the line off and out of Waiting, the list unread',
+  (await waitFor(async () => !(await uploadsOnMap()).includes(C4))) &&
+    (await staysOff(C4)) &&
+    (await uploadsOnMap()).includes(C1) &&
+    (await saysWithdrawn('Bahay to Opisina')) &&
+    Number(await waitingCount()) === waitingAll - 1,
+  `${JSON.stringify(await uploadsOnMap())} ${await waitingCount()} waiting of ${waitingAll}`,
+);
+await page.unroute(hintosUrl);
+mendList();
+
 // Said to a save.
 await startAgain();
 await open('Bahay to Opisina');

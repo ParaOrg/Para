@@ -71,9 +71,10 @@ export function useContributionsQuery(
     queryKey: contributionKeys.list(days, showHidden),
     queryFn: () => {
       const known = listedSoFar(client);
-      return hear(client, async () => {
-        const told = await fetchContributions(days, showHidden);
-        return { ...told, missing: missingFrom(told.value, known, showHidden) };
+      return hear(client, async (tell) => {
+        const list = await fetchContributions(days, showHidden, tell);
+        tell({ missing: missingFrom(list, known, showHidden) });
+        return list;
       });
     },
     enabled: isSignedIn,
@@ -90,7 +91,7 @@ export function useContributionDetailQuery(id: string | null) {
   const isUnavailable = (id ?? '') in useUnavailable();
   return useQuery({
     queryKey: contributionKeys.detail(id ?? ''),
-    queryFn: () => hear(client, () => fetchContributionDetail(id ?? '')),
+    queryFn: () => hear(client, (tell) => fetchContributionDetail(id ?? '', tell)),
     enabled: id !== null,
     select: useCallback(
       (detail: ContributionDetail | null) => (isUnavailable ? null : detail),
@@ -113,7 +114,7 @@ export function useListedHintosQuery(ids: readonly string[], isAsked: boolean) {
   const client = useQueryClient();
   return useQuery({
     queryKey: contributionKeys.marks('hintos', ids),
-    queryFn: () => hear(client, () => fetchListedHintos(ids)),
+    queryFn: () => hear(client, (tell) => fetchListedHintos(ids, tell)),
     enabled: isAsked,
     select: useStillAvailable(),
   });
@@ -124,7 +125,7 @@ export function useListedFlagsQuery(ids: readonly string[], isAsked: boolean) {
   const client = useQueryClient();
   return useQuery({
     queryKey: contributionKeys.marks('flags', ids),
-    queryFn: () => hear(client, () => fetchListedFlags(ids)),
+    queryFn: () => hear(client, (tell) => fetchListedFlags(ids, tell)),
     enabled: isAsked,
     select: useStillAvailable(),
   });
@@ -133,7 +134,7 @@ export function useListedFlagsQuery(ids: readonly string[], isAsked: boolean) {
 /** Asks whether an upload may still be drawn from: each time, so no earlier yes is ever taken. */
 export function useUploadCheck(): (id: string) => Promise<boolean> {
   const client = useQueryClient();
-  return useCallback((id) => hear(client, () => isUploadAvailable(id)), [client]);
+  return useCallback((id) => hear(client, (tell) => isUploadAvailable(id, tell)), [client]);
 }
 
 /** The same at a press, which waits for its answer. */

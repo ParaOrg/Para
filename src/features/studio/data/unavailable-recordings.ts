@@ -5,17 +5,17 @@ import type { Contribution, ContributionList } from './contributions-read';
 
 /*
  * The one place that remembers which recordings are withdrawn or gone. Every read and every check
- * says so of those it asked about (`Told`), and is only read through `hear`, which keeps it; every
- * query gives what it read less what is kept here (use-contributions-query.ts). So a no from any of
- * them takes the recording off the map, the list and its counts, though a list read before it is
- * still held, and reading that again may fail.
+ * says so of those it asked about with the `Tell` that `hear` alone hands out, the moment it learns
+ * it: what it told is kept though the rest of it then fails. Every query gives what it read less
+ * what is kept here (use-contributions-query.ts). So a no from any of them takes the recording off
+ * the map, the list and its counts, though a list read before it is still held, and reading that
+ * again may fail.
  */
 
-/** What a read or a check brings back, and what it says of the recordings it asked about. */
-export interface Told<T> {
-  value: T;
+/** What a read or a check has learned of the recordings it asked about. */
+export interface Told {
   /** They may be drawn from. */
-  available: readonly string[];
+  available?: readonly string[];
   /** Listed as withdrawn: the row stays, with no place on the map. */
   withdrawn?: readonly string[];
   /** Asked about and not given back: withdrawn or deleted, which it does not say. */
@@ -23,6 +23,7 @@ export interface Told<T> {
   /** Left out of a list that would hold them: deleted, or hidden by another editor. */
   missing?: readonly string[];
 }
+export type Tell = (told: Told) => void;
 
 interface Kept {
   /** A gone recording leaves the list; a withdrawn one stays and says so. */
@@ -44,10 +45,9 @@ const nextTurn = () => (turn += 1);
  */
 export function remember(
   kept: Unavailable,
-  told: Omit<Told<unknown>, 'value'>,
+  { available = [], withdrawn = [], refused = [], missing = [] }: Told,
   { begun, heard }: { begun: number; heard: number },
 ): Unavailable {
-  const { available, withdrawn = [], refused = [], missing = [] } = told;
   const next = new Map(Object.entries(kept));
   for (const id of available) if ((next.get(id)?.turn ?? heard) < begun) next.delete(id);
   for (const id of refused) next.set(id, { how: next.get(id)?.how ?? 'withdrawn', turn: heard });
@@ -70,7 +70,7 @@ export function missingFrom(
     .map((c) => c.id);
 }
 
-const keep = (client: QueryClient, told: Omit<Told<unknown>, 'value'>, begun: number) => {
+const keep = (client: QueryClient, told: Told, begun: number) => {
   const queryKey = contributionKeys.unavailable();
   // For as long as the page is open, whether or not anything on it is reading them.
   client.setQueryDefaults(queryKey, { gcTime: Infinity });
@@ -79,19 +79,22 @@ const keep = (client: QueryClient, told: Omit<Told<unknown>, 'value'>, begun: nu
   );
 };
 
-/** Asks the database, and keeps what it says of each recording before anyone has the answer. */
-export async function hear<T>(client: QueryClient, ask: () => Promise<Told<T>>): Promise<T> {
+/**
+ * Asks the database, keeping what it says of each recording as it says it: before anyone has the
+ * answer, and still once the read has failed, for a part of it that was slower to answer.
+ */
+export function hear<T>(client: QueryClient, ask: (tell: Tell) => Promise<T>): Promise<T> {
   const begun = nextTurn();
-  const told = await ask();
-  const known =
-    client.getQueryData<Unavailable>(contributionKeys.unavailable()) ?? NONE_UNAVAILABLE;
-  keep(client, told, begun);
-  // The list says more of it, as when it was withdrawn, once it is read again.
-  if (told.refused?.some((id) => !(id in known)))
-    void client.invalidateQueries({ queryKey: contributionKeys.lists() });
-  return told.value;
+  return ask((told) => {
+    const known =
+      client.getQueryData<Unavailable>(contributionKeys.unavailable()) ?? NONE_UNAVAILABLE;
+    keep(client, told, begun);
+    // The list says more of it, as when it was withdrawn, once it is read again.
+    if (told.refused?.some((id) => !(id in known)))
+      void client.invalidateQueries({ queryKey: contributionKeys.lists() });
+  });
 }
 
 /** Keeps that this page deleted a recording: it leaves every list at once. */
 export const forgetRecording = (client: QueryClient, id: string): void =>
-  keep(client, { available: [], missing: [id] }, nextTurn());
+  keep(client, { missing: [id] }, nextTurn());

@@ -161,11 +161,11 @@ function listed() {
 
 test("the map's hintos are the available recordings', a withdrawn one never asked for", async () => {
   const log = listed();
-  assert.deepEqual(await fetchListedHintos(['open', 'gone']), {
-    value: [{ contributionId: 'open', at: [121.05, 14.6], seconds: 90 }],
-    available: ['open'],
-    refused: ['gone'],
-  });
+  const told = [];
+  assert.deepEqual(await fetchListedHintos(['open', 'gone'], (said) => told.push(said)), [
+    { contributionId: 'open', at: [121.05, 14.6], seconds: 90 },
+  ]);
+  assert.deepEqual(told, [{ available: ['open'], refused: ['gone'] }]);
   const available = log.find((q) => q.table === 'contribution');
   assert.deepEqual(available.filters.at(-1), ['is', 'consent_withdrawn_at', null]);
   assert.deepEqual(log.find((q) => q.table === 'hinto').filters, [
@@ -175,9 +175,9 @@ test("the map's hintos are the available recordings', a withdrawn one never aske
 
 test('and its flagged stops are placed from the one batch each fell in', async () => {
   const log = listed();
-  const told = await fetchListedFlags(['open', 'gone']);
-  assert.deepEqual([told.available, told.refused], [['open'], ['gone']]);
-  const [flags] = told.value;
+  const told = [];
+  const [flags] = await fetchListedFlags(['open', 'gone'], (said) => told.push(said));
+  assert.deepEqual(told, [{ available: ['open'], refused: ['gone'] }]);
   assert.equal(flags.contributionId, 'open');
   assert.equal(flags.marks.length, 1);
   assert.equal(flagPins(flags).length, 1);
@@ -206,8 +206,12 @@ test('the listed recordings are asked about 50 at a time, and every row past the
     };
   });
   setSupabase(client);
-  const { value: hintos, available } = await fetchListedHintos(ids);
-  assert.deepEqual(available, ids);
+  const told = [];
+  const hintos = await fetchListedHintos(ids, (said) => told.push(said));
+  assert.deepEqual(
+    told.flatMap(({ available }) => available),
+    ids,
+  );
   assert.equal(hintos.length, 2_006);
   assert.equal(new Set(hintos.map((h) => h.seconds)).size, 2_000);
   const askedOf = (table) =>

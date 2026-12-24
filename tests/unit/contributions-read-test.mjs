@@ -19,6 +19,8 @@ import { uploadsData } from '../../src/features/studio/contributors/uploads-data
 import { T0, rideFixes, rideRecording } from './fixtures/contribution-ride.mjs';
 import { fakeSupabase } from './fixtures/fake-supabase.mjs';
 
+const NOT_KEPT = () => {};
+
 test('the studio decodes the trail the phone packed, point for point', () => {
   const fixes = rideFixes(1300);
   const { payload } = packRecording(rideRecording('x', fixes), fixes, 1, T0);
@@ -134,7 +136,7 @@ test('a withdrawn ride is listed with no place on the map; one of a deleted acco
     rideRow('account-gone', { contributor_id: null }),
   ]);
   setSupabase(fake.client);
-  const { contributions } = (await fetchContributions(30, false, T0)).value;
+  const { contributions } = await fetchContributions(30, false, NOT_KEPT, T0);
   assert.deepEqual(
     contributions.map((c) => [c.id, c.consentWithdrawnAt]),
     [
@@ -165,7 +167,7 @@ test('a recording is used once anything was drawn from it, and says its fare and
     rideRow('waiting'),
   ]);
   setSupabase(fake.client);
-  const { contributions } = (await fetchContributions(30, false, T0)).value;
+  const { contributions } = await fetchContributions(30, false, NOT_KEPT, T0);
   assert.deepEqual(
     contributions.map((c) => [c.id, c.isUsed, c.farePhp, c.phoneCode]),
     [
@@ -186,7 +188,7 @@ test('a hidden ride is listed only when hidden ones are asked for, withdrawn or 
     ]).client,
   );
   const listed = async (showHidden) =>
-    (await fetchContributions(30, showHidden, T0)).value.contributions.map((c) => c.id);
+    (await fetchContributions(30, showHidden, NOT_KEPT, T0)).contributions.map((c) => c.id);
   assert.deepEqual(await listed(false), []);
   assert.deepEqual(await listed(true), ['hidden', 'hidden-withdrawn']);
 });
@@ -203,7 +205,7 @@ test('the two halves of the list are one, newest first, cut at its limit', async
         return { data: filters.some(([op]) => op === 'not') ? withdrawn : available };
       }).client,
     );
-    return (await fetchContributions(30, false, T0)).value;
+    return await fetchContributions(30, false, NOT_KEPT, T0);
   };
   const mixed = await listed([plain('d', 4), plain('b', 2)], [marked('c', 3), marked('a', 2)]);
   assert.deepEqual(
@@ -235,7 +237,7 @@ test('either half of the list unread is an error, never a shorter list', async (
       ).client,
     );
     await assert.rejects(
-      fetchContributions(30, false, T0),
+      fetchContributions(30, false, NOT_KEPT, T0),
       /The recordings could not be read: no signal/,
     );
   }
@@ -247,15 +249,15 @@ test('the points and hintos of a withdrawn or deleted ride are never asked for',
     rideRow('withdrawn', { events: [], consent_withdrawn_at: '2026-12-23T08:00:00+00:00' }),
   ]);
   setSupabase(fake.client);
-  const kept = await fetchContributionDetail('kept');
-  assert.ok(kept.value);
-  assert.deepEqual(kept.available, ['kept']);
+  const told = [];
+  const tell = (said) => told.push(said);
+  assert.ok(await fetchContributionDetail('kept', tell));
+  assert.deepEqual(told.splice(0), [{ available: ['kept'] }]);
   assert.ok(fake.log.some((q) => q.table === 'point_batch'));
   for (const id of ['withdrawn', 'deleted']) {
     fake.log.length = 0;
-    const told = await fetchContributionDetail(id);
-    assert.equal(told.value, null, id);
-    assert.deepEqual([told.available, told.refused], [[], [id]]);
+    assert.equal(await fetchContributionDetail(id, tell), null, id);
+    assert.deepEqual(told.splice(0), [{ refused: [id] }]);
     assert.deepEqual(
       fake.log.map((q) => q.table),
       ['contribution'],

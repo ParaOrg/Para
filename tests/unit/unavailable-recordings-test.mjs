@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { contributionKeys } from '../../src/features/studio/data/contribution-keys.ts';
+import { fetchContributions } from '../../src/features/studio/data/contributions-read.ts';
 import { fetchListedFlags } from '../../src/features/studio/data/listed-flags-read.ts';
 import { fetchListedHintos } from '../../src/features/studio/data/listed-hintos-read.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
@@ -58,15 +59,15 @@ test('a yes takes a no back only from a read begun after it', () => {
   assert.deepEqual(remember(kept, yes, { begun: 4, heard: 6 }), kept);
   assert.deepEqual(remember(kept, yes, { begun: 6, heard: 7 }), {});
   // Said again meanwhile, it is the later no that counts.
-  const again = remember(kept, { available: [], refused: ['a'] }, { begun: 6, heard: 8 });
+  const again = remember(kept, { refused: ['a'] }, { begun: 6, heard: 8 });
   assert.deepEqual(remember(again, yes, { begun: 7, heard: 9 }), again);
 });
 
 test('a refusal, which does not say deleted from withdrawn, brings no gone recording back', () => {
   const at = { begun: 2, heard: 3 };
   const gone = { a: { how: 'gone', turn: 1 } };
-  assert.equal(remember(gone, { available: [], refused: ['a'] }, at).a.how, 'gone');
-  assert.equal(remember(gone, { available: [], withdrawn: ['a'] }, at).a.how, 'withdrawn');
+  assert.equal(remember(gone, { refused: ['a'] }, at).a.how, 'gone');
+  assert.equal(remember(gone, { withdrawn: ['a'] }, at).a.how, 'withdrawn');
 });
 
 test('a list misses only what it would have held', () => {
@@ -96,9 +97,9 @@ const oneAvailable = () =>
 test('every read and check that is refused a recording is remembered', async () => {
   oneAvailable();
   for (const ask of [
-    () => fetchListedHintos(['open', 'left']),
-    () => fetchListedFlags(['open', 'left']),
-    () => isUploadAvailable('left'),
+    (tell) => fetchListedHintos(['open', 'left'], tell),
+    (tell) => fetchListedFlags(['open', 'left'], tell),
+    (tell) => isUploadAvailable('left', tell),
   ]) {
     const client = createQueryClient();
     await hear(client, ask);
@@ -107,13 +108,79 @@ test('every read and check that is refused a recording is remembered', async () 
   }
 });
 
+const FLAG = { kind: 'mark', at: '2026-12-23T08:00:00+00:00' };
+const FAILED = { error: { message: 'no signal' } };
+const settled = () => new Promise(setImmediate);
+/** A promise answered from outside. */
+const later = () => {
+  let answer;
+  const promise = new Promise((resolve) => (answer = resolve));
+  return { promise, answer };
+};
+
+test('a read that fails keeps the no it had already heard', async () => {
+  // Which may be drawn from is answered, then what they hold is not.
+  setSupabase(
+    fakeSupabase(({ table }) =>
+      table === 'contribution' ? { data: [{ id: 'open', events: [FLAG] }] } : FAILED,
+    ).client,
+  );
+  for (const read of [fetchListedHintos, fetchListedFlags]) {
+    const client = createQueryClient();
+    await assert.rejects(hear(client, (tell) => read(['open', 'left'], tell)));
+    assert.deepEqual(howKept(client), { left: 'withdrawn' }, read.name);
+    client.clear();
+  }
+});
+
+test('nor does one failed request of many lose what the others say, though they answer after it', async () => {
+  const ids = Array.from({ length: 60 }, (_, i) => `r${i}`);
+  for (const read of [fetchListedHintos, fetchListedFlags]) {
+    const second = later();
+    setSupabase(
+      fakeSupabase(({ filters }) => {
+        const asked = filters.find(([op]) => op === 'in')[2];
+        return asked.includes('r0') ? FAILED : second.promise;
+      }).client,
+    );
+    const client = createQueryClient();
+    await assert.rejects(hear(client, (tell) => read(ids, tell)));
+    assert.deepEqual(howKept(client), {});
+    second.answer({ data: ids.slice(51).map((id) => ({ id, events: [] })) });
+    await settled();
+    assert.deepEqual(howKept(client), { r50: 'withdrawn' }, read.name);
+    client.clear();
+  }
+});
+
+test('either half of the list is heard though the other fails, before it or after', async () => {
+  const readList = async (client, answers) => {
+    setSupabase(
+      fakeSupabase(({ filters }) => answers[filters.some(([op]) => op === 'not') ? 1 : 0]).client,
+    );
+    await assert.rejects(hear(client, (tell) => fetchContributions(30, false, tell)));
+    await settled();
+  };
+  const client = createQueryClient();
+  await readList(client, [FAILED, { data: [{ id: 'a' }] }]);
+  assert.deepEqual(howKept(client), { a: 'withdrawn' });
+  // The available half says yes, and the other fails.
+  await readList(client, [{ data: [{ id: 'a' }] }, FAILED]);
+  assert.deepEqual(howKept(client), {});
+  const slow = later();
+  await readList(client, [FAILED, slow.promise]);
+  slow.answer({ data: [{ id: 'b' }] });
+  await settled();
+  assert.deepEqual(howKept(client), { b: 'withdrawn' });
+  client.clear();
+});
+
 test('a deleted recording stays gone, whatever a read begun before says', async () => {
   const client = createQueryClient();
-  let answer;
-  const reading = hear(client, () => new Promise((resolve) => (answer = resolve)));
-  forgetRecording(client, 'a');
-  answer({ value: null, available: ['a'] });
-  await reading;
+  await hear(client, async (tell) => {
+    forgetRecording(client, 'a');
+    tell({ available: ['a'] });
+  });
   assert.deepEqual(howKept(client), { a: 'gone' });
   client.clear();
 });
