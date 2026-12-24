@@ -1,4 +1,4 @@
-import { memo, useId, useState, type FormEvent } from 'react';
+import { memo, useId, type FormEvent } from 'react';
 
 import { hotspotLabel } from '@/features/routes/model/hotspots';
 import { isLineMode } from '@/features/routes/model/routes';
@@ -6,6 +6,7 @@ import { isLineMode } from '@/features/routes/model/routes';
 import { DraftAlert } from './draft-alert';
 import { DraftSignboards } from './draft-signboards';
 import { IkotNameField } from './ikot-name-field';
+import { areFactsAsStored, isLineAsStored } from './is-as-stored';
 import { LineDetail } from './line-detail';
 import { LoopToggle } from './loop-toggle';
 import { ModeField } from './mode-field';
@@ -21,6 +22,7 @@ import { useSavePanel, type UseSavePanelOptions } from './use-save-panel';
 import { useStoredDraft } from './use-stored-draft';
 import { useUnpublish } from './use-unpublish';
 import { ViaField } from './via-field';
+import { useStoredDrawing } from '../data/use-stored-drawing';
 
 // The fields that read none of the line: each point added or undone re-renders the panel, and
 // they keep their render unless their own value changes.
@@ -36,7 +38,7 @@ interface SavePanelProps extends UseSavePanelOptions {
   onCancel?: () => void;
   /**
    * The route as it stands is published, has no draft and its line is as it opened (the caller
-   * knows the line from before this form): Published until a field changes too.
+   * knows the line from before this form): Published until the line or a field changes.
    */
   isPublished?: boolean;
   /** The published route came off the map (Unpublish). */
@@ -71,22 +73,17 @@ export function SavePanel({
   const panel = useSavePanel(options);
   const { ends, facts, isLoop, routeLocked } = panel;
   const modeLocked = routeLocked || isLineMode(existing?.route.mode); // a saved line stays one
-  const { hotspots, head, tail } = ends;
+  const { hotspots, head, tail, headId, tailId } = ends;
   const { reversed, direction } = facts;
   const isBeside = !onCancel;
 
-  // What Exit would lose: the line or a field changed since the sidebar opened.
-  const fields = JSON.stringify([
-    panel.signboard,
-    panel.mode,
-    panel.via,
-    ends.headId,
-    ends.tailId,
-    isLoop,
-  ]);
-  const line = JSON.stringify(draw.controlPoints);
-  const [opened] = useState({ fields, line });
-  const isChanged = fields !== opened.fields || line !== opened.line;
+  // What Exit would lose, and Approve would leave out: anything that is not in the stored draft, or
+  // in the approved route. Until that is read, the line counts as changed.
+  const storedDrawing = useStoredDrawing(existing);
+  const isChanged =
+    !storedDrawing ||
+    !isLineAsStored(draw, storedDrawing) ||
+    !areFactsAsStored({ ...panel, headId, tailId }, panel.parent);
   const stored = useStoredDraft({
     kind: 'route',
     subjectId: panel.parent?.id ?? null,
@@ -98,7 +95,7 @@ export function SavePanel({
   // Draft only when one is stored; published and as it was, Published; else nothing saved yet.
   const status = stored.footer.hasDraft
     ? 'draft'
-    : isPublished && fields === opened.fields
+    : isPublished && !isChanged
       ? 'published'
       : 'unsaved';
   const stamps = useLineStamps('route', panel.parent?.id ?? null);
