@@ -189,6 +189,23 @@ check(
     (await endFlag('start').getByRole('button').getAttribute('aria-label')) ?? '',
   ),
 );
+const likelyEnds = async () =>
+  /Likely start: (.+?)\. Likely end: (.+?)\./.exec((await hint.textContent()) ?? '')?.slice(1) ??
+  [];
+const asSeeded = await likelyEnds();
+await page.getByRole('button', { name: 'Reverse' }).click();
+await page.waitForTimeout(300);
+const turned = await likelyEnds();
+await page.getByRole('button', { name: 'Reverse' }).click();
+await page.waitForTimeout(300);
+check(
+  '  Reverse turns its likely names round with the line, and back again',
+  asSeeded.length === 2 &&
+    asSeeded[0] !== asSeeded[1] &&
+    turned.join() === [...asSeeded].reverse().join() &&
+    (await likelyEnds()).join() === asSeeded.join(),
+  JSON.stringify([asSeeded, turned]),
+);
 check(
   '  nothing is written while drawing',
   writesSince(beforeDrawing).length === 0,

@@ -13,7 +13,7 @@ import { endNames, type TravelEnds } from '../drawing/end-names';
 import type { Drawing } from '../drawing/use-drawing';
 
 /** The part of a drawing the start needs. */
-export type StartableDrawing = Pick<Drawing, 'drawing' | 'startWithPoints' | 'line'>;
+export type StartableDrawing = Pick<Drawing, 'drawing' | 'startWithPoints' | 'line' | 'isTurned'>;
 
 /** A route's empty slot a picker was opened for: the drawing it starts fills that slot. */
 export interface StartSlot {
@@ -54,7 +54,7 @@ export function useOsmRouteStart({
   const [slot, setSlot] = useState<StartSlot | null>(null);
   const [start, setStart] = useState<OsmStart | null>(null);
   const link = useLinkOsmRouteMutation();
-  const likelyEnds = start ? osmLikelyEnds(start.route, start.part) : null;
+  const likelyEnds = start ? osmLikelyEnds(start.route, start.part, draw.isTurned) : null;
   // The drawing ended (saved, cancelled): so did where it came from.
   if (!draw.drawing && start) setStart(null);
   // A drawing begun elsewhere while a slot's picker was open leaves that slot: the picker must not
@@ -108,7 +108,7 @@ export function useOsmRouteStart({
     route: start?.route ?? null,
     /** The places to check in the drawing as it stands (check-spots.ts). */
     spots: start ? checkSpots(draw.line, start.part) : [],
-    /** The drawing's likely ends, named from OSM's stops (osm-likely-ends.ts); null for none. */
+    /** The drawing's likely ends as it runs now, named from OSM's stops (osm-likely-ends.ts). */
     likelyEnds,
     /** The names of the drawing's ends (endNames): the route's own, else OSM's likely ones. */
     ends: start ? endNames(travelEnds, likelyEnds) : null,

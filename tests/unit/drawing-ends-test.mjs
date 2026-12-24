@@ -142,6 +142,14 @@ test('OSM’s likely ends: its first and last stop, the note saying so', () => {
   });
 });
 
+test('OSM’s likely ends on a drawing turned round since: each at the end its place is now', () => {
+  assert.deepEqual(osmLikelyEnds(ROUTE, ROUTE, true), {
+    start: 'SM North EDSA',
+    end: 'Philcoa Terminal',
+    startNote: 'Likely start, from OSM’s last stop. You choose A on the points list.',
+  });
+});
+
 test('with no stops named: the relation’s From and To', () => {
   const ends = osmLikelyEnds({ ...ROUTE, stops: [stop('', at(0))] });
   assert.equal(ends.start, 'Philcoa');

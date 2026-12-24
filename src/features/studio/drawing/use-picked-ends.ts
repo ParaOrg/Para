@@ -41,5 +41,5 @@ export function usePickedEnds(turnedRef: RefObject<boolean>) {
   }, [setIsTurned]);
 
   const pickedEnds: PickedEnds = isTurned ? { start: picked.end, end: picked.start } : picked;
-  return { pickedEnds, pickEnd, setIsTurned, clearEnds };
+  return { pickedEnds, isTurned, pickEnd, setIsTurned, clearEnds };
 }
