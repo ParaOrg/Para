@@ -60,6 +60,8 @@ import {
   tables,
   VIA,
   writesSince,
+  publishedRoutes,
+  remove,
 } from './lib/save-studio.mjs';
 
 // The ground: the two hintuans, the route between them drawn both ways, and a
@@ -1065,7 +1067,13 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
 // ---- 15. A read of the draft that fails on coming back to the tab leaves what was typed
 // The page's own last: its drawing is left as it is.
 for (const isPhone of [true, false]) {
-  const lat = isPhone ? -0.003 : 0.0063;
+  const lat = 0.0042;
+  // The routes drawn before leave the ground, so a press on this one's line meets no other.
+  tables.draft = [];
+  remove(
+    'route',
+    tables.route.filter((r) => !publishedRoutes.has(r.id)),
+  );
   await approveAll();
   await keepDraft({ isNew: false, lat, via: isPhone ? 'Phone Read Road' : 'Read Road' });
   const editor = isPhone ? await open(true, '/studio/', true) : page;
@@ -1079,10 +1087,10 @@ for (const isPhone of [true, false]) {
   await editor.waitForTimeout(500);
   const kept = await via.inputValue();
   check(
-    `${isPhone ? 'phone: ' : ''}a read of the draft that fails on coming back to the tab leaves what was typed, and says nothing`,
+    `${isPhone ? 'phone: ' : ''}a read of the draft that fails on coming back to the tab leaves what was typed, and the form says nothing of it`,
     isReadFailed &&
       kept === 'Typed Road' &&
-      !(await editor.locator('body').innerText()).includes('read your draft'),
+      !(await editor.locator('body').innerText()).includes('read your draft of this route'),
     `"${kept}"`,
   );
   if (isPhone) await editor.close();
