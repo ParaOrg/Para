@@ -2,7 +2,7 @@ import type { FilterSpecification, GeoJSONSource, MapLibreMap } from 'maplibre-g
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { CASING_EXTRA, litRadius, litWidth } from '@/features/routes/map/line-style';
-import { FEET_LAYOUT, WALK_DASH, addFootImage } from '@/features/routes/map/walk-foot';
+import { FEET_LAYOUT, WALK_DASH } from '@/features/routes/map/walk-foot';
 import type { Mode } from '@/features/routes/model/ride-recording';
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -15,7 +15,9 @@ import {
   type PlaceOf,
   type TrailMark,
 } from './trail-marks';
-import { addTrailPins } from './trail-pins';
+import { addTrailImages } from './trail-pin-images';
+
+export { addTrailImage } from './trail-pin-images';
 
 /** A run of the trail on one mode: walk is Lakad, ride is Sakay. */
 export interface TrailLine {
@@ -58,10 +60,7 @@ const pointAt = (at: LngLat, properties: Record<string, string>) => ({
   geometry: { type: 'Point' as const, coordinates: [...at] },
 });
 
-/**
- * The trail as its source takes it: a line per run, then a point per switch, end and mark. Without
- * `placeOf`, not read yet or not to be had, the marks go unlabelled.
- */
+/** The trail as its source takes it: a line per run, then a point per switch, end and mark. */
 export function trailData(trail: RecordingTrail, placeOf: PlaceOf | null = null) {
   return {
     type: 'FeatureCollection' as const,
@@ -85,8 +84,7 @@ export function trailData(trail: RecordingTrail, placeOf: PlaceOf | null = null)
 /** Adds the trail's source and layers, empty. A basemap switch carries them across (basemap.ts). */
 export function addRecordingTrail(map: MapLibreMap): void {
   if (map.getSource(TRAIL_SRC)) return;
-  addFootImage(map);
-  addTrailPins(map);
+  addTrailImages(map);
   map.addSource(TRAIL_SRC, { type: 'geojson', data: trailData(NO_TRAIL) });
   const isLine: FilterSpecification = ['==', ['geometry-type'], 'LineString'];
   const isWalk: FilterSpecification = ['all', isLine, ['==', ['get', 'mode'], 'walk']];

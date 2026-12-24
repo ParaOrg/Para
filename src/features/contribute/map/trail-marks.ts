@@ -2,7 +2,8 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { FLAG_IMAGE, LABEL_IMAGE, PIN_SHADOW_ROOM_PX, addTrailPin } from './trail-pins';
+import { addTrailImage } from './trail-pin-images';
+import { FLAG_IMAGE, LABEL_IMAGE, PIN_SHADOW_ROOM_PX } from './trail-pins';
 
 /** A flagged stop: a pin where the contributor marked the place they were. */
 export interface TrailMark {
@@ -39,7 +40,7 @@ export function addLabelImages(
   marks: readonly TrailMark[],
   placeOf: PlaceOf | null,
 ): void {
-  for (const { label } of markPoints(marks, placeOf)) if (label) addTrailPin(map, label);
+  for (const { label } of markPoints(marks, placeOf)) if (label) addTrailImage(map, label);
 }
 
 /**

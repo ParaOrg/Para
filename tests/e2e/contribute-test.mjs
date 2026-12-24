@@ -3732,7 +3732,6 @@ const FIRST_IDLE = () => {
       at: Object.keys(paint).map((id) => order.indexOf(id)),
       casing: order.indexOf('published-routes-casing'),
       isCasingShown: map.getLayoutProperty('published-routes-casing', 'visibility') !== 'none',
-      trail: order.indexOf('recording-trail-casing'),
       firstLabel,
       colours: Object.keys(paint).map((id) => map.getPaintProperty(id, 'line-color')),
       routes: map.getSource('published-routes').serialize().data.features.length,
@@ -3753,9 +3752,8 @@ const FIRST_IDLE = () => {
     JSON.stringify(layers.colours),
   );
   check(
-    "  under the recording trail and under the map's labels, with no tap area and no lit layer",
-    layers.trail > Math.max(...layers.at) &&
-      (layers.firstLabel < 0 || layers.firstLabel > Math.max(...layers.at)) &&
+    "  under the map's labels, with no tap area and no lit layer",
+    (layers.firstLabel < 0 || layers.firstLabel > Math.max(...layers.at)) &&
       layers.hit.length === 0,
     JSON.stringify(layers),
   );
@@ -3823,6 +3821,30 @@ const FIRST_IDLE = () => {
   await page.waitForFunction(() => !!window.__map?.getLayer('published-routes-line'), null, {
     timeout: 30000,
   });
+  // A recording on, a stop flagged: with its trail on the map the switch is a whole new style, as
+  // the suite's designs, all one grey, would otherwise change nothing.
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await ride(page, 0, 30);
+  await flagButton(page).click();
+  const isLabelled = () =>
+    page.evaluate(() => {
+      const map = window.__map;
+      const mark = map
+        .getSource('recording-trail')
+        ?.serialize()
+        .data.features.find((f) => f.properties.kind === 'mark');
+      const label = mark?.properties.label;
+      return !!label && map.hasImage(label) && map.hasImage('recording-trail-flag');
+    });
+  await until(isLabelled, Boolean, 10000);
+  const isTrailOverRoutes = () =>
+    page.evaluate((ids) => {
+      const order = window.__map.getLayersOrder();
+      const casing = order.indexOf('recording-trail-casing');
+      return ids.every((id) => order.includes(id) && order.indexOf(id) < casing);
+    }, Object.keys(PUBLISHED_PAINT));
+  check("a recording's trail is drawn over the published routes", await isTrailOverRoutes());
   // Street zoom on a route, and the basemap switched at once, while its full lines are on their way.
   await page.evaluate(() => {
     const map = window.__map;
@@ -3877,6 +3899,8 @@ const FIRST_IDLE = () => {
     JSON.stringify(drawn),
   );
 
+  check("  and so do a flagged stop's pin and its label", await until(isLabelled, Boolean));
+
   // The History picture is the rider's own trail on the basemap: the routes are hidden for its cut.
   await page.evaluate(() => {
     const cut = window.HTMLCanvasElement.prototype.toDataURL;
@@ -3885,9 +3909,7 @@ const FIRST_IDLE = () => {
       return cut.apply(this, args);
     };
   });
-  await page.getByRole('button', { name: 'Start Tracking' }).click();
-  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
-  await ride(page, 0, 300);
+  await ride(page, 30, 300);
   await finishRecording(page);
   await page.waitForFunction(() => window.__routesAtCut !== undefined, null, { timeout: 20000 });
   await page.waitForTimeout(300);

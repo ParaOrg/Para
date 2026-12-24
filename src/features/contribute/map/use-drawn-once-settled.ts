@@ -34,6 +34,8 @@ export function useDrawnOnceSettled(
         });
     };
     map.once('idle', draw);
+    // Settled before this ran, the map draws nothing more by itself, and never says so again.
+    map.triggerRepaint();
 
     return () => {
       isCancelled = true;
