@@ -1000,8 +1000,8 @@ const retryButton = (page, name) =>
     await nameEnds(page, { start: `On a ${kind}` });
     await pickRide(page, label);
     if (fareText === '2500') {
-      // A fare out of range is said on its sheet; the sheet left as it is, nothing is kept, so
-      // the save below is not held up by it and sends no fare.
+      // A fare out of range is said on its sheet and, that closed, on its row; the save below is
+      // not held up by it and sends no fare.
       const sheet = page.getByRole('dialog', { name: 'Fare' });
       await page.getByRole('button', { name: /^Fare/ }).click();
       await sheet.getByLabel('What you paid, in pesos').fill(fareText);
@@ -1014,6 +1014,12 @@ const retryButton = (page, name) =>
       );
       await page.keyboard.press('Escape');
       await sheet.waitFor({ state: 'detached' });
+      check(
+        '  the sheet closed, its row says the fare can’t be saved',
+        (await page.getByRole('button', { name: /^Fare/ }).innerText()).includes(
+          'This fare can’t be saved',
+        ),
+      );
     } else if (fareText) {
       await payFare(page, fareText);
     }

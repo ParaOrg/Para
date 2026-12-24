@@ -133,8 +133,24 @@ export const FareError: Story = {
     await userEvent.type(field, '2500');
     await expect(field).toHaveValue('₱2500');
     await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
-    await expect(canvas.getByText('Enter an amount from ₱0 to ₱2,000')).toBeInTheDocument();
+    await expect(canvas.getByText(/Enter an amount from ₱0 to ₱2,000/)).toBeInTheDocument();
     await expect(field).toHaveFocus();
+  },
+};
+
+/** The sheet closed on a fare it cannot read: the row says so, and the ride saves without one. */
+export const FareUnread: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /^Fare/ }));
+    await userEvent.type(canvas.getByLabelText('What you paid, in pesos'), '2500');
+    await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
+    const row = canvas.getByRole('button', { name: /^Fare/ });
+    await expect(row).toHaveTextContent('This fare can’t be saved. Tap to fix it.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save recording' }));
+    await expect(args.onSave).toHaveBeenCalledWith(
+      expect.not.objectContaining({ farePhp: expect.anything() }),
+    );
   },
 };
 

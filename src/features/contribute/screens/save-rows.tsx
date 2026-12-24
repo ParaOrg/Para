@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { BusIcon } from '@/shared/ui/route-icons';
 
-import { fareLabel } from './fare-text';
+import { FARE_ROW_ERROR, fareLabel } from './fare-text';
 import { RIDE_LABEL } from './ride-choices';
 import { SaveRow } from './save-row';
 import type { SaveSheet } from './save-sheets';
@@ -37,6 +37,7 @@ export function SaveRows({ saveDetails, stopCount, onOpen }: SaveRowsProps) {
       <SaveRow
         icon={<img src={fareIcon} alt="" />}
         title="Fare"
+        problem={saveDetails.isFareUnread ? FARE_ROW_ERROR : undefined}
         value={details.farePhp === undefined ? undefined : fareLabel(details.farePhp)}
         onOpen={() => onOpen('fare')}
       />

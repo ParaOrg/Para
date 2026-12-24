@@ -1,4 +1,4 @@
-import type { FilterSpecification, GeoJSONSource, MapLibreMap } from 'maplibre-gl';
+import type { FilterSpecification, MapLibreMap } from 'maplibre-gl';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { CASING_EXTRA, litRadius, litWidth } from '@/features/routes/map/line-style';
@@ -8,7 +8,6 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { addTrailEnds, endPoints, type TrailEnds } from './trail-ends';
 import {
-  addLabelImages,
   addTrailLabels,
   addTrailMarks,
   markPoints,
@@ -16,8 +15,7 @@ import {
   type TrailMark,
 } from './trail-marks';
 import { addTrailImages } from './trail-pin-images';
-
-export { addTrailImage } from './trail-pin-images';
+import { TRAIL_SRC } from './trail-pins';
 
 /** A run of the trail on one mode: walk is Lakad, ride is Sakay. */
 export interface TrailLine {
@@ -47,7 +45,6 @@ export const NO_TRAIL: RecordingTrail = {
   endAt: null,
 };
 
-export const TRAIL_SRC = 'recording-trail';
 const CASING = 'recording-trail-casing';
 const RIDE = 'recording-trail-line';
 const WALK = 'recording-trail-walk';
@@ -83,7 +80,6 @@ export function trailData(trail: RecordingTrail, placeOf: PlaceOf | null = null)
 
 /** Adds the trail's source and layers, empty. A basemap switch carries them across (basemap.ts). */
 export function addRecordingTrail(map: MapLibreMap): void {
-  if (map.getSource(TRAIL_SRC)) return;
   addTrailImages(map);
   map.addSource(TRAIL_SRC, { type: 'geojson', data: trailData(NO_TRAIL) });
   const isLine: FilterSpecification = ['==', ['geometry-type'], 'LineString'];
@@ -150,14 +146,4 @@ export function addRecordingTrail(map: MapLibreMap): void {
   addTrailLabels(map, TRAIL_SRC);
   addTrailEnds(map, TRAIL_SRC);
   addTrailMarks(map, TRAIL_SRC);
-}
-
-/** Lays the trail out in its source, each flagged stop with its place where `placeOf` knows one. */
-export function setRecordingTrail(
-  map: MapLibreMap,
-  trail: RecordingTrail,
-  placeOf: PlaceOf | null,
-): void {
-  addLabelImages(map, trail.marks, placeOf);
-  map.getSource<GeoJSONSource>(TRAIL_SRC)?.setData(trailData(trail, placeOf));
 }

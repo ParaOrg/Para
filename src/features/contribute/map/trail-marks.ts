@@ -2,6 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import type { LngLat } from '@/shared/utils/geo';
 
+import { PIN_PX } from './round-pin';
 import { addTrailImage } from './trail-pin-images';
 import { FLAG_IMAGE, LABEL_IMAGE, PIN_SHADOW_ROOM_PX } from './trail-pins';
 
@@ -15,8 +16,8 @@ export type PlaceOf = (at: LngLat) => string | null;
 
 export const TRAIL_LABELS = 'recording-trail-labels';
 
-/** From a pin's middle to its label's left end, in CSS pixels (5448:8667). */
-const LABEL_FROM_PIN_PX = 22;
+/** Between a pin and the label under it, in CSS pixels. */
+const LABEL_GAP_PX = 4;
 /** Zoomed out further than this a ride's flags crowd together, and their places say nothing. */
 const LABEL_MIN_ZOOM = 14;
 
@@ -44,8 +45,8 @@ export function addLabelImages(
 }
 
 /**
- * Adds the labels' layer: beside each flagged stop, the place it is at, as far as Para knows it. It
- * goes under the pins' layers, which the map places first: a label that would cover a pin, or
+ * Adds the labels' layer: under each flagged stop, the place it is at, as far as Para knows it. It
+ * goes below the pins' layers, which the map places first: a label that would cover a pin, or
  * another label, is left out.
  */
 export function addTrailLabels(map: MapLibreMap, source: string): void {
@@ -57,8 +58,8 @@ export function addTrailLabels(map: MapLibreMap, source: string): void {
     filter: ['has', 'label'],
     layout: {
       'icon-image': ['get', 'label'],
-      'icon-anchor': 'left',
-      'icon-offset': [LABEL_FROM_PIN_PX - PIN_SHADOW_ROOM_PX, 0],
+      'icon-anchor': 'top',
+      'icon-offset': [0, PIN_PX / 2 + LABEL_GAP_PX - PIN_SHADOW_ROOM_PX],
       'icon-padding': SHAPE_ONLY,
     },
   });

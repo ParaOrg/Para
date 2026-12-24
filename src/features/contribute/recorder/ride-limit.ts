@@ -46,24 +46,35 @@ export const isStoppedAtLimit = ({ startedAt, stoppedAt }: Recording): boolean =
 /** The longest silence between two fixes that still shows a ride went on through it. */
 const MAX_SILENCE_MS = 5 * 60_000;
 
+/** Whether two moments are a long silence apart, a pause of the contributor's between them left out. */
+function isLongSilence({ gaps }: Recording, a: number, b: number): boolean {
+  const from = Math.min(a, b);
+  const to = Math.max(a, b);
+  if (to - from <= MAX_SILENCE_MS) return false;
+  const pausedMs = gaps
+    .filter(({ reasons }) => reasons.includes('paused'))
+    .reduce((sum, gap) => sum + Math.max(0, Math.min(gap.to, to) - Math.max(gap.from, from)), 0);
+  return to - from - pausedMs > MAX_SILENCE_MS;
+}
+
 /**
  * Whether a recording stopped at its limit is shown by its fixes to have run to it: one after
- * another from its start to its limit, with no long silence. Its start, its switches and its flags
- * are timed by the phone's own clock, which may be hours slow and be put right in the middle of a
- * ride: they then look past the limit and are not. A clock put right leaves a hole of those hours
- * in the fixes, or a first fix hours after the start. So does a ride the phone lost for a while:
- * that is not shown either.
+ * another from its start to its limit, with no long silence but its pauses. Its start, its switches
+ * and its flags are timed by the phone's own clock, which may be hours slow and be put right in the
+ * middle of a ride: they then look past the limit and are not. A clock put right leaves a hole of
+ * those hours in the fixes, or a first fix hours after the start. So does a ride the phone lost for
+ * a while: that is not shown either.
  */
 function isShownToReachLimit(recording: Recording, fixes: readonly Fix[]): boolean {
   if (!isStoppedAtLimit(recording)) return false;
   const limitAt = rideLimitAt(recording.startedAt);
   let last = recording.startedAt;
   for (const { time } of fixes) {
-    if (Math.abs(time - last) > MAX_SILENCE_MS) return false;
+    if (isLongSilence(recording, last, time)) return false;
     if (time >= limitAt) return true;
     last = time;
   }
-  return limitAt - last <= MAX_SILENCE_MS;
+  return !isLongSilence(recording, last, limitAt);
 }
 
 /**
