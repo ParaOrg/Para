@@ -26,13 +26,20 @@ APPLIED=(
 # Every migration in APPLIED, each through its paste file where it has one, as the owner applied it.
 # Given a name in APPLIED, only those before it: the database as live had it before that one, for
 # the script that checks it (many-terminals.sh).
+# close_map_reads' paste file refuses until the owner has changed a line in it, and over an empty
+# map, as these databases are; so it goes in as the plain migration, with the ledger row the paste
+# file writes. close-map-reads.sh runs the paste file itself.
 # The caller defines apply() and runs from supabase/verify.
 apply_ledger() {
-  local name before=${1:-}
+  local name file before=${1:-}
   for name in "${APPLIED[@]}"; do
     [ "$name" = "$before" ] && return
     # 0018 and 0022's paste files carry the number alone (0018_apply.sql).
-    if [ -f "../apply/${name}_apply.sql" ]; then apply < "../apply/${name}_apply.sql"
+    if [ "$name" = 20261224090100_close_map_reads ]; then
+      file=../apply/${name}_apply.sql
+      apply < "../migrations/${name}.sql"
+      sed -n '/^insert into supabase_migrations.schema_migrations/,/;$/p' "$file" | apply
+    elif [ -f "../apply/${name}_apply.sql" ]; then apply < "../apply/${name}_apply.sql"
     elif [ -f "../apply/${name%%_*}_apply.sql" ]; then apply < "../apply/${name%%_*}_apply.sql"
     else apply < ../migrations/${name}.sql; fi
   done

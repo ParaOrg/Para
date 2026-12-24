@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The publish_reader and close_map_reads migrations, on databases of their own with every migration
-# live has (ledger.sh) and a small map.
+# The publish_reader and close_map_reads migrations, on databases of their own, each built as live
+# had it before them (ledger.sh), and a small map.
 # On the first: close_map_reads refuses, changing nothing, without publish_reader, without the
 # owner's yes, over a policy the undo would not put back, over a publish_reader that reads fewer
 # rows than the publish does, and while a table is busy. publish_reader, applied, changes no grant,
@@ -66,7 +66,7 @@ fresh() {
   else
     apply < bootstrap.sql
   fi
-  apply_ledger
+  apply_ledger "$READER"
   # An approved route between two terminals past a station, and a route and a hotspot taken down.
   apply <<SQL
 create function pg_temp.id(n text) returns uuid language sql as \$\$ select ('7e7e7e94-0000-0000-0000-0000000000' || n)::uuid \$\$;
