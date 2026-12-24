@@ -25,6 +25,8 @@ interface PlaygroundDraftTripProps {
   canEdit: boolean;
   /** Where the detail goes: the left panel area's host, hidden on the studio's other maps. */
   leftPanel: HTMLElement;
+  /** The Playground is the map on show, not another over it. */
+  isPlayground: boolean;
   opening: ReturnType<typeof useFollow>['opening'];
 }
 
@@ -41,6 +43,7 @@ export function PlaygroundDraftTrip({
   draw,
   canEdit,
   leftPanel,
+  isPlayground,
   opening,
 }: PlaygroundDraftTripProps) {
   const { direction, directions, show, close } = trip;
@@ -50,6 +53,7 @@ export function PlaygroundDraftTrip({
     <LeftPanelDetail
       key={direction.routeId}
       leftPanel={leftPanel}
+      isPlayground={isPlayground}
       onLeave={close}
       map={map}
       direction={direction}

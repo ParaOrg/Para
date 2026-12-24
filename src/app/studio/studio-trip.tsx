@@ -27,6 +27,8 @@ interface StudioTripProps {
   isWideScreen: boolean;
   /** The left panel area's host for the route line detail. */
   leftPanel: HTMLElement | null;
+  /** The Playground is the map on show, not another over it. */
+  isPlayground: boolean;
   opening: ReturnType<typeof useFollow>['opening'];
   deletes: ReturnType<typeof useDeleteActions>;
   /** Closes every card: Edit, Extend and drawing the other way start a drawing. */
@@ -49,6 +51,7 @@ export function StudioTrip({
   canEdit,
   isWideScreen,
   leftPanel,
+  isPlayground,
   opening,
   deletes,
   onCloseAll,
@@ -79,6 +82,7 @@ export function StudioTrip({
     <LeftPanelDetail
       key={direction.routeId}
       leftPanel={leftPanel}
+      isPlayground={isPlayground}
       onLeave={trip.leaveTrip}
       map={map}
       direction={direction}

@@ -29,6 +29,11 @@ export interface SignboardLibraryProps extends Pick<MapHotspots, 'hotspotsAlong'
   hotspots: HotspotRow[];
   /** The map beside it; null where it covers the map, on a phone. */
   map: MapLibreMap | null;
+  /**
+   * False while another of the studio's maps (Contributors) shows on that one map: the library
+   * waits out of sight, and its marks and its picking with it.
+   */
+  isMapItsOwn?: boolean;
 }
 
 /**
@@ -44,7 +49,9 @@ export function SignboardLibrary({
   hotspots,
   hotspotsAlong,
   map,
+  isMapItsOwn = true,
 }: SignboardLibraryProps) {
+  const ownMap = isMapItsOwn ? map : null;
   const panelRef = useRef<HTMLDivElement>(null);
   const query = useSignboardLibraryQuery();
   const boards = useDirectionSignboards(direction, { hotspots, hotspotsAlong }, library);
@@ -104,7 +111,7 @@ export function SignboardLibrary({
           key={opened.id}
           signboard={opened}
           hotspots={hotspots}
-          map={map}
+          map={ownMap}
           routes={routesListing(opened, directions)}
           way={wayOf(opened)}
           onDone={library.back}
@@ -114,7 +121,7 @@ export function SignboardLibrary({
         <NewSignboard
           signboards={signboards}
           hotspots={hotspots}
-          map={map}
+          map={ownMap}
           routesOf={(signboard) => routesListing(signboard, directions).length}
           onSaved={(fileName) => {
             if (library.isFromCard) switchOnCard({ fileName, fileNames: [fileName] });
@@ -129,7 +136,9 @@ export function SignboardLibrary({
           onBack={library.back}
         />
       )}
-      {map && isListShown && <LibraryMarks map={map} signboards={inLibrary} hotspots={hotspots} />}
+      {ownMap && isListShown && (
+        <LibraryMarks map={ownMap} signboards={inLibrary} hotspots={hotspots} />
+      )}
     </div>
   );
 }

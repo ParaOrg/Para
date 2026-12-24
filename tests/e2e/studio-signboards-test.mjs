@@ -20,7 +20,8 @@
 // out, which changes no route. A database without the library keeps the card
 // as it was. Between the two: a board added but not switched on is said on the
 // card, the focus and the map's taps go back to it, and Back steps through the
-// library, but not while another map covers it. With another editor at work:
+// library, but not while another map covers it, when its boards leave the map
+// too. With another editor at work:
 // their change to a signboard is kept, and their draft of the route switches
 // nothing and is not shown as the route's. With Edit route: Approve there
 // publishes the boards switched. A read that fails later keeps what was typed.
@@ -813,6 +814,62 @@ await page.close();
   check(
     'the library closed, the map answers taps again: an empty one leaves the route',
     await waitFor(async () => (await card(page).count()) === 0, 5000),
+  );
+  await page.close();
+}
+
+// ---- The Contributors map is drawn on the same map: the boards leave it, and come back.
+{
+  const { page } = await studio({ ...map, ...library });
+  const count = (id) => page.getByTestId(id).count();
+  const show = async (name) => {
+    await page.getByRole('radio', { name }).check({ force: true });
+    await panel(page).waitFor({ state: name === 'Playground' ? 'visible' : 'hidden' });
+    await page.waitForTimeout(300);
+  };
+  await openRoute(page);
+  await settled(() => boardsOf(page), FIRST);
+  await toggleOf(page, 'SM Fairview').focus();
+  await page.getByTestId('signboard-mark').waitFor({ timeout: 5000 });
+  await page.getByRole('radio', { name: 'Contributors' }).check({ force: true });
+  await card(page).waitFor({ state: 'hidden' });
+  await page.waitForTimeout(300);
+  check(
+    'a board pointed at on the card leaves the Contributors map',
+    (await count('signboard-mark')) === 0,
+  );
+  await page.getByRole('radio', { name: 'Playground' }).check({ force: true });
+  await card(page).getByRole('button', { name: 'All signboards' }).click();
+  await page.getByTestId('signboard-mark').first().waitFor({ timeout: 5000 });
+  const marks = await count('signboard-mark');
+  await show('Contributors');
+  const behind = await count('signboard-mark');
+  await show('Playground');
+  const again = await count('signboard-mark');
+  check(
+    'the library’s boards stand on the Playground alone, and are back with it',
+    marks > 0 && behind === 0 && again === marks,
+    `${marks}, ${behind}, ${again}`,
+  );
+
+  await panel(page)
+    .getByRole('button', { name: /^Tala Malaria/ })
+    .click();
+  await panel(page).getByRole('textbox', { name: 'Name' }).fill('Typed name');
+  await page.evaluate((c) => {
+    window.__map.jumpTo({ center: c, zoom: 16 });
+  }, AWAY);
+  await page.waitForFunction(() => window.__map.loaded());
+  await show('Contributors');
+  const chosenBehind = await count('chosen-hotspot');
+  await tapAt(page, AWAY);
+  await page.waitForTimeout(500);
+  await show('Playground');
+  const typed = await panel(page).getByRole('textbox', { name: 'Name' }).inputValue();
+  check(
+    'so do a signboard’s hotspots, and a hotspot tapped on the Contributors map is not added to it',
+    chosenBehind === 0 && (await count('chosen-hotspot')) === 1 && typed === 'Typed name',
+    `${chosenBehind}, then ${await count('chosen-hotspot')}, "${typed}"`,
   );
   await page.close();
 }

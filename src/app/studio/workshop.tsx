@@ -348,6 +348,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 canEdit={canEdit}
                 isWideScreen={isWideScreen}
                 leftPanel={leftPanel}
+                isPlayground={isPlayground}
                 draftTrip={draftTrip.trip}
                 opening={opening}
                 deletes={deletes}

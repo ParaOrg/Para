@@ -16,6 +16,8 @@ import { useEscape } from '@/shared/hooks/use-escape';
 interface LeftPanelDetailProps {
   /** The left panel area's host, beside the map, hidden on the studio's other maps. */
   leftPanel: HTMLElement;
+  /** The Playground is the map on show: the library draws on it and picks from it only then. */
+  isPlayground: boolean;
   /** Escape's move: what a phone's sheet does with it (the trip's leaveTrip, a draft's close). */
   onLeave: () => void;
   map: MapLibreMap | null;
@@ -34,6 +36,7 @@ interface LeftPanelDetailProps {
  */
 export function LeftPanelDetail({
   leftPanel,
+  isPlayground,
   onLeave,
   map,
   direction,
@@ -63,6 +66,7 @@ export function LeftPanelDetail({
             hotspots={hotspots.hotspots}
             hotspotsAlong={hotspots.hotspotsAlong}
             map={map}
+            isMapItsOwn={isPlayground}
           />
         </div>
       )}
