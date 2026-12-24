@@ -44,7 +44,7 @@ export interface ShownRide {
   trail: RecordingTrail;
 }
 
-interface ContributeMapProps {
+export interface ContributeMapProps {
   track: RecordingTrack;
   /** The ride whose screen shows, with its trail read; null with none, or none read. */
   ride: ShownRide | null;

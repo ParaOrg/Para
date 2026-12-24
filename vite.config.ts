@@ -48,6 +48,10 @@ const ROUTE_CARDS =
 const WHATS_NEW =
   /[\\/]src[\\/]features[\\/]published-map[\\/](waiting-update|update-card|release-notes-list|whats-new-store|fetch-whats-new|whats-new-schema|whats-new-versions|whats-new-body|release-version|changelog-versions|release-day)\.tsx?$/;
 
+// A chunk of their own, `recording-pins`, out of `shared` (see the groups below).
+const RECORDING_PINS =
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](round-pin|trail-(end|flag|label)-image)|geo[\\/]near-place)\.ts$/;
+
 // What hears a page's failures (.scratch/error-reports): a chunk of its own, `error-reports`, that
 // runs before the page's other chunks (see the groups below). hosts.ts is the Worker's, which both
 // sides read a host's channel with. Vite's modulepreload polyfill is with them: every page's script
@@ -301,6 +305,7 @@ export default defineConfig({
               test: (id: string) =>
                 !ROUTE_CARDS.test(id) &&
                 !WHATS_NEW.test(id) &&
+                !RECORDING_PINS.test(id) &&
                 !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|entrance|entrances-shown|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|entry-point-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]cards[\\/](entrances-when-marked|entrance-(marks|sign(-image|-svg)?))\.tsx?$|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
@@ -318,6 +323,10 @@ export default defineConfig({
             //    import that the page already shares (Button, the icons) stays there: above it,
             //    the group would take those too, and the page would open with this chunk.
             { name: 'whats-new', test: WHATS_NEW, priority: 0 },
+            //  - recording-pins: a recording's pins and labels, and the places they name
+            //    (RECORDING_PINS), for the contributor page's trail, lazy, and the studio's map. One file:
+            //    the contributor page's opening names every file its lazy ones need.
+            { name: 'recording-pins', test: RECORDING_PINS, priority: 0 },
           ],
         },
       },

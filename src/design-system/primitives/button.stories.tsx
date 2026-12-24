@@ -128,6 +128,8 @@ export const SecondarySmall: Story = { args: { variant: 'secondary', size: 'smal
 /** Error at Small's sizes, in the studio's questions (5460:9652). */
 export const ErrorSmall: Story = { args: { variant: 'error', size: 'small' } };
 
+export const PrimaryLarge: Story = { args: { variant: 'primary', size: 'large' } };
+
 /**
  * Primary at Small's sizes (3742:1196); the timeline's "Set as start" wears it
  * on cards (PrimarySmallOnCards).

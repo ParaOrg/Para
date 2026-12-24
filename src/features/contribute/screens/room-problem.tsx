@@ -4,7 +4,7 @@ interface RoomProblemProps {
   id: string;
 }
 
-/** On the save form when the phone could not keep every fix: part of the trail is missing. */
+/** On the Save form when the phone could not keep every fix: part of the trail is missing. */
 export function RoomProblem({ id }: RoomProblemProps) {
   return (
     <div role="alert">

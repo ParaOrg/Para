@@ -2,8 +2,9 @@ import type { Fix } from '@/features/routes/model/ride-recording';
 
 import type { RecordingFigures } from './recording-figures';
 import type { Mode } from './recording-rules';
+import type { RideLimitStage } from './ride-limit';
 import type { PageProblem } from '../notices/page-problem';
-import type { Recording, RideKind } from '../storage/recording-schema';
+import type { Recording, RideEnd, RideKind } from '../storage/recording-schema';
 
 /**
  * Where the page is. Recording and paused are one screen (Pause pauses, Resume
@@ -15,6 +16,8 @@ export type Phase = 'loading' | 'ready' | 'unfinished' | 'recording' | 'paused' 
 export interface RecordingDetails {
   startPointName: string;
   endPointName: string;
+  /** The ends whose name Para filled in; left out when it filled none. */
+  filledNames?: RideEnd[];
   description: string;
   rideKind: RideKind | null;
   /** Left out when no fare was typed, or one the form could not read. */
@@ -33,23 +36,32 @@ export interface RecordingState {
   figures: RecordingFigures | null;
   /** The mode the recording is on now: walk is Lakad, ride is Sakay. */
   mode: Mode;
+  /** How near the recording in hand is to the longest a ride may be: past it, it cannot go on. */
+  limitStage: RideLimitStage;
   /** The recording saved last on this page: each save is a new one, for the page to tell of it. */
   lastSaved: Recording | null;
   /** Every recording saved on this phone, newest first. */
   saved: readonly Recording[];
   /** The phone refused to keep the screen awake while recording: it may sleep, and stop it. */
   isWakeRefused: boolean;
-  /** Something the contributor should know went wrong. */
+  /** The recording could not be kept, or another tab holds the recorder. */
   problem: PageProblem | null;
-  /** What a screen reader hears once: a switch of mode, a mark, or recording again. */
+  /** The position is not coming in while recording: what happened, and what to do. */
+  locationProblem: PageProblem | null;
+  /** What a screen reader hears once: a switch of mode, a mark, recording again, or stopped at the limit. */
   announcement: string;
   start: () => void;
   /** Pauses the recording; Resume carries on. */
   stop: () => void;
   /** Stops a recording found open after a reload where its last fix left it, as Pause does: paused, with Finish and Resume. */
   stopAtLastFix: () => void;
+  /** Carries on; past the ride's limit, opens the Save form instead, which says why. */
   resume: () => void;
   switchMode: () => void;
+  /** "Switch to Sakay?" stands: moving as a vehicle does while on Lakad, and not answered yet. */
+  isSakayAsked: boolean;
+  /** Stay on Lakad: not asked again until a slower minute has passed. */
+  dismissSakayAsk: () => void;
   /** Marks the place the ride is at: the time of the tap. False if it marked none. */
   markPlace: () => boolean;
   /** Sets the note of the flag at `time`, or takes it off when empty. False if there is none. */

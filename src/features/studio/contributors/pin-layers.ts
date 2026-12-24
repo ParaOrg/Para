@@ -2,7 +2,8 @@ import type { ExpressionSpecification, GeoJSONSource, MapLibreMap } from 'maplib
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { MAP_FONTS } from '@/features/routes/map/map-fonts';
-import { PIN_SHADOW_ROOM_PX } from '@/features/routes/map/round-pin';
+import { PIN_SHADOW_ROOM_PX, SHAPE_ONLY } from '@/features/routes/map/round-pin';
+import { LABEL_LAYOUT, LABEL_MIN_ZOOM } from '@/features/routes/map/trail-label-image';
 
 import { pinsData, type RecordingPin } from './opened-data';
 import {
@@ -10,25 +11,26 @@ import {
   END_IMAGE,
   FLAG_IMAGE,
   HINTO_IMAGE,
+  PLACE_IMAGE,
   RIDE_IMAGE,
   RIDE_LIT_IMAGE,
   START_IMAGE,
 } from './recording-images';
 
 /*
- * The pins over a recording's line, or over every one listed (On the map): the hintos under the
- * rides' names, under the stops flagged, under the two ends.
+ * The pins over a recording's line, or over every one listed (On the map): the flagged stops'
+ * places under the hintos, under the rides' names, under those stops, under the two ends. The map
+ * places the topmost first, so what is under gives way.
  */
 
 export const PINS_SRC = 'studio-contribution-pins';
 const HINTOS = 'studio-contribution-hintos';
+const PLACES = 'studio-contribution-places';
 const RIDES = 'studio-contribution-rides';
 const FLAGS = 'studio-contribution-marks';
 const ENDS = 'studio-contribution-ends';
-const LAYERS = [ENDS, FLAGS, RIDES, HINTOS] as const;
+const LAYERS = [ENDS, FLAGS, RIDES, HINTOS, PLACES] as const;
 
-/** The room round a pin that others keep out of: its shape's, not its shadow's. */
-const SHAPE_ONLY = [-PIN_SHADOW_ROOM_PX];
 /** From a ride's line up to the middle of its name, in CSS pixels. */
 const RIDE_NAME_UP_PX = 26;
 /** How far the cut's pill reaches back over the line's end, in CSS pixels. */
@@ -45,6 +47,14 @@ const named = (image: string): ExpressionSpecification => ['concat', image, ['ge
 export function addPins(map: MapLibreMap): void {
   const source = PINS_SRC;
   map.addSource(source, { type: 'geojson', data: pinsData([]) });
+  map.addLayer({
+    id: PLACES,
+    type: 'symbol',
+    source,
+    minzoom: LABEL_MIN_ZOOM,
+    filter: ['all', isKind('flag'), ['!=', ['get', 'words'], '']],
+    layout: { 'icon-image': named(PLACE_IMAGE), ...LABEL_LAYOUT },
+  });
   map.addLayer({
     id: HINTOS,
     type: 'symbol',
@@ -111,15 +121,6 @@ export function addPins(map: MapLibreMap): void {
     },
   });
 }
-
-/** The images with words in them that `pins` stand on the map with. */
-export const imagesOf = (pins: readonly RecordingPin[]): Set<string> =>
-  new Set(
-    pins.flatMap(({ kind, words }) => {
-      if (kind === 'hinto') return [HINTO_IMAGE + words];
-      return kind === 'ride' ? [RIDE_IMAGE + words, RIDE_LIT_IMAGE + words] : [];
-    }),
-  );
 
 /** Stands `pins` on the map in place of those before; their images are to be in already. */
 export function setPins(map: MapLibreMap, pins: readonly RecordingPin[]): void {

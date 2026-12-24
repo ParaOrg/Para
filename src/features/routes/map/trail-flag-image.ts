@@ -15,7 +15,7 @@ export const flagImage = (): ImageData | null =>
   roundImage(PIN_PX, PIN_PX, (context) => {
     context.beginPath();
     context.arc(0, 0, PIN_PX / 2 - EDGE_PX, 0, 2 * Math.PI);
-    context.fillStyle = MAP_COLOURS['Map/Trail/end'];
+    context.fillStyle = MAP_COLOURS['Map/Trail/flag'];
     context.fill();
     context.scale(FLAG_PX / FLAG_GRID, FLAG_PX / FLAG_GRID);
     context.translate(-FLAG_GRID / 2, -FLAG_GRID / 2);

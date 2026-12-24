@@ -3,6 +3,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { MAP_COLOURS, MAP_PAINT, TEXT_COLOURS } from '@/design-system/foundation/map-colours';
 import { endImage, startImage } from '@/features/routes/map/trail-end-image';
 import { flagImage } from '@/features/routes/map/trail-flag-image';
+import { labelImage } from '@/features/routes/map/trail-label-image';
 import { FOOT_IMAGE, addFootImage } from '@/features/routes/map/walk-foot';
 
 import { CUT_WORDS } from './along-the-way';
@@ -20,6 +21,8 @@ export const END_IMAGE = 'studio-recording-end';
 export const FLAG_IMAGE = 'studio-recording-flag';
 export const CUT_IMAGE = 'studio-recording-cut';
 export const ARROW_IMAGE = 'studio-recording-arrow';
+/** A flagged stop's label is this and the place it is at. */
+export const PLACE_IMAGE = 'studio-recording-place:';
 /** A hinto's image is this and its words: one image a length. */
 export const HINTO_IMAGE = 'studio-recording-hinto:';
 /** A ride's name, and the same while its row is pointed at: each followed by its words. */
@@ -104,6 +107,7 @@ const FIXED: ReadonlyMap<string, () => ImageData | null> = new Map([
 
 /** The images whose words are in their name. */
 const WORDED: readonly (readonly [string, (words: string) => ImageData | null])[] = [
+  [PLACE_IMAGE, labelImage],
   [HINTO_IMAGE, hintoImage],
   [RIDE_IMAGE, (words) => rideImage(words, false)],
   [RIDE_LIT_IMAGE, (words) => rideImage(words, true)],

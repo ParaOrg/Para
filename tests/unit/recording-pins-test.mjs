@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { fitRoom } from '../../src/features/studio/contributors/fit-room.ts';
-import { imagesOf } from '../../src/features/studio/contributors/pin-layers.ts';
+import { imagesOf } from '../../src/features/studio/contributors/pin-images.ts';
+import { addPins } from '../../src/features/studio/contributors/pin-layers.ts';
 import {
   addRecordingImages,
   FIXED_IMAGES,
@@ -66,6 +67,27 @@ test('a hinto needs an image of its length and a ride both of its name, each onc
     ],
   );
   assert.equal(imagesOf([pin('start', 'Cubao'), pin('end'), pin('cut'), pin('flag')]).size, 0);
+});
+
+test('a flagged stop stands with its place on the label under it, as on the phone, and no other pin', () => {
+  const [start, flag] = recordingPins(
+    recording,
+    [point('start', 0), point('flag', 2)],
+    [],
+    ({ kind }) => (kind === 'flag' ? 'Near Anonas' : ''),
+  );
+  assert.deepEqual([...imagesOf([start, flag])], ['studio-recording-place:Near Anonas']);
+
+  const layers = [];
+  addPins({ addSource: () => undefined, addLayer: (layer) => layers.push(layer) });
+  const at = (id) => layers.findIndex((layer) => layer.id === `studio-contribution-${id}`);
+  const places = layers[at('places')];
+  assert.equal(places.layout['icon-anchor'], 'top');
+  assert.ok(!places.layout['icon-allow-overlap'], 'the later of two close labels is left out');
+  // Under every pin's layer: the map places the topmost first, and a label gives way to them.
+  assert.equal(at('places'), 0);
+  for (const id of ['marks', 'ends'])
+    assert.equal(layers[at(id)].layout['icon-allow-overlap'], true, id);
 });
 
 /** A canvas that draws nothing and remembers the words it was given. */

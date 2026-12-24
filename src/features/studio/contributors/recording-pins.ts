@@ -36,24 +36,23 @@ function ridePins(stretches: readonly Stretch[], c: Contribution, taken: readonl
 }
 
 /**
- * The opened recording's pins: its two ends with the places they are at, every stop flagged and
- * hinto along the way, and its rides' names where there is more than one to tell apart. An end
+ * The opened recording's pins: its two ends and every stop flagged with the places they are at, every
+ * hinto, and its rides' names where there is more than one to tell apart. One
  * with no known place has no name under it, and one that may have been cut says so instead.
  */
 export function recordingPins(
   c: Contribution,
   way: readonly WayPoint[],
   stretches: readonly Stretch[],
-  endName: (point: WayPoint) => string,
+  placeName: (point: WayPoint) => string,
 ): RecordingPin[] {
   const isCut = isCutAtLimit(c);
   const along = way.flatMap((point): RecordingPin[] => {
     const { kind, at, seconds } = point;
     if (!at) return [];
-    if (kind === 'flag') return [{ kind, at, words: '' }];
     if (kind === 'hinto') return [{ kind, at, words: minutes(seconds), seconds }];
     if (kind === 'end' && isCut) return [{ kind: 'cut', at, words: '' }];
-    return [{ kind, at, words: endName(point) }];
+    return [{ kind, at, words: placeName(point) }];
   });
   const rides = stretches.filter((s) => s.line !== null);
   // A hinto gives way to a name on the map; the rest never do.

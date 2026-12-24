@@ -56,7 +56,7 @@ export function useOpenedRecording(
     const stretches = stretchesOf(opened, detail);
     const way = alongTheWay(opened, detail);
     const pinName = (point: WayPoint) => {
-      const name = endName(opened, point, placeOf);
+      const name = point.kind === 'flag' ? placeOf(point) : endName(opened, point, placeOf);
       return name === null || name === NO_NEARBY_PLACE ? '' : name;
     };
     return { stretches, way, pins: recordingPins(opened, way, stretches, pinName), placeOf };

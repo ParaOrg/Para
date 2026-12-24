@@ -7,7 +7,7 @@ export interface CreditsSheet {
   isLeaving: boolean;
   /** Each opening a sheet of its own (its key), so one opened while the last slides down rises afresh. */
   openings: number;
-  /** The ⓘ that opens it, on Start, the recording screen or Unfinished: focus goes back to it. */
+  /** The ⓘ that opens it, on Start, the recording screen, Unfinished or the saved card: focus goes back to it. */
   buttonRef: RefObject<HTMLButtonElement | null>;
   open: () => void;
   /** ✕, Escape or a tap on the dimmed map: the sheet starts down. A stable reference. */
@@ -17,7 +17,7 @@ export interface CreditsSheet {
 }
 
 /**
- * The map's credits, over Start, a recording or one left open. Their own ⓘ opens them; every
+ * The map's credits, over Start, a recording, one left open or one just saved. Their own ⓘ opens them; every
  * other screen over the map keeps MapLibre's corner ⓘ.
  */
 export function useCreditsSheet(): CreditsSheet {

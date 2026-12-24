@@ -16,7 +16,8 @@ import {
 import { fitRoom } from './fit-room';
 import type { RecordingPin } from './opened-data';
 import { addOpened, removeOpened, setOpened, setRideHighlight } from './opened-layers';
-import { addPins, imagesOf, removePins, setPins, setRideNameLit } from './pin-layers';
+import { imagesOf } from './pin-images';
+import { addPins, removePins, setPins, setRideNameLit } from './pin-layers';
 import { addRecordingImages, FIXED_IMAGES } from './recording-images';
 import type { Contribution, ContributionDetail } from '../data/contributions-read';
 

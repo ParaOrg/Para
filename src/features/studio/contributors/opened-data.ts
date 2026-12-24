@@ -28,7 +28,7 @@ export function openedData(detail: ContributionDetail | null) {
 export interface RecordingPin {
   kind: 'start' | 'end' | 'cut' | 'flag' | 'hinto' | 'ride';
   at: LngLat;
-  /** The words with it: an end's place, a hinto's length, a ride's name. */
+  /** The words with it: an end's or a stop's place, a hinto's length, a ride's name. */
   words: string;
   /** How long a hinto was, so that where they crowd the longest shows; 0 for the rest. */
   seconds?: number;

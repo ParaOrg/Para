@@ -8,6 +8,9 @@ import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 /** The room every pin's and label's image has round its shape for the shadow, in CSS pixels. */
 export const PIN_SHADOW_ROOM_PX = 15;
 
+/** The room round a pin or a label that other symbols keep out of: its shape's, not its shadow's. */
+export const SHAPE_ONLY = [-PIN_SHADOW_ROOM_PX];
+
 /** A pin across, in CSS pixels. */
 export const PIN_PX = 30;
 /** shadow-sm under it (tokens.css), which a canvas cannot read: its blur, its drop, its colour at 12%. */

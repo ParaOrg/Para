@@ -13,15 +13,20 @@ export interface RecordingTrack {
 const NO_MODES: readonly ModeRow[] = [];
 const NO_MARKS: readonly MarkRow[] = [];
 
-/** What the map is shown of a recording, from the fixes that count: the trail so far. */
+/**
+ * What the map is shown of a recording, from the fixes that count: the trail so far, and where it
+ * ended once it `hasEnded` (the Save form): until then the rider's own dot is there.
+ */
 export function useRecordingTrack(
   kept: readonly Fix[],
   recordedModes: readonly ModeRow[] | undefined,
   recordedMarks: readonly MarkRow[] | undefined,
+  hasEnded: boolean,
 ): RecordingTrack {
   const modes = recordedModes ?? NO_MODES;
   const marks = recordedMarks ?? NO_MARKS;
-  const trail = useMemo(() => trailOf(kept, modes, marks), [kept, modes, marks]);
+  const whole = useMemo(() => trailOf(kept, modes, marks), [kept, modes, marks]);
+  const trail = useMemo(() => (hasEnded ? whole : { ...whole, endAt: null }), [whole, hasEnded]);
 
   return { trail };
 }

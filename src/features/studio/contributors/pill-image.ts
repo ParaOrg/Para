@@ -1,7 +1,6 @@
 import { roundImage } from '@/features/routes/map/round-pin';
+import { LABEL_FONT, widthOf } from '@/features/routes/map/trail-label-image';
 
-/** text-xs in semibold, as a canvas takes it. */
-const FONT = "600 12px 'Livvic', system-ui, sans-serif";
 /** The icons' own grid. */
 const ICON_GRID = 20;
 
@@ -15,13 +14,6 @@ export interface PillLook {
   fill?: string;
   colour: string;
   border: { colour: string; width: number };
-}
-
-function widthOf(words: string): number {
-  const context = document.createElement('canvas').getContext('2d');
-  if (!context) return 0;
-  context.font = FONT;
-  return Math.ceil(context.measureText(words).width);
 }
 
 /** A pill on the map with its border, an icon at its left and its words. */
@@ -55,7 +47,7 @@ export function pillImage({
     context.strokeStyle = border.colour;
     context.stroke();
     context.fillStyle = colour;
-    context.font = FONT;
+    context.font = LABEL_FONT;
     const { fontBoundingBoxAscent: above, fontBoundingBoxDescent: below } =
       context.measureText(words);
     context.fillText(words, -width / 2 + side + iconRoom, (above - below) / 2);
