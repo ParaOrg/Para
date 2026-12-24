@@ -81,9 +81,14 @@ export function lineEnds({
     start: (isReversed ? route.tailHotspotId : route.headHotspotId) ?? '',
     end: (isReversed ? route.headHotspotId : route.tailHotspotId) ?? '',
   };
-  const guess = guessEnds(places, hotspots, line, directions, picked);
-  const startId = own ? (picked.start ?? own.start) : guess.start;
-  const endId = own ? (picked.end ?? own.end) : guess.end;
+  // A route that exists says its ends, so nothing is guessed for it.
+  const {
+    start: startId,
+    end: endId,
+    isWayBack,
+  } = own
+    ? { start: picked.start ?? own.start, end: picked.end ?? own.end, isWayBack: isReversed }
+    : guessEnds(places, hotspots, line, directions, picked);
 
   const first = line.at(0);
   const last = line.length > 1 ? line.at(-1) : undefined;
@@ -111,7 +116,7 @@ export function lineEnds({
     },
     end: { ...end, isChosen: isEndChosen, isSettled: !!endId && (isEndChosen || isEndNear) },
     isEndReached: !!endAt && (isEdit || isWhole || !!picked.end || isEndNear),
-    isFromTail: own ? isReversed : guess.isWayBack,
+    isFromTail: isWayBack,
     isBackward,
   };
 }

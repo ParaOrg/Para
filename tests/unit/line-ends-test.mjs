@@ -90,6 +90,35 @@ test("a line drawn from the far end is read the jeeps' way round", () => {
   assert.equal(endsOf(line.toReversed(), { route: ROUTE, isEdit: true }).isBackward, false);
 });
 
+test("a line that starts as far from the route's head as from its tail is read as it was drawn", () => {
+  // Tala and Fairview are at 121.0 and 121.1: the line leaves from half way between them.
+  const [between, on] = [[121.05, 14.71], at(121.08)];
+  for (const isReversed of [false, true]) {
+    const ends = endsOf([between, on], { route: ROUTE, isEdit: true, isReversed });
+    assert.equal(ends.isBackward, false);
+    assert.deepEqual([ends.start.at, ends.end.at], [between, on]);
+  }
+  // The head equally far from the line's two ends, and the tail off the map: as drawn too.
+  const middle = terminal('Middle', 121.05);
+  const ends = endsOf([at(121.0), at(121.1)], {
+    route: { headHotspotId: middle.id, tailHotspotId: 'gone' },
+    hotspots: [middle],
+    isEdit: true,
+  });
+  assert.deepEqual([ends.isBackward, ends.start.at], [false, at(121.0)]);
+});
+
+test('no end is guessed for a route that already has its own', () => {
+  // A guess reads every place and direction, at each point drawn.
+  const unread = new Proxy([], {
+    get: () => assert.fail('read for a guess'),
+  });
+  const line = [at(121.001), at(121.099)];
+  const ends = endsOf(line, { route: ROUTE, isEdit: true, places: unread, directions: unread });
+  assert.deepEqual([ends.start.box, ends.end.box], [TALA, FAIRVIEW]);
+  assert.equal(ends.isFromTail, false);
+});
+
 test('picking another place renames an end and never turns the line round', () => {
   const line = [at(121.001), at(121.099)];
   const ends = endsOf(line, {
