@@ -17,7 +17,9 @@ export function useCardFold(isFolded: boolean): CardFold {
   useEffect(() => {
     if (wasFolded.current === isFolded) return;
     wasFolded.current = isFolded;
-    if (document.activeElement && document.activeElement !== document.body) return;
+    // The control just hidden still counts as focused until the browser's next frame.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && !focused.closest('[hidden]')) return;
     (isFolded ? openButtonRef : grabberRef).current?.focus();
   }, [isFolded]);
   return { grabberRef, openButtonRef };
