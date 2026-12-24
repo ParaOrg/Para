@@ -1,4 +1,4 @@
-import { cleanSignboardSvg } from '@/features/routes/model/signboard-svg';
+import { cleanSignboardSvg, SIGNBOARD_MAX_BYTES } from '@/features/routes/model/signboard-svg';
 
 import { getSupabase } from './supabase';
 
@@ -8,6 +8,12 @@ export async function cleanedSignboard(file: File): Promise<string> {
     throw new Error(`${file.name} is not an SVG file.`);
   const clean = cleanSignboardSvg(await file.text());
   if ('error' in clean) throw new Error(`${file.name}: ${clean.error}`);
+  // Cleaning escapes what it writes back, so a file can come out larger than it went in, and the
+  // bucket holds what is sent to the same limit.
+  if (new TextEncoder().encode(clean.svg).length > SIGNBOARD_MAX_BYTES)
+    throw new Error(
+      `${file.name}: Over 100 kB once cleaned. Simplify the drawing and export it again.`,
+    );
   return clean.svg;
 }
 
