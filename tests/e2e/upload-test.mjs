@@ -301,7 +301,7 @@ const retryButton = (page, name) =>
   fake.next.save = 'hold';
   await saveRecording(page);
   const card = page.getByRole('region', { name: 'Saved' });
-  const cardStatus = card.locator('[aria-live]');
+  const cardStatus = card.getByRole('listitem').locator('[aria-live]');
   check(
     'saved, the Saved card says the recording goes to Para by itself, with no toast',
     (await card.innerText()).includes('Thank you! It goes to Para by itself.') &&

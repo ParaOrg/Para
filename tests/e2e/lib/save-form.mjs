@@ -5,8 +5,11 @@
 /** Pause, then Finish: how a recording ends and opens the Save form. */
 export const finishRecording = async (page) => {
   const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  const finish = page.getByRole('button', { name: 'Finish', exact: true });
+  // The recording screen is a chunk of its own: neither is there until it comes.
+  await pause.or(finish).waitFor();
   if (await pause.count()) await pause.click();
-  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await finish.click();
 };
 
 /** A row of the form opened, `fill` given its sheet, then Done. */
