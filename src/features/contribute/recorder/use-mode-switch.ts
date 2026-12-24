@@ -32,6 +32,7 @@ export interface ModeSwitch {
 /** "Switch to Sakay?" as last asked, and whether it has had its answer. */
 interface SakayAsk {
   recordingId: string;
+  /** The time of the fix it was asked at, then of the one it was answered at. */
   askedAt: number;
   isAnswered: boolean;
 }
@@ -71,10 +72,18 @@ export function useModeSwitch({
     announce(`Switched to ${MODE_LABEL[switched.to]}`);
   }
 
+  // Quiet from the answer on, not from the question: a stop at a light may lie between the two.
+  function dismissSakayAsk() {
+    const answeredAt = kept[kept.length - 1]?.time;
+    setLastAsk(
+      (asked) => asked && { ...asked, askedAt: answeredAt ?? asked.askedAt, isAnswered: true },
+    );
+  }
+
   return {
     mode,
     switchMode,
     isSakayAsked: isAsked && isAskable,
-    dismissSakayAsk: () => setLastAsk((asked) => asked && { ...asked, isAnswered: true }),
+    dismissSakayAsk,
   };
 }

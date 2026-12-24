@@ -216,13 +216,13 @@ async function openPage(outside = null) {
 
 const HOUR = 3_600_000;
 
-/** One fix a second for `seconds`, 5 m further north each, to whoever is watching. */
+/** One fix a second for `seconds`, `metresEach` further north each, to whoever is watching. */
 let clock = Date.now();
 let north = 14.6;
-async function ride(seconds) {
+async function ride(seconds, metresEach = 5) {
   for (let i = 0; i < seconds; i += 1) {
     clock += 1000;
-    north += 5 / 111_320;
+    north += metresEach / 111_320;
     const fix = {
       timestamp: clock,
       coords: { latitude: north, longitude: 121.05, accuracy: 5 },
@@ -412,6 +412,22 @@ test('moving as a vehicle does on Lakad asks for Sakay once, until it is answere
   await again.tap('switchMode');
   assert.equal(again.host().recording.mode, 'ride');
   assert.equal(again.host().recording.isSakayAsked, false);
+});
+
+test('Stay on Lakad after a stop at a light holds too, until a slower minute has passed', async () => {
+  const page = await openPage();
+  const isAsked = () => page.host().recording.isSakayAsked;
+  await page.tap('start');
+  await ride(62);
+  await ride(80, 0);
+  await ride(62);
+  assert.equal(isAsked(), true, 'asked once, the question stands through the stop');
+  await page.tap('dismissSakayAsk');
+  await ride(30);
+  assert.equal(isAsked(), false, 'answered, the stop before the answer does not ask again');
+  await ride(80, 0);
+  await ride(62);
+  assert.equal(isAsked(), true, 'the next one does');
 });
 
 test('a session ended during a ride: Sign in is asked for, the ride goes on and is not sent', async () => {
