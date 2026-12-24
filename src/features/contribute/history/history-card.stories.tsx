@@ -64,6 +64,12 @@ const REFUSED: UploadStatus = {
   brief: "Refused by Para's checks",
   willRetry: false,
 };
+const BLOCKED: UploadStatus = {
+  state: 'failed',
+  message: 'This phone cannot upload recordings.',
+  brief: 'This phone cannot upload',
+  willRetry: false,
+};
 const OFFLINE: UploadStatus = {
   state: 'failed',
   message: 'Not uploaded yet: no signal. It tries again when the phone is back online.',
@@ -154,10 +160,10 @@ export const OpensItsRide: Story = {
   },
 };
 
-/** A true failure: the whole line is the retry button (4518:24587). */
+/** A failure another try can mend: the whole line is the retry button (4518:24587). */
 export const TapRetry: Story = {
   args: {
-    status: REFUSED,
+    status: BLOCKED,
   },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(
@@ -165,6 +171,18 @@ export const TapRetry: Story = {
     );
     await expect(args.onRetry).toHaveBeenCalled();
     await expect(args.onOpen).not.toHaveBeenCalled();
+  },
+};
+
+/** Refused by Para's checks, which would refuse the same recording again: its reason, no retry. */
+export const Refused: Story = {
+  args: {
+    status: REFUSED,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Refused by Para's checks")).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: /Try again/ })).not.toBeInTheDocument();
   },
 };
 
