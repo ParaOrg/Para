@@ -15,7 +15,7 @@ type BaseOrSmall = Exclude<Size, 'large'>;
  * getting ahead of the design: Special, Secondary and Primary (Default, Hover,
  * Pressed and Disabled: 3742:1196, for the timeline's "Set as start",
  * 4147:11947); Primary Small is Primary's fills and shadows at Small's sizes.
- * `size="small"` on error is a compile error until it is designed. Large is
+ * Error's is the studio's questions' (Delete recording, 5460:9652). Large is
  * Secondary's alone, the commuter map's floating pills (Vice Versa, 4885:42130).
  */
 export type VariantAndSize =
@@ -26,7 +26,7 @@ export type VariantAndSize =
   // (4147:11947): its Base and its Disabled are compile errors until they are
   // designed.
   | { variant: 'primary'; size: 'small'; fill: CardFill; disabled?: never; tone?: never }
-  | { variant: 'error'; size?: 'base'; fill?: never; tone?: never }
+  | { variant: 'error'; size?: BaseOrSmall; fill?: never; tone?: never }
   // Plain (4451:14022): the words alone, as Sign in's "Forgot password". Base Default is drawn,
   // and Small in the studio sidebar's Exit (4591:9746); disabled takes the set's opacity/60, as
   // every voice does. Its words in Content/error (`tone`) are how Account settings' Delete account
