@@ -26,7 +26,7 @@
 // the map is looked at;
 // no React warnings (the duplicate key).
 import { discardDrawing } from './lib/discard-drawing.mjs';
-import { waitFor } from './lib/harness.mjs';
+import { comeBackTo, waitFor } from './lib/harness.mjs';
 import {
   approveAll,
   approvedWrites,
@@ -1049,6 +1049,32 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
       !(await handset.getByTestId('save-loop-toggle').isChecked()),
   );
   await handset.close();
+}
+
+// ---- 15. A read of the draft that fails on coming back to the tab leaves what was typed
+// The page's own last: its drawing is left as it is.
+for (const isPhone of [true, false]) {
+  const lat = isPhone ? -0.003 : 0.0063;
+  await approveAll();
+  await keepDraft({ isNew: false, lat, via: isPhone ? 'Phone Read Road' : 'Read Road' });
+  const editor = isPhone ? await open(true, '/studio/', true) : page;
+  await openToEdit(editor, lat);
+  if (isPhone) await editor.getByRole('button', { name: /Done/ }).tap();
+  const via = editor.getByLabel('Via (if applicable)');
+  await via.fill('Typed Road');
+  stub.fault = (method, table, url) =>
+    method === 'GET' && table === 'draft' && url.search.includes('subject_id=eq');
+  const isReadFailed = await comeBackTo(editor, () => stub.fault === null);
+  await editor.waitForTimeout(500);
+  const kept = await via.inputValue();
+  check(
+    `${isPhone ? 'phone: ' : ''}a read of the draft that fails on coming back to the tab leaves what was typed, and says nothing`,
+    isReadFailed &&
+      kept === 'Typed Road' &&
+      !(await editor.locator('body').innerText()).includes('read your draft'),
+    `"${kept}"`,
+  );
+  if (isPhone) await editor.close();
 }
 
 await finish('save-edit-test.png');
