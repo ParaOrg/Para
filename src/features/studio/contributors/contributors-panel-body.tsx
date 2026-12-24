@@ -2,12 +2,12 @@ import { Button } from '@/design-system/primitives/button';
 import { InformationIcon } from '@/shared/ui/route-icons';
 
 import { ContributionList } from './contribution-list';
-import { emptyWords } from './empty-words';
+import { cutWords, emptyWords } from './empty-words';
 import { ListLoading } from './list-loading';
 import { ListMessage } from './list-message';
 import { RecordIcon } from './recording-icons';
 import type { RecordingsFilters } from './use-recordings-filters';
-import { CONTRIBUTION_LIMIT, type Contribution } from '../data/contributions-read';
+import type { Contribution } from '../data/contributions-read';
 
 interface ContributorsPanelBodyProps {
   isSignedIn: boolean;
@@ -21,7 +21,7 @@ interface ContributorsPanelBodyProps {
   rows: readonly Contribution[];
   /** How many the period holds before the ride and the view narrow them. */
   countRead: number;
-  /** The period held more than CONTRIBUTION_LIMIT. */
+  /** The period held more than the newest read. */
   isCut: boolean;
   onOpen: (id: string) => void;
   onPoint: (id: string | null) => void;
@@ -66,19 +66,14 @@ export function ContributorsPanelBody({
     );
   }
   if (rows.length === 0) {
-    return <ListMessage icon={<RecordIcon />} {...emptyWords(filters, countRead)} />;
+    return <ListMessage icon={<RecordIcon />} {...emptyWords(filters, countRead, isCut)} />;
   }
   return (
     <>
       <p role="status" className={NOTE}>
         {rows.length} {rows.length === 1 ? 'recording' : 'recordings'}, newest first
       </p>
-      {isCut && (
-        <p className={NOTE}>
-          The newest {CONTRIBUTION_LIMIT} recordings of the last {filters.days} days. Choose a
-          shorter period to see the rest.
-        </p>
-      )}
+      {isCut && <p className={NOTE}>{cutWords(filters.days)}</p>}
       <ContributionList contributions={rows} onOpen={onOpen} onPoint={onPoint} />
     </>
   );

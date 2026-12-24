@@ -70,11 +70,27 @@ test('an empty list offers the one change that would fill it', () => {
     setRide: (ride) => done.push(ride),
     setTab: (tab) => done.push(tab),
   };
-  emptyWords({ ...filters, ride: 'bus' }, 9).action.onAction();
-  emptyWords(filters, 9).action.onAction();
-  emptyWords(filters, 0).action.onAction();
+  emptyWords({ ...filters, ride: 'bus' }, 9, false).action.onAction();
+  emptyWords(filters, 9, false).action.onAction();
+  emptyWords(filters, 0, false).action.onAction();
   assert.deepEqual(done, ['any', 'all', 90]);
-  assert.equal(emptyWords({ ...filters, days: 90 }, 0).action, undefined);
+  assert.equal(emptyWords({ ...filters, days: 90 }, 0, false).action, undefined);
+});
+
+test('past the newest 500, an empty list speaks for those alone, never for the whole period', () => {
+  const filters = { days: 30, ride: 'any', tab: 'waiting' };
+  const said = (over, isCut = true) => {
+    const { title, detail } = emptyWords({ ...filters, ...over }, 500, isCut);
+    return `${title}. ${detail}`;
+  };
+  for (const over of [{}, { tab: 'used' }, { ride: 'bus' }, { ride: 'bus', tab: 'all' }]) {
+    assert.match(said(over), /in the newest 500\..* newest 500 recordings of the last 30 days/);
+    assert.doesNotMatch(said(over), /Every recording|No recording of/);
+    assert.doesNotMatch(said(over, false), /500/);
+  }
+  // At the shortest period there is no shorter one to choose.
+  assert.match(said({}), /Choose a shorter period/);
+  assert.doesNotMatch(said({ days: 7 }), /shorter period/);
 });
 
 test('a phone unread is not blocked; one read is, and a blocked one is unblocked', () => {
@@ -157,4 +173,36 @@ test('and its flagged stops are placed from the one batch each fell in', async (
   assert.equal(batches.length, 2);
   assert.deepEqual(batches[0].filters, [['in', 'contribution_id', ['open']]]);
   assert.deepEqual(batches[1].filters, [['or', 'and(contribution_id.eq.open,seq.eq.1)']]);
+});
+
+test('the listed recordings are asked about 50 at a time, and every row past the first 1,000 is read', async () => {
+  const ids = Array.from({ length: 120 }, (_, i) => `r${i}`);
+  // The first fifty hold 2,000 hintos, so a third page is what says there are no more.
+  const held = (asked) => (asked.includes('r0') ? 2_000 : 3);
+  const { client, log } = fakeSupabase((q) => {
+    const asked = q.filters.find(([op]) => op === 'in')[2];
+    if (q.table === 'contribution') return { data: asked.map((id) => ({ id, events: [] })) };
+    const [from, to] = q.range;
+    const count = Math.max(0, Math.min(to + 1, held(asked)) - from);
+    return {
+      data: Array.from({ length: count }, (_, i) => ({ lat: 14.6, lng: 121, seconds: from + i })),
+    };
+  });
+  setSupabase(client);
+  const hintos = await fetchListedHintos(ids);
+  assert.equal(hintos.length, 2_006);
+  assert.equal(new Set(hintos.map((h) => h.seconds)).size, 2_000);
+  const askedOf = (table) =>
+    log
+      .filter((q) => q.table === table)
+      .map((q) => q.filters.find(([op]) => op === 'in')[2].length);
+  assert.deepEqual(askedOf('contribution'), [50, 50, 20]);
+  assert.ok(Math.max(...askedOf('hinto')) <= 50);
+  assert.deepEqual(
+    log.filter((q) => q.table === 'hinto' && q.range[0] > 0).map((q) => q.range),
+    [
+      [1_000, 1_999],
+      [2_000, 2_999],
+    ],
+  );
 });

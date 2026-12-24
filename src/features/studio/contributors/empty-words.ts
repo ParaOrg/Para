@@ -1,7 +1,13 @@
 import { vehicleName } from './contribution-format';
 import type { ContributionTab, RideFilter } from './contribution-tabs';
 import type { RecordingsFilters } from './use-recordings-filters';
+import {
+  CONTRIBUTION_LIMIT,
+  CONTRIBUTION_PERIODS,
+  type ContributionPeriod,
+} from '../data/contributions-read';
 
+const SHORTEST_PERIOD = Math.min(...CONTRIBUTION_PERIODS);
 const LONGEST_PERIOD = 90;
 
 const NONE_IN: Record<ContributionTab, string> = {
@@ -17,6 +23,11 @@ const noneOf = (ride: RideFilter, tab: ContributionTab): string => {
   return tab === 'all' ? kind : `${kind} ${tab === 'used' ? 'used' : 'waiting'}`;
 };
 
+/** What is said of a period holding more recordings than are read of it. */
+export const cutWords = (days: ContributionPeriod): string =>
+  `Only the newest ${CONTRIBUTION_LIMIT} recordings of the last ${days} days are read.` +
+  (days > SHORTEST_PERIOD ? ' Choose a shorter period to see the rest.' : '');
+
 interface EmptyWords {
   title: string;
   detail: string;
@@ -25,9 +36,13 @@ interface EmptyWords {
 
 /**
  * What an empty list says, and the way out of it: a longer period where there is nothing at all,
- * or the filter that hides what there is.
+ * or the filter that hides what there is. Of a period cut at the newest, it speaks for those alone.
  */
-export function emptyWords(filters: RecordingsFilters, countRead: number): EmptyWords {
+export function emptyWords(
+  filters: RecordingsFilters,
+  countRead: number,
+  isCut: boolean,
+): EmptyWords {
   const { days, ride, tab } = filters;
   if (countRead === 0) {
     return {
@@ -41,19 +56,22 @@ export function emptyWords(filters: RecordingsFilters, countRead: number): Empty
       }),
     };
   }
+  const ofWhich = isCut ? ` in the newest ${CONTRIBUTION_LIMIT}` : '';
   if (ride !== 'any') {
+    const why = 'The ride filter hides the rest.';
     return {
-      title: noneOf(ride, tab),
-      detail: 'The ride filter hides the rest.',
+      title: noneOf(ride, tab) + ofWhich,
+      detail: isCut ? `${why} ${cutWords(days)}` : why,
       action: { label: 'Show any ride', onAction: () => filters.setRide('any') },
     };
   }
+  const why =
+    tab === 'used'
+      ? `No recording of the last ${days} days is in a route or hintuan.`
+      : `Every recording of the last ${days} days has been used or withdrawn.`;
   return {
-    title: NONE_IN[tab],
-    detail:
-      tab === 'used'
-        ? `No recording of the last ${days} days is in a route or hintuan.`
-        : `Every recording of the last ${days} days has been used.`,
+    title: NONE_IN[tab] + ofWhich,
+    detail: isCut ? cutWords(days) : why,
     action: { label: 'Show all', onAction: () => filters.setTab('all') },
   };
 }
