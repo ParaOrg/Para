@@ -65,13 +65,15 @@ export const TwoPicked: Story = {
     slow.text = () => read.promise;
     await pick(canvas, slow);
     await pick(canvas, svgFile('SECOND', 'QUICK'));
-    const src = async () =>
-      decodeURIComponent((await canvas.findByRole('img')).getAttribute('src') ?? '');
-    await expect(await src()).toContain('SECOND');
+    // The picture is beside its name: it has no words of its own to be found by.
+    const shown = () =>
+      decodeURIComponent(canvasElement.querySelector('img')?.getAttribute('src') ?? '');
+    await canvas.findByRole('textbox', { name: 'Name' });
+    await expect(shown()).toContain('SECOND');
     read.resolve(sampleSvg('FIRST', 'SLOW'));
     // Cleaning and naming the first one takes a few turns more.
     await new Promise((done) => setTimeout(done, 300));
-    await expect(await src()).toContain('SECOND');
+    await expect(shown()).toContain('SECOND');
   },
 };
 
