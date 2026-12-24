@@ -7,7 +7,7 @@
 
 export type Size = 'large' | 'base' | 'small';
 
-/** The sizes of the voices with no Large: it is drawn for Secondary and Primary alone. */
+/** The sizes of the voices with no Large: it is drawn for Secondary, Primary and Error. */
 type BaseOrSmall = Exclude<Size, 'large'>;
 
 /**
@@ -17,7 +17,8 @@ type BaseOrSmall = Exclude<Size, 'large'>;
  * 4147:11947); Primary Small is Primary's fills and shadows at Small's sizes.
  * `size="small"` on error is a compile error until it is designed. Large is
  * Secondary's, the commuter map's floating pills (Vice Versa, 4885:42130), and
- * Primary's beside it on the contributor's recording card (Resume, 5448:5775).
+ * Primary's beside it on the contributor's recording card (Resume, 5448:5775), and Error's under
+ * Primary's in its discard question (5449:8815).
  */
 export type VariantAndSize =
   | { variant: 'special'; size?: BaseOrSmall; fill?: never; tone?: never }
@@ -27,7 +28,7 @@ export type VariantAndSize =
   // (4147:11947): its Base and its Disabled are compile errors until they are
   // designed.
   | { variant: 'primary'; size: 'small'; fill: CardFill; disabled?: never; tone?: never }
-  | { variant: 'error'; size?: 'base'; fill?: never; tone?: never }
+  | { variant: 'error'; size?: 'base' | 'large'; fill?: never; tone?: never }
   // Plain (4451:14022): the words alone, as Sign in's "Forgot password". Base Default is drawn,
   // and Small in the studio sidebar's Exit (4591:9746); disabled takes the set's opacity/60, as
   // every voice does. Its words in Content/error (`tone`) are how Account settings' Delete account

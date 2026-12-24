@@ -465,12 +465,14 @@ export function ContributePage({ locator }: ContributePageProps) {
               </Suspense>
             </ErrorBoundary>
           )}
-          {layout.isFormShown && figures && (
+          {layout.isFormShown && figures && recording.current && (
             <Suspense fallback={null}>
               <SaveForm
+                recording={recording.current}
+                fixes={recording.kept}
                 figures={figures}
-                failedFixWrites={recording.current?.failedFixWrites ?? 0}
                 stopNotes={stopNotes.data}
+                isPastLimit={recording.limitStage === 'over'}
                 onDiscard={recording.cancel}
                 onKeepRecording={recording.keepRecording}
                 onSave={recording.save}

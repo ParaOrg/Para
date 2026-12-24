@@ -10,7 +10,7 @@ import { ArrowLeftIcon } from '@/shared/ui/arrow-left-icon';
 import { StopNotesTimeline, type StopNotesTimelineProps } from './stop-notes-timeline';
 import { StopNotesTitle } from './stop-notes-title';
 
-interface StopNotesScreenProps extends Omit<StopNotesTimelineProps, 'headingRef' | 'isFlush'> {
+interface StopNotesScreenProps extends Omit<StopNotesTimelineProps, 'headingRef'> {
   /** The back arrow, Go back, Escape or the phone's Back closes the page. */
   onBack: () => void;
 }

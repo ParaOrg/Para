@@ -2,19 +2,64 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import type { Fix } from '@/features/routes/model/ride-recording';
+
 import { SaveForm } from './save-form';
 import { waitForHeadingFocus } from '../common/heading-focus-play';
+import { trailOf } from '../recorder/recording-rules';
+import { RIDE_LIMIT_MS } from '../recorder/ride-limit';
+import { RECORDING_VERSION, type Recording } from '../storage/recording-schema';
+
+const STARTED = Date.UTC(2026, 0, 25, 1, 0);
+const MINUTE = 60_000;
+/** 14 minutes walked east, then 58 ridden north, a fix a minute. */
+const FIXES: readonly Fix[] = Array.from({ length: 73 }, (_, minute) => ({
+  time: STARTED + minute * MINUTE,
+  at: [121.05 + Math.min(minute, 14) * 0.0006, 14.62 + Math.max(0, minute - 14) * 0.0025],
+  accuracyM: 8,
+}));
+const MODES: Recording['modes'] = [
+  { time: STARTED, to: 'walk' },
+  { time: STARTED + 14 * MINUTE, to: 'ride' },
+];
+const MARKS = [
+  { time: STARTED + 30 * MINUTE, note: 'Tapat ng 7-Eleven, may waiting shed' },
+  { time: STARTED + 50 * MINUTE },
+];
+
+const RECORDING: Recording = {
+  version: RECORDING_VERSION,
+  id: 'ride',
+  status: 'stopped',
+  startedAt: STARTED,
+  stoppedAt: STARTED + 72 * MINUTE,
+  savedAt: null,
+  gaps: [],
+  modes: MODES,
+  marks: MARKS,
+  startPointName: '',
+  endPointName: '',
+  description: '',
+  rideKind: null,
+};
 
 const meta = {
   title: 'Features/Contribute/SaveForm',
   component: SaveForm,
   args: {
-    figures: { elapsedSeconds: 42 * 60, distanceM: 4210 },
-    failedFixWrites: 0,
+    recording: RECORDING,
+    fixes: FIXES,
+    figures: { elapsedSeconds: 72 * 60, distanceM: 16_400 },
+    stopNotes: {
+      marks: MARKS,
+      trail: trailOf(FIXES, MODES, MARKS),
+      onNoteMark: fn(),
+      onDeleteMark: fn(),
+    },
+    isPastLimit: false,
     onKeepRecording: fn(),
     onSave: fn(),
     onDiscard: fn(),
-    stopNotes: { marks: [], trail: null, onNoteMark: fn(), onDeleteMark: fn() },
   },
   decorators: [
     (Story) => (
@@ -28,98 +73,129 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Figma's Save Recording (4521:3679), as it opens: every field empty, the ten minutes running. */
-export const Empty: Story = {};
+/** As it opens (3a, 5449:7739): nothing need be said, and a save is one tap. */
+export const Opens: Story = {
+  play: async ({ canvasElement, args }) => {
+    await waitForHeadingFocus(canvasElement);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Save recording' }));
+    await expect(args.onSave).toHaveBeenCalledTimes(1);
+  },
+};
 
-/** Every field filled; Save recordings saves what was said, the fare in pesos. */
+/** Every row said, each from its own sheet: the rows show it, and the save keeps it. */
 export const Filled: Story = {
   play: async ({ canvasElement, args }) => {
     await waitForHeadingFocus(canvasElement);
     const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByLabelText('Start point name'), 'SM Fairview');
-    await userEvent.type(canvas.getByLabelText('End point name'), 'Cubao');
-    await userEvent.type(canvas.getByLabelText('Fare'), '13.50');
-    await userEvent.click(canvas.getByRole('button', { name: 'What did you ride?' }));
-    await userEvent.click(within(document.body).getByRole('radio', { name: 'Jeep' }));
-    await userEvent.type(canvas.getByLabelText('Description'), 'Fairview–Cubao via Commonwealth');
-    await userEvent.click(canvas.getByRole('button', { name: 'Save recordings' }));
+    await userEvent.click(canvas.getByRole('button', { name: /^Start and end|→/ }));
+    const start = canvas.getByLabelText('Start point name');
+    await userEvent.clear(start);
+    await userEvent.type(start, 'Cubao');
+    const end = canvas.getByLabelText('End point name');
+    await userEvent.clear(end);
+    await userEvent.type(end, 'SM Fairview');
+    await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
+    await userEvent.click(canvas.getByRole('button', { name: /^What did you ride/ }));
+    await userEvent.click(canvas.getByRole('radio', { name: 'Jeep' }));
+    await userEvent.click(canvas.getByRole('button', { name: /^Fare/ }));
+    await userEvent.type(canvas.getByLabelText('What you paid, in pesos'), '13.50');
+    await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
+    await userEvent.click(canvas.getByRole('button', { name: /^Description/ }));
+    await userEvent.type(canvas.getByRole('textbox'), 'Via Commonwealth');
+    await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save recording' }));
     await expect(args.onSave).toHaveBeenCalledWith({
-      startPointName: 'SM Fairview',
-      endPointName: 'Cubao',
-      description: 'Fairview–Cubao via Commonwealth',
+      startPointName: 'Cubao',
+      endPointName: 'SM Fairview',
+      description: 'Via Commonwealth',
       rideKind: 'Jeep',
       farePhp: 13.5,
     });
   },
 };
 
-/** A fare out of range: the field in error, what it takes under it, and nothing saved. */
-export const FareError: Story = {
-  play: async ({ canvasElement, args }) => {
-    await waitForHeadingFocus(canvasElement);
-    const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByLabelText('Fare'), '2500');
-    await userEvent.click(canvas.getByRole('button', { name: 'Save recordings' }));
-    await expect(canvas.getByText('Enter an amount from ₱0 to ₱2,000')).toBeInTheDocument();
-    await expect(canvas.getByLabelText('Fare')).toHaveFocus();
-    await expect(args.onSave).not.toHaveBeenCalled();
-  },
-};
-
-/** "What did you ride?" open (4525:15313): seven rides, Others last with no icon, the form dimmed. */
-export const SheetOpen: Story = {
+/** "What did you ride?" (3b, 5449:7983): a tile for each ride. */
+export const RideSheet: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'What did you ride?' }));
-    const sheet = within(document.body).getByRole('dialog', { name: 'What did you ride?' });
+    await userEvent.click(canvas.getByRole('button', { name: /^What did you ride/ }));
+    const sheet = canvas.getByRole('dialog', { name: 'What did you ride?' });
     await expect(within(sheet).getAllByRole('radio')).toHaveLength(7);
   },
 };
 
-/** The phone could not keep part of the recording: one line at the top, in the error style. */
-export const PointsWarning: Story = {
-  args: { failedFixWrites: 5 },
+/** A fare it cannot read (3c, 5449:8097): Done says what it takes, and the sheet stays. */
+export const FareError: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /^Fare/ }));
+    const field = canvas.getByLabelText('What you paid, in pesos');
+    await userEvent.type(field, '2500');
+    await expect(field).toHaveValue('₱2500');
+    await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
+    await expect(canvas.getByText('Enter an amount from ₱0 to ₱2,000')).toBeInTheDocument();
+    await expect(field).toHaveFocus();
+  },
 };
 
-/** Discard recordings asks first, on the Stopping screen: Keep it is back to the form. */
+/** The names of the ride's two ends. */
+export const NamesSheet: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /^Start and end|→/ }));
+    await expect(canvas.getByRole('dialog', { name: 'Start and end' })).toBeInTheDocument();
+  },
+};
+
+/** The description. */
+export const DescriptionSheet: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /^Description/ }));
+    await expect(canvas.getByRole('dialog', { name: 'Description' })).toBeInTheDocument();
+  },
+};
+
+/** Discard asks first (3f, 5449:8815), focus on the safe answer, which is back to the form. */
 export const DiscardAsked: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Discard recordings' }));
-    const question = within(document.body).getByRole('alertdialog');
-    await expect(within(question).getByRole('button', { name: 'Keep it' })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Discard' }));
+    const question = canvas.getByRole('alertdialog', { name: 'Discard this recording?' });
+    await expect(within(question).getByRole('button', { name: 'Keep it' })).toHaveFocus();
     await expect(args.onDiscard).not.toHaveBeenCalled();
   },
 };
 
-const STOP_1 = Date.UTC(2026, 10, 13, 1, 42);
-const STOP_2 = Date.UTC(2026, 10, 13, 1, 58);
-
-/** A ride with flagged stops: Stops notes on the form itself (4725:29196), a note written in place. */
-export const FlaggedStops: Story = {
+/** Stopped at the longest a ride may be (2c, 5449:7516): it cannot go on, so there is no Resume. */
+export const StoppedAtLimit: Story = {
   args: {
-    stopNotes: {
-      marks: [{ time: STOP_1, note: 'Tapat ng 7-Eleven, may waiting shed' }, { time: STOP_2 }],
-      trail: null,
-      onNoteMark: fn(),
-      onDeleteMark: fn(),
-    },
+    recording: { ...RECORDING, stoppedAt: STARTED + RIDE_LIMIT_MS, marks: [] },
+    figures: { elapsedSeconds: 6 * 3600, distanceM: 52_600 },
+    stopNotes: { marks: [], trail: trailOf(FIXES, MODES, []) },
+    isPastLimit: true,
   },
-  play: async ({ canvasElement, args }) => {
-    await waitForHeadingFocus(canvasElement);
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { name: 'Stops notes' })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Add note' }));
-    const field = await canvas.findByPlaceholderText('Add note');
-    await userEvent.type(field, 'Under the footbridge');
-    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
-    await expect(args.stopNotes.onNoteMark).toHaveBeenCalledWith(STOP_2, 'Under the footbridge');
+    await expect(canvas.getByText('Stopped at 6 hours')).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: 'Resume' })).toBeNull();
+    // Nothing to open: the row only says None.
+    await expect(canvas.queryByRole('button', { name: /^Flagged stops/ })).toBeNull();
   },
 };
 
-/** The form with one flagged stop that can really be deleted, so its section goes with it. */
+/** The phone could not keep part of the recording, and never had a position: no map to show. */
+export const PointsLost: Story = {
+  args: {
+    recording: { ...RECORDING, failedFixWrites: 5, marks: [] },
+    fixes: [],
+    stopNotes: { marks: [], trail: trailOf([], MODES, []) },
+  },
+};
+
+/** The form with one flagged stop that can really be deleted. */
 function SaveFormWithOneStop(props: ComponentProps<typeof SaveForm>) {
-  const [marks, setMarks] = useState([{ time: STOP_1 }]);
+  const [marks, setMarks] = useState(MARKS.slice(0, 1));
   return (
     <SaveForm
       {...props}
@@ -132,18 +208,20 @@ function SaveFormWithOneStop(props: ComponentProps<typeof SaveForm>) {
   );
 }
 
-/** The last stop deleted: Stops notes goes with it, and focus lands on Discard recordings. */
+/** The last stop deleted on Stops notes: back on the form its row says None, focus on the heading. */
 export const LastStopDeleted: Story = {
   render: (args) => <SaveFormWithOneStop {...args} />,
   play: async ({ canvasElement }) => {
     await waitForHeadingFocus(canvasElement);
     const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /^Flagged stops/ }));
     await userEvent.click(canvas.getByRole('button', { name: 'Stop 1 on the map' }));
     const popup = canvas.getByRole('dialog', { name: 'Stop 1 on the map' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Delete' }));
     const question = canvas.getByRole('alertdialog', { name: 'Delete this stop?' });
     await userEvent.click(within(question).getByRole('button', { name: 'Delete' }));
-    await expect(canvas.queryByRole('heading', { name: 'Stops notes' })).toBeNull();
-    await expect(canvas.getByRole('button', { name: 'Discard recordings' })).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: 'Go back' }));
+    await expect(canvas.queryByRole('button', { name: /^Flagged stops/ })).toBeNull();
+    await expect(canvas.getByRole('heading', { name: 'Save recording' })).toHaveFocus();
   },
 };

@@ -73,7 +73,6 @@ export const uploadMarkSchema = z.union([
   }),
 ]);
 
-/** The two ends of a ride, each with a name of its own. */
 export const RIDE_ENDS = ['start', 'end'] as const;
 export type RideEnd = (typeof RIDE_ENDS)[number];
 

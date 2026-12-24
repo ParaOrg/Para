@@ -6,7 +6,6 @@ import { useDialogFocus } from '@/shared/hooks/use-dialog-focus';
 import { useEscape } from '@/shared/hooks/use-escape';
 import { useTabLoop } from '@/shared/hooks/use-tab-loop';
 import { CloseIcon } from '@/shared/ui/route-icons';
-import { cn } from '@/shared/utils/cn';
 
 import { usePullDown } from './use-pull-down';
 
@@ -14,14 +13,12 @@ import { usePullDown } from './use-pull-down';
 const DOUBLE_TAP_MS = 300;
 
 interface SheetProps {
+  /** It asks something that must be answered: an alert dialog. */
+  isQuestion?: boolean;
   /** The id of its heading. */
   labelledBy: string;
   /** The id of the line under the heading, for a question. */
   describedBy?: string;
-  /** What is behind it dims. Not over the map, where the flag the sheet is about stands. */
-  isDimmed?: boolean;
-  /** Another dialog stands over it: Escape, Tab and taps are that one's. */
-  isCovered?: boolean;
   /** Its ✕, Escape, the phone's Back, a tap outside it, or a pull down on its grabber. */
   onClose: () => void;
   /** Where focus goes as it opens; the sheet itself without one. */
@@ -35,10 +32,9 @@ interface SheetProps {
  * gives focus back as it closes.
  */
 export function Sheet({
+  isQuestion = false,
   labelledBy,
   describedBy,
-  isDimmed = true,
-  isCovered = false,
   onClose,
   initialFocusRef,
   children,
@@ -47,23 +43,17 @@ export function Sheet({
   useDialogFocus(sheetRef, false);
   // After useDialogFocus has noted where focus was.
   useEffect(() => initialFocusRef?.current?.focus({ preventScroll: true }), [initialFocusRef]);
-  useEscape(onClose, !isCovered);
+  useEscape(onClose);
   useBackLayer(true, onClose);
-  useTabLoop(sheetRef, 'button:not([tabindex="-1"]), input, textarea', !isCovered);
-  useTapOutside(sheetRef, onClose, !isCovered);
+  useTabLoop(sheetRef, 'button:not([tabindex="-1"]), input, textarea');
+  useTapOutside(sheetRef, onClose);
   const pull = usePullDown(onClose);
 
   return (
-    // The layer is what a dialog opened from inside the sheet covers: the whole page, not the sheet.
-    <div
-      className={cn(
-        'absolute inset-0 z-50 flex flex-col justify-end font-sn-pro',
-        isDimmed && 'bg-surface-transparent',
-      )}
-    >
+    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-surface-transparent font-sn-pro">
       <section
         ref={sheetRef}
-        role="dialog"
+        role={isQuestion ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
@@ -104,17 +94,12 @@ export function SheetHeader({ id, title, onClose }: SheetHeaderProps) {
 }
 
 /** Calls `onTap` for a tap anywhere but `ref`, on the tap's click, so it presses nothing else. */
-function useTapOutside(
-  ref: RefObject<HTMLElement | null>,
-  onTap: () => void,
-  isActive: boolean,
-): void {
+function useTapOutside(ref: RefObject<HTMLElement | null>, onTap: () => void): void {
   const latest = useRef(onTap);
   useEffect(() => {
     latest.current = onTap;
   });
   useEffect(() => {
-    if (!isActive) return;
     // Not the tap that opened the sheet, still on its way up, nor a double tap's second.
     const listensFrom = performance.now() + DOUBLE_TAP_MS;
     const handleClick = (event: MouseEvent) => {
@@ -124,5 +109,5 @@ function useTapOutside(
     };
     window.addEventListener('click', handleClick);
     return () => window.removeEventListener('click', handleClick);
-  }, [ref, isActive]);
+  }, [ref]);
 }
