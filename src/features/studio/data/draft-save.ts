@@ -10,6 +10,7 @@ import { hotspotPayloadOf, isOverOthersEntryPoints, NOTHING_KEPT } from './hotsp
 import type { SaveHotspotInput } from './hotspot-save-input';
 import { withDirectionEmptied, withDirectionSaved, withSignboards } from './route-draft-edits';
 import { routePayloadOf, servedRouteOf, type DraftBase } from './route-draft-state';
+import { savedAgain, type RouteSaveIds } from './route-save-again';
 import type { SaveInput } from './route-save-input';
 import { routeTravelEnds } from './route-travel-ends';
 
@@ -45,30 +46,29 @@ async function storeDraft(
   return claimed;
 }
 
-export interface RouteDraftSaved {
-  result: ReviewResult;
-  routeId: string;
-  directionId: string;
-}
-
 /** A direction's save, as a draft of its whole route. */
 export async function saveRouteDraft(
-  input: SaveInput,
+  asked: SaveInput,
   hotspots: readonly HotspotRow[],
   /** A new route's id, kept by the form across retries. */
   newRouteId: string = crypto.randomUUID(),
-): Promise<RouteDraftSaved> {
-  const state = input.routeId
-    ? await routeDraftState(input.routeId)
-    : await stateForNewLine(input, newRouteId);
+  /** What the form's last save was to write, kept by the form across retries too. */
+  last: { current: RouteSaveIds | null } = { current: null },
+): Promise<RouteSaveIds & { result: ReviewResult }> {
+  const state = asked.routeId
+    ? await routeDraftState(asked.routeId)
+    : await stateForNewLine(asked, newRouteId);
+  const { input, makeId } = savedAgain(state, asked, last.current);
   const loop = state.directions.length === 0 ? input.isLoop : state.route.is_loop;
   const { shape } = directionRows({ ...input, isLoop: loop }, state.subjectId);
   const route = servedRouteOf(state, input);
   const ends = loop ? undefined : routeTravelEnds(state, input, hotspots);
   const links = hintuanLinksFor(shape.coordinates, hotspots, route, ends);
-  const next = withDirectionSaved(state, input, links);
+  const next = withDirectionSaved(state, input, links, makeId);
+  // Before it is stored: its answer may be all that is lost.
+  last.current = { routeId: state.subjectId, directionId: next.directionId };
   const result = await storeDraft('route', next.state, routePayloadOf(next.state));
-  return { result, routeId: state.subjectId, directionId: next.directionId };
+  return { result, ...last.current };
 }
 
 /** A direction's delete, as a draft of its route with that direction emptied. */

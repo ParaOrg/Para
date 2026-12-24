@@ -7,6 +7,7 @@ import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import type { useSaveFacts } from './use-save-facts';
 import { draftRefusal, saveRouteDraft } from '../data/draft-save';
 import { reviewMessage } from '../data/review-commands';
+import type { RouteSaveIds } from '../data/route-save-again';
 import type { SaveInput } from '../data/route-save-input';
 import { useReviewMutation } from '../data/use-review-query';
 import type { Drawing } from '../drawing/use-drawing';
@@ -56,6 +57,7 @@ export function useRouteSave({
   // A new route's id for its draft, the same on every retry: a claim whose
   // answer was lost then updates that draft instead of making a second one.
   const newRouteId = useRef<string | null>(null);
+  const lastSaved = useRef<RouteSaveIds | null>(null);
   const review = useReviewMutation();
   const checkSave = useContext(SaveCheckContext);
 
@@ -81,6 +83,7 @@ export function useRouteSave({
         input,
         hotspots,
         newRouteId.current,
+        lastSaved,
       );
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
