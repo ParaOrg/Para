@@ -36,6 +36,10 @@ refuses() {
 # Live's hotspots that the old signboards name, but for the last: one that is gone is left out.
 fresh() {
   $PSQL -d postgres -qc "set client_min_messages = warning" -c "drop database if exists $DB" -c "create database $DB"
+  # The role the platform gives a project, which the sign-up hook in the ledger asks for. run.sh has
+  # it from signup-hook.sh by now; a server of this script's own has not.
+  $PSQL -d postgres -qAtc "select 1 from pg_roles where rolname = 'supabase_auth_admin'" | grep -q 1 \
+    || $PSQL -d postgres -qc "create role supabase_auth_admin nologin"
   # A server run.sh has already used has the roles bootstrap.sql would make.
   if [ "$($PSQL -d postgres -qAtc "select count(*) from pg_roles where rolname = 'service_role'")" = 1 ]; then
     sed '/^create role/d;/^grant anon, authenticated/d' bootstrap.sql | apply
