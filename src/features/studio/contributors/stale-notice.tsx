@@ -26,16 +26,18 @@ export function StaleNotice({ isReading, onRetry }: StaleNoticeProps) {
       <p role="status" className="text-xs/4 text-text-secondary">
         {isReading ? 'Reading again…' : 'Reading this again failed, so it may be out of date.'}
       </p>
-      <Button
-        variant="secondary"
-        size="small"
-        label="Try again"
-        // Not disabled, which would drop the focus from it.
-        aria-disabled={isReading}
-        onClick={() => {
-          if (!isReading) onRetry();
-        }}
-      />
+      <div className="shrink-0">
+        <Button
+          variant="secondary"
+          size="small"
+          label="Try again"
+          // Not disabled, which would drop the focus from it.
+          aria-disabled={isReading}
+          onClick={() => {
+            if (!isReading) onRetry();
+          }}
+        />
+      </div>
     </div>
   );
 }
