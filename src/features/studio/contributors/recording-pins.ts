@@ -1,4 +1,4 @@
-import { lineLength, sliceLine } from '@/shared/utils/geo';
+import { haversine, lineLength, sliceLine, type LngLat } from '@/shared/utils/geo';
 
 import { isCutAtLimit, type WayPoint } from './along-the-way';
 import { minutes } from './contribution-format';
@@ -9,12 +9,29 @@ import type { Contribution } from '../data/contributions-read';
 /** A ride's name, as its row and its line on the map both say it. */
 export const rideName = (ride: number): string => `Ride ${ride}`;
 
-/** The middle of a ride, along it: where its name goes. */
-function ridePins(stretches: readonly Stretch[]): RecordingPin[] {
-  return stretches.flatMap(({ ride, piece, line }) => {
+/** Where along a ride its name may go, as shares of its length: the middle, else as near it as is clear. */
+const NAME_SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8] as const;
+/** How far a name keeps from a pin, as a share of the recording's own size on the map. */
+const NAME_CLEAR = 1 / 6;
+
+const spotAlong = (line: readonly LngLat[], share: number): LngLat | undefined =>
+  sliceLine(line, 0, lineLength(line) * share).at(-1);
+
+/**
+ * Each ride's name, on its line: at its middle, or moved along to where no pin covers it. With no
+ * spot clear it takes the clearest, and gives way on the map where it still meets one.
+ */
+function ridePins(stretches: readonly Stretch[], c: Contribution, taken: readonly LngLat[]) {
+  const clearM = c.box ? haversine([c.box[0], c.box[1]], [c.box[2], c.box[3]]) * NAME_CLEAR : 0;
+  return stretches.flatMap(({ ride, piece, line }): RecordingPin[] => {
     if (!line) return [];
-    const at = sliceLine(line, 0, lineLength(line) / 2).at(-1);
-    return at ? [{ kind: 'ride', at, words: rideName(ride), piece }] : [];
+    const spots = NAME_SPOTS.flatMap((share) => {
+      const at = spotAlong(line, share);
+      return at ? [{ at, clear: Math.min(...taken.map((pin) => haversine(at, pin))) }] : [];
+    });
+    const spot =
+      spots.find(({ clear }) => clear >= clearM) ?? spots.sort((a, b) => b.clear - a.clear)[0];
+    return spot ? [{ kind: 'ride', at: spot.at, words: rideName(ride), piece }] : [];
   });
 }
 
@@ -39,5 +56,7 @@ export function recordingPins(
     return [{ kind, at, words: endName(point) }];
   });
   const rides = stretches.filter((s) => s.line !== null);
-  return [...along, ...(rides.length > 1 ? ridePins(rides) : [])];
+  // A hinto gives way to a name on the map; the rest never do.
+  const taken = along.filter(({ kind }) => kind !== 'hinto').map(({ at }) => at);
+  return [...along, ...(rides.length > 1 ? ridePins(rides, c, taken) : [])];
 }

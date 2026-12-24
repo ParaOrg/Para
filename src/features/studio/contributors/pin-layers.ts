@@ -65,8 +65,8 @@ export function addPins(map: MapLibreMap): void {
     layout: {
       'icon-image': named(RIDE_IMAGE),
       'icon-offset': [0, -RIDE_NAME_UP_PX],
+      // Never under a stop flagged or an end: it gives way, and its row still says it.
       'icon-padding': SHAPE_ONLY,
-      'icon-allow-overlap': true,
     },
   });
   map.addLayer({

@@ -13,16 +13,15 @@ import {
   setUploadsLook,
   showUploads,
 } from './contribution-layers';
+import { fitRoom } from './fit-room';
 import type { RecordingPin } from './opened-data';
 import { addOpened, removeOpened, setOpened, setRideHighlight } from './opened-layers';
 import { addPins, imagesOf, removePins, setPins, setRideNameLit } from './pin-layers';
 import { addRecordingImages, FIXED_IMAGES } from './recording-images';
 import type { Contribution, ContributionDetail } from '../data/contributions-read';
 
-/** The room round an opened recording, for its pins and their names. */
-const FIT_ROOM_PX = 64;
-/** The share of a phone's map under the panel, which stands over its foot. */
-const PANEL_SHARE = 0.55;
+/** Tailwind's `sm`, where the panel over the map is a card at its left (contributors-panel.tsx). */
+const CARD_SCREEN = '(min-width: 40rem)';
 
 interface ContributionLayers {
   /** The recordings listed: the map draws exactly these. */
@@ -37,7 +36,7 @@ interface ContributionLayers {
   pins: readonly RecordingPin[];
   /** The opened recording's ride whose row is pointed at or focused, by its trail part. */
   highlightedPiece: number | null;
-  /** The panel stands beside the map rather than over its foot. */
+  /** The panel stands beside the map rather than over it. */
   isBeside: boolean;
   onOpen: (id: string) => void;
 }
@@ -116,13 +115,8 @@ export function useContributionLayers(
     const [west, south, east, north] = box;
     const sw: LngLat = [west, south];
     const ne: LngLat = [east, north];
-    const under = isBeside ? 0 : map.getContainer().clientHeight * PANEL_SHARE;
-    const padding = {
-      top: FIT_ROOM_PX,
-      left: FIT_ROOM_PX,
-      right: FIT_ROOM_PX,
-      bottom: under + FIT_ROOM_PX,
-    };
+    const over = window.matchMedia(CARD_SCREEN).matches ? 'card' : 'sheet';
+    const padding = fitRoom(isBeside ? 'beside' : over, map.getContainer().clientHeight);
     map.fitBounds([sw, ne], { padding, maxZoom: 16, duration: 0 });
   }, [map, box, isBeside]);
 

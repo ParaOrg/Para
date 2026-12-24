@@ -23,10 +23,16 @@ const noneOf = (ride: RideFilter, tab: ContributionTab): string => {
   return tab === 'all' ? kind : `${kind} ${tab === 'used' ? 'used' : 'waiting'}`;
 };
 
-/** What is said of a period holding more recordings than are read of it. */
+const seeTheRest = (days: ContributionPeriod): string =>
+  days > SHORTEST_PERIOD ? ' Choose a shorter period to see the rest.' : '';
+
+/** What the list says over its rows where the period held more than are read of it. */
 export const cutWords = (days: ContributionPeriod): string =>
-  `Only the newest ${CONTRIBUTION_LIMIT} recordings of the last ${days} days are read.` +
-  (days > SHORTEST_PERIOD ? ' Choose a shorter period to see the rest.' : '');
+  `The newest ${CONTRIBUTION_LIMIT} recordings of the last ${days} days.${seeTheRest(days)}`;
+
+/** The same where there is no row under it. */
+const onlyNewest = (days: ContributionPeriod): string =>
+  `Only the newest ${CONTRIBUTION_LIMIT} recordings of the last ${days} days are read.${seeTheRest(days)}`;
 
 interface EmptyWords {
   title: string;
@@ -61,7 +67,7 @@ export function emptyWords(
     const why = 'The ride filter hides the rest.';
     return {
       title: noneOf(ride, tab) + ofWhich,
-      detail: isCut ? `${why} ${cutWords(days)}` : why,
+      detail: isCut ? `${why} ${onlyNewest(days)}` : why,
       action: { label: 'Show any ride', onAction: () => filters.setRide('any') },
     };
   }
@@ -71,7 +77,7 @@ export function emptyWords(
       : `Every recording of the last ${days} days has been used or withdrawn.`;
   return {
     title: NONE_IN[tab] + ofWhich,
-    detail: isCut ? cutWords(days) : why,
+    detail: isCut ? onlyNewest(days) : why,
     action: { label: 'Show all', onAction: () => filters.setTab('all') },
   };
 }
