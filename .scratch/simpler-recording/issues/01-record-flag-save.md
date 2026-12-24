@@ -9,8 +9,8 @@ Frames, all on page `5438:8078`: recording 1b `5448:5552`, 1c `5448:5661`, 1d `5
 - **Recorder panel**: the owner's `5469:32423`, four states: Lakad, Sakay, no location, Paused. The switch and Pause while recording, with or without a location; Resume and Finish while paused. No ✕ on this screen.
 - **Folded panel** (1e): the mode and the figures stay.
 - **Prompts** (2a to 2c): Switch to Sakay?, near 6 hours, stopped at 6 hours. The rules behind them are built; only their look changes.
-- **Flag a stop**: as it is today, floating over the map, with its pill, note card and Stops notes page. It must clear the new panel, open and folded. Frame 2d is dropped, and 2e is kept for its map only.
-- **The map's marks**: as frame 2e (`5448:8667`) draws them, everywhere the contributor sees a recording: recording, Save, a flagged stop's map and history. See the spec's 1.
+- **Flag a stop**: as it is today, floating over the map, with its pill, note card and Stops notes page. It must clear the new panel, open and folded. Frame 2d is dropped, and 2e is kept for its pins only.
+- **The map's flags and pins**: as frame 2e (`5448:8667`) draws them, on the line there is today, everywhere the contributor sees a recording: recording, Save, a flagged stop's map and history. See the spec's 1.
 - **Save** (3a): a summary first, with the map, time, distance, stops, the Lakad / Sakay bar, then rows for names, ride, fare, flagged stops and description. Each opens a small sheet. Saving with nothing filled in is one tap.
 - **Saved** (3d), **upload failed** (3e), **discard question** (3f).
 

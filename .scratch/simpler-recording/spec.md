@@ -6,7 +6,7 @@ The owner approved the drafts and the recommended answers on 2026-12-24. Design:
 
 ## Decisions
 
-1. The recording on the map is drawn as Figma `5448:8667` (2e) draws it (the owner, 2026-12-24, on seeing it: "this one I love this"; it replaces their earlier answer that day to keep the green and blue line). One blue line with a white edge: round dots where it was walked, solid where it was ridden, with a small arrow in a blue square every so often on the ridden part. Round black pins with a white edge: S at the start, E at the end, a flag at each flagged stop. A flagged stop's place, where one is known, stands beside it in a white pill. The switch keeps its blue and green.
+1. The line on the map is drawn as it is today: Lakad in blue, dashed with a foot along it, and Sakay solid in green, matching the switch. Only the flags and pins change, to Figma `5448:8667` (2e): round black pins with a white edge, S at the start, E at the end and a flag at each flagged stop, in place of the red flag. A flagged stop's place, where one is known, stands beside it in a white pill. The frame's blue line, dots and arrows are not used (the owner, 2026-12-24).
 2. Para fills in the start and end names from the nearest published hotspot, within 500 m. The contributor can always change them.
 3. Discard is on the save screen only, not on the recording screen.
 4. The discard question is a small sheet, in place of the full-screen hand.
