@@ -20,6 +20,7 @@ import {
   switchedMode,
 } from '../../src/features/contribute/recorder/recording-transitions.ts';
 import {
+  fixesWithinRideLimit,
   isStoppedAtLimit,
   rideLimitStage,
 } from '../../src/features/contribute/recorder/ride-limit.ts';
@@ -115,6 +116,29 @@ test('a Stop past six hours is made at six hours, and what was logged after goes
       name,
     );
   }
+});
+
+test('a pause is not a silence: a ride paused for an hour is still ended at its six hours', () => {
+  const limitAt = STARTED + 6 * HOUR;
+  const pause = { from: STARTED + HOUR, to: STARTED + 2 * HOUR, reasons: ['paused'] };
+  const long = {
+    ...running(),
+    marks: [{ time: limitAt - 1 }, { time: limitAt + 1 }],
+    gaps: [pause],
+  };
+  const resumedAt = (time) => [
+    ...fixesFrom(STARTED, pause.from),
+    ...fixesFrom(time, limitAt + HOUR),
+  ];
+  const marksKept = (recording, fixes) =>
+    stoppedRecording(recording, limitAt + HOUR, 0, fixes).marks.length;
+  const fixes = resumedAt(pause.to);
+  assert.equal(marksKept(long, fixes), 1);
+  const stopped = stoppedRecording(long, limitAt + HOUR, 0, fixes);
+  assert.equal(fixesWithinRideLimit(stopped, fixes).at(-1).time, limitAt);
+  // A silence that outlasts the pause, or one the contributor did not ask for, is still one.
+  assert.equal(marksKept(long, resumedAt(pause.to + 10 * MINUTE)), 2);
+  assert.equal(marksKept({ ...long, gaps: [{ ...pause, reasons: ['hidden'] }] }, fixes), 2);
 });
 
 test('a ride is warned half an hour before its six hours, and over at them', () => {
