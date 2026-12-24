@@ -12,7 +12,7 @@ whose terms of service ask that its service not be collected from automatically.
 | `fonts/Noto Sans Bold/{0-255,8192-8447,8704-8959}.pbf` | [maplibre/demotiles](https://github.com/maplibre/demotiles), `font/Noto Sans Bold/` (where OpenFreeMap's fonts come from) | commit `601ae60796ceceda2cbd2ed3d2ea92d17a84be4b` (2026-08-21); 0-255 taken 2026-11-16, 8192-8447 and 8704-8959 on 2026-12-15 for the names in the label tiers, drawn Bold | Noto Sans: SIL Open Font License 1.1 (`fonts/Noto Sans Bold/LICENSE.md`); the repository: BSD 3-Clause (`fonts/demotiles.LICENSE`) |
 | `fonts/Noto Sans Italic/{0-255,8192-8447,8704-8959}.pbf` | the same repository, `font/Noto Sans Italic/` | the same commit; 0-255 taken 2026-11-22 for the establishments' names (`.scratch/establishments`), 8192-8447 and 8704-8959 on 2026-11-24 for Overture's (step E3c) | the same as Noto Sans Bold's (`fonts/Noto Sans Italic/LICENSE.md`) |
 | `fonts/Noto Sans Regular/{0-255,8192-8447,8704-8959}.pbf` | the same repository, `font/Noto Sans Regular/` | the same commit; 0-255 taken 2026-12-04 for the opening view's letters, which index.html asks for beside the tiles (`basemap-style-early.ts`), 8192-8447 and 8704-8959 on 2026-12-15 for the road, place and hotspot names, drawn Regular | the same as Noto Sans Bold's (`fonts/Noto Sans Regular/LICENSE.md`) |
-| `stand-in.pbf` | made by Para: `scripts/research/make-stand-in-tile.mjs` | — | Para's own |
+| `stand-in.pbf`, `streets-tile.pbf` | made by Para: `scripts/research/make-stand-in-tile.mjs` | — | Para's own |
 
 The styles are copied as they are; the stand-in puts `tiles.openfreemap.org` in place of their
 `__TILEJSON_DOMAIN__` as it serves them. Only the glyph ranges the suites ask for are kept: a
@@ -29,7 +29,8 @@ same way as above.
 `stand-in.pbf` is the one tile served for every z/x/y: a `water` polygon over the whole tile
 (class `ocean`) and a `transportation` line across it (class `primary`), so the map draws a fill
 and a line as it does live, and MapLibre compiles those programs at load. Shaded relief
-(`natural_earth`) is answered with one transparent pixel.
+(`natural_earth`) is answered with one transparent pixel. `streets-tile.pbf` is served in its place
+only by a check that walks along streets (phone-test's Go here): a grid of `minor` streets.
 
 ## Credits and licences
 

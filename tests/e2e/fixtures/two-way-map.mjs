@@ -241,5 +241,16 @@ const serve = async (page, map, lines) => {
 /** Serves TWO_WAY_MAP and its two line files. */
 export const serveTwoWayMap = (page) => serve(page, TWO_WAY_MAP, LINES);
 
+/**
+ * Serves a grid of streets for every basemap tile (basemap/streets-tile.pbf), for a walk to follow:
+ * the usual stand-in tile has one road. Gives what stops it.
+ */
+export const serveStreets = async (page) => {
+  const tiles = /\/\d+\/\d+\/\d+\.pbf$/;
+  const body = readFileSync('tests/e2e/fixtures/basemap/streets-tile.pbf');
+  await page.route(tiles, (r) => r.fulfill({ contentType: 'application/x-protobuf', body }));
+  return () => page.unroute(tiles);
+};
+
 /** Serves WAYS_MAP and its line files: the last served is the one a page gets. */
 export const serveWaysMap = (page) => serve(page, WAYS_MAP, WAY_LINES);

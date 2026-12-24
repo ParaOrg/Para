@@ -1,9 +1,10 @@
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { OptionPicks } from './option-fare';
+import type { StreetWalks } from '../map/go-here-walk-layers';
 import { hotspotLabel, type Hotspot } from '../model/hotspots';
 import type { OneRideOption } from '../model/one-ride-options';
-import { walkInWords } from '../model/walk-words';
+import { streetWalkInWords, walkInWords } from '../model/walk-words';
 import { boxWord } from '../search/box-kind';
 
 /** A way pressed in Go here's list, and what its trip says of the plan it was found for. */
@@ -32,15 +33,19 @@ export interface GoHereStep {
 /**
  * A way's three steps (Figma frame 11, 5392:3705): walk to board, ride, walk on. The ride says
  * which stop it passes last, so the commuter knows when theirs is next; with none on the way,
- * that line is left out.
+ * that line is left out. A walk found along the streets is said by its own length, any other as the
+ * straight line it is.
  */
-export function goHereSteps({ option, endName }: Pick<GoHereWay, 'option' | 'endName'>) {
+export function goHereSteps(
+  { option, endName }: Pick<GoHereWay, 'option' | 'endName'>,
+  streetWalks: StreetWalks,
+) {
   const { boardAt, getOffAt, lastPassed, walkToBoardM, walkFromStopM } = option;
   return [
     {
       mark: 'start',
       title: `Walk to ${hotspotLabel(boardAt)}`,
-      detail: walkInWords(walkToBoardM),
+      detail: walkDetail(walkToBoardM, streetWalks['to-board']),
       isWalk: true,
     },
     {
@@ -52,8 +57,12 @@ export function goHereSteps({ option, endName }: Pick<GoHereWay, 'option' | 'end
     {
       mark: 'end',
       title: `Walk to ${endName}`,
-      detail: walkInWords(walkFromStopM),
+      detail: walkDetail(walkFromStopM, streetWalks['from-stop']),
       isWalk: true,
     },
   ] satisfies GoHereStep[];
+}
+
+function walkDetail(straightM: number, alongStreets: StreetWalks[keyof StreetWalks]): string {
+  return alongStreets ? streetWalkInWords(alongStreets.metres) : walkInWords(straightM);
 }

@@ -13,6 +13,7 @@ import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import { GoHereWayMap } from './lazy-parts';
 import type { PickedPlace, SearchPick } from './use-search-pick';
+import { useStreetWalksOf } from './use-street-walks-of';
 
 /** "Go here" on the place's card, as the page has it. */
 export interface SearchGoHere {
@@ -22,7 +23,7 @@ export interface SearchGoHere {
   start: GoHereStart;
   page: GoHerePage;
   /** How the page has a way's trip: its sheet, and its ways out. */
-  trip: Omit<GoHereTripProps, 'way' | 'stops' | 'loadLine' | 'isDiscounted'>;
+  trip: Omit<GoHereTripProps, 'way' | 'streetWalks' | 'stops' | 'loadLine' | 'isDiscounted'>;
 }
 
 interface SearchGoHereCardsProps {
@@ -52,6 +53,7 @@ export function SearchGoHereCards({
   onMarked,
 }: SearchGoHereCardsProps) {
   const [aloudAt, setAloudAt] = useState<HTMLElement | null>(null);
+  const { streetWalks, onStreetWalk } = useStreetWalksOf(way);
   const { index, hotspotsAlong, loadLine, isDiscounted } = page;
   return (
     <>
@@ -74,6 +76,7 @@ export function SearchGoHereCards({
         <Suspense fallback={null}>
           <GoHereTrip
             way={way}
+            streetWalks={streetWalks}
             stops={{ hotspots: index.hotspots, hotspotsAlong }}
             loadLine={loadLine}
             isDiscounted={isDiscounted}
@@ -83,7 +86,13 @@ export function SearchGoHereCards({
       )}
       {way && map && (
         <Suspense fallback={null}>
-          <GoHereWayMap map={map} way={way} onMarked={onMarked} />
+          <GoHereWayMap
+            map={map}
+            way={way}
+            onMarked={onMarked}
+            streetWalks={streetWalks}
+            onStreetWalk={onStreetWalk}
+          />
         </Suspense>
       )}
     </>

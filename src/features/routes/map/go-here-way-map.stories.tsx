@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 
 import { GoHereWayMap } from './go-here-way-map';
@@ -39,10 +39,11 @@ const WAY: GoHereWay = {
 interface OnAMapProps {
   way: GoHereWay;
   onMarked: (way: GoHereWay) => void;
+  onStreetWalk: ComponentProps<typeof GoHereWayMap>['onStreetWalk'];
 }
 
 /** The trip's marks on a real map with an empty inline style, so the story fetches no tiles. */
-function OnAMap({ way, onMarked }: OnAMapProps) {
+function OnAMap({ way, onMarked, onStreetWalk }: OnAMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   useEffect(() => {
@@ -62,7 +63,15 @@ function OnAMap({ way, onMarked }: OnAMapProps) {
   }, []);
   return (
     <div ref={containerRef} data-testid="marks-map" className="h-[420px] w-full">
-      {map && <GoHereWayMap map={map} way={way} onMarked={onMarked} />}
+      {map && (
+        <GoHereWayMap
+          map={map}
+          way={way}
+          onMarked={onMarked}
+          streetWalks={{}}
+          onStreetWalk={onStreetWalk}
+        />
+      )}
     </div>
   );
 }
@@ -83,7 +92,7 @@ const meta = {
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { way: WAY, onMarked: fn() },
+  args: { way: WAY, onMarked: fn(), onStreetWalk: fn() },
 } satisfies Meta<typeof OnAMap>;
 
 const MARK = '[data-testid="go-here-mark"]';
