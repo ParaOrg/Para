@@ -3966,6 +3966,30 @@ const FIRST_IDLE = () => {
   await page.context().close();
 }
 
+// ------------------- the phone takes the map's WebGL context: the ride records on
+/** The context taken as a phone short of memory takes it, and given back only when asked. */
+const loseContext = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const map = window.__map;
+        window.__context = map.painter.context.gl.getExtension('WEBGL_lose_context');
+        map.once('webglcontextlost', () => resolve());
+        window.__context.loseContext();
+      }),
+  );
+const restoreContext = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        window.__map.once('style.load', () => resolve());
+        window.__context.restoreContext();
+      }),
+  );
+/** Pause and the recorder's own GPS watch: the ride is on, and the page still draws its card. */
+const isRecordingOn = async (page) =>
+  (await page.getByRole('button', { name: 'Pause', exact: true }).isVisible()) &&
+  (await page.evaluate(() => window.__watchers())) === 1;
 /** The trail's points on the map: its line's corners, its pins and its labels. */
 const trailDrawn = async (page) => {
   const features = (await mapSource(page))?.features ?? [];
@@ -3978,6 +4002,83 @@ const trailDrawn = async (page) => {
 };
 const isDrawnTo = (metres) => (drawn) =>
   drawn.end !== null && Math.abs(drawn.end - eastOf(metres)[0]) * M_PER_DEG_LNG < 15;
+{
+  const { page, errors } = await phone();
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await ride(page, 0, 60);
+  await flagButton(page).click();
+  const labelled = await until(
+    () => trailDrawn(page),
+    ({ labels }) => !!labels[0],
+    15000,
+  );
+  await loseContext(page);
+  await ride(page, 70, 120);
+  await flagButton(page).click();
+  await ride(page, 130, 160);
+  const kept = await until(
+    () => stored(page),
+    ({ fixes }) => fixes === 17,
+  );
+  check(
+    'the map’s WebGL context taken with a labelled flag on it: the ride records on, every fix and flag kept',
+    !!labelled.labels[0] &&
+      (await isRecordingOn(page)) &&
+      kept.fixes === 17 &&
+      kept.recordings[0].marks.length === 2,
+    JSON.stringify({ labelled, kept }),
+  );
+  await restoreContext(page);
+  const drawn = await until(() => trailDrawn(page), isDrawnTo(160));
+  check(
+    '  given back, the whole trail is drawn at once, what was ridden and flagged meanwhile too',
+    isDrawnTo(160)(drawn) &&
+      drawn.start === 1 &&
+      drawn.labels.length === 2 &&
+      drawn.labels.every(Boolean),
+    JSON.stringify(drawn),
+  );
+  await ride(page, 170, 200);
+  check(
+    '  and goes on with the ride',
+    isDrawnTo(200)(await until(() => trailDrawn(page), isDrawnTo(200))) &&
+      (await stored(page)).fixes === 21 &&
+      (await isRecordingOn(page)),
+  );
+  await finishRecording(page);
+  await saveRecording(page);
+  check('  and it saves whole', (await lastSavedRide(page)).fixes === 21);
+  check('  no page errors', errors.length === 0, errors.join('; '));
+  await page.context().close();
+}
+{
+  // Taken before the first fix is drawn, and while nothing of the trail is on the map.
+  const { page, errors } = await phone();
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await page.waitForFunction(() => !!window.__map?.loaded(), null, { timeout: 30000 });
+  await loseContext(page);
+  await ride(page, 0, 100);
+  const kept = await until(
+    () => stored(page),
+    ({ fixes }) => fixes === 11,
+  );
+  check(
+    'the context taken before the first fix: the ride records, every fix kept',
+    kept.fixes === 11 && (await isRecordingOn(page)),
+    JSON.stringify(kept),
+  );
+  await restoreContext(page);
+  const drawn = await until(() => trailDrawn(page), isDrawnTo(100));
+  check(
+    '  given back, the trail is drawn from its start',
+    isDrawnTo(100)(drawn) && drawn.start === 1,
+    JSON.stringify(drawn),
+  );
+  check('  no page errors', errors.length === 0, errors.join('; '));
+  await page.context().close();
+}
 
 // --------------------------- the trail's drawing not to be had: the routes and the ride do not wait on it
 {

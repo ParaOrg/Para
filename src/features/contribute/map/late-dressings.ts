@@ -23,7 +23,8 @@ export function withUndressedMark(
 }
 
 function isMadeUndressed(map: MapLibreMap): boolean {
-  const { metadata } = map.getStyle();
+  // No style while the phone has taken the map's WebGL context.
+  const metadata = map.getStyle()?.metadata;
   return typeof metadata === 'object' && metadata !== null && UNDRESSED in metadata;
 }
 
