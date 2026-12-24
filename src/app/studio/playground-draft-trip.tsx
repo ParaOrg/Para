@@ -53,7 +53,10 @@ export function PlaygroundDraftTrip({
       onLeave={close}
       map={map}
       direction={direction}
-      directions={saved.directions}
+      directions={[
+        ...saved.directions,
+        ...directions.filter((way) => way.routeId === direction.routeId),
+      ]}
       hotspots={hotspots}
     >
       {(signboardLibrary) => (
