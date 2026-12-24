@@ -1415,6 +1415,43 @@ for (const [item, confirm, method, words, make] of [
 }
 await dismissToast();
 
+// With no signal, as the browser itself says: refused, never kept waiting for it. The client asks
+// a read again for 7 seconds first, and a change only once.
+const noSignal = (route) => route.abort('internetdisconnected');
+await page.route(/\/rest\/v1\//, noSignal);
+await page.context().setOffline(true);
+const refusals = {
+  'Use this line': [() => useButtons.first().click(), 'The recording could not be checked'],
+  Unblock: [() => menu(/^Unblock phone/), 'The phone was not unblocked'],
+  Hide: [
+    async () => {
+      await menu('Hide');
+      await page.getByRole('button', { name: 'Hide recording' }).click();
+    },
+    'The recording was not hidden',
+  ],
+  Delete: [
+    async () => {
+      await menu('Delete from Para');
+      await page.getByRole('button', { name: 'Delete recording' }).click();
+    },
+    'The recording was not deleted',
+  ],
+};
+for (const [name, [press, words]] of Object.entries(refusals)) {
+  await press();
+  check(
+    `with no signal, ${name} ends, saying it could not be done`,
+    await waitFor(async () => (await body()).includes(words), 10_000),
+  );
+  await page.keyboard.press('Escape');
+}
+await dismissToast();
+await page.context().setOffline(false);
+await page.unroute(/\/rest\/v1\//, noSignal);
+await readAgain();
+await waitFor(async () => !(await isStale()));
+
 // Another recording opened straight from the map, before the first has its answer.
 const answering = await hold(
   (method, url) =>
