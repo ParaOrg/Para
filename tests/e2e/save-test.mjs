@@ -637,6 +637,26 @@ check(
     /^Discard this route\?/.test(asked) && (await panel.isVisible()) && (await pointsShown()) === 2,
     asked,
   );
+  // The card's own buttons go with it: the focus goes back to the row, or with it gone to the map.
+  const card = page.getByTestId('point-bar');
+  const row = panel.getByRole('button', { name: /^Point 2:/ });
+  const focused = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return el?.getAttribute('aria-label') ?? el?.tagName ?? '';
+    });
+  await card.getByRole('button', { name: 'Close' }).press('Enter');
+  await card.waitFor({ state: 'detached', timeout: 5000 });
+  const afterClose = await focused();
+  await row.press('Enter');
+  await card.getByRole('button', { name: /^Delete this point/ }).press('Enter');
+  await card.waitFor({ state: 'detached', timeout: 5000 });
+  const afterDelete = await focused();
+  check(
+    "  the card's Close gives the focus back to the point's row, and its Delete to the map",
+    /^Point 2:/.test(afterClose) && afterDelete === 'Map' && (await pointsShown()) === 1,
+    `${afterClose}, then ${afterDelete}`,
+  );
   await exit.click();
   await question.getByRole('button', { name: 'Discard', exact: true }).click();
   await page.waitForTimeout(300);

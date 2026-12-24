@@ -1,6 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
 import { AnchoredCard } from './anchored-card';
+import { CardFocus } from './card-focus';
 import { PointCard } from './point-card';
 import type { PointFacts } from './point-rows';
 import { SeveralPointsCard } from './several-points-card';
@@ -37,11 +38,13 @@ export function SelectionCard({ map, draw, points }: SelectionCardProps) {
     // Beside the strip once the map has room for both, 68 rem: the strip stands in the middle.
     return (
       <div className="absolute top-[calc(1rem+var(--map-safe-top))] right-4 z-10 w-80 max-w-[calc(100%-2rem)] rounded-2xl bg-bg-surface shadow-large @wide:top-[calc(4.75rem+var(--map-safe-top))] @min-[68rem]:top-[calc(1rem+var(--map-safe-top))]">
-        <SeveralPointsCard
-          draw={draw}
-          points={points.filter((p) => selected.includes(p.index))}
-          count={points.length}
-        />
+        <CardFocus map={map}>
+          <SeveralPointsCard
+            draw={draw}
+            points={points.filter((p) => selected.includes(p.index))}
+            count={points.length}
+          />
+        </CardFocus>
       </div>
     );
   }
@@ -51,13 +54,15 @@ export function SelectionCard({ map, draw, points }: SelectionCardProps) {
   if (position === -1 || !point) return null;
   return (
     <AnchoredCard map={map} at={controlPoints[point.index]}>
-      <PointCard
-        draw={draw}
-        point={point}
-        before={points[position - 1]}
-        after={points[position + 1]}
-        count={points.length}
-      />
+      <CardFocus map={map}>
+        <PointCard
+          draw={draw}
+          point={point}
+          before={points[position - 1]}
+          after={points[position + 1]}
+          count={points.length}
+        />
+      </CardFocus>
     </AnchoredCard>
   );
 }
