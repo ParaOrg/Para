@@ -1299,3 +1299,39 @@ on `main` has said "Read as publish_reader"**: sooner, the nightly publish stops
 - Apply failed: nothing changed. The message names what it found.
 - The publish cannot sign in: run `20261224090100_close_map_reads_revert.sql`, delete the secret `PUBLISH_DATABASE_URL`, and
   run Publish map: it reads with the publishable key again.
+
+# Applying signboard_library to the live project
+
+**Not applied live.** The signboard library (`.scratch/signboard-library/spec.md`, ADR 0022): two tables,
+`public.signboard` (one row a picture) and `public.signboard_stop` (the hotspots it is offered at), and then the
+signboards the routes already show, brought into them. No route changes, nor what any commuter sees: a direction's own
+list of file names is still what the publish reads. Until it is applied the studio's signboards work as they did.
+
+| File | What it does |
+| --- | --- |
+| `20261224100000_signboard_library_apply.sql` | One transaction. Checks this has not run. Applies `migrations/20261224100000_signboard_library.sql` (carried unchanged; `verify/signboard-library.sh` checks the copy). Checks the six rules and that each role holds exactly its privileges, column by column. Writes the ledger row `signboard_library`. Any failed check raises and nothing is changed. A second run stops at the first check. |
+| `20261224100000_signboard_library_check.sql` | Part one adds test editors, an account that is no editor, two hotspots and a few signboards, and rolls all of it back: one picture is refused twice, a file name belongs to one signboard, only an editor reads or writes. Part two is read-only: 7 rows, all `ok` should be `t`. |
+| `20261224110000_old_signboards_apply.sql` | One transaction, no ledger row. Brings in the 23 pictures of the 39 published files, each with all its file names, a name, and its hotspots where the picture names one plainly. Never touches a route. May be run again: a signboard already there keeps its name, its hotspots and whether it was taken out. |
+| `20261224110000_old_signboards_check.sql` | Read-only: a row a signboard, with its hotspots and how many directions list it, then 4 rows, all `ok` should be `t`. |
+| `20261224110000_old_signboards_revert.sql` | One transaction: those 23 go again. Refuses, changing nothing, once an editor has changed one. Safe to run twice. |
+| `20261224100000_signboard_library_revert.sql` | One transaction: the tables, their functions and the ledger row go. Refuses, changing nothing, while the library holds a signboard. Safe to run twice. |
+
+## Steps
+
+1. Run `20261224100000_signboard_library_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261224100000_signboard_library_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 7 rows, all
+   `ok = t`.
+3. Run `20261224110000_old_signboards_apply.sql`, then `20261224110000_old_signboards_check.sql`: its last 4 rows are all
+   `ok = t`. `f` on row 3 means a signboard was published since 2026-12-24: it still shows on its route, and can be
+   added to the library in the studio.
+4. Run `migrations/20261022100000_backup_reader.sql` again: it now names both tables. `.github/workflows/backup.yml` names
+   its tables too, and needs both added after that, never before: a dump of a table the role cannot read fails.
+5. Record the ledger version (`select version from supabase_migrations.schema_migrations where name = 'signboard_library';`)
+   in `migrations/README.md`, add `20261224100000_signboard_library` to `APPLIED` in `verify/ledger.sh` before
+   `backup_reader`, and rewrite the snapshot (`--write`, on Postgres 17). The generated types already have it.
+
+## Recovery
+
+- Apply failed: nothing changed. The message names what it found.
+- Withdraw it: run `20261224110000_old_signboards_revert.sql`, then `20261224100000_signboard_library_revert.sql`. Routes keep
+  their signboards, and the studio goes back to working as it did before the library.

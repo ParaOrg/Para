@@ -1945,6 +1945,71 @@ export type Database = {
           },
         ]
       }
+      signboard: {
+        Row: {
+          file_name: string
+          fingerprint: string
+          id: string
+          made_at: string
+          made_by: string | null
+          name: string
+          other_file_names: string[]
+          taken_out_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          file_name: string
+          fingerprint: string
+          id?: string
+          made_at?: string
+          made_by?: string | null
+          name: string
+          other_file_names?: string[]
+          taken_out_at?: string | null
+        }
+        Update: {
+          file_name?: string
+          fingerprint?: string
+          id?: string
+          made_at?: string
+          made_by?: string | null
+          name?: string
+          other_file_names?: string[]
+          taken_out_at?: string | null
+        }
+        Relationships: []
+      }
+      signboard_stop: {
+        Row: {
+          signboard_id: string
+          stop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          signboard_id: string
+          stop_id: string
+        }
+        Update: {
+          signboard_id?: string
+          stop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signboard_stop_signboard_id_fkey"
+            columns: ["signboard_id"]
+            isOneToOne: false
+            referencedRelation: "signboard"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "signboard_stop_stop_id_fkey"
+            columns: ["stop_id"]
+            isOneToOne: false
+            referencedRelation: "stop"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stop: {
         Row: {
           aliases: string[]
@@ -2215,6 +2280,16 @@ export type Database = {
       save_draft: {
         Args: { p_draft: string; p_payload: Json; p_revision: number }
         Returns: Json
+      }
+      save_signboard: {
+        Args: {
+          p_file_name?: string
+          p_fingerprint?: string
+          p_id?: string
+          p_name: string
+          p_stop_ids: string[]
+        }
+        Returns: string
       }
       set_consent_choices: {
         Args: { may_sell?: boolean; may_train?: boolean }
