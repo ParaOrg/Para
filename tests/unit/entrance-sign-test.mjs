@@ -2,19 +2,22 @@
 // map and the cards both draw (src/features/routes/cards/entrance-sign-svg.ts), against the sizes
 // and colours of Figma's set, which show on the public map with each trip open or none, and how
 // they are drawn there (src/features/routes/map/entry-point-layer.ts), on a map and pictures made up
-// here.
+// here; and the same facts in words on the cards (src/features/routes/model/entry-point-words.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/entrance-sign-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { entranceSignSvg } from '../../src/features/routes/cards/entrance-sign-svg.ts';
-import {
-  entrancesShown,
-  showEntryPoints,
-} from '../../src/features/routes/map/entry-point-layer.ts';
+import { showEntryPoints } from '../../src/features/routes/map/entry-point-layer.ts';
 import { ENTRY_POINTS, entrancesFromZoom } from '../../src/features/routes/map/entry-point-zoom.ts';
 import { STREET_DETAIL_ZOOM } from '../../src/features/routes/map/street-detail-zoom.ts';
 import { entranceName } from '../../src/features/routes/model/entrance.ts';
+import { entrancesShown } from '../../src/features/routes/model/entrances-shown.ts';
+import {
+  entranceInWords,
+  stationsInWords,
+} from '../../src/features/routes/model/entry-point-words.ts';
+import { tripStations } from '../../src/features/routes/model/trip-stations.ts';
 
 test('an entrance is named by its way in full, both ways, or the ferry', () => {
   assert.equal(entranceName({ line: 'LRT-1', way: 'Northbound' }), 'Northbound entrance');
@@ -208,4 +211,144 @@ test('the trip closed, every station’s show again, from street zoom', async ()
   await showEntryPoints(map, STATIONS, null, always);
   assert.equal(map.state.layer.minzoom, STREET_DETAIL_ZOOM);
   assert.equal(drawn(map).length, 9);
+});
+
+const MIDDLE = [121.05, 14.6];
+/** So many metres east and north of MIDDLE. */
+const off = (east, north) => [MIDDLE[0] + east / 107_600, MIDDLE[1] + north / 111_200];
+
+test('an entrance in words says how far it is and which way, to the nearest 10 m', () => {
+  const south = { line: 'MRT-3', way: 'Southbound' };
+  assert.equal(
+    entranceInWords(south, off(-42, -42), MIDDLE),
+    'Southbound entrance, about 60 m south-west of the middle of the station',
+  );
+  assert.equal(
+    entranceInWords({ line: 'MRT-3', way: 'Both' }, off(40, 0), MIDDLE),
+    'Entrance for both ways, about 40 m east of the middle of the station',
+  );
+  assert.equal(
+    entranceInWords({ line: 'PRFS', way: 'Both' }, off(0, 23), MIDDLE),
+    'Ferry station entrance, about 20 m north of the middle of the station',
+  );
+  const ways = [
+    [0, 50, 'north'],
+    [50, 50, 'north-east'],
+    [50, 0, 'east'],
+    [50, -50, 'south-east'],
+    [0, -50, 'south'],
+    [-50, -50, 'south-west'],
+    [-50, 0, 'west'],
+    [-50, 50, 'north-west'],
+    [-5, 50, 'north'],
+  ];
+  for (const [east, north, way] of ways)
+    assert.match(entranceInWords(south, off(east, north), MIDDLE), new RegExp(` m ${way} of the`));
+});
+
+test('the way is by the ground, where a degree east is shorter than one north', () => {
+  // In plain degrees 67.8° from north, which would be east; on the ground, 67.1°.
+  const at = [MIDDLE[0] + 0.000441, MIDDLE[1] + 0.00018];
+  assert.match(entranceInWords({ line: 'MRT-3', way: 'Both' }, at, MIDDLE), / m north-east of the/);
+});
+
+test('an entrance within 5 m of the station’s middle has no way from it to say', () => {
+  const both = { line: 'LRT-2', way: 'Both' };
+  const words = (east) => entranceInWords(both, off(east, 0), MIDDLE);
+  assert.equal(words(0), 'Entrance for both ways');
+  assert.equal(words(4.8), 'Entrance for both ways');
+  assert.equal(words(5.2), 'Entrance for both ways, about 10 m east of the middle of the station');
+});
+
+/** A station as the published index has it, with an entrance for each of `bounds`. */
+const named = (id, line, informal, ...bounds) => ({
+  ...station(line, ...bounds),
+  id,
+  name: `${line} ${informal} Station`,
+  informal,
+  point: { type: 'Point', coordinates: MIDDLE },
+});
+const NORTH_AVENUE = named('na', 'MRT-3', 'North Avenue', 'Northbound', 'Southbound');
+const MRT_CUBAO = named('mc', 'MRT-3', 'Cubao', 'Northbound', 'Southbound', 'Both');
+const LRT_CUBAO = named('lc', 'LRT-2', 'Cubao', 'Eastbound', 'Westbound');
+const TAFT = named('ta', 'MRT-3', 'Taft Avenue', 'Northbound', 'Both');
+const EVERY = [TAFT, LRT_CUBAO, MRT_CUBAO, NORTH_AVENUE];
+const MRT_SOUTH = {
+  ...trip('mrt', 'North Avenue → Taft Avenue', 'MRT-3'),
+  route: { mode: 'mrt', routeCode: 'MRT-3', headHotspotId: 'na', tailHotspotId: 'ta' },
+};
+const told = (stations, open) =>
+  stationsInWords(stations, open).map(({ name, entrances }) => [
+    name,
+    ...entrances.map(({ entrance }) => entrance.way),
+  ]);
+
+test('the words are of the very entrances the map shows for the trip', () => {
+  assert.deepEqual(told([NORTH_AVENUE, MRT_CUBAO], MRT_SOUTH), [
+    ['North Avenue', 'Southbound'],
+    ['Cubao', 'Southbound', 'Both'],
+  ]);
+  for (const open of [null, MRT_SOUTH, trip('jeepney', 'Monumento → PITX')]) {
+    const words = stationsInWords(EVERY, open).flatMap(({ entrances }) => entrances);
+    const signs = entrancesShown(EVERY, open);
+    assert.deepEqual(
+      words.map(({ entrance }) => entrance),
+      signs.map(({ entrance }) => entrance),
+    );
+  }
+});
+
+test('a station with none for the trip’s way is not named; two of one place are, with their line', () => {
+  assert.deepEqual(
+    told([{ ...NORTH_AVENUE, entryPoints: [{ bound: 'Northbound', at }] }], MRT_SOUTH),
+    [],
+  );
+  assert.deepEqual(
+    told([LRT_CUBAO, MRT_CUBAO], null).map(([name]) => name),
+    ['LRT-2 Cubao Station', 'MRT-3 Cubao Station'],
+  );
+});
+
+test('a trip’s card lists where its ride starts and ends, and leaves the line’s rest for a screen reader', () => {
+  const ids = ({ ends, others }) => [ends.map(({ id }) => id), others.map(({ id }) => id)];
+  const picks = { rows: [{ id: 'mc' }], start: null, picked: null, endPicked: null };
+  const of = (open, more = {}) => ids(tripStations(open, EVERY, { ...picks, ...more }));
+  assert.deepEqual(of(MRT_SOUTH), [['na', 'ta'], ['mc']]);
+  assert.deepEqual(of(MRT_SOUTH, { start: 'mc' }), [['mc', 'ta'], ['na']]);
+  assert.deepEqual(of(MRT_SOUTH, { picked: 'mc' }), [['na', 'mc'], ['ta']]);
+  assert.deepEqual(of(MRT_SOUTH, { endPicked: 'from' }), [['na'], ['mc', 'ta']]);
+  assert.deepEqual(of(MRT_SOUTH, { endPicked: 'to' }), [['na', 'ta'], ['mc']]);
+  assert.deepEqual(of(trip('jeepney', 'Monumento → PITX')), [[], []]);
+});
+
+test('a trip opened from Routes near lists where the commuter boards, not its Start', () => {
+  const picks = { rows: [{ id: 'mc' }], picked: null, endPicked: null };
+  const of = (more) => {
+    const { ends, others } = tripStations(MRT_SOUTH, EVERY, { ...picks, ...more });
+    return [ends.map(({ id }) => id), others.map(({ id }) => id)];
+  };
+  assert.deepEqual(of({ boardAt: 'mc' }), [['mc', 'ta'], ['na']]);
+  // Boarded at its End, one station once; a start picked comes first; none known, its own Start.
+  assert.deepEqual(of({ boardAt: 'ta' }), [['ta'], ['mc', 'na']]);
+  assert.deepEqual(of({ boardAt: 'mc', start: 'na' }), [['na', 'ta'], ['mc']]);
+  assert.deepEqual(of({ boardAt: null }), [['na', 'ta'], ['mc']]);
+});
+
+test('a trip’s stations with no entrance marked are left out, at its ends and between', () => {
+  const hotspots = [
+    { ...NORTH_AVENUE, entryPoints: undefined },
+    { ...MRT_CUBAO, entryPoints: [] },
+    TAFT,
+    named('ay', 'MRT-3', 'Ayala', 'Both'),
+  ];
+  const picks = { rows: [{ id: 'mc' }, { id: 'ay' }], picked: null, endPicked: null };
+  const { ends, others } = tripStations(MRT_SOUTH, hotspots, picks);
+  assert.deepEqual(
+    ends.map(({ id }) => id),
+    ['ta'],
+  );
+  assert.deepEqual(
+    others.map(({ id }) => id),
+    ['ay'],
+  );
 });

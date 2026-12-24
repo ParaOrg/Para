@@ -27,18 +27,20 @@ import type {
   Target,
 } from './drawing-types';
 import { removePoints } from './remove-points';
-import { toggled, withAdded } from './selection';
 import type { ReadHotspots } from './tap-point';
 import { useCursorLine } from './use-cursor-line';
 import { useDrawEvents } from './use-draw-events';
 import { useDrawRendering } from './use-draw-rendering';
+import { useEntryPoints } from './use-entry-points';
 import { useGapResolver } from './use-gap-resolver';
 import { useGhostDot } from './use-ghost-dot';
 import { useHistory } from './use-history';
 import { useLineBorrowing } from './use-line-borrowing';
 import { usePointBar } from './use-point-bar';
 import { useRestCursor } from './use-rest-cursor';
+import { useSelection } from './use-selection';
 import { useSnapPreview } from './use-snap-preview';
+import { useStation } from './use-station';
 import { findUTurns } from './uturns';
 
 /**
@@ -48,11 +50,10 @@ import { findUTurns } from './uturns';
  * modes, and wires the rest together. Its types are drawing-types.ts and the
  * array arithmetic behind the edits drawing-edits.ts; Undo and Redo are
  * use-history.ts; the point bar's Delete, Put back and follow offer are
- * use-point-bar.ts, Extend's keep and the right-click's join
- * use-line-borrowing.ts; what it paints is the draw-*
- * layers (draw-layers.ts), fed by use-draw-rendering.ts; how the pointer
- * drives it is use-draw-events.ts, the router's answers use-gap-resolver.ts, and
- * the draft on this device draft.ts.
+ * use-point-bar.ts, Extend's keep and the right-click's join use-line-borrowing.ts; a station's
+ * entry points use-entry-points.ts; the points selected use-selection.ts; what it paints is the
+ * draw-* layers (draw-layers.ts), fed by use-draw-rendering.ts; how the pointer drives it is
+ * use-draw-events.ts, the router's answers use-gap-resolver.ts, and the draft on this device draft.ts.
  */
 
 export type Drawing = ReturnType<typeof useDrawing>;
@@ -85,10 +86,6 @@ export function useDrawing(
   const [upload, setUpload] = useState<DrawnUpload | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
-  /** The points selected, ascending: one tapped or clicked, more with Shift or Ctrl/⌘. */
-  const [selected, setSelected] = useState<number[]>([]);
-  /** The point whose handles show: the one the mouse pressed, as a pen tool selects it. */
-  const [handlesAt, setHandlesAt] = useState<number | null>(null);
 
   // Map event handlers are registered once and must always see current state,
   // so every mutator updates these refs synchronously.
@@ -127,7 +124,10 @@ export function useDrawing(
     followRef.current = opts.onFollow;
     hotspotsRef.current = opts.hotspots;
   });
-  const selectedRef = useRef<number[]>([]);
+  const selection = useSelection();
+  const { selected, selectedRef, entryPointRef, handlesAt, showHandlesAt, select } = selection;
+  const stationHeld = useStation(map, selection);
+  const { station, stationRef, writeStation } = stationHeld;
   /** Every ref above, in one object: what the map's handlers and the drawing's parts read. */
   const drawRefs = useMemo(
     () => ({
@@ -143,16 +143,16 @@ export function useDrawing(
       freehand: freehandRef,
       moving: movingRef,
       pendingOut: pendingOutRef,
+      station: stationRef,
+      entryPoint: entryPointRef,
       holding: holdingRef,
     }),
-    [],
+    [selectedRef, entryPointRef, stationRef],
   );
 
   // The segments and the router's answers for them.
   const gaps = useGapResolver(drawRefs, setSegments);
   const { writeSegments, resolveGaps, isStandIn, markStandIn, settled, resumeWaiting } = gaps;
-
-  const showHandlesAt = useCallback((i: number | null) => setHandlesAt(i), []);
 
   /** Snap (false) or Draw (true) for the stretches to come; either leaves Move. */
   const setFreehand = useCallback((isStraight: boolean) => {
@@ -162,28 +162,6 @@ export function useDrawing(
 
   /** Move, where clicks select and drag but never add a point; or back to Snap | Draw. */
   const setMoving = useCallback((isMoving: boolean) => setMovingState(isMoving), []);
-
-  /** With Shift or Ctrl/⌘ (`isAdding`), the handles stay only on a point selected alone. */
-  const writeSelection = useCallback((next: number[], isAdding = false) => {
-    selectedRef.current = next;
-    setSelected(next);
-    if (isAdding) setHandlesAt((at) => (next.length === 1 && next[0] === at ? at : null));
-  }, []);
-  /** Point `i` selected alone, or (null) none. */
-  const select = useCallback(
-    (i: number | null) => writeSelection(i === null ? [] : [i]),
-    [writeSelection],
-  );
-  /** Shift+click or Ctrl/⌘+click: point `i` added to the selection, or taken out. */
-  const toggleSelect = useCallback(
-    (i: number) => writeSelection(toggled(selectedRef.current, i), true),
-    [writeSelection],
-  );
-  /** A Shift+drag or Ctrl/⌘+drag box: its points added to the selection. */
-  const selectAlso = useCallback(
-    (indices: readonly number[]) => writeSelection(withAdded(selectedRef.current, indices), true),
-    [writeSelection],
-  );
 
   // A point added or taken away moves every index after it, so a selection
   // lasts only while the drawing keeps its number of points.
@@ -208,6 +186,7 @@ export function useDrawing(
     writePoints,
     writeSegments,
     setBorrow,
+    writeStation,
     settled,
     resumeWaiting,
   });
@@ -347,6 +326,13 @@ export function useDrawing(
   );
   const { setFollowOffer, clear: clearPointBar } = pointBar;
 
+  const entryPoints = useEntryPoints(map, stationHeld, drawRefs, {
+    record,
+    hold: history.hold,
+    selection,
+    ring: controlPoints,
+  });
+
   /** The drawing's line as it is now, without its last point when that is `drop`. */
   const lineNow = useCallback((drop?: LngLat) => {
     const last = cpRef.current[cpRef.current.length - 1];
@@ -372,8 +358,9 @@ export function useDrawing(
     setPicking(null);
     pickingRef.current = null;
     joinRef.current = null;
+    writeStation(null);
     clearHistory();
-  }, [writePoints, writeSegments, clearPointBar, clearHistory]);
+  }, [writePoints, writeSegments, writeStation, clearPointBar, clearHistory]);
 
   /**
    * Every way a drawing begins: the last one cleared, snapping on, then what
@@ -388,11 +375,13 @@ export function useDrawing(
       picking: nextPicking = null,
       moving: isMoving = false,
       uploadId,
+      station: nextStation = null,
     }: DrawingStart) => {
       reset();
       setUpload(uploadId ? { id: uploadId, isDenied: false } : null);
       if (points) writePoints(points);
       if (nextSegments) writeSegments(nextSegments);
+      writeStation(nextStation);
       setFreehandState(false);
       setMovingState(isMoving);
       setArea(nextArea);
@@ -404,7 +393,7 @@ export function useDrawing(
       }
       setDrawing(true);
     },
-    [reset, writePoints, writeSegments],
+    [reset, writePoints, writeSegments, writeStation],
   );
 
   /** Begin a new direction — of an existing route when routeId is given. */
@@ -482,10 +471,14 @@ export function useDrawing(
     areaRef.current = next;
   }, []);
 
-  /** Open an outline for editing: a saved hotspot's, or (no id) a new one's first corners. */
+  /** Open an outline for editing: a saved hotspot's (edit-hotspot.ts), or (no id) a new one's first corners. */
   const loadArea = useCallback(
-    (kind: HotspotKind, hotspotId: string | null, ring: LngLat[], uploadId?: string) =>
-      begin({ area: { kind, hotspotId }, points: ring, segments: ringSegments(ring), uploadId }),
+    (
+      kind: HotspotKind,
+      hotspotId: string | null,
+      ring: LngLat[],
+      from: Pick<DrawingStart, 'uploadId' | 'station'> = {},
+    ) => begin({ area: { kind, hotspotId }, points: ring, segments: ringSegments(ring), ...from }),
     [begin],
   );
 
@@ -517,6 +510,7 @@ export function useDrawing(
     setTarget(restored.target);
     setBorrow(restored.borrow);
     setUpload(restored.upload);
+    writeStation(restored.station);
     joinRef.current = restored.join;
     setDrawing(true);
 
@@ -525,10 +519,10 @@ export function useDrawing(
     for (const [from, to] of restored.pendingRuns) {
       void resolveGaps(from, new Array<SnapMode>(to - from + 1).fill('snapped'));
     }
-  }, [writePoints, writeSegments, resolveGaps]);
+  }, [writePoints, writeSegments, writeStation, resolveGaps]);
 
   useDraftSaving(
-    { drawing, controlPoints, segments, target, area, borrow, upload },
+    { drawing, controlPoints, segments, target, area, borrow, upload, station },
     joinRef,
     isStandIn,
   );
@@ -552,8 +546,8 @@ export function useDrawing(
       markStandIn,
       isStandIn,
       select,
-      toggleSelect,
-      selectAlso,
+      toggleSelect: selection.toggleSelect,
+      selectAlso: selection.selectAlso,
       snapshot: history.snapshot,
       record,
       hold: history.hold,
@@ -573,8 +567,8 @@ export function useDrawing(
       markStandIn,
       isStandIn,
       select,
-      toggleSelect,
-      selectAlso,
+      selection.toggleSelect,
+      selection.selectAlso,
       history.snapshot,
       record,
       history.hold,
@@ -582,8 +576,10 @@ export function useDrawing(
       setFollowOffer,
     ],
   );
-  useDrawEvents(map, drawing, drawRefs, drawActions);
-  useGhostDot(map, drawing, segments, drawRefs);
+  // While an entry point is being placed, a tap on the map is that tap alone (use-placing.ts).
+  const isMapDrawing = drawing && !entryPoints.isPlacing;
+  useDrawEvents(map, isMapDrawing, drawRefs, drawActions);
+  useGhostDot(map, isMapDrawing, segments, drawRefs);
 
   // -------------------------------------------------------------- rendering
 
@@ -683,6 +679,8 @@ export function useDrawing(
     /** The points selected, ascending; their bar is point-bar.tsx. */
     selected,
     select,
+    /** A station's entry points, while its box is open (use-entry-points.ts). */
+    entryPoints,
     /** Hides the selected point's handles: Escape, with select(null) (use-draw-keys.ts). */
     hideHandles: useCallback(() => showHandlesAt(null), [showHandlesAt]),
     deleteSelected: pointBar.deleteSelected,

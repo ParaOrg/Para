@@ -1,3 +1,4 @@
+import type { DrawRefs } from './draw-context';
 import { isMacKeyboard } from './toolbar-text';
 
 /**
@@ -73,3 +74,7 @@ export function pointsInBox(pixels: readonly Pixel[], a: Pixel, b: Pixel): numbe
     p.x >= left && p.x <= right && p.y >= top && p.y <= bottom ? [i] : [],
   );
 }
+
+/** Whether a point or an entry point is selected: the next click on the map then only lets it go. */
+export const hasSelection = (refs: Pick<DrawRefs, 'selected' | 'entryPoint'>): boolean =>
+  refs.selected.current.length > 0 || refs.entryPoint.current !== null;
