@@ -21,7 +21,7 @@ type Story = StoryObj<typeof meta>;
 /** Escape keeps it. */
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
-    const dialog = within(canvasElement).getByRole('dialog', {
+    const dialog = await within(canvasElement).findByRole('dialog', {
       name: /Take “SM Fairview” out/,
     });
     await expect(dialog).toContainElement(
