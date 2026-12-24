@@ -12,7 +12,7 @@ import type { Drawing } from '../../drawing/use-drawing';
 /** The part of a drawing the start needs; the Playground's own state. */
 type StartableDrawing = Pick<
   Drawing,
-  'drawing' | 'area' | 'upload' | 'denyUpload' | 'startWithPoints' | 'loadArea'
+  'drawing' | 'area' | 'upload' | 'denyUpload' | 'startWithPoints' | 'loadArea' | 'isTurned'
 >;
 
 interface UseContributionStartOptions {
@@ -34,8 +34,14 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
   // The drawing ended, or another one took its place: so did its upload's names.
   if (!upload && names) setNames(null);
   // Worked out from the drawing, which a reload brings back with its upload.
+  // Its names are given as the line runs now: Reverse turns them round with it.
   const source: ContributionSource | null =
-    !upload || upload.isDenied ? null : { kind: draw.area ? 'hintuan' : 'direction', names };
+    !upload || upload.isDenied
+      ? null
+      : {
+          kind: draw.area ? 'hintuan' : 'direction',
+          names: names && draw.isTurned ? { start: names.end, end: names.start } : names,
+        };
 
   /** Begins the drawing in the Playground; one already under way is never thrown away. */
   const begin = (next: ContributionStart) => {

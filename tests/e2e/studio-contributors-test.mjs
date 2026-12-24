@@ -385,6 +385,15 @@ check(
 );
 check('  nothing is written yet', writes().length === before);
 await shot('2-use-this-line');
+await page.getByRole('button', { name: 'Reverse' }).click();
+await page.waitForTimeout(300);
+const turnedHint = await hint.innerText();
+await page.getByRole('button', { name: 'Reverse' }).click();
+check(
+  '  and Reverse turns them round with the line',
+  /Start: Cubao/.test(turnedHint) && /End: SM Fairview/.test(turnedHint),
+  turnedHint.replace(/\s+/g, ' '),
+);
 // On a computer the route's form already stands beside the map; narrower, Done opens it.
 if (!(await page.getByTestId('sidebar').isVisible()))
   await page.getByRole('button', { name: /Done/ }).click();
