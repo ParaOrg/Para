@@ -1,3 +1,5 @@
+import type { EntryPoint } from '@/features/routes/model/hotspot-schema';
+import { normaliseName, type HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionDrawing, RouteRow, TransportMode } from '@/features/routes/model/routes';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 import { roundLngLat } from '@/shared/utils/line-precision';
@@ -52,3 +54,34 @@ export function areFactsAsStored(facts: FactsOnScreen, stored: RouteRow | null):
         facts.tailId === (stored?.tailHotspotId ?? '')))
   );
 }
+
+/** A hotspot's fields as the form has them. */
+export interface BoxOnScreen {
+  name: string;
+  informal: string;
+  line: string | null;
+  bound: HotspotRow['bound'] | null;
+}
+
+// As a save keeps them (hotspotColumns): an informal name the same as the name is none.
+const keptNames = (name: string, informal: string): string => {
+  const [kept, said] = [normaliseName(name), normaliseName(informal)];
+  return JSON.stringify([kept, said.toLowerCase() === kept.toLowerCase() ? '' : said]);
+};
+
+/** The names, station line and bound; a hotspot with nothing stored has none of them. */
+export const isBoxAsStored = (box: BoxOnScreen, stored: HotspotRow | null): boolean =>
+  keptNames(box.name, box.informal) === keptNames(stored?.name ?? '', stored?.informal ?? '') &&
+  box.line === (stored?.line ?? null) &&
+  box.bound === (stored?.bound ?? null);
+
+/** The same directions ticked on a terminal's checklist, in whatever order. */
+export const areTicksSame = (ticked: ReadonlySet<string>, stored: ReadonlySet<string>): boolean =>
+  ticked.size === stored.size && [...ticked].every((id) => stored.has(id));
+
+/** The same entry points, each for the same bound, in the same order. */
+export const areEntryPointsSame = (a: readonly EntryPoint[], b: readonly EntryPoint[]): boolean =>
+  arePlacesSame(
+    a.map((point) => point.at),
+    b.map((point) => point.at),
+  ) && a.every((point, i) => point.bound === b[i].bound);

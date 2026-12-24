@@ -5,7 +5,7 @@ import { isLoop } from '@/features/routes/model/routes';
 
 import { groupBySignboard } from './hotspot-checks';
 import type { HotspotFormOptions } from './hotspot-form-options';
-import { arePlacesSame } from './is-as-stored';
+import { areEntryPointsSame, arePlacesSame, areTicksSame, isBoxAsStored } from './is-as-stored';
 import type { SaveIntent } from './save-intent';
 import { useBoxBound } from './use-box-bound';
 import { useHintuanLinks } from './use-hintuan-links';
@@ -66,14 +66,20 @@ export function useHotspotForm({
   // An ikot links the terminals on it by itself (terminalLinks), so it is not a choice here.
   const groups = useMemo(() => groupBySignboard(lines.filter((v) => !isLoop(v))), [lines]);
 
-  // What Exit would lose, and Approve would leave out. The fields start as they are stored each time
-  // the form opens, so they are held to that; the outline and the entry points are the drawing's,
-  // which a form closed and opened again, or a reload, finds already changed.
-  const fields = JSON.stringify([name, informal, station, bound, [...ticked].sort()]);
-  const [openedFields] = useState(fields);
+  // What Exit would lose, and Approve would leave out: anything that is not as it is stored now.
+  // What the form opened on is no measure: a Publish refused after its draft was stored leaves the
+  // form open on a newer draft.
+  const isTickedAsStored = useMemo(() => {
+    const ikots = new Set(directions.filter(isLoop).map((v) => v.id));
+    const chosen = existingLinks.filter((id) => !ikots.has(id));
+    return areTicksSame(new Set([...ticked].filter((id) => !ikots.has(id))), new Set(chosen));
+  }, [directions, existingLinks, ticked]);
   const isChanged =
-    fields !== openedFields ||
-    entryPoints.toSave !== undefined ||
+    !isBoxAsStored({ name, informal, line: station, bound }, existing) ||
+    // A hintuan's links are worked out from its outline, not chosen.
+    (kind === 'terminal' && !isTickedAsStored) ||
+    (entryPoints.toSave !== undefined &&
+      !areEntryPointsSame(entryPoints.toSave, existing?.entryPoints ?? [])) ||
     !arePlacesSame(ring, existing ? hotspotRing(existing) : []);
 
   const save = (intent: SaveIntent) => {
