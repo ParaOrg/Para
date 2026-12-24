@@ -35,7 +35,7 @@ An ed25519 key pair is a public half (goes to GitHub as the deploy key) and a pr
    - Secret: paste the whole contents of `para-publish` (`notepad para-publish`), including the `-----BEGIN OPENSSH PRIVATE KEY-----` and `-----END OPENSSH PRIVATE KEY-----` lines and the final newline.
    - **Add secret**.
    The same environment holds `PUBLISH_DATABASE_URL`, the login the publish reads the database with
-   (`.scratch/close-database-reads/spec.md`, step 3).
+   (`.scratch/close-database-reads/spec.md`, part C).
 5. Delete both files from the computer: `Remove-Item para-publish, para-publish.pub`. Empty the Recycle Bin if you used Explorer.
 
 ## Moving an existing key into the environment
