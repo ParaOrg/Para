@@ -303,9 +303,9 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               />
             </div>
 
-            {/* A config or load problem is a banner, never a blank page. */}
+            {/* A config or load problem is a banner, never a blank page; under the drawing's strip and its note while they stand over the top. */}
             {(supabaseConfigError || saved.error || hotspots.error) && (
-              <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200">
+              <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200 @wide:group-has-data-draw-strip/map:top-[calc(8.25rem+var(--map-safe-top))]">
                 {supabaseConfigError ??
                   `Couldn't load saved routes: ${saved.error ?? hotspots.error}`}
               </div>

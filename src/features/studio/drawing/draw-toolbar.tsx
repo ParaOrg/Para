@@ -79,6 +79,7 @@ function Strip({ draw, onDone, isBeside = false, keys = true }: Omit<DrawToolbar
   return (
     <div
       data-testid="draw-toolbar"
+      data-draw-strip
       className="group/strip pointer-events-none absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col-reverse items-center gap-2 @wide:top-[calc(1rem+var(--map-safe-top))] @wide:bottom-auto @wide:flex-col @wide:gap-4"
     >
       <DrawCount draw={draw} />

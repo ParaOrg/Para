@@ -1,6 +1,7 @@
 import { Button } from '@/design-system/primitives/button';
 
 import type { ContributionSource } from './contribution-start';
+import { LINE_SOURCE_HINT } from '../../drawing/draw-toolbar-look';
 
 interface ContributionHintProps {
   source: ContributionSource;
@@ -13,10 +14,7 @@ interface ContributionHintProps {
  */
 export function ContributionHint({ source, onForget }: ContributionHintProps) {
   return (
-    <section
-      aria-label="From an upload"
-      className="absolute top-[calc(1rem+var(--map-safe-top))] left-4 z-10 flex w-72 max-w-[calc(100%-2rem)] flex-col gap-2 rounded-2xl bg-surface p-4 text-sm text-content-secondary shadow-lg ring-1 ring-content-primary/10"
-    >
+    <section aria-label="From an upload" className={LINE_SOURCE_HINT}>
       {source.kind === 'direction' ? (
         <>
           <h2 className="text-base font-bold text-content-primary">An upload&apos;s line</h2>

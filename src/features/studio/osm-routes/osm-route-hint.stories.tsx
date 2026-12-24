@@ -83,7 +83,7 @@ export const NothingToCheck: Story = {
   },
 };
 
-/** The legend for the drawing's flags: Start and End, likely ends, their names said to a screen reader. */
+/** The legend for the drawing's A and B: likely ends, their names said to a screen reader. */
 export const EndsLegend: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -104,7 +104,7 @@ export const EndsNotNamed: Story = {
   },
 };
 
-/** A drawing into a route's empty slot: the flags carry the route's own ends, so no legend. */
+/** A drawing into a route's empty slot: A and B are the route's own ends, so no legend. */
 export const KnownEnds: Story = {
   args: { ends: { start: 'Monumento Terminal', end: 'PITX', startNote: null } },
   play: async ({ canvasElement }) => {

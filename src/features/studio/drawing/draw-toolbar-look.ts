@@ -17,3 +17,16 @@ export const ICON_TOOL =
 
 /** The thin line before Done, where the tools and Done share a group. */
 export const STRIP_RULE = '-my-1.5 mx-0.5 hidden w-px self-stretch bg-stroke-default @wide:block';
+
+/**
+ * The hint over the map while a drawing came from another line (an OSM route's, an old Para
+ * route's, an upload's), at the map's top left. The strip and its note stand over the top too, in
+ * the middle: the hint goes under them where the map is too narrow for both, 68 rem, and on a
+ * phone, whose strip is at the foot, back up.
+ */
+export const LINE_SOURCE_HINT =
+  'absolute left-4 z-10 flex w-72 max-w-[calc(100%-2rem)] flex-col gap-2 overflow-y-auto ' +
+  'top-[calc(1rem+var(--map-safe-top))] max-h-[calc(100%-2rem)] ' +
+  '@wide:top-[calc(8.25rem+var(--map-safe-top))] @wide:max-h-[calc(100%-9.25rem)] ' +
+  '@min-[68rem]:top-[calc(1rem+var(--map-safe-top))] @min-[68rem]:max-h-[calc(100%-2rem)] ' +
+  'rounded-2xl bg-surface p-4 text-sm text-content-secondary shadow-lg ring-1 ring-content-primary/10';
