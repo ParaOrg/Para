@@ -685,9 +685,18 @@ check(
   await page.getByRole('button', { name: 'Map design' }).click();
   const styles = page.getByTestId('basemap-menu');
   await styles.waitFor({ timeout: 5000 });
-  for (const key of ['Delete', 'Control+z']) await page.keyboard.press(key);
-  await page.waitForTimeout(300);
-  check('  no key edits the line behind the Map Style card', (await pointsShown()) === 2);
+  // Counted after each key: Ctrl+Z would put back the point Delete took.
+  const countsAfter = [];
+  for (const key of ['Delete', 'Control+z']) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+    countsAfter.push(await pointsShown());
+  }
+  check(
+    '  no key edits the line behind the Map Style card',
+    countsAfter.every((count) => count === 2),
+    countsAfter.join(', '),
+  );
   await styles.getByRole('button', { name: 'Close' }).click();
 
   await exit.click();
