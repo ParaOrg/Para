@@ -35,7 +35,7 @@ test('the mode button switches to the other mode, and the modes read as Lakad an
   assert.equal(MODE_LABEL.ride, 'Sakay');
 });
 
-test('the trail is a walked line, a ridden line joined to it at the switch, and a dot there', () => {
+test('the trail is a walked line, a ridden line joined to it at the switch', () => {
   const kept = [fix(1, 0), fix(10, 100), fix(20, 200), fix(30, 300), fix(40, 400)];
   const trail = trailOf(kept, [
     { time: T0, to: 'walk' },
@@ -46,12 +46,24 @@ test('the trail is a walked line, a ridden line joined to it at the switch, and 
     ['walk', 'ride'],
   );
   assert.deepEqual(trail.lines[0].path.at(-1), trail.lines[1].path[0]);
-  assert.deepEqual(trail.markers, [{ at: kept[2].at, mode: 'ride' }]);
+  assert.deepEqual(trail.lines[1].path[0], kept[2].at);
 });
 
-test('the start leaves no dot, and neither does a recording with no modes', () => {
-  assert.equal(trailOf([fix(1, 0), fix(10, 100)], [{ time: T0, to: 'walk' }]).markers.length, 0);
-  assert.equal(trailOf([fix(0, 0), fix(10, 100)], []).markers.length, 0);
+test('the trail says where the ride began and ended, and flags each stop by its time', () => {
+  const kept = [fix(1, 0), fix(10, 100), fix(20, 200)];
+  const trail = trailOf(kept, [{ time: T0, to: 'walk' }], [{ time: T0 + 10_000 }]);
+  assert.deepEqual(trail.startAt, kept[0].at);
+  assert.deepEqual(trail.endAt, kept[2].at);
+  assert.deepEqual(trail.marks, [{ at: kept[1].at, time: T0 + 10_000 }]);
+});
+
+test('a ride with no fix yet has no trail at all', () => {
+  assert.deepEqual(trailOf([], [], [{ time: T0 }]), {
+    lines: [],
+    marks: [],
+    startAt: null,
+    endAt: null,
+  });
 });
 
 test('the recording card says seconds under a minute, then minutes, as the frames read "42 sec"', () => {

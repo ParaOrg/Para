@@ -29,9 +29,13 @@ async function fetchRideTrail(
     }
     const { fetchRideLine } = await loadRideLine();
     const line = await fetchRideLine(rideId);
-    return line && line.length >= 2
-      ? { lines: [{ mode: 'ride', path: line }], markers: [], marks: [] }
-      : null;
+    if (!line || line.length < 2) return null;
+    return {
+      lines: [{ mode: 'ride', path: line }],
+      marks: [],
+      startAt: line[0],
+      endAt: line[line.length - 1],
+    };
   } catch (error) {
     // The screen still shows the ride, with no trail on its map: said here, so it is not lost.
     console.warn("A ride's trail could not be read; its map shows none.", error);

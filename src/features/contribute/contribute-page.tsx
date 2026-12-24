@@ -86,11 +86,13 @@ interface ContributePageProps {
  */
 export function ContributePage({ locator }: ContributePageProps) {
   const { recording, accountGate, uploads, earlierQuestion } = useRecorderHost();
+  const { phase, figures } = recording;
   const isSignedIn = accountGate === 'ready';
   const track = useRecordingTrack(
     recording.kept,
     recording.current?.modes,
     recording.current?.marks,
+    phase === 'form',
   );
   const history = useScreenView('history');
   const ride = useRideView();
@@ -98,7 +100,6 @@ export function ContributePage({ locator }: ContributePageProps) {
   const settings = useScreenView('accountSettings');
   const changePassword = useScreenView('changePassword');
   const deleteAccount = useScreenView('deleteAccount');
-  const { phase, figures } = recording;
   // The Android app's permissions screen, once per phone, after sign-in: the screen itself closes
   // at once if every permission is granted.
   const [isPermissionsPending, setIsPermissionsPending] = useState(

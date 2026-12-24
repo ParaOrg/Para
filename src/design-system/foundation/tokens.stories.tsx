@@ -391,7 +391,11 @@ function TokensPage() {
           cls="bg-map-locator-indicator-overlay-surface"
         />
         <Swatch box="bg-map-trail-lakad" token="Map/Trail/lakad" cls="bg-map-trail-lakad" />
-        <Swatch box="bg-map-trail-sakay" token="Map/Trail/sakay" cls="bg-map-trail-sakay" />
+        <Swatch
+          box="bg-map-trail-recording"
+          token="Map/Trail/recording"
+          cls="bg-map-trail-recording"
+        />
       </Group>
 
       <Group title="Map — the train lines, LRT-1, LRT-2 and MRT-3 (in map-colours.ts, for the map to paint)">

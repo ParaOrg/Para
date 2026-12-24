@@ -50,8 +50,9 @@ const FACTS: RideFacts = {
         ],
       },
     ],
-    markers: [],
     marks: [],
+    startAt: [121.052, 14.619],
+    endAt: [121.1, 14.71],
   },
 };
 

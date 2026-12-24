@@ -18,8 +18,9 @@ const TRAIL: RecordingTrail = {
       ],
     },
   ],
-  markers: [],
-  marks: [{ at: AT }],
+  marks: [{ at: AT, time: 0 }],
+  startAt: [121.0547, 14.6519],
+  endAt: [121.0592, 14.6561],
 };
 
 const meta = {
