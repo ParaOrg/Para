@@ -19,7 +19,11 @@
 // the map and its Use copying its own line;
 // a drawing in progress is never replaced;
 // a recording whose contributor withdrew their consent begins no drawing, holds back the save of
-// one begun before, over a reload too, and is listed as withdrawn with no line, trail or hintos.
+// one begun before, over a reload too, and is listed as withdrawn with no line, trail or hintos;
+// it leaves the map the moment any read says so, though the list then fails to be read;
+// a read failing behind an opened recording leaves it open with a small Try again; one gone from
+// the list closes for good; Use this line closed before its answer begins nothing; a delete under
+// way is neither left nor sent twice; and an opened recording is fitted clear of the panel.
 import { chromium } from 'playwright';
 
 import { discardDrawing } from './lib/discard-drawing.mjs';
@@ -875,6 +879,10 @@ check(
   (await list.getByText('Withdrawn', { exact: true }).count()) === 1 &&
     (await list.getByText('Used', { exact: true }).count()) === 2,
 );
+const c4AsSent = {
+  ...db.tables.contribution.find((c) => c.id === C4),
+  consent_withdrawn_at: null,
+};
 await list.getByRole('button', { name: /^Bahay to Opisina/ }).click();
 await menu('Delete from Para');
 await page.getByRole('button', { name: 'Delete recording' }).click();
@@ -884,6 +892,255 @@ check(
   !db.tables.contribution.some((c) => c.id === C4) &&
     (await list.getByRole('button', { name: /^Bahay to Opisina/ }).count()) === 0,
 );
+
+// ------------------------------ what changes, or fails to be read, while it is open
+const row = (id) => db.tables.contribution.find((c) => c.id === id);
+// The drawing refused above goes first: while one is kept, no other begins.
+await page.getByText('Playground', { exact: true }).click();
+await discardDrawing(page);
+await page.getByText('Contributors', { exact: true }).click();
+row(C1).consent_withdrawn_at = null;
+db.tables.contribution.push(c4AsSent);
+await page.reload({ waitUntil: 'load' });
+await list.waitFor({ timeout: 30000 });
+const isListRead = (method, table, url) =>
+  method === 'GET' && table === 'contribution' && /received_at/.test(url.search);
+/** Every read of the list fails until the function given back is called. */
+const failListReads = () => {
+  let isFailing = true;
+  // The stand-in clears a fault once it has refused with it.
+  const arm = () => {
+    db.fault = (...asked) => {
+      const isRefused = isFailing && isListRead(...asked);
+      if (isRefused) queueMicrotask(() => isFailing && arm());
+      return isRefused;
+    };
+  };
+  arm();
+  return () => {
+    isFailing = false;
+    db.fault = null;
+  };
+};
+/** The next request that matches waits for the function given back, once it has been made. */
+const hold = async (isHeld) => {
+  let release;
+  let made;
+  const isMade = new Promise((resolve) => (made = resolve));
+  const isReleased = new Promise((resolve) => (release = resolve));
+  let isTaken = false;
+  await page.route(/\/rest\/v1\//, async (route) => {
+    const request = route.request();
+    if (!isTaken && isHeld(request.method(), new URL(request.url()))) {
+      isTaken = true;
+      made();
+      await isReleased;
+    }
+    await route.fallback();
+  });
+  return { isMade, release };
+};
+/** As a tab come back to: whatever is on screen is read again. */
+const readAgain = () => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+const isStale = async () => (await body()).includes('Reading this again failed');
+const hasFocus = (locator) => locator.evaluate((el) => el === document.activeElement);
+const heading = page.getByRole('heading', { name: 'Recordings' });
+
+// Withdrawn between the list and the opening, with the list then failing to be read.
+await page.getByRole('button', { name: /^All \d/ }).click();
+await page.getByRole('button', { name: 'Hintos' }).click();
+await waitFor(async () => (await pins('hinto')) === 5);
+const hadLine = (await uploadsOnMap()).includes(C1);
+withdraw(C1);
+let mendList = failListReads();
+await list.getByRole('button', { name: /^SM Fairview to Cubao/ }).click();
+check(
+  'a recording whose own read says it is withdrawn leaves the map at once, the list unread',
+  hadLine &&
+    (await waitFor(
+      async () =>
+        (await body()).includes('This recording is no longer available') &&
+        !(await uploadsOnMap()).includes(C1) &&
+        (await trailModes()).length === 0,
+    )),
+  JSON.stringify(await uploadsOnMap()),
+);
+await waitFor(isStale);
+await page
+  .getByRole('button', { name: 'Back to the recordings' })
+  .click({ timeout: 3000 })
+  .catch(() => {});
+check(
+  '  its hintos with it, the others kept, and so does the list, which says it may be out of date',
+  (await waitFor(async () => (await pins('hinto')) === 4)) &&
+    (await isStale()) &&
+    (await rowCount().catch(() => 0)) === 5,
+  `${await pins('hinto')} hintos`,
+);
+mendList();
+const tryAgain = page.getByRole('button', { name: 'Try again' });
+await tryAgain.click({ timeout: 3000 }).catch(() => {});
+check(
+  '  and Try again reads it, the focus going to the heading',
+  (await waitFor(async () => !(await isStale()))) && (await hasFocus(heading)),
+);
+await page.getByRole('button', { name: 'Hintos' }).click();
+
+// The same no, from Use this line, with the recording read whole before it.
+const opisina = () => open('Bahay to Opisina');
+await opisina();
+await waitFor(async () => (await trailModes()).length === 3);
+withdraw(C4);
+mendList = failListReads();
+await page.getByRole('button', { name: /^Use this line/ }).click();
+check(
+  'a no to Use this line takes the line, the pins and the trail off too, the list unread',
+  (await waitFor(async () => !(await uploadsOnMap()).includes(C4))) &&
+    (await trailModes()).length === 0 &&
+    (await pins('start')) === 0,
+  JSON.stringify(await uploadsOnMap()),
+);
+mendList();
+await page.reload({ waitUntil: 'load' });
+await list.waitFor({ timeout: 30000 });
+
+// A read failing behind an opened recording.
+await open('Palengke to Eskwela');
+await menu('Hide');
+const reason = page.getByLabel('Why hide it? (optional)');
+await reason.fill('Half a note');
+mendList = failListReads();
+await readAgain();
+const sawStale = await waitFor(isStale);
+check(
+  'a read failing behind an opened recording leaves it open, with the note being typed',
+  sawStale && (await reason.inputValue({ timeout: 2000 }).catch(() => null)) === 'Half a note',
+);
+await page.keyboard.press('Escape');
+await shot('stale-opened');
+mendList();
+await tryAgain.click({ timeout: 3000 }).catch(() => {});
+check(
+  '  and a small Try again reads it, the recording still open',
+  (await waitFor(async () => !(await isStale()))) &&
+    (await page.getByRole('heading', { name: 'Palengke to Eskwela' }).count()) === 1,
+);
+
+// Left by a list read afresh: another editor hid it.
+row(C5).hidden_at = iso(Date.now());
+await readAgain();
+const hasLeft = await waitFor(async () => (await heading.count()) === 1);
+check(
+  'a recording gone from the list closes, the focus going to the heading',
+  hasLeft && (await hasFocus(heading)),
+);
+row(C5).hidden_at = null;
+await readAgain();
+await waitFor(async () => (await list.getByRole('button', { name: /^Palengke/ }).count()) === 1);
+check(
+  '  for good: back in the list, it is not opened again',
+  (await heading.count()) === 1 &&
+    (await page.getByRole('heading', { name: 'Palengke to Eskwela' }).count()) === 0,
+);
+
+// Use this line, then away before the database has answered.
+await open('Palengke to Eskwela');
+await waitFor(async () => (await useButtons.count()) === 2);
+const asked = await hold(
+  (method, url) =>
+    method === 'GET' &&
+    /consent_withdrawn_at/.test(url.search) &&
+    /id=eq/.test(url.search) &&
+    !/received_at/.test(url.search),
+);
+await useButtons.first().click();
+await asked.isMade;
+await back();
+await list.getByRole('button', { name: /^Fairview to Cubao/ }).click();
+asked.release();
+await page.waitForTimeout(1200);
+check(
+  'Use this line on a recording then closed begins nothing over the one opened since',
+  (await page.getByTestId('draw-toolbar').count()) === 0 &&
+    (await page.getByRole('heading', { name: 'Fairview to Cubao' }).count()) === 1,
+);
+if (await page.getByTestId('draw-toolbar').count()) {
+  await discardDrawing(page);
+  await page.getByText('Contributors', { exact: true }).click();
+  await open('Fairview to Cubao');
+}
+
+// A delete under way.
+await menu('Delete from Para');
+const dialog = page.getByRole('dialog');
+const deleting = await hold((method) => method === 'DELETE');
+const deletes = () => writes().filter((r) => r.method === 'DELETE').length;
+const deletedBefore = deletes();
+await page.getByRole('button', { name: 'Delete recording' }).dblclick();
+await deleting.isMade;
+await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+await page
+  .getByRole('button', { name: 'Keep it' })
+  .click({ timeout: 1500, force: true })
+  .catch(() => {});
+await page.waitForTimeout(300);
+check(
+  'a delete under way is not left: Keep it and Escape, twice, do nothing',
+  (await dialog.count()) === 1 &&
+    (await page.getByRole('button', { name: 'Keep it' }).isDisabled()) &&
+    (await page.getByRole('button', { name: 'Deleting…' }).isDisabled()),
+);
+await shot('delete-running');
+mendList = failListReads();
+deleting.release();
+check(
+  '  its end is said, a double press deletes once, and it leaves the list and the map, the list unread',
+  (await waitFor(async () => (await body()).includes('Recording deleted from Para.'))) &&
+    deletes() === deletedBefore + 1 &&
+    (await dialog.count()) === 0 &&
+    (await list.getByRole('button', { name: /^Fairview to Cubao/ }).count()) === 0 &&
+    (await waitFor(async () => !(await uploadsOnMap()).includes(C2))),
+);
+mendList();
+
+// Fitted in the part of the map the panel leaves clear.
+/** The opened line's box on the page, and the panel's, in pixels. */
+const fitted = async () => ({
+  line: await page.evaluate((line) => {
+    const { left, top } = window.__map.getContainer().getBoundingClientRect();
+    const at = line.map((point) => window.__map.project(point));
+    const xs = at.map(({ x }) => x + left);
+    const ys = at.map(({ y }) => y + top);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(Math.round);
+  }, C5_TRAIL),
+  panel: await page.getByRole('complementary', { name: 'Contributors' }).boundingBox(),
+});
+for (const [name, width, height] of [
+  ['a computer', 1280, 800],
+  ['a tablet', 800, 900],
+  ['a phone', 390, 844],
+]) {
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(500);
+  if ((await heading.count()) === 0) await back();
+  await page.evaluate(() => {
+    window.__map.jumpTo({ center: [120.9, 14.5], zoom: 9 });
+  });
+  await open('Palengke to Eskwela');
+  await page.waitForTimeout(500);
+  const { line, panel } = await fitted();
+  const [west, north, east, south] = line;
+  const isClear = width < 640 ? south < panel.y : west > panel.x + panel.width;
+  // As tall as it can be there: the phone's panel leaves under half, the others the whole height.
+  const room = (width < 640 ? panel.y : height) - 2 * 64;
+  check(
+    `opening one on ${name} fits its line in the map the panel leaves clear`,
+    isClear && north > 0 && east < width && south < height && south - north > 0.8 * room,
+    JSON.stringify({ line, panel }),
+  );
+  await shot(`fit-${width}`);
+}
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await b.close();
