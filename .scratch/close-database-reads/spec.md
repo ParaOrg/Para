@@ -33,89 +33,161 @@ What this does **not** do: the published files stay public, as they must for the
 
 **Without the secret**, it reads the old way and says so with a warning on the run. This is what keeps the publish working between the merge and the secret. After `close_map_reads` the database refuses that way, so a lost secret stops the publish with a message that names it.
 
-Either way, a table that comes back empty is never published, not even with Force. A loss of over 30% is still refused as before. The live map keeps the last published files while a publish is stopped.
+Either way, a read with no direction, no hotspot or no link at all is never published, not even with Force. A loss of over 30%, or every station's entrances gone at once, is refused unless Force is ticked, as before: an editor may delete the last entrance on purpose. The live map keeps the last published files while a publish is stopped.
 
 ## The owner's steps
 
-Do them in this order. Steps 1 to 5 change nothing for anyone. You can stop after any step and carry on another day.
+Seven parts, 25 small actions, in this order. Parts A to E change nothing for anyone. You can stop after any part and carry on another day.
 
-### 1. Create the login
+If you see something this page doesn't mention, stop there and send a session a picture of it. Hide the password first. Nothing breaks while you wait.
 
-Supabase → SQL Editor, role `postgres`. Paste all of `supabase/apply/20261224090000_publish_reader_apply.sql` and run it. Then do the same with `20261224090000_publish_reader_check.sql`: it should give 5 rows, every `ok` true.
+**Two pages you will use**
 
-- **Could go wrong:** any error means nothing was changed. "lock timeout" means a table was busy: wait a minute and run the whole file again.
+- **The SQL editor:** [a new query for Para's database](https://supabase.com/dashboard/project/smzwbqxttdyvohuizynl/sql/new). If it shows a role next to the Run button, it must be `postgres`.
+- **The files:** links below open them on GitHub, on `staging`. They work once a session has merged this change into `staging`. To copy a file, press **Copy raw file** (two small squares, top right of the file). A link that says "404" means the change isn't on `staging` yet: stop and ask a session.
 
-### 2. Set its password
+### A. Create the login
 
-Make a long random password in your password manager, **letters and digits only**, 40 or more. Then in the SQL Editor, in a new query you don't save:
+The publish gets its own key to the database. Nobody uses it yet.
 
-```sql
-alter role publish_reader with password 'the password';
-```
+1. **Do:** open [publish_reader_apply.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090000_publish_reader_apply.sql) and press **Copy raw file**.
+   **You see:** a tick for a moment. The file is copied.
+2. **Do:** open the SQL editor, paste, and press **Run**. If it asks you to confirm, confirm.
+   **You see:** "Success. No rows returned".
+   **If you see an error in red:** nothing was changed.
+   - It says "lock timeout": the database was busy. Wait a minute and press **Run** again.
+   - It says "already applied": it worked the first time. Go on.
+   - Anything else: stop and send it to a session.
+3. **Do:** open [publish_reader_check.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090000_publish_reader_check.sql), copy it, paste it in a **new** query, and press **Run**.
+   **You see:** a table with 5 rows, and `true` in the last column of each.
+   **If you see** "FAILED", an error or a `false`: stop and send it to a session. The login has no password yet, so nobody can use it.
 
-- **Could go wrong:** a password with symbols has to be percent-encoded in step 3, and a mistake there reads as a wrong address. Letters and digits avoid it.
-- Never paste the password in a chat, an issue or a file in the repository.
+### B. Give it a password
 
-### 3. Add the GitHub secret
+4. **Do:** in your password manager, make a new password: **letters and digits only**, 40 long. Save it as "Para publish_reader".
+   **You see:** a long password with no symbols. Symbols would have to be written in a special way in part C.
+5. **Do:** in a **new** query, paste this line. Put your password between the quotes, in place of `THE-PASSWORD`, and press **Run**.
+   ```sql
+   alter role publish_reader with password 'THE-PASSWORD';
+   ```
+   **You see:** "Success. No rows returned".
+   **If you see** `role "publish_reader" does not exist`: part A isn't done. Go back to action 1.
+6. **Do:** delete that query. Clear the text, and if the list on the left has a query with this line in it, delete it there.
+   **You see:** no query in the list that holds the password.
+   We couldn't confirm where else Supabase keeps the text of a query you ran, so use this password for nothing else.
 
-Supabase → **Connect** → **Session pooler** shows an address. Change its user from `postgres.<project ref>` to `publish_reader.<project ref>` and put the password in. It should look like this:
+Never paste the password in a chat, an issue or a file in the repository.
 
-```
-postgresql://publish_reader.<project ref>:<password>@<something>.pooler.supabase.com:5432/postgres
-```
+### C. Give the password to the publish
 
-GitHub → ParaOrg/Para → **Settings** → **Environments** → **publish** → **Add environment secret**. Name: `PUBLISH_DATABASE_URL`. Not a repository secret: only the `publish` environment is limited to `main`.
+7. **Do:** open [Para's project in Supabase](https://supabase.com/dashboard/project/smzwbqxttdyvohuizynl), press **Connect** at the top, and find **Session pooler**.
+   **You see:** an address that starts with `postgresql://postgres.smzwbqxttdyvohuizynl:` and has `pooler.supabase.com:5432` in it.
+   **If it has** `db.` and no `pooler`: that is the direct connection, which GitHub can't reach. **If it has** `6543`: that is the transaction pooler. Choose Session pooler.
+8. **Do:** copy it into a note in your password manager, and change two things: `postgres.` before the project's name becomes `publish_reader.`, and `[YOUR-PASSWORD]`, brackets too, becomes the password from action 4.
+   **You see:** one line like this, with no spaces and no brackets:
+   ```
+   postgresql://publish_reader.smzwbqxttdyvohuizynl:THE-PASSWORD@…pooler.supabase.com:5432/postgres
+   ```
+9. **Do:** open [Para's environments on GitHub](https://github.com/ParaOrg/Para/settings/environments) and press **publish**.
+   **You see:** a page with **Environment secrets**, and `PUBLISH_DEPLOY_KEY` already in the list.
+   **If** `PUBLISH_DEPLOY_KEY` **isn't there:** you are in another environment. Go back and choose `publish`.
+10. **Do:** press **Add environment secret**. Name: `PUBLISH_DATABASE_URL`. Value: the line from action 8. Press **Add secret**.
+    **You see:** `PUBLISH_DATABASE_URL` in the list. GitHub never shows its value again.
+    **If you made a mistake:** press the pencil beside it and paste the line again.
 
-- **Could go wrong:** the "Direct connection" address does not work from GitHub. It must be the pooler's.
-- **Could go wrong:** the `postgres` address pasted unchanged. The publish refuses it: that login can do everything.
+### D. Let the code out
 
-### 4. Merge to `main`
+Sessions prepare the merges: first the workflow change on its own, then the rest, both into `staging`, then the release from `staging` to `main`. You only approve the release.
 
-The workflow change goes on its own, first. The rest follows. Both reach `main` in a release as usual.
+11. **Do:** ask a session: "Is close-database-reads in the release?"
+    **You see:** a yes, and the link to the release's pull request, with its checks green.
+    **If the checks are red:** don't merge. The session fixes it.
+12. **Do:** open the pull request and merge it, as with any release.
+    **You see:** "merged".
+    **If parts A to C aren't finished yet:** nothing breaks. The publish goes on reading the old way, with a warning, until they are.
 
-- **Could go wrong:** merged before step 3, the publish keeps working the old way, with a warning. Nothing breaks.
+### E. Watch one publish work
 
-### 5. Watch one publish succeed
+13. **Do:** open [Publish map](https://github.com/ParaOrg/Para/actions/workflows/publish-map.yml) and press **Run workflow**. Leave the branch on `main` and Force **off**. Press the green **Run workflow**.
+    **You see:** a new run at the top of the list after a few seconds. Reload the page if it isn't there.
+14. **Do:** open the run, press **publish**, and wait for it to end.
+    **You see:** a green tick.
+    **If it is red:** do action 15 anyway. The step says why.
+15. **Do:** open the step **Publish the map** and look for the line that starts with "Read as".
+    **You see:**
+    ```
+    Read as publish_reader: … direction(s), … hotspot(s), … link(s), … entrance(s).
+    ```
+    "Unchanged" further down is a good result too: the new way gave exactly the same map.
 
-GitHub → **Actions** → **Publish map** → **Run workflow**, on `main`, Force off. Open the **Publish the map** step. It must say:
+| If the step says | Then |
+| --- | --- |
+| `Read as anon` | The publish didn't get the secret. Do 9 and 10 again, then 13. |
+| `is not an address this can use`, or `signs in as another user` | The secret's text is wrong. Do 8 to 10 again, then 13. |
+| `password authentication failed` | The passwords in 5 and 8 differ. Do 4 to 10 again, then 13. |
+| Something about a certificate | Stop. The publish couldn't prove it was talking to Supabase. Send it to a session. |
+| Anything else | Stop and send it to a session. |
 
-```
-Read as publish_reader: … direction(s), … hotspot(s), … link(s), … entrance(s).
-```
+**To go back at any point here:** on the page from action 9, delete `PUBLISH_DATABASE_URL`. The publish reads the old way again.
 
-The run must be green. "The map is unchanged" is a good result: the new way gave exactly the same map.
+### F. Close the door
 
-- **"Read as anon":** the secret is missing or in the wrong place. Go back to step 3.
-- **"password authentication failed":** the password in the secret is not the one from step 2. Set both again.
-- **"is not an address this can use" or "signs in as another user":** the secret's text is wrong. Go back to step 3.
-- **A certificate error:** stop, and don't close. The publish checks that it is really talking to Supabase; have a session look.
-- **To go back at any of these:** delete the secret. The publish reads the old way again.
+**Only when action 14 was green and action 15 said "Read as publish_reader".** Closing sooner stops the nightly publish.
 
-### 6. Close the door
+16. **Do:** open [close_map_reads_apply.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090100_close_map_reads_apply.sql), copy it, and paste it in a **new** query. Don't run it yet.
+    **You see:** a long text that starts with "Para — apply 20261224090100_close_map_reads.sql".
+17. **Do:** near the top, find the one line with `para.published_as_publish_reader`. Change `'no'` to `'yes'`, there only, and keep the quotes.
+    **You see:**
+    ```sql
+    do $$ begin perform set_config('para.published_as_publish_reader', 'yes', true); end $$;
+    ```
+18. **Do:** press **Run**. If it asks you to confirm, confirm.
+    **You see:** "Success. No rows returned". Strangers can no longer read the map from the database.
+    **If you see an error in red:** nothing was changed. The door is still open and all works as before.
+    - It says "lock timeout": wait a minute and press **Run** again.
+    - It says "with 'no' changed to 'yes'": action 17 wasn't done. Do it and press **Run** again.
+    - It says "already applied": it worked the first time. Go on.
+    - Anything else: stop and send it to a session.
+19. **Do:** open [close_map_reads_check.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090100_close_map_reads_check.sql), copy it, paste it in a **new** query, and press **Run**.
+    **You see:** a table with 6 rows, and `true` in the last column of each.
+    **If you see** "FAILED", an error or a `false`: undo it (below), then send it to a session.
 
-Only after step 5. Paste all of `supabase/apply/20261224090100_close_map_reads_apply.sql` in the SQL Editor. Change `'no'` to `'yes'` on the `set_config` line near the top, there only, and run it. Then run `20261224090100_close_map_reads_check.sql`: 6 rows, every `ok` true.
+### G. Check, the same day
 
-It refuses, changing nothing, if the login is missing, if it reads different rows from what the publish reads now, or if someone has changed the read rules since this was written.
-
-### 7. Check, the same day
-
-- Run **Publish map** once more: green, "Read as publish_reader".
-- Open the studio and look at a route and a hotspot. Editors read everything as before.
-- Tell a session both files are applied, so it records them (`supabase/apply/README.md`, step 4 of each section).
+20. **Do:** run Publish map once more, as in 13 to 15.
+    **You see:** green, and "Read as publish_reader".
+    **If not:** undo it (below).
+21. **Do:** open [the studio](https://para.ph/studio/) and sign in.
+    **You see:** the routes and hotspots, as always.
+    **If the map is empty:** reload once. Still empty: undo it (below).
+22. **Do:** press one route, then one hotspot.
+    **You see:** each opens, with its lines and its details.
+    **If not:** undo it (below).
+23. **Do:** open [the public map](https://para.ph/) on your phone.
+    **You see:** the same map as before. It never read the database.
+24. **Do:** tell a session: "publish_reader and close_map_reads are applied". It writes that down and removes the old way of reading.
+    **You see:** its pull request, later.
+25. **Do:** the next morning, look at [Publish map](https://github.com/ParaOrg/Para/actions/workflows/publish-map.yml) again.
+    **You see:** the night's run, green.
+    **If it is red:** the live map still shows the last good one. Send the run to a session.
 
 ## Undoing it
 
-| If | Do |
-| --- | --- |
-| After step 6 something is wrong | Run `20261224090100_close_map_reads_revert.sql`. The open reads come back exactly as they were, at once. |
-| The publish cannot sign in and the map must go out now | The same file, then delete the secret `PUBLISH_DATABASE_URL`, then run Publish map. |
-| You want none of it | Both of those, then `20261224090000_publish_reader_revert.sql`. It refuses while the door is closed, so the order cannot be got wrong. Then withdraw the code. |
+None of this changes a route or a hotspot.
 
-None of them changes a route or a hotspot.
+**After part F something is wrong:**
+
+1. **Do:** open [close_map_reads_revert.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090100_close_map_reads_revert.sql), copy it, paste it in a **new** query, and press **Run**.
+   **You see:** "Success. No rows returned". Everything reads as it did before part F, at once.
+   **If you see** "lock timeout": wait a minute and press **Run** again.
+2. **Do, only if the publish can't sign in:** delete the secret `PUBLISH_DATABASE_URL` (the page from action 9), then run Publish map as in 13.
+   **You see:** green, and "Read as anon".
+
+**You want none of it:** do both, then run [publish_reader_revert.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090000_publish_reader_revert.sql) the same way. It refuses while the door is closed, so you can't get the order wrong. Then ask a session to take the code out.
 
 ## Afterwards
 
-- **Remove the old way.** Once step 7 is done, the read with the publishable key in `scripts/publish/read-database.mjs` can never work again. A small change removes it, and makes a missing secret an error from the start.
+- **Remove the old way.** Once part G is done, the read with the publishable key in `scripts/publish/read-database.mjs` can never work again. A small change removes it, and makes a missing secret an error from the start.
 - **A new column in the published map** has to be granted to `publish_reader` by a migration applied before the code that reads it reaches `main`. `scripts/publish/map-columns.mjs` lists the columns; the database checks fail when the two differ.
 - **The password** is changed as in `docs/operations.md`, Rotating a key.
 - **Supabase's certificate** (`scripts/publish/supabase-root-2021.crt`) runs to April 2031. If Supabase changes it sooner, the publish stops with a certificate error and the new one replaces the file.
@@ -136,4 +208,4 @@ None of them changes a route or a hotspot.
 ## Known limits
 
 - `close_map_reads` leaves the signed-in role its table grant, because editors share that role. What a non-editor gets is an empty answer; the publishable key alone gets a refusal.
-- Older check files under `supabase/apply/` that expect anyone to read the map, such as `20261223100000_box_bound_and_entry_points_check.sql`, fail if run on live after step 6. That is expected; they belong to migrations already applied.
+- Older check files under `supabase/apply/` that expect anyone to read the map, such as `20261223100000_box_bound_and_entry_points_check.sql`, fail if run on live after part F. That is expected; they belong to migrations already applied.
