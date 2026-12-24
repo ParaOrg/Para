@@ -986,6 +986,20 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
   const fifth = [ZABARTE[0] - HALF * 2, ZABARTE[1]];
   await clickAt(editor, fifth);
   await heldOnce(editor, ({ corners }) => corners.length === 5);
+
+  // The corner selected, and Exit asked: no key reaches the outline behind the question.
+  await clickAt(editor, fifth);
+  const card = editor.getByTestId('point-bar');
+  await card.waitFor({ timeout: 5000 });
+  await panel.getByRole('button', { name: 'Exit' }).click();
+  await editor.getByTestId('leave-dialog').waitFor({ timeout: 5000 });
+  for (const key of ['Delete', 'Control+z', 'Escape']) await editor.keyboard.press(key);
+  await editor.getByTestId('leave-dialog').waitFor({ state: 'detached', timeout: 5000 });
+  await editor.waitForTimeout(400);
+  check(
+    'behind the question on leaving, no key edits the outline or lets its corner go',
+    (await heldIn(editor)).corners.length === 5 && (await card.isVisible()),
+  );
   await editor.reload({ waitUntil: 'load' });
   await panel.waitFor({ timeout: 30000 });
   await editor.getByText('Reading the lines near it…').waitFor({ state: 'detached' });

@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 
 import { canDeleteFrom } from './drawing-edits';
+import { isBehindDialog } from './is-behind-dialog';
 import { isTyping } from './toolbar-text';
 import type { Drawing } from './use-drawing';
 
 interface UseDrawKeysOptions {
   draw: Drawing;
-  /** Whether the keys may act: off while a panel is open, or while ✕ asks. */
+  /** Whether the keys may act: off while a panel is open. Behind a dialog none does. */
   isOn: boolean;
   points: number;
   canDone: boolean;
@@ -22,14 +23,15 @@ interface UseDrawKeysOptions {
  * hiding the handles and closing the bar; Delete or Backspace is the point
  * bar's Delete, of every point selected, or the entry point selected's; both
  * with Shift held too, as a Shift+click leaves it. Plain Enter is no shortcut:
- * it stays a focused button's, once a press. A key typed in a field is the field's.
+ * it stays a focused button's, once a press. A key typed in a field is the field's, and one
+ * pressed in a dialog is the dialog's.
  */
 export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: UseDrawKeysOptions) {
   const entryPoint = draw.entryPoints.selectedId;
   useEffect(() => {
     if (!isOn) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (isTyping(event.target) || event.altKey) return;
+      if (isTyping(event.target) || event.altKey || isBehindDialog()) return;
       // Enter held down on Done goes on repeating, by then on the button Done moved the focus to.
       if (event.key === 'Enter' && event.repeat) return event.preventDefault();
       const isCommandHeld = event.ctrlKey || event.metaKey;

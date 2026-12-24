@@ -635,6 +635,23 @@ export const ConfirmDiscard: Story = {
   },
 };
 
+/** While a dialog asks, the drawing under it is out of the keys' reach, until it is answered. */
+export const KeysBehindADialog: Story = {
+  args: { draw: drawn({ selected: [1], canUndo: true, canRedo: true }) },
+  play: async ({ canvas, args: { draw } }) => {
+    await settled();
+    await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
+    await expect(canvas.getByRole('dialog')).toBeVisible();
+    await userEvent.keyboard('{Delete}{Control>}z{/Control}{Control>}y{/Control}vsdf{Escape}');
+    for (const act of [draw.deleteSelected, draw.undo, draw.redo, draw.setMoving, draw.setFreehand])
+      await expect(act).not.toHaveBeenCalled();
+    await expect(draw.select).not.toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Keep drawing' }));
+    await userEvent.keyboard('{Delete}');
+    await expect(draw.deleteSelected).toHaveBeenCalledOnce();
+  },
+};
+
 /** Under a finger, a point tapped: its bar replaces the hint. */
 export const FingerPointSelected: Story = {
   args: { draw: drawn({ selected: [1] }) },

@@ -62,10 +62,9 @@ function Strip({ draw, onDone, isBeside = false, keys = true }: Omit<DrawToolbar
   const canDone = doneReason === null;
   const noun = draw.area ? 'hotspot' : 'route';
 
-  // While it asks whether to leave, Ctrl/⌘+Enter must not save what may be thrown away.
   useDrawKeys({
     draw,
-    isOn: keys && !isLeaving,
+    isOn: keys,
     points,
     canDone: canDone && onDone !== undefined,
     isArea: draw.area !== null,

@@ -624,8 +624,12 @@ check(
   await clickAt(OUT[0], 300);
   await clickAt(OUT[1], 300);
   const question = page.getByTestId('leave-dialog');
+  await panel.getByRole('button', { name: /^Point 2:/ }).click();
   await exit.click();
   const asked = await question.innerText({ timeout: 5000 });
+  for (const key of ['Delete', 'Control+z', 'Control+z']) await page.keyboard.press(key);
+  await page.waitForTimeout(300);
+  check('  no key edits the line behind the question', (await pointsShown()) === 2);
   await question.getByRole('button', { name: 'Keep drawing' }).click();
   await page.waitForTimeout(300);
   check(
