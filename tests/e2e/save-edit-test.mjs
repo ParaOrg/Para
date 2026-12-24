@@ -132,6 +132,19 @@ check(
   !!aTerminal && editedLinks.some((l) => l.stop_id === aTerminal.id),
   JSON.stringify(editedLinks),
 );
+// The draft opened again: the marks on the map stand by its ends, as the form's pickers do.
+await openCard(OUT[1]);
+await page.getByRole('button', { name: 'Edit route' }).click();
+await waitFor(async () => (await pointsShown()) > 0);
+const startMark = page.locator('[data-testid="drawing-end"][data-end="start"]');
+await waitFor(async () => (await startMark.getAttribute('data-name')) === 'Stand-in Phase');
+check(
+  '  opened again, A on the map is named by the draft, not by the approved route',
+  (await startMark.getAttribute('data-name')) === 'Stand-in Phase' &&
+    (await page.getByTestId('save-head').inputValue()) !== '',
+  await startMark.getAttribute('data-name'),
+);
+await discardDrawing(page);
 await approveAll();
 const edited = tables.route.find((r) => r.id === outRoute?.id);
 check(

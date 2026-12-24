@@ -11,6 +11,7 @@ import { isIkotLine, lineEnds } from './line-ends';
 import { groupPlaces } from './places';
 import type { RouteStarts } from './use-route-starts';
 import type { SaveTarget } from './use-save-target';
+import { useRouteToEditQuery } from '../data/use-route-to-edit-query';
 import { EndMark, type EndMarkKind } from '../drawing/end-mark';
 import { EntryPointMarks } from '../drawing/entry-point-marks';
 import { pointFacts } from '../drawing/point-rows';
@@ -63,7 +64,9 @@ function LineOnMap({
 }: DrawingOnMapProps & { map: MapLibreMap }) {
   const { controlPoints, segments, pickedEnds } = draw;
   const places = useMemo(() => groupPlaces(hotspots), [hotspots]);
-  const route = editing?.route ?? parentRoute;
+  // As the editor's own draft of the route has it, when there is one, which the form shows too.
+  const approvedRoute = editing?.route ?? parentRoute;
+  const route = useRouteToEditQuery(approvedRoute).data ?? approvedRoute;
   const ends = lineEnds({
     places,
     hotspots,
