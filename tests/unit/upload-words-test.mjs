@@ -80,7 +80,10 @@ const FAILURES = {
   'day-cap': [['waiting', '20 recordings sent today'], GOES_BY_ITSELF],
   'signed-out': [['waiting', 'Signed out'], GOES_BY_ITSELF],
   'not-accepting': [['waiting', "Para isn't taking uploads now"], GOES_BY_ITSELF],
-  refused: [TRY_AGAIN, notYet("Para's checks refused this recording. It stays on this phone.")],
+  refused: [
+    ['problem', "Refused by Para's checks"],
+    never("Para's checks refused this recording. It stays on this phone."),
+  ],
   blocked: [TRY_AGAIN, notYet('This phone cannot upload recordings.')],
   'check-failed': [
     TRY_AGAIN,

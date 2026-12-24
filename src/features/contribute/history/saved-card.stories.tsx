@@ -88,6 +88,16 @@ export const NotUploadedYet: Story = {
   },
 };
 
+/** Refused by Para's checks, which would refuse the same recording again: no Try again. */
+export const Refused: Story = {
+  args: { status: { state: 'failed', ...FAILED.refused } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'Not uploaded' })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: 'Try again' })).toBeNull();
+  },
+};
+
 /** One that can never go: no Try again to offer. */
 export const TooLarge: Story = {
   args: { status: { state: 'failed', ...FAILED['line-too-large'] } },

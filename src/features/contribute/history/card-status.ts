@@ -19,7 +19,13 @@ export interface CardStatus {
   words: string;
 }
 
-const NEVER_FITS = new Set([FAILED['too-long'].brief, FAILED['line-too-large'].brief]);
+/**
+ * The failures that sending again cannot mend: a recording that does not fit, and one Para's checks
+ * refused, which judge the recording alone and would refuse the same one again.
+ */
+const NEVER_GOES = new Set(
+  [FAILED['too-long'], FAILED['line-too-large'], FAILED.refused].map(({ brief }) => brief),
+);
 
 /**
  * The one line every card shows about its upload. A retry only for a true failure: one the page
@@ -43,8 +49,7 @@ export function cardStatusOf(status: UploadStatus, isOnline: boolean): CardStatu
           words: status.brief === FAILED.offline.brief ? UPLOAD_WORDS.failed.offline : status.brief,
         };
       }
-      // Too long or too large never fits, however often it is sent: no retry to offer.
-      return NEVER_FITS.has(status.brief)
+      return NEVER_GOES.has(status.brief)
         ? { tone: 'problem', words: status.brief }
         : { tone: 'retry', words: UPLOAD_WORDS.failed.retry };
     case 'uploaded':

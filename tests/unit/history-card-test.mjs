@@ -29,7 +29,7 @@ test('uploaded is green, whoever sent it', () => {
 });
 
 test('only a failure the page will not retry by itself offers Try again', () => {
-  for (const reason of ['refused', 'check-failed', 'blocked']) {
+  for (const reason of ['check-failed', 'blocked']) {
     assert.equal(cardStatusOf(failed(reason)).tone, 'retry', reason);
   }
   assert.deepEqual(cardStatusOf(failed('offline')), {
@@ -52,8 +52,8 @@ test('only a failure the page will not retry by itself offers Try again', () => 
   });
 });
 
-test('a recording too long or too large is never offered a retry that cannot work', () => {
-  for (const reason of ['too-long', 'line-too-large']) {
+test('a recording too long, too large or refused is never offered a retry that cannot work', () => {
+  for (const reason of ['too-long', 'line-too-large', 'refused']) {
     assert.deepEqual(cardStatusOf(failed(reason)), {
       tone: 'problem',
       words: FAILED[reason].brief,

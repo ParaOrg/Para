@@ -147,7 +147,7 @@ export const Offline: Story = {
 /** Para is not taking uploads right now: it will retry on its own. */
 export const NotAccepting: Story = { args: { items: itemsOf(rides, allOf(NOT_ACCEPTING)) } };
 
-/** Para's checks refused it: Not uploaded. Try again on every card. */
+/** Para's checks refused it: every card says so, with no retry that could not work. */
 export const Refused: Story = { args: { items: itemsOf(rides, allOf(REFUSED)) } };
 
 export const Uploaded: Story = { args: { items: itemsOf(rides, allOf(UPLOADED)) } };
