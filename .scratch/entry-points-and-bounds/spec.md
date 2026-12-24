@@ -167,7 +167,7 @@ The basemap's tiles already carry entrances (`src/features/routes/map/monochrome
 | 07 | [Studio: the box's bound](issues/07-studio-box-bound.md) | built, `claude/studio-box-bound` | 06; the design |
 | 08 | [Studio: the entry point editor](issues/08-studio-entry-points.md) | built, `claude/studio-entry-points` | 06, 07; the design |
 | 09 | [Public map: the entrances](issues/09-public-map-entrances.md) | built | 04; the design |
-| 10 | [Entrance words on the cards](issues/10-entrance-words.md) | needs-info | 04; commuter search 08; Go here 11; the design |
+| 10 | [Entrance words on the cards](issues/10-entrance-words.md) | built, bar Go here's trip | 04; commuter search 08; Go here 11; the design |
 | 11 | [OpenStreetMap hints in the studio](issues/11-openstreetmap-hints.md) | needs-info | 08; the design |
 | 12 | [Editors mark the stations, then set bounds](issues/12-mark-the-stations.md) | ready-for-human | 05, 08; bounds also need the release and a publish |
 
