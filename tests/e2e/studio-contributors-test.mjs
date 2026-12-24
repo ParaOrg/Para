@@ -1,24 +1,25 @@
 // The Contributors map's actions, signed in as an editor, against a stand-in
 // for the database: Use this line, Draw a hintuan here, Hide and Show again,
-// Block and Unblock, and the opened upload's marks. The reader and the writer are the stand-in's
+// Block and Unblock, and the opened recording's marks. The reader and the writer are the stand-in's
 // (lib/fake-studio-db.mjs); no router, no tiles, no account, nothing reaches
 // the live project.
 //
 //   VITE_CONTRIBUTIONS=1 npm run dev     (in another terminal)
 //   node tests/e2e/studio-contributors-test.mjs     against http://localhost:5173
 //
-// What it checks: an upload's phone says how many uploads it has sent; Block
-// and Unblock call the two functions with the note and show the state; Hide
-// keeps its note; Use this line begins a direction in the Playground from the
-// upload's line, shows the two names as hints, and a save records
-// `contribution_use` (direction) against the direction it wrote; Draw a
-// hintuan here begins a box, and a save records one `contribution_use`
-// (hintuan) for each upload with a hinto inside the box, none for one outside;
-// an upload of two rides offers each on its own, its row highlighting it on
-// the map and its Use this line copying its own line;
+// What it checks: the list opens on what is waiting, its counts match its rows under a ride filter,
+// a row pointed at is drawn strong, and On the map shows hintos, flagged stops and Para's routes;
+// a recording says its fare and its phone's six characters, never a name; Block and Unblock call
+// the two functions with the note and show the state; Hide keeps its note; Use this line begins a
+// direction in the Playground from the recording's line, shows the two names as hints, and a save
+// records `contribution_use` (direction) against the direction it wrote, which moves the recording
+// from Waiting to Used; Draw a hintuan here begins a box, and a save records one
+// `contribution_use` (hintuan) for each recording with a hinto inside the box, none for one outside;
+// a recording of two rides offers each on its own, its row highlighting it on
+// the map and its Use copying its own line;
 // a drawing in progress is never replaced;
-// an upload whose contributor withdrew their consent begins no drawing, holds back the save of one
-// begun before, over a reload too, and is listed as withdrawn with no line, trail or hintos.
+// a recording whose contributor withdrew their consent begins no drawing, holds back the save of
+// one begun before, over a reload too, and is listed as withdrawn with no line, trail or hintos.
 import { chromium } from 'playwright';
 
 import { discardDrawing } from './lib/discard-drawing.mjs';
@@ -63,6 +64,7 @@ const upload = (id, phone, over) => ({
   hidden_at: null,
   hidden_note: null,
   consent_withdrawn_at: null,
+  fare_php: null,
   ...over,
 });
 /** C1's trail, one fix a minute along its line, as the phone packs it (degrees × 1e6). */
@@ -177,8 +179,9 @@ const db = await fakeStudioDb(page, {
       start_name: 'SM Fairview',
       end_name: 'Cubao',
       started_at: iso(RIDE_START),
+      fare_php: 13,
       events: [
-        { kind: 'mark', at: iso(RIDE_START + 30_000) },
+        { kind: 'mark', at: iso(RIDE_START + 30_000), note: 'Dito ang pila' },
         { kind: 'switch', at: iso(RIDE_START + 90_000), to: 'return' },
         { kind: 'mark', at: iso(RIDE_START + 150_000) },
       ],
@@ -188,7 +191,11 @@ const db = await fakeStudioDb(page, {
       end_name: 'Cubao',
       received_at: iso(Date.now() - 2 * HOUR),
     }),
-    upload(C3, PHONE_A, { description: 'Far away', received_at: iso(Date.now() - 3 * HOUR) }),
+    upload(C3, PHONE_A, {
+      vehicle: 'bus',
+      description: 'Far away',
+      received_at: iso(Date.now() - 3 * HOUR),
+    }),
     upload(C4, PHONE_B, {
       start_name: 'Bahay',
       end_name: 'Opisina',
@@ -251,16 +258,28 @@ await page.route(/router\.project-osrm\.org/, (route) =>
 );
 
 await page.goto(`${BASE}/studio/?map=contributors`, { waitUntil: 'load' });
-const list = page.getByRole('list', { name: 'Uploads' });
+const list = page.getByRole('list', { name: 'Recordings' });
 await list.waitFor({ timeout: 30000 });
 const body = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+/** Opens a recording from All: a used one is not waiting. */
 const open = async (name) => {
-  await page
-    .getByRole('button', { name: new RegExp(name) })
+  await page.getByRole('button', { name: /^All \d/ }).click();
+  await list
+    .getByRole('button', { name: new RegExp(`^${name}`) })
     .first()
     .click();
-  await page.getByText(/On the map: the whole trail/).waitFor({ timeout: 15000 });
+  await page.getByRole('list', { name: 'Along the way' }).waitFor({ timeout: 15000 });
 };
+const menu = async (item) => {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+};
+const back = () => page.getByRole('button', { name: 'Back to the recordings' }).click();
+const pins = (kind) =>
+  page.evaluate(async (wanted) => {
+    const data = await window.__src('studio-contribution-pins');
+    return (data?.features ?? []).filter((f) => f.properties.kind === wanted).length;
+  }, kind);
 const shot = (name) =>
   process.env.PARA_SHOTS
     ? page.screenshot({ path: `${process.env.PARA_SHOTS}/${name}.png` })
@@ -269,47 +288,123 @@ const shot = (name) =>
 const writes = () =>
   db.log.filter((r) => r.method !== 'GET' && r.method !== 'HEAD' && r.table !== 'am_i_editor');
 
+// -------------------------------------------------------------- the list
+const rowCount = () => list.getByRole('listitem').count();
+check(
+  'the list opens on what is waiting, and the counts match the rows',
+  (await page.getByRole('button', { name: 'Waiting 5', pressed: true }).count()) === 1 &&
+    (await page.getByRole('button', { name: 'Used 0' }).count()) === 1 &&
+    (await rowCount()) === 5 &&
+    (await body()).includes('5 recordings, newest first'),
+);
+await page.getByLabel('Ride', { exact: true }).selectOption('Bus');
+check(
+  '  under a ride filter too',
+  (await page.getByRole('button', { name: 'Waiting 1' }).count()) === 1 &&
+    (await page.getByRole('button', { name: 'All 1' }).count()) === 1 &&
+    (await rowCount()) === 1,
+);
+await page.getByLabel('Ride', { exact: true }).selectOption('Ferry');
+await page.getByRole('button', { name: 'Show any ride' }).click();
+check('  and one that leaves none says so, and clears itself', (await rowCount()) === 5);
+const strong = () =>
+  page.evaluate(() => JSON.stringify(window.__map.getFilter('studio-contributions-pointed')));
+await list.getByRole('button', { name: /^SM Fairview to Cubao/ }).hover();
+check(
+  'pointing at a row draws its line strong on the map',
+  await waitFor(async () => (await strong()).includes(C1)),
+  await strong(),
+);
+await shot('list-pointed');
+await page.getByRole('heading', { name: 'Recordings' }).hover();
+check('  and leaving it, no line is', await waitFor(async () => !(await strong()).includes(C1)));
+const ownRoutes = () =>
+  page.evaluate(() =>
+    window.__map
+      .getStyle()
+      .layers.filter((l) => l.id.startsWith('saved-') && l.layout?.visibility !== 'none')
+      .map((l) => l.id),
+  );
+check(
+  "Para's own routes and hotspots are off the map until asked for",
+  await waitFor(async () => (await ownRoutes()).length === 0),
+  JSON.stringify(await ownRoutes()),
+);
+await page.getByRole('button', { name: 'Routes on the map' }).click();
+check('  and on it when they are', await waitFor(async () => (await ownRoutes()).length > 0));
+await page.getByRole('button', { name: 'Routes on the map' }).click();
+await page.getByRole('button', { name: 'Hintos' }).click();
+await page.getByRole('button', { name: 'Flagged stops' }).click();
+check(
+  'On the map shows every hinto and flagged stop of the recordings listed',
+  await waitFor(async () => (await pins('hinto')) === 5 && (await pins('flag')) === 2),
+  `${await pins('hinto')} hintos, ${await pins('flag')} flags`,
+);
+await shot('list-pins');
+await page.getByRole('button', { name: 'Hintos' }).click();
+await page.getByRole('button', { name: 'Flagged stops' }).click();
+check('  and takes them off again', await waitFor(async () => (await pins('hinto')) === 0));
+
 // -------------------------------------------------------- Block, Unblock
 await open('SM Fairview to Cubao');
 check(
-  'an upload says how many uploads its phone has sent',
-  await waitFor(async () => (await body()).includes('Phone aaaaaa has sent 2 uploads.')),
-  (await body()).match(/Phone aaaaaa[^.]*\./)?.[0],
+  'a recording says its ride, its fare and its phone',
+  (await body()).includes('Jeep · ₱13 · ') && (await body()).includes('Phone aaaaaa · 40 points'),
 );
 check(
-  "  and shows the contributor's name, never their number",
-  (await body()).includes('Maria Santos') &&
+  "  and never its contributor's name or number, which are not asked for",
+  !(await body()).includes('Maria Santos') &&
     !(await body()).includes('09171234567') &&
     !(await body()).includes('639171234567') &&
-    db.log.every((r) => r.table !== 'contributor' || !/phone|email/.test(r.query)),
+    db.log.every((r) => r.table !== 'contributor' || !/phone|email|name/.test(r.query)),
+);
+const way = page.getByRole('list', { name: 'Along the way' });
+const wayText = async () => (await way.innerText()).replace(/\s+/g, ' ');
+check(
+  '  and lists its start, its stops flagged, its hinto and its end in order, the way switch left out',
+  (await way.getByRole('listitem').count()) === 5 &&
+    /^SM Fairview .*“Dito ang pila” .*No note .*Hinto, 4 min .*Cubao /.test(await wayText()),
+  await wayText(),
 );
 check(
-  '  and lists its hintos as text, each with Draw a hintuan here',
-  (await body()).includes('Hinto 1: 4 min') &&
-    (await page.getByRole('button', { name: 'Draw a hintuan here' }).count()) === 1,
+  '  each near the place Para knows, or none',
+  /Near Fairview Terminal|Fairview Terminal/.test(await wayText()) || /Near /.test(await wayText()),
+  await wayText(),
 );
 check(
-  '  and lists its two marks as text, the way switch left out',
-  (await body()).includes('2 marks. Marked at'),
-  (await body()).match(/.{20}Marked at.{40}/)?.[0],
+  '  its hinto with Draw a hintuan here',
+  (await page.getByRole('button', { name: /^Draw a hintuan here/ }).count()) === 1,
 );
-const pinCount = () =>
-  page.evaluate(async () => {
-    const data = await window.__src('studio-contribution-opened');
-    return data?.features.filter((f) => f.properties.kind === 'mark').length ?? 0;
-  });
-check('  and draws two pins on its ride', await waitFor(async () => (await pinCount()) === 2));
+check(
+  '  and draws them on its ride, with its two ends',
+  await waitFor(
+    async () =>
+      (await pins('flag')) === 2 && (await pins('start')) === 1 && (await pins('end')) === 1,
+  ),
+);
 await shot('marks-pins');
-await page.getByRole('button', { name: 'Block phone' }).click();
+await page.getByRole('button', { name: 'More', exact: true }).click();
+check(
+  '  its menu says how many recordings its phone has sent',
+  await waitFor(
+    async () =>
+      (await page
+        .getByRole('menuitem', { name: 'Block phone aaaaaa It has sent 2 recordings' })
+        .count()) === 1,
+  ),
+);
+await page.getByRole('menuitem', { name: /^Block phone/ }).click();
 check(
   'Block asks why, the note focused and optional',
   await page.getByLabel('Why block it? (optional)').evaluate((el) => el === document.activeElement),
 );
 await page.getByLabel('Why block it? (optional)').fill('Sends rides that are walks');
-await page.getByRole('button', { name: 'Block phone' }).scrollIntoViewIfNeeded();
 await shot('block-1-asking');
 await page.getByRole('button', { name: 'Block phone' }).click();
-await page.getByRole('button', { name: 'Unblock phone' }).waitFor({ timeout: 8000 });
+await page
+  .getByText('Phone aaaaaa blocked. Its next recordings are refused.')
+  .waitFor({ timeout: 8000 });
+await page.getByRole('button', { name: 'More', exact: true }).click();
 await shot('block-2-blocked');
 const blockCall = writes().find((r) => r.table === 'block_contributor');
 check(
@@ -319,43 +414,54 @@ check(
 );
 check(
   '  and the phone shows Blocked, with the note',
-  /Blocked .*: Sends rides that are walks\. Its next uploads are refused\./.test(await body()),
+  /Unblock phone aaaaaa Blocked .*: Sends rides that are walks/.test(await body()),
 );
-await page.getByRole('button', { name: 'Unblock phone' }).click();
-await page.getByRole('button', { name: 'Block phone', exact: true }).waitFor({ timeout: 8000 });
+await page.getByRole('menuitem', { name: /^Unblock phone/ }).click();
+await page.getByText('Phone aaaaaa unblocked.').waitFor({ timeout: 8000 });
 check(
   'Unblock calls unblock_contributor, and the phone is as before',
   writes().some((r) => r.table === 'unblock_contributor' && r.body.target === PHONE_A) &&
-    !/Blocked /.test(await body()),
-  (await body()).match(/.{30}Blocked .{30}/)?.[0],
+    db.tables.contributor.find((c) => c.id === PHONE_A).blocked_at === null,
 );
 
 // ------------------------------------------------------------ Hide, Show
-await page.getByRole('button', { name: 'Hide', exact: true }).click();
+await menu('Hide');
 await page.getByLabel('Why hide it? (optional)').fill('Test ride');
 await shot('hide-1-asking');
-await page.getByRole('button', { name: 'Hide upload' }).click();
-await page.getByText('Upload hidden. Show hidden lists it again.').waitFor({ timeout: 8000 });
+await page.getByRole('button', { name: 'Hide recording' }).click();
+await page
+  .getByText('Recording hidden. Turn on Hidden to see it again.')
+  .waitFor({ timeout: 8000 });
 const hidePatch = writes().find((r) => r.method === 'PATCH' && r.table === 'contribution');
 check(
-  'Hide records its note, and the upload leaves the list',
+  'Hide records its note, and the recording leaves the list, the focus going to its heading',
   hidePatch?.body.hidden_note === 'Test ride' &&
-    (await page.getByRole('button', { name: /SM Fairview to Cubao/ }).count()) === 0,
+    (await page.getByRole('button', { name: /^SM Fairview to Cubao/ }).count()) === 0 &&
+    (await page
+      .getByRole('heading', { name: 'Recordings' })
+      .evaluate((el) => el === document.activeElement)),
 );
-await page.getByLabel('Show hidden').check();
-await page.getByRole('button', { name: /Hidden · SM Fairview to Cubao/ }).click();
+await page.getByRole('switch', { name: 'Hidden' }).click();
+await list.getByRole('button', { name: /^SM Fairview to Cubao.* · hidden/ }).click();
+check('  which Hidden brings back, saying why', /Hidden .*: Test ride/.test(await body()));
 await shot('hide-2-hidden');
-await page.getByRole('button', { name: 'Show again' }).click();
-await page.getByText('Upload shown again.').waitFor({ timeout: 8000 });
+await menu('Show again');
+await page.getByText('Recording shown again.').waitFor({ timeout: 8000 });
 check('Show again clears it', db.tables.contribution.find((c) => c.id === C1).hidden_at === null);
-await page.getByLabel('Show hidden').uncheck();
-await page.getByRole('button', { name: 'Close' }).click();
+await back();
+check(
+  'back from a recording, its row has the focus',
+  await list
+    .getByRole('button', { name: /^SM Fairview to Cubao/ })
+    .evaluate((el) => el === document.activeElement),
+);
+await page.getByRole('switch', { name: 'Hidden' }).click();
 
 // --------------------------------------------------------- Use this line
 await open('SM Fairview to Cubao');
 await shot('1-contributors-opened');
 const before = writes().length;
-await page.getByRole('button', { name: 'Use this line' }).click();
+await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const draft = async () =>
   page.evaluate(() => JSON.parse(localStorage.getItem('para.draft.v1') ?? 'null'));
@@ -377,7 +483,7 @@ check(
   Math.abs(drawn.controlPoints[0][0] - START[0]) < 1e-6 &&
     Math.abs(drawn.controlPoints.at(-1)[1] - END[1]) < 1e-6,
 );
-const hint = page.getByRole('region', { name: 'From an upload' });
+const hint = page.getByRole('region', { name: 'From a recording' });
 check(
   "  the contributor's start and end names show as hints",
   /Start: SM Fairview/.test(await hint.innerText()) && /End: Cubao/.test(await hint.innerText()),
@@ -416,18 +522,25 @@ check(
   JSON.stringify(db.tables.contribution_use),
 );
 await waitFor(
-  async () => (await page.getByRole('region', { name: 'From an upload' }).count()) === 0,
+  async () => (await page.getByRole('region', { name: 'From a recording' }).count()) === 0,
 );
 check(
   '  and the hint goes with the drawing',
-  (await page.getByRole('region', { name: 'From an upload' }).count()) === 0,
+  (await page.getByRole('region', { name: 'From a recording' }).count()) === 0,
 );
 
 // ------------------------------------------------- Draw a hintuan here
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
+await page.getByRole('button', { name: 'Used 1' }).click();
+check(
+  'the recording drawn from is now Used, not Waiting, with no reload of the page',
+  (await rowCount()) === 1 &&
+    (await list.getByRole('button', { name: /^SM Fairview to Cubao/ }).count()) === 1 &&
+    (await page.getByRole('button', { name: 'Waiting 4' }).count()) === 1,
+);
 await open('SM Fairview to Cubao');
-await page.getByRole('button', { name: 'Draw a hintuan here' }).click();
+await page.getByRole('button', { name: /^Draw a hintuan here/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const box = await draft();
 check(
@@ -437,7 +550,7 @@ check(
 );
 check(
   '  and the hint says what it is for',
-  /Shape the box/.test(await page.getByRole('region', { name: 'From an upload' }).innerText()),
+  /Shape the box/.test(await page.getByRole('region', { name: 'From a recording' }).innerText()),
 );
 await shot('4-draw-a-hintuan');
 // On a computer the hotspot's sidebar already stands beside the map; narrower, Done opens it.
@@ -468,9 +581,7 @@ check(
 const trailModes = () =>
   page.evaluate(async () => {
     const data = await window.__src('studio-contribution-opened');
-    return (data?.features ?? [])
-      .filter((f) => f.properties.kind === 'trail')
-      .map((f) => f.properties.mode);
+    return (data?.features ?? []).map((f) => f.properties.mode);
   });
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
@@ -481,7 +592,7 @@ check(
   JSON.stringify(await trailModes()),
 );
 check('  and no note of walking left out', !(await body()).includes('Walking is left out'));
-await page.getByRole('button', { name: 'Close' }).click();
+await back();
 await open('Bahay to Opisina');
 check(
   'an upload of walk and ride parts draws each part, walk, ride, walk',
@@ -540,22 +651,19 @@ check(
   [...errors, ...warnings].filter((e) => /already exists/.test(e)).join(' | '),
 );
 check(
-  '  and says its parts in text',
-  /In 1 ride and 2 walks: [\d.]+ km riding, [\d.]+ km walking, the walking dashed\./.test(
-    await body(),
-  ),
-  (await body()).match(/In \d.{60}/)?.[0],
+  '  and says its parts in text, the walks left out',
+  /Lakad 3 min Sakay 3 min/.test(await body()) &&
+    /Walk [\d.]+ km · 2 min Left out Ride 1 [\d.]+ km · 3 min Walk [\d.]+ km · 1 min Left out/.test(
+      await body(),
+    ),
+  (await body()).match(/Lakad.{160}/)?.[0],
 );
 check(
   '  its walking hinto offers no hintuan, its riding one does',
-  (await body()).includes('While walking: not a hintuan.') &&
-    (await page.getByRole('button', { name: 'Draw a hintuan here' }).count()) === 1,
+  (await page.getByText(/^Hinto, /).count()) === 2 &&
+    (await page.getByRole('button', { name: /^Draw a hintuan here/ }).count()) === 1,
 );
-check(
-  '  and Use this line says the walking is left out',
-  (await body()).includes('Walking is left out: Use this line takes the ride only.'),
-);
-await page.getByRole('button', { name: 'Use this line' }).click();
+await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const rideOnly = await draft();
 check(
@@ -576,26 +684,29 @@ check(
 await shot('5-walk-and-ride');
 await discardDrawing(page);
 await waitFor(
-  async () => (await page.getByRole('region', { name: 'From an upload' }).count()) === 0,
+  async () => (await page.getByRole('region', { name: 'From a recording' }).count()) === 0,
 );
 
 // ------------------------------------------------ two rides, each on its own
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
 await open('Palengke to Eskwela');
-const useButtons = page.getByRole('button', { name: /^Use this line: Ride \d$/ });
+const useButtons = page.getByRole('button', { name: /^Use Ride \d$/ });
 await waitFor(async () => (await useButtons.count()) === 2);
 check(
-  'an upload of two rides offers each on its own: two Use this line, named Ride 1 and Ride 2',
+  'an upload of two rides offers each on its own: two Use, named Ride 1 and Ride 2',
   (await useButtons.count()) === 2 &&
     (await body()).includes('Walking is left out: each ride can be used on its own.') &&
-    /Ride 1 · [\d.]+ km/.test(await body()) &&
-    /Ride 2 · [\d.]+ km/.test(await body()),
+    /Ride 1 [\d.]+ km/.test(await body()) &&
+    /Ride 2 [\d.]+ km/.test(await body()),
   (await body()).match(/Walking is left out.{0,120}/)?.[0],
 );
 const highlighted = () =>
   page.evaluate(() => JSON.stringify(window.__map.getFilter('studio-contribution-ride-highlight')));
-await page.getByRole('list', { name: 'Rides' }).getByRole('listitem').nth(1).hover();
+await page
+  .getByRole('listitem')
+  .filter({ hasText: /^Ride 2/ })
+  .hover();
 const pointedAt = await highlighted();
 check(
   "  pointing at a ride's row highlights that ride on the map (trail part 3, the second ride)",
@@ -604,9 +715,9 @@ check(
 );
 // Focused, then closed without the focus moving (a script's click): the row goes
 // with no blur, so only closing can clear what it highlighted.
-await page.getByRole('button', { name: 'Use this line: Ride 2', exact: true }).focus();
+await page.getByRole('button', { name: 'Use Ride 2', exact: true }).focus();
 await page.evaluate(() =>
-  [...document.querySelectorAll('button')].find((b) => b.textContent === 'Close')?.click(),
+  document.querySelector('button[aria-label="Back to the recordings"]')?.click(),
 );
 await open('Palengke to Eskwela');
 await waitFor(async () => (await useButtons.count()) === 2);
@@ -623,7 +734,7 @@ const useRide = async (n) => {
   const points = (await draft())?.controlPoints ?? [];
   await discardDrawing(page);
   await waitFor(
-    async () => (await page.getByRole('region', { name: 'From an upload' }).count()) === 0,
+    async () => (await page.getByRole('region', { name: 'From a recording' }).count()) === 0,
   );
   return points;
 };
@@ -631,8 +742,8 @@ const startsAt = (points, n) => Math.abs((points[0]?.[1] ?? 0) - C5_TRAIL[n][1])
 const endsAt = (points, n) => Math.abs((points.at(-1)?.[1] ?? 0) - C5_TRAIL[n][1]) < 1e-6;
 check(
   '  each button says its ride to a screen reader',
-  (await page.getByRole('button', { name: 'Use this line: Ride 1', exact: true }).count()) === 1 &&
-    (await page.getByRole('button', { name: 'Use this line: Ride 2', exact: true }).count()) === 1,
+  (await page.getByRole('button', { name: 'Use Ride 1', exact: true }).count()) === 1 &&
+    (await page.getByRole('button', { name: 'Use Ride 2', exact: true }).count()) === 1,
 );
 const secondRide = await useRide(1);
 check(
@@ -655,12 +766,12 @@ check(
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
 await open('SM Fairview to Cubao');
-await page.getByRole('button', { name: 'Use this line' }).click();
+await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const first = await draft();
 await page.getByText('Contributors', { exact: true }).click();
 await open('Fairview to Cubao');
-await page.getByRole('button', { name: 'Use this line' }).click();
+await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByText('Finish or cancel the drawing in progress first').waitFor({ timeout: 8000 });
 check(
   'Use this line never replaces a drawing in progress: it says so, and the drawing is as it was',
@@ -675,7 +786,7 @@ await discardDrawing(page);
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
 await open('SM Fairview to Cubao');
-await page.getByRole('button', { name: 'Draw a hintuan here' }).click();
+await page.getByRole('button', { name: /^Draw a hintuan here/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 /** Names the hintuan drawn and saves it: whether the page says its upload is no longer available. */
 const isSaveRefused = async () => {
@@ -684,7 +795,7 @@ const isSaveRefused = async () => {
   await page.getByPlaceholder('SM Fairview Ilalim').fill('Withdrawn Hintuan');
   await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
   return waitFor(async () =>
-    (await body()).includes('The upload this drawing began from is no longer available'),
+    (await body()).includes('The recording this drawing began from is no longer available'),
   );
 };
 withdraw(C1);
@@ -709,20 +820,32 @@ await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
 await open('Bahay to Opisina');
 withdraw(C4);
-await page.getByRole('button', { name: 'Use this line' }).click();
+await page.getByRole('button', { name: /^Use this line/ }).click();
 check(
   'Use this line on an upload withdrawn since it was opened begins nothing, and says why',
-  (await waitFor(async () => (await body()).includes('This upload is no longer available'))) &&
+  (await waitFor(async () => (await body()).includes('This recording is no longer available'))) &&
     (await page.getByRole('radio', { name: /Contributors/ }).isChecked()),
 );
 check(
-  '  and the upload says when, offers nothing to draw from, and can still be deleted',
+  '  and the recording says when, and offers nothing to draw from',
   await waitFor(
     async () =>
       (await body()).includes('Consent withdrawn') &&
-      (await page.getByRole('button', { name: /^(Use this|Draw a hintuan)/ }).count()) === 0 &&
-      (await page.getByRole('button', { name: 'Delete upload' }).count()) === 1,
+      (await page.getByRole('button', { name: /^(Use |Take a part|Draw a hintuan)/ }).count()) ===
+        0,
   ),
+);
+await menu('Delete from Para');
+check(
+  '  asked first, with Keep it focused',
+  await page
+    .getByRole('button', { name: 'Keep it' })
+    .evaluate((el) => el === document.activeElement),
+);
+await page.keyboard.press('Escape');
+check(
+  '  and Escape deletes nothing',
+  (await page.getByRole('dialog').count()) === 0 && !writes().some((r) => r.method === 'DELETE'),
 );
 const uploadsOnMap = () =>
   page.evaluate(async () => {
@@ -742,11 +865,21 @@ check(
   }),
   JSON.stringify(await uploadsOnMap()),
 );
-await page.getByRole('button', { name: 'Close' }).click();
+await back();
 await list.waitFor();
 check(
   '  and the list says which are withdrawn',
-  (await page.getByRole('button', { name: /^Withdrawn · / }).count()) === 2,
+  (await list.getByText('Withdrawn', { exact: true }).count()) === 1 &&
+    (await list.getByText('Used', { exact: true }).count()) === 2,
+);
+await list.getByRole('button', { name: /^Bahay to Opisina/ }).click();
+await menu('Delete from Para');
+await page.getByRole('button', { name: 'Delete recording' }).click();
+await page.getByText('Recording deleted from Para.').waitFor({ timeout: 8000 });
+check(
+  '  and a withdrawn one can still be deleted',
+  !db.tables.contribution.some((c) => c.id === C4) &&
+    (await list.getByRole('button', { name: /^Bahay to Opisina/ }).count()) === 0,
 );
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

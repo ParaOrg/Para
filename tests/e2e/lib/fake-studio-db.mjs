@@ -1,6 +1,6 @@
 // The studio's database in memory, for the suites that need an editor reading
-// and writing: PostgREST's filters (eq, in, is, not.is, gte, lte), the embeds
-// the studio asks for (`route:route(*)`, `route_variant(…)`), inserts, patches,
+// and writing: PostgREST's filters (eq, in, is, not.is, gte, lte, or), the embeds
+// the studio asks for (`route:route(*)`, `route_variant(…)`, `contribution_use(…)`), inserts, patches,
 // deletes, an upsert that ignores duplicates, a HEAD count, and the two phone
 // block functions. A table the suite does not seed is empty. Every request to
 // /rest/v1/ lands here, so no suite reaches the live project. Any other
@@ -127,9 +127,22 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
     const [a, b] = typeof val === 'number' ? [val, Number(arg)] : [String(val), arg];
     return op === 'gte' ? a >= b : op === 'lte' ? a <= b : op === 'gt' ? a > b : a < b;
   };
+  /** `(and(a.eq.1,b.eq.2),and(…))`: any of the groups, each of whose filters holds. */
+  const anyOf = (row, groups) =>
+    splitTop(groups.slice(1, -1)).some((group) => {
+      const filters = splitTop(group.replace(/^and\((.*)\)$/, '$1'));
+      return matches(
+        row,
+        filters.map((f) => [f.slice(0, f.indexOf('.')), f.slice(f.indexOf('.') + 1)]),
+      );
+    });
   const matches = (row, params) => {
     for (const [k, v] of params) {
       if (SKIPPED.includes(k)) continue;
+      if (k === 'or') {
+        if (!anyOf(row, v)) return false;
+        continue;
+      }
       const val = row[k];
       const op = v.slice(0, v.indexOf('.'));
       const arg = v.slice(v.indexOf('.') + 1);
