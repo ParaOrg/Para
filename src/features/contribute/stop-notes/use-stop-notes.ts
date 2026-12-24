@@ -142,9 +142,6 @@ function placedTrail(
   if (trail.marks.length >= marks.length || fixes.length === 0) return trail;
   return {
     ...trail,
-    marks: markFixIndexes(fixes, marks).map((index, at) => ({
-      at: fixes[index].at,
-      time: marks[at].time,
-    })),
+    marks: markFixIndexes(fixes, marks).map((index) => ({ at: fixes[index].at })),
   };
 }

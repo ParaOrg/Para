@@ -8,8 +8,14 @@ import type { RecordingTrail } from '../map/recording-trail';
 const WIDTH = 91;
 const HEIGHT = 120;
 
-/** Each mode's line as the map draws it, in the recording's one blue: walked dots, ridden solid. */
-const DASH: Record<Mode, string | undefined> = { walk: '0 5', ride: undefined };
+/**
+ * Each mode's line as the map draws it: walked dashed, each dash's ends rounded, ridden solid. The
+ * colours are the map's own, so the sketch follows them when they change.
+ */
+const LINE_STYLE: Record<Mode, { stroke: string; dash?: string }> = {
+  walk: { stroke: MAP_COLOURS['Map/Trail/lakad'], dash: '3 6' },
+  ride: { stroke: MAP_COLOURS['Map/Trail/sakay'] },
+};
 
 interface TrailSketchProps {
   trail: RecordingTrail;
@@ -31,9 +37,9 @@ export function TrailSketch({ trail }: TrailSketchProps) {
           // A trail's runs never reorder: their place in it is who they are.
           key={index}
           d={line.d}
-          stroke={MAP_COLOURS['Map/Trail/recording']}
+          stroke={LINE_STYLE[line.mode].stroke}
           strokeWidth={3}
-          strokeDasharray={DASH[line.mode]}
+          strokeDasharray={LINE_STYLE[line.mode].dash}
         />
       ))}
     </svg>

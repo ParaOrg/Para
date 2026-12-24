@@ -32,6 +32,7 @@ async function fetchRideTrail(
     if (!line || line.length < 2) return null;
     return {
       lines: [{ mode: 'ride', path: line }],
+      markers: [],
       marks: [],
       startAt: line[0],
       endAt: line[line.length - 1],
