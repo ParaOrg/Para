@@ -663,6 +663,42 @@ check(
     /^Point 2:/.test(afterClose) && afterDelete === 'Map' && (await pointsShown()) === 1,
     `${afterClose}, then ${afterDelete}`,
   );
+
+  // Done's keys from inside the card: the card goes, and the panel's next step keeps the focus.
+  await clickAt(OUT[1], 300);
+  await row.press('Enter');
+  await card.getByRole('button', { name: 'Close' }).focus();
+  await page.keyboard.press('Control+Enter');
+  await card.waitFor({ state: 'detached', timeout: 5000 });
+  await page.waitForTimeout(200);
+  const next = await page.evaluate(() => document.activeElement?.closest('form')?.dataset.testid);
+  const isOnRow = /^Point 2:/.test(await focused());
+  check(
+    "  Ctrl+Enter from inside the card ends on the panel's next step, not on the point's row",
+    next === 'route-panel' && !isOnRow,
+    await focused(),
+  );
+
+  // The Map Style card open over the map, which stays drawn on: its keys are its own.
+  await row.press('Enter');
+  await card.waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Map design' }).click();
+  const styles = page.getByTestId('basemap-menu');
+  await styles.waitFor({ timeout: 5000 });
+  // Counted after each key: Ctrl+Z would put back the point Delete took.
+  const countsAfter = [];
+  for (const key of ['Delete', 'Control+z']) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+    countsAfter.push(await pointsShown());
+  }
+  check(
+    '  no key edits the line behind the Map Style card',
+    countsAfter.every((count) => count === 2),
+    countsAfter.join(', '),
+  );
+  await styles.getByRole('button', { name: 'Close' }).click();
+
   await exit.click();
   await question.getByRole('button', { name: 'Discard', exact: true }).click();
   await page.waitForTimeout(300);

@@ -75,6 +75,11 @@ export function PlaygroundTools({
   const { osm: osmStart, oldPara: oldParaStart } = starts;
   // A page over the map (the OSM routes page) takes the keys: the drawing under it must not.
   const isCovered = useStudioView() !== 'map';
+  // Nothing stays selected under the form, as nothing does beside it (useFinish).
+  const handleDoneOverMap = () => {
+    draw.select(null);
+    onDone();
+  };
 
   return (
     <>
@@ -104,7 +109,7 @@ export function PlaygroundTools({
       {draw.drawing ? (
         <DrawToolbar
           draw={draw}
-          onDone={isBeside ? (draw.area ? undefined : draw.finish) : onDone}
+          onDone={isBeside ? (draw.area ? undefined : draw.finish) : handleDoneOverMap}
           isBeside={isBeside}
           keys={
             isPlayground &&

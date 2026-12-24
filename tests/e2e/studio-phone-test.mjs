@@ -895,6 +895,19 @@ await discard();
   );
   await phone.screenshot({ path: 'studio-phone-entry-point.png' });
 
+  const card = phone.getByTestId('point-bar');
+  await tapAt(corner(-1, -1));
+  const isCardOpen = await card.isVisible();
+  await done.tap();
+  await form.waitFor({ timeout: 10000 });
+  await form.getByRole('button', { name: 'Back to map' }).tap();
+  await form.waitFor({ state: 'detached', timeout: 5000 });
+  check(
+    'Done lets the selected corner go: back on the map its card is closed, and the corner still there',
+    isCardOpen && (await card.count()) === 0 && (await held()).corners.length === 4,
+    `card open ${isCardOpen}, then ${await card.count()}`,
+  );
+
   await done.tap();
   await form.waitFor({ timeout: 10000 });
   await form.getByText('Reading the lines near it…').waitFor({ state: 'detached' });

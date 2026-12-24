@@ -37,6 +37,7 @@ export function sampleDrawing(state: Partial<Drawing> = {}): Drawing {
   const hasPoints = (state.controlPoints ?? []).length > 0;
   return {
     drawing: true,
+    focusMap: fn(),
     controlPoints: [],
     segments: [],
     line: [],

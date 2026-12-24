@@ -603,6 +603,8 @@ export function useDrawing(
 
   return {
     drawing,
+    /** Gives the focus to the map, whose keys are the drawing's. */
+    focusMap: () => map?.getCanvas().focus({ preventScroll: true }),
     controlPoints,
     segments,
     snapping: gaps.snapping,
