@@ -48,11 +48,11 @@ export function recordingPins(
 ): RecordingPin[] {
   const isCut = isCutAtLimit(c);
   const along = way.flatMap((point): RecordingPin[] => {
-    const { kind, at, seconds } = point;
+    const { key, kind, at, seconds } = point;
     if (!at) return [];
-    if (kind === 'hinto') return [{ kind, at, words: minutes(seconds), seconds }];
-    if (kind === 'end' && isCut) return [{ kind: 'cut', at, words: '' }];
-    return [{ kind, at, words: placeName(point) }];
+    if (kind === 'hinto') return [{ key, kind, at, words: minutes(seconds), seconds }];
+    if (kind === 'end' && isCut) return [{ key, kind: 'cut', at, words: '' }];
+    return [{ key, kind, at, words: placeName(point) }];
   });
   const rides = stretches.filter((s) => s.line !== null);
   // A hinto gives way to a name on the map; the rest never do.

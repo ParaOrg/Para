@@ -20,6 +20,13 @@ const MANILA_CLOCK = new Intl.DateTimeFormat('en-PH', {
 /** A time of day in Manila: "8:14 AM". */
 export const manilaClock = (ms: number): string => MANILA_CLOCK.format(ms);
 
+/** From one time of day to another in Manila: "8:04 to 9:16 AM", "11:50 AM to 12:20 PM". */
+export function manilaClockSpan(from: number, to: number): string {
+  const [first, last] = [manilaClock(from), manilaClock(to)];
+  const half = last.slice(-3);
+  return `${first.endsWith(half) ? first.slice(0, -half.length) : first} to ${last}`;
+}
+
 const MANILA_DATE = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila',
   month: 'short',
@@ -31,6 +38,10 @@ const MANILA_DATE = new Intl.DateTimeFormat('en-PH', {
 export const manilaDate = (ms: number): string => MANILA_DATE.format(ms);
 
 export const kilometres = (metres: number): string => `${(metres / 1000).toFixed(1)} km`;
+
+/** A distance to the nearest 10 m, with no more figures than it needs: "2.6 km", "2.65 km". */
+export const exactKilometres = (metres: number): string => `${exactKm(metres)} km`;
+export const exactKm = (metres: number): string => String(Number((metres / 1000).toFixed(2)));
 
 /** A hinto's length: "2 min". */
 export const minutes = (seconds: number): string => `${Math.round(seconds / 60)} min`;

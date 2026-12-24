@@ -1,7 +1,7 @@
 import { Button } from '@/design-system/primitives/button';
 import { cn } from '@/shared/utils/cn';
 
-import type { WayPoint } from './along-the-way';
+import { canDrawHintuan, type WayPoint } from './along-the-way';
 import { WayMark } from './way-mark';
 import { wayWords, type PlaceOf } from './way-words';
 import type { Contribution } from '../data/contributions-read';
@@ -13,8 +13,11 @@ interface WayListProps {
   way: readonly WayPoint[];
   placeOf: PlaceOf;
   isStarting: boolean;
-  /** Draw a hintuan here, on a hinto made while riding. */
-  onDrawHintuan: (point: WayPoint) => void;
+  /**
+   * Draw a hintuan here, on a hinto or a stop flagged while riding. Absent where the strip has each
+   * one's card, which says it (5457:8892).
+   */
+  onDrawHintuan?: (point: WayPoint) => void;
 }
 
 /**
@@ -46,7 +49,7 @@ export function WayList({
             <div className="min-w-0 flex-1 pt-0.5 pb-2.5">
               <p className="text-sm/5 font-semibold wrap-break-word text-text-primary">{title}</p>
               <p className="text-sm/5 wrap-break-word text-text-tertiary">{detail}</p>
-              {point.kind === 'hinto' && point.mode === 'ride' && (
+              {onDrawHintuan && canDrawHintuan(point) && (
                 <div className="-ml-3">
                   <Button
                     variant="plain"

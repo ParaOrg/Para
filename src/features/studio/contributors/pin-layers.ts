@@ -24,19 +24,23 @@ import {
  */
 
 export const PINS_SRC = 'studio-contribution-pins';
-const HINTOS = 'studio-contribution-hintos';
-const PLACES = 'studio-contribution-places';
+export const HINTOS = 'studio-contribution-hintos';
+export const PLACES = 'studio-contribution-places';
 const RIDES = 'studio-contribution-rides';
 const FLAGS = 'studio-contribution-marks';
 const ENDS = 'studio-contribution-ends';
 const LAYERS = [ENDS, FLAGS, RIDES, HINTOS, PLACES] as const;
+/** The pins of what is along an opened recording, and its stops' names, each to be pressed. */
+export const PRESSED_LAYERS: readonly string[] = [ENDS, FLAGS, HINTOS, PLACES];
 
 /** From a ride's line up to the middle of its name, in CSS pixels. */
 const RIDE_NAME_UP_PX = 26;
 /** How far the cut's pill reaches back over the line's end, in CSS pixels. */
 const CUT_BACK_PX = 11;
 
-const isKind = (...kinds: RecordingPin['kind'][]): ExpressionSpecification => [
+export const LONGEST_FIRST: ExpressionSpecification = ['-', ['get', 'seconds']];
+
+export const isKind = (...kinds: RecordingPin['kind'][]): ExpressionSpecification => [
   'in',
   ['get', 'kind'],
   ['literal', kinds],
@@ -64,7 +68,7 @@ export function addPins(map: MapLibreMap): void {
       'icon-image': named(HINTO_IMAGE),
       'icon-padding': SHAPE_ONLY,
       // Zoomed out, where they crowd, the longest are the ones shown; the list has every one.
-      'symbol-sort-key': ['-', ['get', 'seconds']],
+      'symbol-sort-key': LONGEST_FIRST,
     },
   });
   map.addLayer({

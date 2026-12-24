@@ -30,6 +30,10 @@ export interface WayPoint {
   seconds: number;
 }
 
+/** A stop flagged or a hinto may start a hintuan's box, where it was made on a ride. */
+export const canDrawHintuan = ({ kind, mode, at }: WayPoint): boolean =>
+  (kind === 'flag' || kind === 'hinto') && mode === 'ride' && at !== null;
+
 /** Everything along a recording in the order it happened: its start, its stops and hintos, its end. */
 export function alongTheWay(c: Contribution, detail: ContributionDetail): WayPoint[] {
   const { trail, marks, hintos, parts } = detail;

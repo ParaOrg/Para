@@ -1,6 +1,7 @@
 import { cn } from '@/shared/utils/cn';
 
 import { duration, kilometres } from './contribution-format';
+import { NumberGrid } from './number-grid';
 import { WalkIcon } from './recording-icons';
 import { VehicleIcon } from './vehicle-icon';
 import type { ContributionMode } from '../data/contribution-events';
@@ -25,14 +26,7 @@ export function RecordingNumbers({ contribution: c, flagged, times }: RecordingN
   ];
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-3 gap-2">
-        {numbers.map(({ label, value }) => (
-          <div key={label} className="flex flex-col-reverse">
-            <dt className="text-sm/5 text-text-tertiary">{label}</dt>
-            <dd className="text-xl/7 font-bold text-text-primary">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <NumberGrid numbers={numbers} />
       {times && <ModeBar times={times} vehicle={c.vehicle} />}
     </div>
   );

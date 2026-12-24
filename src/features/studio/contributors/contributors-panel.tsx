@@ -3,9 +3,12 @@ import { createPortal } from 'react-dom';
 
 import { BESIDE } from '../panels/sheet';
 
-/** Under a computer's width: over the map's foot on a phone, a card at its left on a tablet. */
+/**
+ * Under a computer's width: over the map's foot on a phone, a card at its left on a tablet, above the
+ * strip along its foot.
+ */
 const OVER_THE_MAP =
-  'absolute inset-x-0 bottom-0 z-10 flex h-[55%] flex-col overflow-hidden rounded-t-2xl bg-bg-surface font-sn-pro shadow-large sm:inset-y-4 sm:right-auto sm:left-4 sm:h-auto sm:w-96 sm:rounded-2xl';
+  'absolute inset-x-0 bottom-0 z-10 flex h-[55%] flex-col overflow-hidden rounded-t-2xl bg-bg-surface font-sn-pro shadow-large sm:top-4 sm:right-auto sm:bottom-[calc(1rem+var(--map-safe-bottom,0px))] sm:left-4 sm:h-auto sm:w-96 sm:rounded-2xl';
 
 interface ContributorsPanelProps {
   /** The left panel area, where there is room beside the map; null puts the panel over it. */

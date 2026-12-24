@@ -45,14 +45,19 @@ function overflowAt(side: CardSide, point: Spot, card: Size, room: Size): number
   return Math.max(0, needed - has);
 }
 
-const SIDES: CardSide[] = ['below', 'above', 'right', 'left'];
+const SIDES: readonly CardSide[] = ['below', 'above', 'right', 'left'];
 
 /** The card's place for a point in the room. Where it fits on no side, the one nearest to it. */
-export function placeCard(at: Spot, card: Size, room: Size): CardPlace {
+export function placeCard(
+  at: Spot,
+  card: Size,
+  room: Size,
+  sides: readonly CardSide[] = SIDES,
+): CardPlace {
   // Panned out of the room, the point keeps its card at the edge it left by.
   const point = { x: clamp(at.x, 0, room.width), y: clamp(at.y, 0, room.height) };
-  const overflows = SIDES.map((side) => overflowAt(side, point, card, room));
-  const side = SIDES[overflows.indexOf(Math.min(...overflows))];
+  const overflows = sides.map((side) => overflowAt(side, point, card, room));
+  const side = sides[overflows.indexOf(Math.min(...overflows))];
 
   if (side === 'below' || side === 'above') {
     const left = clamp(point.x - card.width / 2, 0, room.width - card.width);

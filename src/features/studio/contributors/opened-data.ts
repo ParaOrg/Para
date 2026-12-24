@@ -26,6 +26,8 @@ export function openedData(detail: ContributionDetail | null) {
 
 /** A pin on the map: a recording's end, a stop flagged, a hinto, or a ride's name. */
 export interface RecordingPin {
+  /** Which thing along the opened recording it is (WayPoint); a listed recording's have none. */
+  key?: string;
   kind: 'start' | 'end' | 'cut' | 'flag' | 'hinto' | 'ride';
   at: LngLat;
   /** The words with it: an end's or a stop's place, a hinto's length, a ride's name. */
@@ -39,9 +41,9 @@ export interface RecordingPin {
 /** The pins as their source takes them. */
 export const pinsData = (pins: readonly RecordingPin[]) => ({
   type: 'FeatureCollection' as const,
-  features: pins.map(({ kind, at, words, seconds = 0, piece = -1 }) => ({
+  features: pins.map(({ key = '', kind, at, words, seconds = 0, piece = -1 }) => ({
     type: 'Feature' as const,
-    properties: { kind, words, seconds, piece },
+    properties: { key, kind, words, seconds, piece },
     geometry: { type: 'Point' as const, coordinates: [...at] },
   })),
 });

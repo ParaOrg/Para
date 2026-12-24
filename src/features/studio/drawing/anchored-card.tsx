@@ -3,13 +3,32 @@ import { useEffect, type ReactNode } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
+import { bringIntoRoom } from './bring-into-room';
 import type { CardPlace, CardSide } from './card-placement';
 import { useCardPlace } from './use-card-place';
+
+/**
+ * Where on the map a card may stand: a drawing's between its strip and the map's edges, and a
+ * recording's clear of the panel over the map and the strip along its foot.
+ */
+const ROOM = {
+  drawing:
+    'inset-x-4 top-[calc(1rem+var(--map-safe-top))] bottom-[calc(5.5rem+env(safe-area-inset-bottom))] @wide:top-[calc(4.75rem+var(--map-safe-top))] @wide:bottom-4',
+  recording:
+    'inset-x-4 top-4 bottom-[calc(55%+1rem)] sm:bottom-[calc(1rem+var(--map-safe-bottom,0px))] sm:left-104 lg:left-4',
+} as const;
+
+/** The sides of its point a card is tried on, in turn. */
+const SIDES = {
+  drawing: ['below', 'above', 'right', 'left'],
+  recording: ['above', 'below', 'right', 'left'],
+} as const satisfies Record<keyof typeof ROOM, readonly CardSide[]>;
 
 interface AnchoredCardProps {
   map: MapLibreMap;
   /** The point it stands on. */
   at: LngLat;
+  room?: keyof typeof ROOM;
   children: ReactNode;
 }
 
@@ -24,21 +43,20 @@ const POINTER_EDGE = {
 /**
  * A card that stands on a point of the map and follows it, in the room between the drawing's strip
  * and the map's edges (Figma 5448:3365). A point out of sight, as one picked on the points list
- * can be, is brought to the middle first.
+ * can be, is brought to the middle first: the map's, or for a recording, whose room is far smaller, the
+ * room's.
  */
-export function AnchoredCard({ map, at, children }: AnchoredCardProps) {
-  const { roomRef, cardRef, place } = useCardPlace(map, at);
+export function AnchoredCard({ map, at, room = 'drawing', children }: AnchoredCardProps) {
+  const { roomRef, cardRef, place } = useCardPlace(map, at, SIDES[room]);
   const [lng, lat] = at;
 
   useEffect(() => {
-    if (!map.getBounds().contains([lng, lat])) map.easeTo({ center: [lng, lat] });
-  }, [map, lng, lat]);
+    if (room === 'recording' && roomRef.current) bringIntoRoom(map, [lng, lat], roomRef.current);
+    else if (!map.getBounds().contains([lng, lat])) map.easeTo({ center: [lng, lat] });
+  }, [map, lng, lat, room, roomRef]);
 
   return (
-    <div
-      ref={roomRef}
-      className="pointer-events-none absolute inset-x-4 top-[calc(1rem+var(--map-safe-top))] bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 @wide:top-[calc(4.75rem+var(--map-safe-top))] @wide:bottom-4"
-    >
+    <div ref={roomRef} className={`pointer-events-none absolute z-10 ${ROOM[room]}`}>
       <div
         ref={cardRef}
         className="pointer-events-auto absolute w-76 max-w-full rounded-2xl bg-bg-surface shadow-large"
