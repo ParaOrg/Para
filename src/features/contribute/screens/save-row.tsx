@@ -10,6 +10,8 @@ interface SaveRowProps {
   title: ReactNode;
   /** A line under the title, for the names. */
   hint?: string;
+  /** In the hint's place: what is wrong with what was said, and what to do. */
+  problem?: string;
   /** What was said, at the right; nothing said yet, "Add". */
   value?: string;
   /** Opens its sheet, or its page. Without it the row only says what it says. */
@@ -17,16 +19,22 @@ interface SaveRowProps {
 }
 
 /** One line of the Save form's list (3a, 5449:7739): what it is about, and what was said of it. */
-export function SaveRow({ icon, title, hint, value, onOpen }: SaveRowProps) {
+export function SaveRow({ icon, title, hint, problem, value, onOpen }: SaveRowProps) {
   const content = (
     <>
       <span aria-hidden className="size-6 shrink-0 *:size-full">
         {icon}
       </span>
-      {hint ? (
+      {hint || problem ? (
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="line-clamp-2 text-base/6 font-bold break-words">{title}</span>
-          <span className="text-sm/5 text-content-tertiary">{hint}</span>
+          <span className={cn('line-clamp-2 text-base/6 break-words', !problem && 'font-bold')}>
+            {title}
+          </span>
+          <span
+            className={cn('text-sm/5', problem ? 'text-content-error' : 'text-content-tertiary')}
+          >
+            {problem ?? hint}
+          </span>
         </span>
       ) : (
         <>

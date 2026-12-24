@@ -167,7 +167,7 @@ test('a ride read before it was withdrawn or deleted begins no drawing, and the 
   };
   await pressBoth();
   assert.deepEqual([begun, refused], [['direction', 'hintuan'], []]);
-  const GONE = 'This upload is no longer available, so nothing new can be drawn from it.';
+  const GONE = 'This recording is no longer available, so nothing new can be drawn from it.';
   ride.withdrawnAt = WITHDRAWN_AT;
   await pressBoth();
   assert.deepEqual([begun, refused], [[], [GONE, GONE]]);
@@ -177,7 +177,7 @@ test('a ride read before it was withdrawn or deleted begins no drawing, and the 
   // An answer that never came is not a yes.
   ride.error = { message: 'no signal' };
   await pressBoth();
-  const UNKNOWN = 'The upload could not be checked: no signal';
+  const UNKNOWN = 'The recording could not be checked: no signal';
   assert.deepEqual([begun, refused], [[], [UNKNOWN, UNKNOWN]]);
   // Offline too it is said at once: no drawing is left to begin when the signal returns.
   onlineManager.setOnline(false);
@@ -241,7 +241,7 @@ async function playground() {
 }
 const NO_LINES = [];
 const NOT_SAVED =
-  'The upload this drawing began from is no longer available, so it can’t be saved. Discard it, then draw it by hand.';
+  'The recording this drawing began from is no longer available, so it can’t be saved. Discard it, then draw it by hand.';
 const SAVES = {
   route: (seen) => seen.route.save({ routeId: null, directionId: null }, 'draft'),
   hotspot: (seen) =>
@@ -284,7 +284,7 @@ test('a drawing whose ride is withdrawn meanwhile is not saved, even once said n
   await assertHeldBack(seen, log, NOT_SAVED, 'withdrawn');
   // A check that was never answered is not a yes.
   Object.assign(ride, { withdrawnAt: null, error: { message: 'no signal' } });
-  await assertHeldBack(seen, log, 'The upload could not be checked: no signal', 'no answer');
+  await assertHeldBack(seen, log, 'The recording could not be checked: no signal', 'no answer');
   await unmount();
 });
 
@@ -376,9 +376,9 @@ test('a ride withdrawn or deleted between the save and the record of its use is 
   ride.useError = { message: 'no signal' };
   await act(async () => seen.source.recordSaved('d1', LINE));
   assert.deepEqual(seen.notices, [
-    'Saved, but the upload it came from is no longer available, so that was not recorded.',
-    'Saved, but the upload it came from is no longer available, so that was not recorded.',
-    'Saved, but The uploads it came from were not recorded: no signal',
+    'Saved, but the recording it came from is no longer available, so that was not recorded.',
+    'Saved, but the recording it came from is no longer available, so that was not recorded.',
+    'Saved, but The recordings it came from were not recorded: no signal',
   ]);
   await unmount();
 });

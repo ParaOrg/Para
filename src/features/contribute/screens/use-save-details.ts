@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
+import { fareFromText } from './fare-text';
 import type { RecordingDetails } from '../recorder/recording-state';
 import { endPlaceName } from '../stop-notes/stop-place';
 import { useHotspotsRead } from '../stop-notes/use-hotspots-read';
@@ -15,7 +16,10 @@ export interface SaveDetails {
   hasFilledNames: boolean;
   setName: (end: RideEnd, name: string) => void;
   setRideKind: (rideKind: RideKind) => void;
-  setFarePhp: (farePhp: number | undefined) => void;
+  /** The fare as typed. One that cannot be read is no part of `details`, and is said on the form. */
+  fareText: string;
+  isFareUnread: boolean;
+  setFareText: (fareText: string) => void;
   setDescription: (description: string) => void;
 }
 
@@ -36,9 +40,10 @@ export function useSaveDetails(
   const hotspots = hotspotsShown ?? [];
   const [typedNames, setTypedNames] = useState<Partial<Record<RideEnd, string>>>({});
   const [rideKind, setRideKind] = useState<RideKind | null>(null);
-  const [farePhp, setFarePhp] = useState<number>();
+  const [fareText, setFareText] = useState('');
   const [description, setDescription] = useState('');
 
+  const { farePhp, error: fareError } = fareFromText(fareText);
   const placeNames: Record<RideEnd, string> = {
     start: endPlaceName(startAt, hotspots),
     end: endPlaceName(endAt, hotspots),
@@ -64,7 +69,9 @@ export function useSaveDetails(
     hasFilledNames: filledNames.length > 0,
     setName: (end, name) => setTypedNames((typed) => ({ ...typed, [end]: name })),
     setRideKind,
-    setFarePhp,
+    fareText,
+    isFareUnread: fareError !== undefined,
+    setFareText,
     setDescription,
   };
 }

@@ -1,6 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useContext } from 'react';
 
+import type { Hotspot } from '@/features/routes/model/hotspots';
 import {
   MapPlaceholder,
   StudioContributors,
@@ -17,6 +18,10 @@ interface OtherMapsProps {
   /** The Contributors map is on (CONTRIBUTIONS) and chosen. */
   isContributors: boolean;
   map: MapLibreMap | null;
+  /** The hotspots on the map: the places a recording's stops are near. */
+  hotspots: readonly Hotspot[];
+  /** The left panel area beside the map, for the Contributors map's panel. */
+  leftPanel: HTMLElement | null;
   /** The signed-in editor's id: a new editor's Contributors map starts afresh. */
   userId: string | undefined;
   isSignedIn: boolean;
@@ -36,6 +41,8 @@ export function OtherMaps({
   studioMap,
   isContributors,
   map,
+  hotspots,
+  leftPanel,
   userId,
   isSignedIn,
   hasLine,
@@ -55,6 +62,8 @@ export function OtherMaps({
         <StudioContributors
           key={userId}
           map={map}
+          hotspots={hotspots}
+          leftPanel={leftPanel}
           isSignedIn={isSignedIn}
           onSignIn={onSignIn}
           onOpenPlayground={handleOpenPlayground}

@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react';
 
 import { retryingImport } from '@/shared/utils/retrying-import';
 
-import type * as Drawing from './recording-trail';
+import type * as Drawing from './draw-recording-trail';
 import type { RecordingTrail } from './recording-trail';
 import { useTrailPlaces } from './use-trail-places';
 
 /** The trail's drawing, off the page's opening path: fetched ahead with the recording screens. */
-export const loadTrailDrawing = retryingImport(() => import('./recording-trail'));
+export const loadTrailDrawing = retryingImport(() => import('./draw-recording-trail'));
 
 /** How long until a drawing that could not be fetched, the signal gone, is asked for again. */
 const RETRY_MS = 10_000;
@@ -16,7 +16,7 @@ const RETRY_MS = 10_000;
 /**
  * A contributor's recording drawn on `map` as it is made: walked runs dashed
  * with a foot along them, ridden runs solid, a dot at each switch, a round pin
- * at each flagged stop with its place beside it, and S and E where it began
+ * at each flagged stop with its place under it, and S and E where it began
  * and ended.
  */
 export function useRecordingTrail(map: MapLibreMap | null, trail: RecordingTrail): void {
@@ -46,7 +46,6 @@ export function useRecordingTrail(map: MapLibreMap | null, trail: RecordingTrail
 
   useEffect(() => {
     if (!map || !drawing) return;
-    drawing.addRecordingTrail(map);
     // A basemap switch brings a new style without the foot and the pins; the map asks again.
     const handleImageMissing = (event: MapStyleImageMissingEvent) =>
       drawing.addTrailImage(map, event.id);
@@ -57,6 +56,14 @@ export function useRecordingTrail(map: MapLibreMap | null, trail: RecordingTrail
   }, [map, drawing]);
 
   useEffect(() => {
-    if (map && drawing) drawing.setRecordingTrail(map, trail, placeOf);
+    if (!map || !drawing) return;
+    const draw = () => drawing.drawRecordingTrail(map, trail, placeOf);
+    draw();
+    // A map whose WebGL context the phone took is without a style until it is given back, and then
+    // has the one it lost, with the trail as it stood, if it had any: drawn again, whole.
+    map.on('style.load', draw);
+    return () => {
+      map.off('style.load', draw);
+    };
   }, [map, drawing, trail, placeOf]);
 }

@@ -1,10 +1,10 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
+import { endImage, startImage } from '@/features/routes/map/trail-end-image';
+import { flagImage } from '@/features/routes/map/trail-flag-image';
+import { labelImage } from '@/features/routes/map/trail-label-image';
 import { FOOT_IMAGE, addFootImage } from '@/features/routes/map/walk-foot';
 
-import { endImage, startImage } from './trail-end-image';
-import { flagImage } from './trail-flag-image';
-import { labelImage } from './trail-label-image';
 import { END_IMAGE, FLAG_IMAGE, LABEL_IMAGE, START_IMAGE } from './trail-pins';
 
 const DRAWINGS: ReadonlyMap<string, () => ImageData | null> = new Map([

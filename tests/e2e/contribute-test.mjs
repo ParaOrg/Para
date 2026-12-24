@@ -1162,9 +1162,14 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
     (name) => name !== undefined,
   );
   check(
-    '  and the place it is at stands beside it, in the words Stops notes uses',
+    '  and the place it is at stands under it, in the words Stops notes uses',
     /^recording-trail-label:(Near )?\w/.test(label ?? '') &&
-      (await page.evaluate((name) => window.__map.hasImage(name), label ?? '')),
+      (await page.evaluate(
+        (name) =>
+          window.__map.hasImage(name) &&
+          window.__map.getLayoutProperty('recording-trail-labels', 'icon-anchor') === 'top',
+        label ?? '',
+      )),
     label,
   );
   // A second flag while it shows: the pill drawn afresh for it, never a second pill.
@@ -1480,6 +1485,19 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
     'a fare that cannot be one is said on its sheet, which stays open',
     (await fareSheet.count()) === 1 &&
       (await fareSheet.getByText('Enter an amount from ₱0 to ₱2,000').count()) === 1,
+  );
+  await page.keyboard.press('Escape');
+  await fareSheet.waitFor({ state: 'detached' });
+  check(
+    '  the sheet closed on it: its row says it can’t be saved and what to do, the names as typed',
+    (await fareRow.innerText()).includes('This fare can’t be saved. Tap to fix it.') &&
+      /Tala[^]*Cubao/.test(await namesRow.innerText()),
+  );
+  await fareRow.click();
+  check(
+    '  opened again, the field is as typed, with what is wrong under it',
+    (await fareField.inputValue()) === '₱99999' &&
+      (await fareSheet.getByText('This fare can’t be saved. Enter an amount').count()) === 1,
   );
   await fareField.fill('15');
   await fareSheet.getByRole('button', { name: 'Done' }).click();
@@ -3963,6 +3981,204 @@ const FIRST_IDLE = () => {
     JSON.stringify(warnings),
   );
   check('  no page errors', errors.length === 0, errors.join('; '));
+  await page.context().close();
+}
+
+// ------------------- the phone takes the map's WebGL context, or the map fails: the ride records on
+/** The context taken as a phone short of memory takes it, and given back only when asked. */
+const loseContext = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const map = window.__map;
+        window.__context = map.painter.context.gl.getExtension('WEBGL_lose_context');
+        map.once('webglcontextlost', () => resolve());
+        window.__context.loseContext();
+      }),
+  );
+const restoreContext = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        window.__map.once('style.load', () => resolve());
+        window.__context.restoreContext();
+      }),
+  );
+/** Pause and the recorder's own GPS watch: the ride is on, and the page still draws its card. */
+const isRecordingOn = async (page) =>
+  (await page.getByRole('button', { name: 'Pause', exact: true }).isVisible()) &&
+  (await page.evaluate(() => window.__watchers())) === 1;
+/** The trail's points on the map: its line's corners, its pins and its labels. */
+const trailDrawn = async (page) => {
+  const features = (await mapSource(page))?.features ?? [];
+  const lines = features.filter((f) => f.geometry.type === 'LineString');
+  return {
+    end: lines.at(-1)?.geometry.coordinates.at(-1)[0] ?? null,
+    start: features.filter((f) => f.properties.image === 'recording-trail-start').length,
+    labels: features.filter((f) => f.properties.kind === 'mark').map((f) => f.properties.label),
+  };
+};
+const isDrawnTo = (metres) => (drawn) =>
+  drawn.end !== null && Math.abs(drawn.end - eastOf(metres)[0]) * M_PER_DEG_LNG < 15;
+/** The map's own notice that it could not be drawn. */
+const mapNotice = (page) =>
+  page.getByRole('alert').filter({ hasText: 'The map couldn’t be drawn' });
+{
+  const { page, errors } = await phone();
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await ride(page, 0, 60);
+  await flagButton(page).click();
+  const labelled = await until(
+    () => trailDrawn(page),
+    ({ labels }) => !!labels[0],
+    15000,
+  );
+  await loseContext(page);
+  await ride(page, 70, 120);
+  await flagButton(page).click();
+  await ride(page, 130, 160);
+  const kept = await until(
+    () => stored(page),
+    ({ fixes }) => fixes === 17,
+  );
+  check(
+    'the map’s WebGL context taken with a labelled flag on it: the ride records on, every fix and flag kept',
+    !!labelled.labels[0] &&
+      (await isRecordingOn(page)) &&
+      kept.fixes === 17 &&
+      kept.recordings[0].marks.length === 2,
+    JSON.stringify({ labelled, kept }),
+  );
+  check('  and the map keeps its place, blank', (await mapNotice(page).count()) === 0);
+  await restoreContext(page);
+  const drawn = await until(() => trailDrawn(page), isDrawnTo(160));
+  check(
+    '  given back, the whole trail is drawn at once, what was ridden and flagged meanwhile too',
+    isDrawnTo(160)(drawn) &&
+      drawn.start === 1 &&
+      drawn.labels.length === 2 &&
+      drawn.labels.every(Boolean),
+    JSON.stringify(drawn),
+  );
+  await ride(page, 170, 200);
+  check(
+    '  and goes on with the ride',
+    isDrawnTo(200)(await until(() => trailDrawn(page), isDrawnTo(200))) &&
+      (await stored(page)).fixes === 21 &&
+      (await isRecordingOn(page)),
+  );
+  await finishRecording(page);
+  await saveRecording(page);
+  check('  and it saves whole', (await lastSavedRide(page)).fixes === 21);
+  check('  no page errors', errors.length === 0, errors.join('; '));
+  await page.context().close();
+}
+{
+  // Taken before the first fix is drawn, and while nothing of the trail is on the map.
+  const { page, errors } = await phone();
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await page.waitForFunction(() => !!window.__map?.loaded(), null, { timeout: 30000 });
+  await loseContext(page);
+  await ride(page, 0, 100);
+  const kept = await until(
+    () => stored(page),
+    ({ fixes }) => fixes === 11,
+  );
+  check(
+    'the context taken before the first fix: the ride records, every fix kept',
+    kept.fixes === 11 && (await isRecordingOn(page)) && (await mapNotice(page).count()) === 0,
+    JSON.stringify(kept),
+  );
+  await restoreContext(page);
+  const drawn = await until(() => trailDrawn(page), isDrawnTo(100));
+  check(
+    '  given back, the trail is drawn from its start',
+    isDrawnTo(100)(drawn) && drawn.start === 1,
+    JSON.stringify(drawn),
+  );
+  check('  no page errors', errors.length === 0, errors.join('; '));
+  await page.context().close();
+}
+{
+  // The map throws as it draws, whatever the reason: it goes, and nothing else does.
+  const { page } = await phone();
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await ride(page, 0, 60);
+  await until(() => trailDrawn(page), isDrawnTo(60));
+  await page.evaluate(() => {
+    window.__broken = window.__map;
+    window.__map.getSource = () => {
+      throw new Error('the map is broken');
+    };
+  });
+  await ride(page, 70, 100);
+  await mapNotice(page).waitFor();
+  const kept = await until(
+    () => stored(page),
+    ({ fixes }) => fixes === 11,
+  );
+  check(
+    'a map that throws takes only itself away: a line says so, and the ride records on',
+    kept.fixes === 11 && (await isRecordingOn(page)),
+    JSON.stringify(kept),
+  );
+  await flagButton(page).click();
+  await modeButton(page, 'Sakay').click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await ride(page, 110, 150);
+  const { recordings } = await stored(page);
+  check(
+    '  Flag a stop, the switch, Pause and Resume all work without it',
+    recordings[0].marks.length === 1 &&
+      recordings[0].modes.length === 2 &&
+      recordings[0].gaps.length === 1 &&
+      (await isRecordingOn(page)),
+    JSON.stringify(recordings[0]),
+  );
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.waitForFunction(() => window.__map !== window.__broken, null, { timeout: 30000 });
+  const drawn = await until(() => trailDrawn(page), isDrawnTo(150), 30000);
+  check(
+    '  Try again draws a new map with the whole trail on it, and the notice goes',
+    isDrawnTo(150)(drawn) &&
+      drawn.start === 1 &&
+      drawn.labels.length === 1 &&
+      (await mapNotice(page).count()) === 0,
+    JSON.stringify(drawn),
+  );
+  await finishRecording(page);
+  await saveRecording(page);
+  check('  and the ride saves whole', (await lastSavedRide(page)).fixes === 16);
+  await page.context().close();
+}
+
+// --------------------------- the trail's drawing not to be had: the routes and the ride do not wait on it
+{
+  const { page } = await phone({
+    beforeOpen: (opening) =>
+      opening.route(/\/(draw-)?recording-trail\.ts/, (route) =>
+        route.abort('internetdisconnected'),
+      ),
+  });
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await ride(page, 0, 60);
+  const isDrawn = (layer) => page.evaluate((id) => !!window.__map?.getLayer(id), layer);
+  check(
+    'the trail’s drawing could not be fetched: the published routes and hotspots are drawn all the same',
+    (await until(() => isDrawn('published-routes-line'), Boolean, 20000)) === true &&
+      (await until(() => page.evaluate(() => !!window.__map.getSource('saved-stops')), Boolean)) ===
+        true,
+  );
+  await page.unroute(/\/(draw-)?recording-trail\.ts/);
+  check(
+    '  and the trail once it can be',
+    isDrawnTo(60)(await until(() => trailDrawn(page), isDrawnTo(60), 25000)),
+  );
   await page.context().close();
 }
 

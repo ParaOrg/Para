@@ -120,10 +120,13 @@ export const PlainError: Story = {
   },
 };
 
-/** Small exists for Special, Secondary and Primary — on Error it is a compile error. */
+/** Small exists for Special, Secondary, Primary and Error. */
 export const SpecialSmall: Story = { args: { variant: 'special', size: 'small' } };
 
 export const SecondarySmall: Story = { args: { variant: 'secondary', size: 'small' } };
+
+/** Error at Small's sizes, in the studio's questions (5460:9652). */
+export const ErrorSmall: Story = { args: { variant: 'error', size: 'small' } };
 
 export const PrimaryLarge: Story = { args: { variant: 'primary', size: 'large' } };
 

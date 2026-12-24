@@ -357,12 +357,8 @@
   --map-locator-indicator-overlay-surface: var(--color-parabrand-500);
   /* Its circle's hairline, at 75%, and the beam's colour (3870:5247). */
   --map-locator-indicator-overlay-border: var(--color-parabrand-800);
-  /* The studio's Contributors map, where a contribution's ways show: papunta in blue/700,
-     pabalik in orange/700. Provisional: not named in Figma yet. */
-  --map-trail-papunta: var(--color-blue-700);
-  --map-trail-pabalik: var(--color-orange-700);
-  /* The contributor page's own trail: walked (Lakad: round dashes, a foot along it) in the blue
-     and ridden (Sakay: solid) in the green of the recording tint's Lakad and Sakay states
+  /* A recording's line, on the contributor page and the studio's Contributors map: walked (Lakad:
+     round dashes, a foot along it) in the blue and ridden (Sakay: solid) in the green of the recording tint's Lakad and Sakay states
      (OverlayIndicator, 4493:1697), so the line and the map's edges say the same mode.
      Provisional: not named in Figma yet. */
   --map-trail-lakad: var(--color-blue-700);
@@ -528,8 +524,6 @@
   --color-map-pin-hintuan-surface: var(--map-pin-hintuan-surface);
   --color-map-locator-indicator-overlay-surface: var(--map-locator-indicator-overlay-surface);
   --color-map-locator-indicator-overlay-border: var(--map-locator-indicator-overlay-border);
-  --color-map-trail-papunta: var(--map-trail-papunta);
-  --color-map-trail-pabalik: var(--map-trail-pabalik);
   --color-map-trail-lakad: var(--map-trail-lakad);
   --color-map-trail-sakay: var(--map-trail-sakay);
   --color-map-trail-mark: var(--map-trail-mark);
@@ -963,11 +957,16 @@
    * binds 2, 5 and 11 directly, with no semantic over them; the map's loader, jeepney.svg, binds
    * 5, 6, 7, 11 and 14). The other steps join when used. */
   --color-parabrand-2: #f6f7ff;
+  --color-parabrand-3: #ececff;
   --color-parabrand-5: #dadaff;
   --color-parabrand-6: #c1bfff;
   --color-parabrand-7: #a39aff;
   --color-parabrand-11: #4900be;
   --color-parabrand-14: #1c0058;
+
+  /* color/amber: the studio's notice that a recording may have been cut (5457:8661). */
+  --color-amber-3: #fef3c6;
+  --color-amber-11: #973c00;
 
   /* color/yellow: the steps the map's loader binds (jeepney.svg's stripe and headlight). */
   --color-yellow-5: #fff085;

@@ -7,40 +7,34 @@ import { fareFieldValue, fareFromText, fareTyped } from './fare-text';
 import { Sheet, SheetHeader } from '../common/sheet';
 
 interface FareSheetProps {
-  /** The fare said so far; undefined for none. */
-  farePhp: number | undefined;
-  /** A fare that reads, or none, as the sheet closes: however it closes, what was typed is kept. */
-  onChange: (farePhp: number | undefined) => void;
+  /** The fare as typed so far; empty for none. */
+  typed: string;
+  onChange: (typed: string) => void;
   onClose: () => void;
 }
 
 /**
- * What the ride cost (3c, 5449:8097). A fare it cannot read is said on Done and never kept; closed
- * another way, the fare stays what it was.
+ * What the ride cost (3c, 5449:8097). A fare it cannot read is said under the field on Done, and
+ * from the start when the sheet opens on one: closed another way, it stays as typed.
  */
-export function FareSheet({ farePhp, onChange, onClose }: FareSheetProps) {
+export function FareSheet({ typed, onChange, onClose }: FareSheetProps) {
   const ids = useId();
   const fieldRef = useRef<HTMLInputElement>(null);
-  const [typed, setTyped] = useState(farePhp === undefined ? '' : String(farePhp));
-  const [isChecked, setIsChecked] = useState(false);
-  const fare = fareFromText(typed);
+  const { error } = fareFromText(typed);
+  const [isChecked, setIsChecked] = useState(error !== undefined);
 
-  const handleClose = () => {
-    if (!fare.error) onChange(fare.farePhp);
-    onClose();
-  };
   const handleDone = () => {
-    if (fare.error) {
+    if (error) {
       setIsChecked(true);
       fieldRef.current?.focus();
       return;
     }
-    handleClose();
+    onClose();
   };
 
   return (
-    <Sheet labelledBy={`${ids}-title`} onClose={handleClose} initialFocusRef={fieldRef}>
-      <SheetHeader id={`${ids}-title`} title="Fare" onClose={handleClose} />
+    <Sheet labelledBy={`${ids}-title`} onClose={onClose} initialFocusRef={fieldRef}>
+      <SheetHeader id={`${ids}-title`} title="Fare" onClose={onClose} />
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -57,9 +51,9 @@ export function FareSheet({ farePhp, onChange, onClose }: FareSheetProps) {
             autoComplete="off"
             maxLength={10}
             value={fareFieldValue(typed)}
-            error={isChecked ? fare.error : undefined}
+            error={isChecked ? error : undefined}
             aria-describedby={`${ids}-hint`}
-            onChange={(event) => setTyped(fareTyped(event.target.value))}
+            onChange={(event) => onChange(fareTyped(event.target.value))}
           />
           <p id={`${ids}-hint`} className="text-sm/5 text-content-tertiary">
             ₱0 if the ride was free.

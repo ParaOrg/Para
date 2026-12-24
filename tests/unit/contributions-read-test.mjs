@@ -9,12 +9,12 @@ import assert from 'node:assert/strict';
 import { packRecording } from '../../src/features/contribute/uploads/packing/pack-recording.ts';
 import {
   CONTRIBUTION_LIMIT,
-  decodeTrail,
   fetchContributionDetail,
   fetchContributions,
 } from '../../src/features/studio/data/contributions-read.ts';
+import { decodeTrail } from '../../src/features/studio/data/point-batches.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
-import { uploadsData } from '../../src/features/studio/contributors/contribution-layers.ts';
+import { uploadsData } from '../../src/features/studio/contributors/uploads-data.ts';
 
 import { T0, rideFixes, rideRecording } from './fixtures/contribution-ride.mjs';
 import { fakeSupabase } from './fixtures/fake-supabase.mjs';
@@ -34,7 +34,6 @@ test('the studio decodes the trail the phone packed, point for point', () => {
 const upload = (id, over = {}) => ({
   id,
   phoneCode: 'abcdef',
-  contributorName: null,
   startedAt: T0,
   endedAt: T0 + 60_000,
   receivedAt: T0 + 90_000,
@@ -47,6 +46,8 @@ const upload = (id, over = {}) => ({
   standingSeconds: 0,
   lostSeconds: 0,
   pointCount: 0,
+  farePhp: null,
+  isUsed: false,
   line: null,
   box: null,
   hiddenAt: null,
@@ -108,6 +109,8 @@ const rideRow = (id, over = {}) => ({
   hidden_at: null,
   hidden_note: null,
   consent_withdrawn_at: null,
+  fare_php: null,
+  contribution_use: [],
   ...over,
 });
 /** A database holding these rides, keeping to the filters that decide what may be drawn from. */
@@ -154,6 +157,24 @@ test('a withdrawn ride is listed with no place on the map; one of a deleted acco
     for (const col of ['line', 'west', 'south', 'east', 'north'])
       assert.equal(columns.includes(col), !isWithdrawn, col);
   }
+});
+
+test('a recording is used once anything was drawn from it, and says its fare and its phone, never a name', async () => {
+  const fake = ridesDatabase([
+    rideRow('used', { contribution_use: [{ id: 'u1' }, { id: 'u2' }], fare_php: 35 }),
+    rideRow('waiting'),
+  ]);
+  setSupabase(fake.client);
+  const { contributions } = await fetchContributions(30, false, T0);
+  assert.deepEqual(
+    contributions.map((c) => [c.id, c.isUsed, c.farePhp, c.phoneCode]),
+    [
+      ['used', true, 35, 'aaaaaa'],
+      ['waiting', false, null, 'aaaaaa'],
+    ],
+  );
+  // The contributor's row, which holds the name, is not read at all.
+  assert.deepEqual([...new Set(fake.log.map((q) => q.table))], ['contribution']);
 });
 
 test('a hidden ride is listed only when hidden ones are asked for, withdrawn or not', async () => {
@@ -213,7 +234,10 @@ test('either half of the list unread is an error, never a shorter list', async (
           : { data: [] },
       ).client,
     );
-    await assert.rejects(fetchContributions(30, false, T0), /Uploads could not be read: no signal/);
+    await assert.rejects(
+      fetchContributions(30, false, T0),
+      /The recordings could not be read: no signal/,
+    );
   }
 });
 

@@ -45,6 +45,7 @@ import { isRidePickingOn } from '@/shared/config/env';
 import { useTurn } from '@/shared/hooks/commit-turn';
 
 import { AccountDialogs } from './account-dialogs';
+import { MapProblemBanner } from './map-problem-banner';
 import { MemoizedMapCreditsDock, MemoizedMapView } from './memoized-parts';
 import { OtherMaps } from './other-maps';
 import { PlaygroundCards } from './playground-cards';
@@ -73,6 +74,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
   const [leftPanel, setLeftPanel] = useState<HTMLDivElement | null>(null);
+  const [contributorsPanel, setContributorsPanel] = useState<HTMLDivElement | null>(null);
   const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null);
   // Which of the three maps is shown. Only the Playground has tools: the others
   // stay behind the one map and its state, so a switch keeps the camera, the
@@ -262,6 +264,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             draftHotspots={draftOnly.hotspots}
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
+          <div ref={setContributorsPanel} className="contents" />
           {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet); the New + says what it stands in the corner. */}
           <div
             ref={root}
@@ -303,18 +306,14 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               />
             </div>
 
-            {/* A config or load problem is a banner, never a blank page; under the drawing's strip and its note while they stand over the top. */}
-            {(supabaseConfigError || saved.error || hotspots.error) && (
-              <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200 @wide:group-has-data-draw-strip/map:top-[calc(8.25rem+var(--map-safe-top))]">
-                {supabaseConfigError ??
-                  `Couldn't load saved routes: ${saved.error ?? hotspots.error}`}
-              </div>
-            )}
+            <MapProblemBanner config={supabaseConfigError} load={saved.error ?? hotspots.error} />
 
             <OtherMaps
               studioMap={studioMap}
               isContributors={isContributors}
               map={map}
+              hotspots={hotspots.hotspots}
+              leftPanel={contributorsPanel}
               userId={session?.user.id}
               isSignedIn={isSignedIn}
               hasLine={draw.drawing}
