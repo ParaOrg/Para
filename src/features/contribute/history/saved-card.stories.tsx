@@ -35,6 +35,7 @@ const meta = {
     onOpen: fn(),
     onRetry: fn(),
     onClose: fn(),
+    onOpenCredits: fn(),
   },
   decorators: [
     (Story) => (

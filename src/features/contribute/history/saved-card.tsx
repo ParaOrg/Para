@@ -1,6 +1,7 @@
-import { useId } from 'react';
+import { useId, type Ref } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
+import { CreditsButton } from '@/features/routes/map/credits-button';
 import { useFocusHeading } from '@/shared/hooks/use-focus-heading';
 import { InformationIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
@@ -25,6 +26,10 @@ interface SavedCardProps {
   onRetry: () => void;
   /** Done, or Later: back to Start. */
   onClose: () => void;
+  /** The ⓘ: opens the map's credits, the Map Data Source sheet. */
+  onOpenCredits: () => void;
+  /** The ⓘ, for focus to come back to when the credits close. */
+  creditsButtonRef?: Ref<HTMLButtonElement>;
 }
 
 /**
@@ -32,7 +37,15 @@ interface SavedCardProps {
  * upload's line changing as it goes. An upload only the contributor can mend turns it to Not
  * uploaded yet (3e, 5449:8686), with Try again.
  */
-export function SavedCard({ recording, status, onOpen, onRetry, onClose }: SavedCardProps) {
+export function SavedCard({
+  recording,
+  status,
+  onOpen,
+  onRetry,
+  onClose,
+  onOpenCredits,
+  creditsButtonRef,
+}: SavedCardProps) {
   const ids = useId();
   const headingRef = useFocusHeading();
   const stackRef = useHeightVar('--stack-room');
@@ -108,8 +121,11 @@ export function SavedCard({ recording, status, onOpen, onRetry, onClose }: Saved
           )}
         </div>
       </section>
-      {/* The page's toolbar stands here. */}
+      {/* The page's toolbar stands here, and the map's ⓘ where Start has it. */}
       <div aria-hidden className={TOOLBAR_ROOM} />
+      <div className="pointer-events-auto absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 flex">
+        <CreditsButton ref={creditsButtonRef} onClick={onOpenCredits} />
+      </div>
     </div>
   );
 }

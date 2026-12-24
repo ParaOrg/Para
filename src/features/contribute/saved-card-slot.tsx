@@ -5,15 +5,18 @@ import { ErrorBoundary } from '@/shared/ui/error-boundary';
 import { lazyScreens, makeSavedCardAgain } from './lazy-screens';
 import type { Recording } from './storage/recording-schema';
 import type { Uploads } from './uploads/use-uploads';
+import type { CreditsSheet } from './use-credits-sheet';
 
 interface SavedCardSlotProps {
   recording: Recording;
   uploads: Uploads;
-  /** Under the tutorial: out of reach, still in sight. */
+  /** Under the credits or the tutorial: out of reach, still in sight. */
   isOutOfReach: boolean;
   /** Opens the recording's own screen. */
   onOpen: (recordingId: string) => void;
   onClose: () => void;
+  /** The map's credits, which the card's ⓘ opens. */
+  credits: Pick<CreditsSheet, 'open' | 'buttonRef'>;
 }
 
 /**
@@ -26,6 +29,7 @@ export function SavedCardSlot({
   isOutOfReach,
   onOpen,
   onClose,
+  credits,
 }: SavedCardSlotProps) {
   const handleFailure = () => {
     makeSavedCardAgain();
@@ -43,6 +47,8 @@ export function SavedCardSlot({
             onOpen={() => onOpen(recording.id)}
             onRetry={() => uploads.upload(recording)}
             onClose={onClose}
+            onOpenCredits={credits.open}
+            creditsButtonRef={credits.buttonRef}
           />
         </Suspense>
       </ErrorBoundary>

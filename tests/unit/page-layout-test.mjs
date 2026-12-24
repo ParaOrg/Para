@@ -50,8 +50,7 @@ test('a recording just saved shows its card in place of Start, under the same to
   assert.equal(layout.isStartShown, false);
   assert.equal(layout.toolbarTab, 'record');
   assert.equal(layout.isMapCovered, false);
-  // The ⓘ is Start's: without it the map draws its own credits.
-  assert.equal(layout.hasCreditsButton, false);
+  assert.equal(layout.hasCreditsButton, true);
 });
 
 test('the card of a recording just saved waits under any other screen', () => {

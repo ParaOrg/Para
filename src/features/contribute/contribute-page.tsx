@@ -178,11 +178,10 @@ export function ContributePage({ locator }: ContributePageProps) {
   };
   const handleOpenSaved = (recordingId: string) => {
     savedCard.close();
-    // Its Back is History, and Record is left from there: focus on the tab History lives in.
+    // Its Back is History: Record opens again from there, focus on the tab History lives in.
     setOpenedTab(hasAccount ? 'account' : 'history');
     ride.open(recordingId);
   };
-  // Record opens with focus on Start tracking.
   const handleCloseSaved = () => {
     setOpenedTab('save');
     savedCard.close();
@@ -194,8 +193,8 @@ export function ContributePage({ locator }: ContributePageProps) {
     hasAccount ? history.closeTo(SCREENS.profile.hash) : openRecordFromHistory();
 
   // The phone's Back closes what shows on top, as its own control does (use-back-layer.ts): the
-  // tutorial with its close, a saved ride's card, a ride back to History, History
-  // back to Account (closeHistory), Account back to Record. With nothing over Record, it leaves.
+  // tutorial and a saved ride's card with their close, a ride back to History, History back to
+  // Account (closeHistory), Account back to Record. With nothing over Record, it leaves.
   useAndroidBack();
   useBackLayer(tutorial.isOfferShown, tutorial.closeOffer);
   useBackLayer(tutorial.isShown, tutorial.close);
@@ -323,6 +322,7 @@ export function ContributePage({ locator }: ContributePageProps) {
               isOutOfReach={layout.isStartOutOfReach}
               onOpen={handleOpenSaved}
               onClose={handleCloseSaved}
+              credits={credits}
             />
           )}
           {tutorial.isShown && (

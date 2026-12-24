@@ -118,7 +118,7 @@ export function pageLayout(screens: PageScreens, overlays: PageOverlays): PageLa
   const isRecordTab = screens.isReadyClear && overlays.tutorialDemo === null;
   const isSavedCardShown = isRecordTab && overlays.isSavedCardOpen;
   const isStartShown = isRecordTab && !isSavedCardShown;
-  const hasCreditsButton = isStartShown || (screens.isRideScreenShown && overlays.hasFigures);
+  const hasCreditsButton = isRecordTab || (screens.isRideScreenShown && overlays.hasFigures);
   const isCreditsShown = hasCreditsButton && overlays.isCreditsOpen;
   // The page's one toolbar, over Record, History and Account alike.
   let toolbarTab: ScreenTab | null = null;
