@@ -24,7 +24,6 @@ import { WARM_LEAN, WARM_PAINT } from '../../src/design-system/foundation/warm-c
 import { MONOCHROME, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
 import { litWidth, roadWidth } from '../../src/features/routes/map/line-style.ts';
-import { RAIL_AT_REST } from '../../src/features/routes/map/rail-rest-layers.ts';
 import { addSavedRoutes } from '../../src/features/routes/map/saved-routes-layers.ts';
 import { STUDIO_BASEMAPS } from '../../src/features/studio/drawing/studio-basemaps.ts';
 import { warmStyle } from '../../src/features/studio/drawing/warm.ts';
@@ -309,16 +308,27 @@ function mapOn(land) {
 }
 const edgeShown = (map) => map.getLayer(TRAIN_EDGE.id).layout.visibility;
 
-test('the train lines have an edge on Warm alone, under all three, through every switch', () => {
+test('the edge is under every route’s line and every hotspot, whichever came first', () => {
+  const box = { id: 'saved-stops-fill', type: 'fill' };
+  for (const isHotspotFirst of [true, false]) {
+    const map = mapOn(paint('land'));
+    const addBox = () => map.addLayer(box, 'saved-routes-casing');
+    addSavedRoutes(map);
+    if (isHotspotFirst) addBox();
+    keepTrainEdge(map);
+    if (!isHotspotFirst) addBox();
+    const order = map.getLayersOrder();
+    assert.deepEqual(order.slice(1, 4), [TRAIN_EDGE.id, box.id, 'saved-routes-casing']);
+  }
+});
+
+test('the train lines have an edge on Warm alone, through every switch', () => {
   const map = mapOn(paint('land'));
   keepTrainEdge(map); // The routes are not there yet.
   assert.equal(map.getLayer(TRAIN_EDGE.id), undefined);
   addSavedRoutes(map);
   keepTrainEdge(map);
   assert.equal(edgeShown(map), 'visible');
-  const order = map.getLayersOrder();
-  const trains = Object.values(RAIL_AT_REST).map(({ id }) => order.indexOf(id));
-  assert.equal(order.indexOf(TRAIN_EDGE.id), Math.min(...trains) - 1);
 
   // Monochrome picked, and Warm again: told once each, and never added twice.
   const ground = map.getLayer('background').paint;

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 
 import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
 import { WARM_PAINT } from '@/design-system/foundation/warm-colours';
-import { RAIL_AT_REST } from '@/features/routes/map/rail-rest-layers';
+import { LAYERS } from '@/features/routes/map/layers';
 import { SRC } from '@/features/routes/map/saved-routes-layers';
 
 /*
@@ -67,11 +67,15 @@ const isWarm = (map: EdgedMap): boolean =>
   map.getLayer('background') !== undefined &&
   map.getPaintProperty('background', 'background-color') === WARM_PAINT['Paint/warm-land'];
 
-/** Adds the edge once the train lines are there, under all three, and shows it on Warm alone. */
+/**
+ * Adds the edge once the train lines are there and shows it on Warm alone. It goes under every
+ * route's line and under the hotspots, so it hides neither a jeep line beside the tracks nor a
+ * station's box; hotspots added later go in right under the lines, over it too.
+ */
 export function keepTrainEdge(map: EdgedMap, filter = edgeFilter()): void {
-  const lowestTrain = RAIL_AT_REST['LRT-1'].id;
-  if (!map.getLayer(lowestTrain)) return;
-  if (!map.getLayer(TRAIN_EDGE.id)) map.addLayer({ ...TRAIN_EDGE, filter }, lowestTrain);
+  const under = [LAYERS.hotspotsFill, LAYERS.routesCasing].find((id) => map.getLayer(id));
+  if (!under || !map.getLayer(LAYERS.routesCasing)) return;
+  if (!map.getLayer(TRAIN_EDGE.id)) map.addLayer({ ...TRAIN_EDGE, filter }, under);
   const visibility = isWarm(map) ? 'visible' : 'none';
   // Only a change is set: each one brings another 'styledata'.
   if (map.getLayoutProperty(TRAIN_EDGE.id, 'visibility') !== visibility)

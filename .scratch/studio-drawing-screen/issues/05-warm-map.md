@@ -49,7 +49,7 @@ Made while building, each for the owner to change. The names in brackets are the
 | Tunnels and underpasses | A main road's is `amber/2` under a dashed `amber/6` edge; a street's is land under a dashed `olive/7` edge |
 | Bridges and flyovers | The road's own colour, `olive/7` edge; three levels up and more, `olive/8` |
 | The map's own rail tracks | `olive/7` with land-coloured dashes, sidings and depots too, as thin as Monochrome's |
-| Para's train lines at rest | An edge either side in the colour the line is lit in: 1.5 px for LRT-1 and LRT-2, up to 2.8 px for MRT-3, whose pale yellow is nearly the road's. A lit line looks as it does on every style |
+| Para's train lines at rest | An edge either side in the colour the line is lit in: 1.5 px for LRT-1 and LRT-2, up to 2.8 px for MRT-3, whose pale yellow is nearly the road's. It lies under every route line and hotspot box, so where a jeep line runs beside the tracks it covers that side. A lit line looks as it does on every style |
 | Footpaths and footbridges | Dashed `olive/7` |
 | Piers and residential areas | Land |
 | Woods | The parks' `lime/3` |
