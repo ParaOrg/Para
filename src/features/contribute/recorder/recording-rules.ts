@@ -19,9 +19,6 @@ import type { MarkRow } from '../storage/recording-schema';
 
 export { currentMode, type Mode } from '@/features/routes/model/ride-recording';
 
-/** The mode as the contributor reads it. */
-export const MODE_LABEL = { walk: 'Lakad', ride: 'Sakay' } satisfies Record<Mode, string>;
-
 /** The mode a switch changes to. */
 export const OTHER_MODE = { walk: 'ride', ride: 'walk' } satisfies Record<Mode, Mode>;
 

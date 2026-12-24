@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { ErrorBoundary } from '@/shared/ui/error-boundary';
 
 import { lazyScreens, makeSavedCardAgain } from './lazy-screens';
+import { useRideTrail } from './map/use-ride-trail';
 import type { Recording } from './storage/recording-schema';
 import type { Uploads } from './uploads/use-uploads';
 import type { CreditsSheet } from './use-credits-sheet';
@@ -31,6 +32,8 @@ export function SavedCardSlot({
   onClose,
   credits,
 }: SavedCardSlotProps) {
+  // The ride's screen, one tap away, reads it anyway.
+  const trail = useRideTrail(recording.id, recording);
   const handleFailure = () => {
     makeSavedCardAgain();
     onClose();
@@ -44,6 +47,7 @@ export function SavedCardSlot({
             key={recording.id}
             recording={recording}
             status={uploads.statusOf(recording)}
+            trail={trail}
             onOpen={() => onOpen(recording.id)}
             onRetry={() => uploads.upload(recording)}
             onClose={onClose}

@@ -10,8 +10,12 @@ import {
   addRecordingTrail,
   trailData,
 } from '../../src/features/contribute/map/recording-trail.ts';
-import { END_IMAGE, START_IMAGE } from '../../src/features/contribute/map/trail-ends.ts';
-import { FLAG_IMAGE, FLAG_POINT_X } from '../../src/features/contribute/map/trail-flag.ts';
+import {
+  END_IMAGE,
+  FLAG_IMAGE,
+  FLAG_POINT_X,
+  START_IMAGE,
+} from '../../src/features/contribute/map/trail-pins.ts';
 
 const OUT = [
   [121.0, 14.6],

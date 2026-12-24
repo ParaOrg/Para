@@ -7,13 +7,13 @@ import { InformationIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
 import { HistoryCard } from './history-card';
-import { storedFactsOf, type RideFacts } from './ride-facts';
 import { savedCardWordsOf } from './saved-card-words';
+import { storedFactsOf, type RideFacts } from './stored-facts';
 import { useIsOnline } from './use-is-online';
 import { useTrailPicturesQuery } from './use-trail-pictures-query';
 import { CheckIcon } from '../common/history-icons';
 import { useHeightVar } from '../common/use-height-var';
-import { useRideTrail } from '../map/use-ride-trail';
+import type { RecordingTrail } from '../map/recording-trail';
 import type { Recording } from '../storage/recording-schema';
 import { TOOLBAR_FOOT, TOOLBAR_ROOM } from '../toolbar/toolbar-place';
 import type { UploadStatus } from '../uploads/upload-state';
@@ -21,6 +21,8 @@ import type { UploadStatus } from '../uploads/upload-state';
 interface SavedCardProps {
   recording: Recording;
   status: UploadStatus;
+  /** Its line, which the card draws when it has no picture; null until it is read. */
+  trail: RecordingTrail | null;
   /** Opens the recording's own screen. */
   onOpen: () => void;
   onRetry: () => void;
@@ -40,6 +42,7 @@ interface SavedCardProps {
 export function SavedCard({
   recording,
   status,
+  trail,
   onOpen,
   onRetry,
   onClose,
@@ -52,8 +55,6 @@ export function SavedCard({
   const isOnline = useIsOnline();
   const pictures = useTrailPicturesQuery();
   const picture = pictures.data?.get(recording.id) ?? null;
-  // Drawn by the card when there is no picture; the ride's screen, one tap away, reads it anyway.
-  const trail = useRideTrail(recording.id, recording);
   const stored = storedFactsOf(recording);
   const facts: RideFacts | null = stored && { ...stored, trail };
   const words = savedCardWordsOf(status, isOnline);

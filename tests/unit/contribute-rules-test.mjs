@@ -8,11 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  MODE_LABEL,
-  OTHER_MODE,
-  trailOf,
-} from '../../src/features/contribute/recorder/recording-rules.ts';
+import { MODE_LABEL } from '../../src/features/contribute/common/mode-label.ts';
+import { OTHER_MODE, trailOf } from '../../src/features/contribute/recorder/recording-rules.ts';
 import {
   distanceFigure,
   kilometresText,

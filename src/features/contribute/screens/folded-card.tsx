@@ -5,8 +5,9 @@ import { cn } from '@/shared/utils/cn';
 
 import { statusDot, type RecordingStatus } from './recording-card';
 import { distanceFigure, figureText, rideTimeText } from '../common/format';
+import { MODE_LABEL } from '../common/mode-label';
 import type { RecordingFigures } from '../recorder/recording-figures';
-import { MODE_LABEL, type Mode } from '../recorder/recording-rules';
+import type { Mode } from '../recorder/recording-rules';
 
 const HEADING = {
   paused: () => 'Paused',

@@ -4,8 +4,7 @@ import { useEffect } from 'react';
 import { FOOT_IMAGE, addFootImage } from '@/features/routes/map/walk-foot';
 
 import { addRecordingTrail, setRecordingTrail, type RecordingTrail } from './recording-trail';
-import { addEndImage } from './trail-ends';
-import { FLAG_IMAGE, addFlagImage } from './trail-flag';
+import { addTrailPin } from './trail-pins';
 
 /**
  * A contributor's recording drawn on `map` as it is made: walked runs dashed
@@ -19,8 +18,7 @@ export function useRecordingTrail(map: MapLibreMap | null, trail: RecordingTrail
     // A basemap switch brings a new style without the foot and the pins; the map asks again.
     const handleImageMissing = (event: MapStyleImageMissingEvent) => {
       if (event.id === FOOT_IMAGE) addFootImage(map);
-      if (event.id === FLAG_IMAGE) addFlagImage(map);
-      addEndImage(map, event.id);
+      addTrailPin(map, event.id);
     };
     map.on('styleimagemissing', handleImageMissing);
     return () => {

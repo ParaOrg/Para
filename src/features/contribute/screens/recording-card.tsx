@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import { distanceFigure, figureText, rideTimeText } from '../common/format';
+import { MODE_LABEL } from '../common/mode-label';
 import type { RecordingFigures } from '../recorder/recording-figures';
-import { MODE_LABEL, type Mode } from '../recorder/recording-rules';
+import type { Mode } from '../recorder/recording-rules';
 
 /** What the recording is doing: running, running with no position coming in, or paused. */
 export type RecordingStatus = 'recording' | 'no-location' | 'paused';

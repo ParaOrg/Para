@@ -32,6 +32,7 @@ const meta = {
   args: {
     recording: RECORDING,
     status: { state: 'uploading' },
+    trail: null,
     onOpen: fn(),
     onRetry: fn(),
     onClose: fn(),

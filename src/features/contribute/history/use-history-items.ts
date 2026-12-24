@@ -2,7 +2,8 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useMemo } from 'react';
 
 import { historyKeys } from './history-keys';
-import { rideFactsOf, storedFactsOf, type RideFacts } from './ride-facts';
+import { rideFactsOf } from './ride-facts';
+import { storedFactsOf, type RideFacts } from './stored-facts';
 import { useMergedHistory } from './use-merged-history';
 import { accountKeys } from '../api/account-keys';
 import { UploadError } from '../api/upload-problem';

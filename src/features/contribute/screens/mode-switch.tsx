@@ -1,7 +1,8 @@
 import { cn } from '@/shared/utils/cn';
 
+import { MODE_LABEL } from '../common/mode-label';
 import { RecordingIcon } from '../common/recording-icon';
-import { MODE_LABEL, type Mode } from '../recorder/recording-rules';
+import type { Mode } from '../recorder/recording-rules';
 
 const MODES: readonly Mode[] = ['walk', 'ride'];
 

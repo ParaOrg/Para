@@ -1,9 +1,4 @@
-import type { MapLibreMap } from 'maplibre-gl';
-
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
-
-/** The pin a flagged stop is drawn as. */
-export const FLAG_IMAGE = 'recording-trail-flag';
 
 /** The Icon Set's `falgstop` (Figma's spelling), on its 24 px grid. */
 const FLAG =
@@ -16,11 +11,8 @@ const FLAG =
  */
 const PIN = { width: 26, height: 56, head: 42, stemWidth: 4, stemTop: 40, flagTop: 10 };
 
-/** Where the pin's point is, from the image's bottom-left corner: the stem's middle, at its foot. */
-export const FLAG_POINT_X = PIN.stemWidth / 2;
-
 /** The pin as an image, at twice its size for a sharp screen. Drawn on a canvas, so in the browser only. */
-function flagImage(): ImageData | null {
+export function flagImage(): ImageData | null {
   const scale = 2;
   const canvas = document.createElement('canvas');
   canvas.width = PIN.width * scale;
@@ -46,11 +38,4 @@ function flagImage(): ImageData | null {
   context.fillStyle = MAP_PAINT['Paint/casing'];
   context.fill(new Path2D(FLAG));
   return context.getImageData(0, 0, canvas.width, canvas.height);
-}
-
-/** Gives the map the pin when it has none: on first use, and after a basemap swaps the style. */
-export function addFlagImage(map: MapLibreMap): void {
-  if (map.hasImage(FLAG_IMAGE)) return;
-  const image = flagImage();
-  if (image) map.addImage(FLAG_IMAGE, image, { pixelRatio: 2 });
 }

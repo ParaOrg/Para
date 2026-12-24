@@ -7,7 +7,7 @@ import type { Mode } from '@/features/routes/model/ride-recording';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { addTrailEnds, endPoints, type TrailEnds } from './trail-ends';
-import { FLAG_IMAGE, FLAG_POINT_X, addFlagImage } from './trail-flag';
+import { FLAG_IMAGE, FLAG_POINT_X, addTrailPins } from './trail-pins';
 
 /** A run of the trail on one mode: walk is Lakad, ride is Sakay. */
 export interface TrailLine {
@@ -79,7 +79,7 @@ export function trailData(trail: RecordingTrail) {
 export function addRecordingTrail(map: MapLibreMap): void {
   if (map.getSource(TRAIL_SRC)) return;
   addFootImage(map);
-  addFlagImage(map);
+  addTrailPins(map);
   map.addSource(TRAIL_SRC, { type: 'geojson', data: trailData(NO_TRAIL) });
   const isLine: FilterSpecification = ['==', ['geometry-type'], 'LineString'];
   const isWalk: FilterSpecification = ['all', isLine, ['==', ['get', 'mode'], 'walk']];

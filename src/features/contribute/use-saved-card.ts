@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-import { savedCardWordsOf } from './history/saved-card-words';
 import type { Recording } from './storage/recording-schema';
+import { needsContributor } from './uploads/upload-state';
 import type { Uploads } from './uploads/use-uploads';
 
 interface ClosedCard {
@@ -26,8 +26,7 @@ export function useSavedCard(
 ): SavedCardState {
   const [closed, setClosed] = useState<ClosedCard | null>(null);
   if (!lastSaved) return { recording: null, close: () => undefined };
-  // Whether the phone is online changes the card's words, never whether the upload has failed.
-  const { hasFailed } = savedCardWordsOf(statusOf(lastSaved), true);
+  const hasFailed = needsContributor(statusOf(lastSaved));
   const isClosed = closed?.recordingId === lastSaved.id && (closed.hadFailed || !hasFailed);
   return {
     recording: isClosed ? null : lastSaved,

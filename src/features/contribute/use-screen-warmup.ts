@@ -13,6 +13,7 @@ import {
   loadStopNotesView,
   loadUnfinishedScreen,
 } from './lazy-screens';
+import { loadTrailPins } from './map/trail-pins';
 import type { Phase } from './recorder/recording-state';
 import { warmScreen } from './screen-loaders';
 import { warmToolbarSlide } from './toolbar/use-toolbar-slide';
@@ -43,6 +44,7 @@ export function useScreenWarmup(phase: Phase, fetchStartMorph: () => Promise<voi
       loadStopNotesView(),
       loadSaveForm(),
       loadSavedCard(),
+      loadTrailPins(),
       loadPacking(),
       loadContributionRequests(),
       loadEarlierRecordingsPanel(),

@@ -2,10 +2,11 @@ import { useState, type RefObject } from 'react';
 
 import type { Fix } from '@/features/routes/model/ride-recording';
 
-import { MODE_LABEL, currentMode, type Mode } from './recording-rules';
+import { currentMode, type Mode } from './recording-rules';
 import type { Phase } from './recording-state';
 import { switchedMode } from './recording-transitions';
 import { isSakayHintDue } from './sakay-hint';
+import { MODE_LABEL } from '../common/mode-label';
 import type { Recording } from '../storage/recording-schema';
 
 interface ModeSwitchOptions {
