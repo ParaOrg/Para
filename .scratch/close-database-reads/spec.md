@@ -51,29 +51,40 @@ If you see something this page doesn't mention, stop there and send a session a 
 The publish gets its own key to the database. Nobody uses it yet.
 
 1. **Do:** open [publish_reader_apply.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090000_publish_reader_apply.sql) and press **Copy raw file**.
+
    **You see:** a tick for a moment. The file is copied.
 2. **Do:** open the SQL editor, paste, and press **Run**. If it asks you to confirm, confirm.
+
    **You see:** "Success. No rows returned".
+
    **If you see an error in red:** nothing was changed.
    - It says "lock timeout": the database was busy. Wait a minute and press **Run** again.
    - It says "already applied": it worked the first time. Go on.
    - Anything else: stop and send it to a session.
 3. **Do:** open [publish_reader_check.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090000_publish_reader_check.sql), copy it, paste it in a **new** query, and press **Run**.
+
    **You see:** a table with 5 rows, and `true` in the last column of each.
+
    **If you see** "FAILED", an error or a `false`: stop and send it to a session. The login has no password yet, so nobody can use it.
 
 ### B. Give it a password
 
 4. **Do:** in your password manager, make a new password: **letters and digits only**, 40 long. Save it as "Para publish_reader".
+
    **You see:** a long password with no symbols. Symbols would have to be written in a special way in part C.
 5. **Do:** in a **new** query, paste this line. Put your password between the quotes, in place of `THE-PASSWORD`, and press **Run**.
+
    ```sql
    alter role publish_reader with password 'THE-PASSWORD';
    ```
+
    **You see:** "Success. No rows returned".
+
    **If you see** `role "publish_reader" does not exist`: part A isn't done. Go back to action 1.
 6. **Do:** delete that query. Clear the text, and if the list on the left has a query with this line in it, delete it there.
+
    **You see:** no query in the list that holds the password.
+
    We couldn't confirm where else Supabase keeps the text of a query you ran, so use this password for nothing else.
 
 Never paste the password in a chat, an issue or a file in the repository.
@@ -81,18 +92,26 @@ Never paste the password in a chat, an issue or a file in the repository.
 ### C. Give the password to the publish
 
 7. **Do:** open [Para's project in Supabase](https://supabase.com/dashboard/project/smzwbqxttdyvohuizynl), press **Connect** at the top, and find **Session pooler**.
+
    **You see:** an address that starts with `postgresql://postgres.smzwbqxttdyvohuizynl:` and has `pooler.supabase.com:5432` in it.
+
    **If it has** `db.` and no `pooler`: that is the direct connection, which GitHub can't reach. **If it has** `6543`: that is the transaction pooler. Choose Session pooler.
 8. **Do:** copy it into a note in your password manager, and change two things: `postgres.` before the project's name becomes `publish_reader.`, and `[YOUR-PASSWORD]`, brackets too, becomes the password from action 4.
+
    **You see:** one line like this, with no spaces and no brackets:
+
    ```
    postgresql://publish_reader.smzwbqxttdyvohuizynl:THE-PASSWORD@…pooler.supabase.com:5432/postgres
    ```
 9. **Do:** open [Para's environments on GitHub](https://github.com/ParaOrg/Para/settings/environments) and press **publish**.
+
    **You see:** a page with **Environment secrets**, and `PUBLISH_DEPLOY_KEY` already in the list.
+
    **If** `PUBLISH_DEPLOY_KEY` **isn't there:** you are in another environment. Go back and choose `publish`.
 10. **Do:** press **Add environment secret**. Name: `PUBLISH_DATABASE_URL`. Value: the line from action 8. Press **Add secret**.
+
     **You see:** `PUBLISH_DATABASE_URL` in the list. GitHub never shows its value again.
+
     **If you made a mistake:** press the pencil beside it and paste the line again.
 
 ### D. Let the code out
@@ -100,21 +119,30 @@ Never paste the password in a chat, an issue or a file in the repository.
 Sessions prepare the merges: first the workflow change on its own, then the rest, both into `staging`, then the release from `staging` to `main`. You only approve the release.
 
 11. **Do:** ask a session: "Is close-database-reads in the release?"
+
     **You see:** a yes, and the link to the release's pull request, with its checks green.
+
     **If the checks are red:** don't merge. The session fixes it.
 12. **Do:** open the pull request and merge it, as with any release.
+
     **You see:** "merged".
+
     **If parts A to C aren't finished yet:** nothing breaks. The publish goes on reading the old way, with a warning, until they are.
 
 ### E. Watch one publish work
 
 13. **Do:** open [Publish map](https://github.com/ParaOrg/Para/actions/workflows/publish-map.yml) and press **Run workflow**. Leave the branch on `main` and Force **off**. Press the green **Run workflow**.
+
     **You see:** a new run at the top of the list after a few seconds. Reload the page if it isn't there.
 14. **Do:** open the run, press **publish**, and wait for it to end.
+
     **You see:** a green tick.
+
     **If it is red:** do action 15 anyway. The step says why.
 15. **Do:** open the step **Publish the map** and look for the line that starts with "Read as".
+
     **You see:**
+
     ```
     Read as publish_reader: … direction(s), … hotspot(s), … link(s), … entrance(s).
     ```
@@ -135,40 +163,57 @@ Sessions prepare the merges: first the workflow change on its own, then the rest
 **Only when action 14 was green and action 15 said "Read as publish_reader".** Closing sooner stops the nightly publish.
 
 16. **Do:** open [close_map_reads_apply.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090100_close_map_reads_apply.sql), copy it, and paste it in a **new** query. Don't run it yet.
+
     **You see:** a long text that starts with "Para — apply 20261224090100_close_map_reads.sql".
 17. **Do:** near the top, find the one line with `para.published_as_publish_reader`. Change `'no'` to `'yes'`, there only, and keep the quotes.
+
     **You see:**
+
     ```sql
     do $$ begin perform set_config('para.published_as_publish_reader', 'yes', true); end $$;
     ```
 18. **Do:** press **Run**. If it asks you to confirm, confirm.
+
     **You see:** "Success. No rows returned". Strangers can no longer read the map from the database.
+
     **If you see an error in red:** nothing was changed. The door is still open and all works as before.
     - It says "lock timeout": wait a minute and press **Run** again.
     - It says "with 'no' changed to 'yes'": action 17 wasn't done. Do it and press **Run** again.
     - It says "already applied": it worked the first time. Go on.
     - Anything else: stop and send it to a session.
 19. **Do:** open [close_map_reads_check.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090100_close_map_reads_check.sql), copy it, paste it in a **new** query, and press **Run**.
+
     **You see:** a table with 6 rows, and `true` in the last column of each.
+
     **If you see** "FAILED", an error or a `false`: undo it (below), then send it to a session.
 
 ### G. Check, the same day
 
 20. **Do:** run Publish map once more, as in 13 to 15.
+
     **You see:** green, and "Read as publish_reader".
+
     **If not:** undo it (below).
 21. **Do:** open [the studio](https://para.ph/studio/) and sign in.
+
     **You see:** the routes and hotspots, as always.
+
     **If the map is empty:** reload once. Still empty: undo it (below).
 22. **Do:** press one route, then one hotspot.
+
     **You see:** each opens, with its lines and its details.
+
     **If not:** undo it (below).
 23. **Do:** open [the public map](https://para.ph/) on your phone.
+
     **You see:** the same map as before. It never read the database.
 24. **Do:** tell a session: "publish_reader and close_map_reads are applied". It writes that down and removes the old way of reading.
+
     **You see:** its pull request, later.
 25. **Do:** the next morning, look at [Publish map](https://github.com/ParaOrg/Para/actions/workflows/publish-map.yml) again.
+
     **You see:** the night's run, green.
+
     **If it is red:** the live map still shows the last good one. Send the run to a session.
 
 ## Undoing it
@@ -178,9 +223,12 @@ None of this changes a route or a hotspot.
 **After part F something is wrong:**
 
 1. **Do:** open [close_map_reads_revert.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090100_close_map_reads_revert.sql), copy it, paste it in a **new** query, and press **Run**.
+
    **You see:** "Success. No rows returned". Everything reads as it did before part F, at once.
+
    **If you see** "lock timeout": wait a minute and press **Run** again.
 2. **Do, only if the publish can't sign in:** delete the secret `PUBLISH_DATABASE_URL` (the page from action 9), then run Publish map as in 13.
+
    **You see:** green, and "Read as anon".
 
 **You want none of it:** do both, then run [publish_reader_revert.sql](https://github.com/ParaOrg/Para/blob/staging/supabase/apply/20261224090000_publish_reader_revert.sql) the same way. It refuses while the door is closed, so you can't get the order wrong. Then ask a session to take the code out.
