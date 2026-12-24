@@ -4,7 +4,7 @@
 // PUBLISH_DATABASE_URL, a secret of the `publish` environment, and holds the role's password.
 //
 // The publish's log is copied into a public issue, where GitHub masks nothing, so no message here
-// carries the address or the password, and no error is passed on with the one that caused it.
+// quotes the secret or its password, and no error is passed on with the one that caused it.
 //
 // Postgres itself writes each row as JSON, as Supabase's REST API has it do, so both ways of
 // reading give the same values: a number for a bigint, one text for a time.
@@ -112,7 +112,7 @@ export const RIGHTS_SQL = `
 /** What the role may do beyond reading the published map's columns, one line each, or none. */
 export function readerLeaks({ who, rights }) {
   const leaks = [];
-  if (who.name !== READER_ROLE) leaks.push(`the publish is signed in as another role`);
+  if (who.name !== READER_ROLE) leaks.push('the publish is signed in as another role');
   if (who.sees_all) leaks.push(`${READER_ROLE}: row security does not hold it. Not publishing.`);
   for (const { name, column, writes } of rights) {
     const [schema, table] = name.split('.');
