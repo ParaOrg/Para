@@ -161,13 +161,23 @@ export function packRecording(
 
   // The mode it started on and every switch: a contribution with none is all ride.
   const modes = recording.modes.map((m) => ({ time: m.time, kind: 'mode', to: m.to }));
+  // Which names Para filled in, at the ride's end. A reader that knows no such event skips it.
+  const filledNames = (recording.filledNames ?? []).map((to) => ({
+    kind: 'filled-name',
+    at: iso(ended),
+    to,
+  }));
   // The start, stop and save always go in, so marks are what yields to the limit.
-  const marks = marksThatFit(recording.marks ?? [], modes.length + 3).map(markEvent);
+  const marks = marksThatFit(
+    recording.marks ?? [],
+    modes.length + filledNames.length + 3,
+  ).map(markEvent);
   // Array.sort is stable: a mode and a mark at the same millisecond keep that order.
   const between = [...modes, ...marks]
     .sort((a, b) => a.time - b.time)
     .map(({ time, kind, ...rest }) => ({ kind, at: iso(time), ...rest }));
   const tail = [
+    ...filledNames,
     ...(recording.stoppedAt === null ? [] : [{ kind: 'stop', at: iso(recording.stoppedAt) }]),
     ...(recording.savedAt === null ? [] : [{ kind: 'save', at: iso(recording.savedAt) }]),
   ];

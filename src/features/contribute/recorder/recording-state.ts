@@ -4,7 +4,7 @@ import type { RecordingFigures } from './recording-figures';
 import type { Mode } from './recording-rules';
 import type { RideLimitStage } from './ride-limit';
 import type { PageProblem } from '../notices/page-problem';
-import type { Recording, RideKind } from '../storage/recording-schema';
+import type { Recording, RideEnd, RideKind } from '../storage/recording-schema';
 
 /**
  * Where the page is. Recording and paused are one screen (Pause pauses, Resume
@@ -16,6 +16,8 @@ export type Phase = 'loading' | 'ready' | 'unfinished' | 'recording' | 'paused' 
 export interface RecordingDetails {
   startPointName: string;
   endPointName: string;
+  /** The ends whose name Para filled in; left out when it filled none. */
+  filledNames?: RideEnd[];
   description: string;
   rideKind: RideKind | null;
   /** Left out when no fare was typed, or one the form could not read. */

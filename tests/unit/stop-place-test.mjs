@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 
 import {
   NO_NEARBY_PLACE,
+  endPlaceName,
   stopPlaceName,
 } from '../../src/features/contribute/stop-notes/stop-place.ts';
 
@@ -49,4 +50,11 @@ test('beyond 500 m of every box, with no hotspots, or with no position: no nearb
   assert.equal(stopPlaceName([121.1, 14.7], [PHILCOA, UP]), NO_NEARBY_PLACE);
   assert.equal(stopPlaceName([121.0567, 14.6539], []), NO_NEARBY_PLACE);
   assert.equal(stopPlaceName(null, [PHILCOA]), NO_NEARBY_PLACE);
+});
+
+test("a ride's end takes the nearest hotspot's plain name within 500 m, else none", () => {
+  assert.equal(endPlaceName([121.0687, 14.6567], [PHILCOA, UP]), 'UP Diliman Shopping Center');
+  assert.equal(endPlaceName([121.0567, 14.6539], [UP, PHILCOA]), 'Philcoa');
+  assert.equal(endPlaceName([121.1, 14.7], [PHILCOA, UP]), '');
+  assert.equal(endPlaceName(null, [PHILCOA]), '');
 });
