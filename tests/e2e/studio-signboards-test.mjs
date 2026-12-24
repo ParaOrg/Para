@@ -1,0 +1,625 @@
+// The signboard library: the switches on a route's card, and the library
+// opened from it. /studio/?e2e=1, signed in as an editor, against a stand-in
+// for the database (lib/fake-studio-db.mjs) and the signboards bucket, with a
+// route, hotspots and pictures of its own; no router, no tiles, no account,
+// nothing reaches the live project.
+//
+//   npm run dev                            (in another terminal)
+//   node tests/e2e/studio-signboards-test.mjs
+//
+// What it checks. On the card: the boards on, in the order commuters see them,
+// then those of the places the way passes; a file the library does not know is
+// listed and can be switched off; pointing at a board, by mouse or by focus,
+// shows it over its hotspot; a switch, two quick ones and a new order are
+// stored in the route's draft on top of what it holds, never in the approved
+// row; a refused one goes back and says so; before the library or the draft is
+// read, and when either can't be, nothing is there to switch. In the library:
+// search, No hotspot yet, one board switched on for a way that passes none of
+// its places, a hotspot picked on the map, a new board added from the card and
+// switched on, the same picture offered instead of kept twice, and one taken
+// out, which changes no route. A database without the library keeps the card
+// as it was.
+import { chromium } from 'playwright';
+
+import { BASE, bareStyle, harness, waitFor, waitForSource } from './lib/harness.mjs';
+import { fakeStudioDb } from './lib/fake-studio-db.mjs';
+import { signInAsEditor } from './lib/studio-session.mjs';
+
+const { check, tally } = harness();
+
+const NOW = '2026-10-22T00:00:00+00:00';
+const ROUTE_ID = 'cccccccc-0000-4000-8000-00000000000c';
+const OUT_ID = 'dddddddd-0000-4000-8000-00000000000d';
+const BACK_ID = 'dddddddd-0000-4000-8000-00000000000e';
+const TALA = '11111111-0000-4000-8000-000000000001';
+const FAIRVIEW = '11111111-0000-4000-8000-000000000002';
+const BAYAN = '11111111-0000-4000-8000-000000000003';
+const QUIAPO = '11111111-0000-4000-8000-000000000004';
+const LINE = [
+  [121.05, 14.7],
+  [121.0505, 14.7035],
+  [121.049, 14.707],
+  [121.05, 14.71],
+];
+const MIDDLE = [(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2];
+const AWAY = [121.056, 14.705];
+const APPROVED_TABLES = ['route', 'route_variant', 'route_stop', 'stop'];
+
+const svg = (word, fill = '#7CFC00') =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="98" height="40" viewBox="0 0 98 40"><rect width="98" height="40" fill="#111"/><text x="49" y="26" font-size="16" fill="${fill}">${word}</text></svg>`;
+
+const hotspot = (id, name, kind, [x, y]) => ({
+  id,
+  name,
+  informal: name,
+  aliases: [],
+  note: null,
+  created_at: NOW,
+  kind,
+  point: { type: 'Point', coordinates: [x, y] },
+  area: {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [x - 0.0004, y - 0.0004],
+        [x + 0.0004, y - 0.0004],
+        [x + 0.0004, y + 0.0004],
+        [x - 0.0004, y + 0.0004],
+        [x - 0.0004, y - 0.0004],
+      ],
+    ],
+  },
+  owner_id: 'owner',
+  status: 'approved',
+  revision: 1,
+  line: null,
+});
+
+const direction = (id, reversed, signboards) => {
+  const line = reversed ? [...LINE].reverse() : LINE;
+  const shape = { type: 'LineString', coordinates: line };
+  return {
+    id,
+    route_id: ROUTE_ID,
+    owner_id: 'owner',
+    direction_name: null,
+    origin_terminal: null,
+    destination_terminal: null,
+    shape,
+    overview: shape,
+    control_points: [line[0], line.at(-1)],
+    segments: [{ snap: 'snapped', coordinates: line, streets: [] }],
+    reversed,
+    confidence: 'drawn',
+    borrowed_from: null,
+    borrowed_part: null,
+    borrowed_m: null,
+    signboards,
+    created_at: NOW,
+    updated_at: NOW,
+  };
+};
+
+/** The bucket: every file by its name. */
+const BUCKET = {
+  'fairview.svg': svg('FAIRVIEW'),
+  'fairview-old.svg': svg('FAIRVIEW'),
+  'tala.svg': svg('TALA'),
+  'bayan.svg': svg('BAYAN'),
+  'quiapo.svg': svg('QUIAPO'),
+  'centris.svg': svg('CENTRIS'),
+  'unknown.svg': svg('UNKNOWN'),
+};
+const board = (n, name, files) => ({
+  id: `b0000000-0000-4000-8000-00000000000${n}`,
+  name,
+  file_name: files[0],
+  other_file_names: files.slice(1),
+  fingerprint: String(n).repeat(64),
+  made_at: NOW,
+  taken_out_at: null,
+});
+const BOARDS = [
+  board(1, 'SM Fairview', ['fairview.svg', 'fairview-old.svg']),
+  board(2, 'Tala Malaria', ['tala.svg']),
+  board(3, 'Bayan Simbahan', ['bayan.svg']),
+  board(4, 'Quiapo España', ['quiapo.svg']),
+  board(5, 'Centris', ['centris.svg']),
+];
+
+/** The map: a route both ways, its way out listing one board by its older file and one unknown. */
+const map = {
+  stop: [
+    hotspot(TALA, 'Tala', 'terminal', LINE[0]),
+    hotspot(FAIRVIEW, 'Fairview', 'terminal', LINE.at(-1)),
+    hotspot(BAYAN, 'Bayan', 'hintuan', LINE[1]),
+    hotspot(QUIAPO, 'Quiapo', 'hintuan', AWAY),
+  ],
+  route: [
+    {
+      id: ROUTE_ID,
+      owner_id: 'owner',
+      signboard: null,
+      route_code: null,
+      short_name: null,
+      long_name: null,
+      mode: 'jeepney',
+      fare_note: null,
+      fare_as_of: null,
+      head_stop_id: TALA,
+      tail_stop_id: FAIRVIEW,
+      via: null,
+      is_loop: false,
+      status: 'approved',
+      revision: 1,
+      created_at: NOW,
+      updated_at: NOW,
+    },
+  ],
+  route_variant: [
+    direction(OUT_ID, false, ['fairview-old.svg', 'unknown.svg']),
+    direction(BACK_ID, true, []),
+  ],
+  route_stop: [OUT_ID, BACK_ID].flatMap((id) =>
+    [TALA, BAYAN, FAIRVIEW].map((stop_id, stop_sequence) => ({
+      route_variant_id: id,
+      stop_id,
+      stop_sequence,
+    })),
+  ),
+};
+const library = {
+  signboard: BOARDS,
+  signboard_stop: [
+    { signboard_id: BOARDS[0].id, stop_id: FAIRVIEW },
+    { signboard_id: BOARDS[1].id, stop_id: TALA },
+    { signboard_id: BOARDS[2].id, stop_id: BAYAN },
+    { signboard_id: BOARDS[3].id, stop_id: QUIAPO },
+  ],
+};
+
+const browser = await chromium.launch();
+const errors = [];
+
+/** An editor's page on `seed`, its map and routes loaded, and the bucket it uploads to. */
+async function studio(seed, viewport = { width: 1280, height: 800 }) {
+  const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && !/Failed to load resource/.test(msg.text()))
+      errors.push(msg.text().slice(0, 160));
+  });
+  await bareStyle(page);
+  await signInAsEditor(page);
+  const db = await fakeStudioDb(page, structuredClone(seed));
+  const bucket = new Map(Object.entries(BUCKET));
+  const uploads = [];
+  await page.route(/\/storage\/v1\/object\//, (r) => {
+    const req = r.request();
+    const name = decodeURIComponent(new URL(req.url()).pathname.split('/').pop());
+    if (req.method() === 'GET')
+      return bucket.has(name)
+        ? r.fulfill({ status: 200, contentType: 'image/svg+xml', body: bucket.get(name) })
+        : r.fulfill({ status: 400, body: '{"error":"not_found"}' });
+    uploads.push(`${req.method()} ${name}`);
+    const sent = req.postDataBuffer()?.toString('utf8') ?? '';
+    bucket.set(name, sent.match(/<svg[\s\S]*<\/svg>/)?.[0] ?? '');
+    return r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ Key: `signboards/${name}`, Id: name }),
+    });
+  });
+  await page.goto(`${BASE}/studio/?e2e=1`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
+  if ((await waitForSource(page, 'saved-routes', 30000)).length === 0)
+    throw new Error('the routes did not load in 30 s');
+  return { page, db, bucket, uploads };
+}
+
+/** Taps the map at a [lng, lat], once it is drawn there. */
+async function tapAt(page, ll) {
+  const box = await page.locator('canvas.maplibregl-canvas').boundingBox();
+  const [x, y] = await page.evaluate((c) => {
+    const p = window.__map.project(c);
+    return [p.x, p.y];
+  }, ll);
+  await page.mouse.click(box.x + x, box.y + y);
+}
+
+/** Opens the route's card by tapping its line. */
+async function tapRoute(page) {
+  await page.evaluate((c) => {
+    window.__map.jumpTo({ center: c, zoom: 15 });
+  }, MIDDLE);
+  await page.waitForFunction(
+    (c) => window.__map.queryRenderedFeatures(window.__map.project(c)).length > 0,
+    MIDDLE,
+    { timeout: 15000 },
+  );
+  await tapAt(page, MIDDLE);
+}
+
+/** The route's detail on a computer, on its way out, whichever the tap took. */
+async function openRoute(page) {
+  await tapRoute(page);
+  await page.getByTestId('route-line-detail').waitFor({ timeout: 10000 });
+  await page.getByRole('tab', { name: 'Northbound' }).click();
+}
+
+const card = (page) => page.getByTestId('route-signboards');
+const panel = (page) => page.getByTestId('signboard-library');
+const rowsIn = (scope) => scope.getByTestId('signboard-row');
+/** The card's rows as text: "SM Fairview on", in the order they stand. */
+const boardsOf = (page) =>
+  rowsIn(card(page)).evaluateAll((rows) =>
+    rows.map((row) => {
+      const toggle = row.querySelector('[role="switch"]');
+      const name = document.getElementById(toggle.getAttribute('aria-labelledby')).textContent;
+      return `${name} ${toggle.getAttribute('aria-checked') === 'true' ? 'on' : 'off'}`;
+    }),
+  );
+const toggleOf = (page, name) => card(page).getByRole('switch', { name, exact: true });
+/** The list a way has in the route's draft; null with no draft. */
+const drafted = (db, id = OUT_ID) =>
+  db.tables.draft
+    .find((d) => d.subject_id === ROUTE_ID)
+    ?.payload.directions.find((v) => v.id === id)?.signboards ?? null;
+const isList = (list, expected) => JSON.stringify(list) === JSON.stringify(expected);
+/** What `read` gives once it is `expected`, or after 5 s whatever it then is. */
+async function settled(read, expected) {
+  await waitFor(async () => isList(await read(), expected), 5000);
+  return read();
+}
+const approvedWrites = (db) =>
+  db.log.filter(
+    (r) => r.method !== 'GET' && r.method !== 'HEAD' && APPROVED_TABLES.includes(r.table),
+  );
+
+// ---- The card.
+const { page, db, bucket, uploads } = await studio({ ...map, ...library });
+await openRoute(page);
+const FIRST = ['SM Fairview on', 'Unnamed signboard on', 'Tala Malaria off', 'Bayan Simbahan off'];
+let rows = await settled(() => boardsOf(page), FIRST);
+check(
+  'the boards on come first, one of them unknown to the library, then those of the places passed',
+  isList(rows, FIRST),
+  rows.join(', '),
+);
+check(
+  'the card says whom they are shown to',
+  await card(page).getByText('Shown to commuters going northbound · 2').isVisible(),
+);
+
+await rowsIn(card(page)).first().hover();
+await page.getByTestId('signboard-mark').waitFor({ timeout: 5000 });
+const markAt = await page.getByTestId('signboard-mark').boundingBox();
+const fairviewAt = await page.evaluate((c) => {
+  const p = window.__map.project(c);
+  const box = window.__map.getCanvas().getBoundingClientRect();
+  return [box.x + p.x, box.y + p.y];
+}, LINE.at(-1));
+check(
+  'pointed at, a board stands over its hotspot',
+  Math.abs(markAt.x + markAt.width / 2 - fairviewAt[0]) < 3 &&
+    markAt.y + markAt.height > fairviewAt[1] &&
+    markAt.y < fairviewAt[1] - 40,
+);
+await page.mouse.move(900, 780);
+await toggleOf(page, 'Tala Malaria').focus();
+check(
+  'so does one with the focus',
+  (await page.getByTestId('signboard-mark').count()) === 1 &&
+    (await page.getByTestId('signboard-mark').locator('img').getAttribute('src')).endsWith(
+      'tala.svg',
+    ),
+);
+
+// Two quick presses, the first save still on its way at the second.
+await toggleOf(page, 'Tala Malaria').click();
+await toggleOf(page, 'Bayan Simbahan').click();
+rows = await boardsOf(page);
+check(
+  'two quick switches both show at once',
+  isList(rows, ['SM Fairview on', 'Unnamed signboard on', 'Tala Malaria on', 'Bayan Simbahan on']),
+  rows.join(', '),
+);
+const BOTH = ['fairview-old.svg', 'unknown.svg', 'tala.svg', 'bayan.svg'];
+let list = await settled(() => drafted(db), BOTH);
+check('and both are in the route’s draft', isList(list, BOTH), String(list));
+check(
+  'the focus follows the board to its new row',
+  await toggleOf(page, 'Bayan Simbahan').evaluate((el) => el === document.activeElement),
+);
+
+await toggleOf(page, 'Unnamed signboard').click();
+const WITHOUT = ['fairview-old.svg', 'tala.svg', 'bayan.svg'];
+list = await settled(() => drafted(db), WITHOUT);
+check('a file the library does not know is switched off', isList(list, WITHOUT), String(list));
+
+// The order, by the keyboard.
+await card(page).getByRole('button', { name: 'Move Bayan Simbahan' }).focus();
+await page.keyboard.press('ArrowUp');
+await page.keyboard.press('ArrowUp');
+const MOVED = ['bayan.svg', 'fairview-old.svg', 'tala.svg'];
+list = await settled(() => drafted(db), MOVED);
+check('the arrow keys move a board earlier, twice', isList(list, MOVED), String(list));
+
+// And by dragging.
+const handle = card(page).getByRole('button', { name: 'Move Bayan Simbahan' });
+const from = await handle.boundingBox();
+const to = await rowsIn(card(page)).nth(2).boundingBox();
+await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+await page.mouse.down();
+await page.mouse.move(from.x + 4, from.y + 60, { steps: 4 });
+await page.mouse.move(from.x + 4, to.y + to.height / 2, { steps: 4 });
+await page.mouse.up();
+const DRAGGED = ['fairview-old.svg', 'tala.svg', 'bayan.svg'];
+list = await settled(() => drafted(db), DRAGGED);
+check('dragged to the end, a board goes last', isList(list, DRAGGED), String(list));
+
+// A refused one.
+db.fault = (method, table) => method === 'POST' && table === 'save_draft';
+await toggleOf(page, 'Tala Malaria').click();
+await card(page).getByRole('alert').waitFor({ timeout: 5000 });
+const said = await card(page).getByRole('alert').innerText();
+check(
+  'a refused switch goes back and says so',
+  (await toggleOf(page, 'Tala Malaria').getAttribute('aria-checked')) === 'true' &&
+    said.startsWith('It was not switched off.') &&
+    isList(drafted(db), DRAGGED),
+  said,
+);
+
+// Another editor's page stored a board meanwhile: the switch is made on top of it.
+db.tables.draft
+  .find((d) => d.subject_id === ROUTE_ID)
+  .payload.directions.find((v) => v.id === OUT_ID).signboards = [...DRAGGED, 'quiapo.svg'];
+await toggleOf(page, 'Tala Malaria').click();
+const ON_TOP = ['fairview-old.svg', 'bayan.svg', 'quiapo.svg'];
+list = await settled(() => drafted(db), ON_TOP);
+check('a switch is made on what the draft holds by then', isList(list, ON_TOP), String(list));
+
+// ---- The library.
+await card(page).getByRole('button', { name: 'All signboards' }).click();
+await panel(page).waitFor();
+const listed = () =>
+  panel(page)
+    .getByTestId('library-row')
+    .evaluateAll((all) => all.map((row) => row.innerText.replace(/\s+/g, ' ').trim()));
+/** Picks a filter: its radio is hidden under the label drawn for it. */
+const filterBy = (name) => panel(page).getByRole('radio', { name }).check({ force: true });
+let names = await listed();
+check(
+  'the library lists every board, those on a route first, with its places and routes',
+  names.length === 5 && names[0] === 'SM Fairview Fairview 1 route',
+  names.join(' | '),
+);
+await panel(page).getByRole('searchbox').fill('quiapo');
+names = await listed();
+check(
+  'searched by a hotspot',
+  names.length === 1 && names[0].startsWith('Quiapo España'),
+  names[0],
+);
+await panel(page).getByRole('searchbox').fill('');
+await filterBy(/No hotspot yet/);
+names = await listed();
+check('and by No hotspot yet', names.length === 1 && names[0].startsWith('Centris'), names[0]);
+await page.waitForFunction(
+  () => document.querySelectorAll('[data-testid="signboard-mark"]').length >= 1,
+);
+check(
+  'its boards stand over their hotspots on the map',
+  (await page.getByTestId('signboard-mark').count()) >= 1,
+);
+
+// Centris passes nowhere on this route: switched on all the same, and given a hotspot on the map.
+await panel(page).getByTestId('library-row').click();
+await panel(page)
+  .getByRole('switch', { name: /going northbound/ })
+  .click();
+const WITH_CENTRIS = [...ON_TOP, 'centris.svg'];
+list = await settled(() => drafted(db), WITH_CENTRIS);
+check(
+  'any board can be switched on for the way, whatever it passes',
+  isList(list, WITH_CENTRIS),
+  String(list),
+);
+await page.evaluate((c) => {
+  window.__map.jumpTo({ center: c, zoom: 16 });
+}, AWAY);
+await page.waitForFunction(() => window.__map.loaded());
+await tapAt(page, AWAY);
+await panel(page).getByTestId('chosen-place').waitFor({ timeout: 5000 });
+check(
+  'a hotspot tapped on the map is added, and no card opens',
+  (await panel(page).getByTestId('chosen-place').innerText()).trim() === 'Quiapo' &&
+    (await page.getByTestId('chosen-hotspot').count()) === 1 &&
+    (await panel(page).isVisible()),
+);
+await panel(page).getByRole('textbox', { name: 'Name' }).fill('Centris EDSA');
+await panel(page).getByRole('button', { name: 'Save signboard' }).click();
+await panel(page).getByRole('searchbox').waitFor({ timeout: 5000 });
+const centris = db.tables.signboard.find((s) => s.id === BOARDS[4].id);
+check(
+  'its name and hotspot are saved, and the list is back as it was left',
+  centris.name === 'Centris EDSA' &&
+    db.tables.signboard_stop.some((l) => l.signboard_id === centris.id && l.stop_id === QUIAPO) &&
+    (await panel(page)
+      .getByRole('radio', { name: /No hotspot yet/ })
+      .isChecked()),
+);
+
+// Taken out: the ways that list it keep it.
+await filterBy(/^All/);
+await panel(page)
+  .getByRole('button', { name: /^SM Fairview/ })
+  .click();
+await panel(page).getByRole('button', { name: 'More' }).click();
+await page.getByRole('menuitem', { name: 'Take out of the library' }).click();
+const dialog = page.getByRole('dialog', { name: /Take “SM Fairview” out/ });
+await dialog.waitFor();
+await dialog.getByRole('button', { name: 'Keep it' }).click();
+check(
+  'taking one out asks first, and Keep it keeps it',
+  db.tables.signboard[0].taken_out_at === null && (await dialog.count()) === 0,
+);
+await panel(page).getByRole('button', { name: 'More' }).click();
+await page.getByRole('menuitem', { name: 'Take out of the library' }).click();
+await dialog.getByRole('button', { name: 'Take it out' }).click();
+await panel(page).getByRole('searchbox').waitFor({ timeout: 5000 });
+await waitFor(async () => (await listed()).length === 4, 5000);
+names = await listed();
+check(
+  'taken out, it leaves the list',
+  names.length === 4 && db.tables.signboard[0].taken_out_at !== null,
+  names.join(' | '),
+);
+await page.keyboard.press('Escape');
+await card(page).waitFor();
+check(
+  'Escape goes back to the card, where it is still on, to be switched off',
+  (await toggleOf(page, 'SM Fairview').getAttribute('aria-checked')) === 'true' &&
+    drafted(db).includes('fairview-old.svg'),
+);
+
+// ---- A new one, from the card.
+await card(page).getByRole('button', { name: 'Add a signboard' }).click();
+const pick = (name, text) =>
+  panel(page)
+    .getByTestId('new-signboard-file')
+    .setInputFiles({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(text) });
+await panel(page)
+  .getByTestId('new-signboard-file')
+  .setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('x') });
+await panel(page).getByRole('alert').waitFor();
+check('a picture that is no SVG is refused, in words', uploads.length === 0);
+await pick('new.svg', svg('NEW').replace('<rect', '<script>alert(1)</script><rect'));
+await panel(page).getByRole('textbox', { name: 'Name' }).fill('Bayan Glori');
+await panel(page).getByRole('combobox', { name: 'Add a hotspot' }).fill('bay');
+await page.keyboard.press('Enter');
+await panel(page).getByRole('button', { name: 'Save signboard' }).click();
+await card(page).waitFor({ timeout: 5000 });
+const made = db.tables.signboard.find((s) => s.name === 'Bayan Glori');
+list = await settled(() => drafted(db), [...WITH_CENTRIS, made?.file_name]);
+check(
+  'a new one is uploaded cleaned, kept with its hotspot, and switched on',
+  made !== undefined &&
+    bucket.get(made.file_name).includes('NEW') &&
+    !bucket.get(made.file_name).includes('script') &&
+    db.tables.signboard_stop.some((l) => l.signboard_id === made.id && l.stop_id === BAYAN) &&
+    list.at(-1) === made.file_name,
+  String(list),
+);
+await waitFor(async () => (await boardsOf(page)).includes('Bayan Glori on'), 5000);
+check('and the card shows it on, by its name', (await boardsOf(page)).includes('Bayan Glori on'));
+
+// The same drawing again, off the card first: offered, not kept twice.
+await toggleOf(page, 'Bayan Glori').click();
+await settled(() => drafted(db), WITH_CENTRIS);
+await card(page).getByRole('button', { name: 'Add a signboard' }).click();
+await pick('same.svg', svg('NEW'));
+await panel(page).getByText('This picture is already in the library').waitFor({ timeout: 5000 });
+await panel(page).getByRole('button', { name: 'Use Bayan Glori' }).click();
+await card(page).waitFor({ timeout: 5000 });
+list = await settled(() => drafted(db), [...WITH_CENTRIS, made?.file_name]);
+check(
+  'the same picture is that signboard: switched on, with nothing more kept',
+  list.at(-1) === made?.file_name && uploads.length === 1 && db.tables.signboard.length === 6,
+  `${uploads.length} uploads`,
+);
+
+check('no approved row was written', approvedWrites(db).length === 0);
+check(
+  'and the approved lists stand as they were',
+  isList(db.tables.route_variant[0].signboards, ['fairview-old.svg', 'unknown.svg']),
+);
+await page.close();
+
+// ---- The library that can't be read, then can.
+{
+  const { page, db } = await studio({ ...map, ...library });
+  db.fault = (method, table) => table === 'signboard';
+  await openRoute(page);
+  await card(page).getByRole('alert').waitFor({ timeout: 10000 });
+  check(
+    'unread, nothing is there to switch',
+    (await card(page).getByRole('switch').count()) === 0 &&
+      (await card(page)
+        .getByRole('button', { name: /signboard/i })
+        .count()) === 0,
+  );
+  await card(page).getByRole('button', { name: 'Try again' }).click();
+  rows = await settled(() => boardsOf(page), FIRST);
+  check('Try again reads it', isList(rows, FIRST), rows.join(', '));
+  await page.close();
+}
+
+// ---- A database without the library: the card and Edit route as they were.
+{
+  const { page } = await studio(map);
+  await openRoute(page);
+  const detail = page.getByTestId('route-line-detail');
+  await detail.getByRole('img').first().waitFor({ timeout: 10000 });
+  check(
+    'without the library the card shows the way’s pictures, and no switch',
+    (await detail.getByRole('switch').count()) === 0 &&
+      (await detail.locator('img[src*="signboards"]').count()) === 2,
+  );
+  await detail.getByRole('button', { name: 'Edit route' }).click();
+  const add = page.getByTestId('sidebar').getByRole('button', { name: /signboard/i });
+  await add.first().waitFor({ timeout: 10000 });
+  check('and Edit route adds them, as before', (await add.count()) >= 1);
+  await page.close();
+}
+
+// ---- On a phone: the library over the whole screen, and Back a step at a time.
+{
+  const { page } = await studio({ ...map, ...library }, { width: 390, height: 844 });
+  await tapRoute(page);
+  await card(page).getByRole('switch').first().waitFor({ timeout: 10000 });
+  // The sheet opens low, its signboards under the edge: raised by the keys on its handle.
+  const sheet = page.locator('[data-snap]', { has: card(page) });
+  for (let i = 0; i < 4 && (await sheet.getAttribute('data-snap')) !== 'full'; i++) {
+    await sheet.getByTestId('dock-handle').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(500);
+  }
+  await card(page).getByRole('button', { name: 'All signboards' }).click();
+  await panel(page).getByTestId('library-row').first().waitFor({ timeout: 5000 });
+  const covers = await panel(page).boundingBox();
+  check(
+    'on a phone the library covers the screen, with nothing cut off at its side',
+    covers.width === 390 &&
+      covers.height === 844 &&
+      (await panel(page).evaluate((el) => el.scrollWidth <= el.clientWidth)),
+  );
+  await panel(page).getByTestId('library-row').first().click();
+  await panel(page).getByRole('textbox', { name: 'Name' }).waitFor();
+  await page.evaluate(() => window.history.back());
+  await panel(page).getByRole('searchbox').waitFor({ timeout: 5000 });
+  check(
+    'Back goes from a signboard to the list, the focus on its row',
+    await waitFor(
+      () =>
+        panel(page)
+          .getByTestId('library-row')
+          .first()
+          .evaluate((el) => el === document.activeElement),
+      3000,
+    ),
+  );
+  await page.evaluate(() => window.history.back());
+  await panel(page).waitFor({ state: 'detached', timeout: 5000 });
+  check('then to the card, still open', await card(page).isVisible());
+  await page.evaluate(() => window.history.back());
+  await card(page).waitFor({ state: 'detached', timeout: 5000 });
+  check('and then closes the card', (await card(page).count()) === 0);
+  await page.close();
+}
+
+check('no page errors', errors.length === 0, errors.join(' | '));
+await browser.close();
+tally();

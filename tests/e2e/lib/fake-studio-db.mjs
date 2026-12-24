@@ -2,7 +2,8 @@
 // and writing: PostgREST's filters (eq, in, is, not.is, gte, lte), the embeds
 // the studio asks for (`route:route(*)`, `route_variant(…)`), inserts, patches,
 // deletes, an upsert that ignores duplicates, a HEAD count, and the two phone
-// block functions. A table the suite does not seed is empty. Every request to
+// block functions. A table the suite does not seed is empty; the signboard
+// library's are not there at all (fake-signboards.mjs). Every request to
 // /rest/v1/ lands here, so no suite reaches the live project. Any other
 // function fails the run with "unknown rpc <name>", rather than being
 // answered as something it is not.
@@ -33,6 +34,8 @@
 // of a draft changes it only for its maker, as draft_update does (RLS hides
 // the row, so the update matches none).
 import { isDeepStrictEqual } from 'node:util';
+
+import { saveSignboard, SIGNBOARD_TABLES, tableNotThere } from './fake-signboards.mjs';
 
 const TABLES = [
   'contribution',
@@ -80,7 +83,9 @@ const callerOf = (req) => {
 
 export async function fakeStudioDb(page, seed = {}, shared = null) {
   const db = shared ?? {
-    tables: Object.fromEntries(TABLES.map((t) => [t, [...(seed[t] ?? [])]])),
+    tables: Object.fromEntries(
+      [...TABLES, ...SIGNBOARD_TABLES.filter((t) => seed[t])].map((t) => [t, [...(seed[t] ?? [])]]),
+    ),
     log: [],
     fault: null,
     seq: 0,
@@ -208,6 +213,7 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
     // 20261030090000: about the caller alone; no account, no.
     if (name === 'am_i_editor')
       return { status: 200, body: caller !== null && !db.notEditors.has(caller) };
+    if (name === 'save_signboard') return saveSignboard(tables, body, { newId, now });
     const answered = drafts.rpc(name, body, caller);
     if (answered) return answered;
     if (name !== 'block_contributor' && name !== 'unblock_contributor')
@@ -261,6 +267,7 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
             };
       return { status: method === 'POST' ? 201 : 200, body: rows };
     };
+    if (!tables[table] && SIGNBOARD_TABLES.includes(table)) return tableNotThere(table);
     const all = tables[table].filter((r) => matches(r, params));
     if (method === 'GET' || method === 'HEAD') {
       const rows = sorted(all, u.searchParams.get('order'));

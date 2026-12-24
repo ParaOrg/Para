@@ -18,6 +18,7 @@ import { readPublished } from './big-map.mjs';
 import { BASE, bareStyle, harness, waitFor } from './harness.mjs';
 import { fakeTurnstile } from './fake-turnstile.mjs';
 import { draftWorkflow } from './fake-studio-db.mjs';
+import { SIGNBOARD_TABLES, tableNotThere } from './fake-signboards.mjs';
 
 /** The project ref in VITE_SUPABASE_URL, which names the storage key. */
 const PROJECT_REF = 'smzwbqxttdyvohuizynl';
@@ -455,6 +456,8 @@ const serve = async (req) => {
   const select = u.searchParams.get('select');
   const one = /vnd\.pgrst\.object/.test(req.headers().accept ?? '');
   const prefer = req.headers().prefer ?? '';
+  // No library here: these suites keep to the signboards of a database without one.
+  if (SIGNBOARD_TABLES.includes(table)) return tableNotThere(table);
   if (!Object.hasOwn(tables, table)) throw new Error(`the stand-in has no table ${table}`);
   const rows = tables[table].filter((r) => matches(r, params));
   const answer = (out) => {
