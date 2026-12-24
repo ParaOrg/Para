@@ -10,7 +10,6 @@ import {
   WITHDRAWN_COLUMNS,
   type ContributionRow,
 } from './contribution-rows';
-import { fetchContributorNames } from './contributor-names';
 import { requireSupabase } from './supabase';
 import { isUploadAvailable } from './upload-available';
 
@@ -23,10 +22,8 @@ export const CONTRIBUTION_LIMIT = 500;
 
 const lngLat = (lng: number, lat: number): LngLat => [lng, lat];
 
-export interface Contribution extends ContributionRow {
-  /** The account's name, read from the contributor row; never the number or the email. */
-  contributorName: string | null;
-}
+/** One recording, as the list reads it: its phone's six characters, never a name. */
+export type Contribution = ContributionRow;
 
 export interface ContributionList {
   contributions: Contribution[];
@@ -67,14 +64,8 @@ export async function fetchContributions(
     z.array(contributionRowSchema).parse(available.data),
     z.array(contributionRowSchema).parse(withdrawn.data),
   );
-  const rows = allRows.slice(0, CONTRIBUTION_LIMIT);
-  const ids = [...new Set(rows.flatMap((row) => (row.contributorId ? [row.contributorId] : [])))];
-  const names = await fetchContributorNames(ids);
   return {
-    contributions: rows.map((row) => ({
-      ...row,
-      contributorName: (row.contributorId && names.get(row.contributorId)) || null,
-    })),
+    contributions: allRows.slice(0, CONTRIBUTION_LIMIT),
     isCut: allRows.length > CONTRIBUTION_LIMIT,
   };
 }

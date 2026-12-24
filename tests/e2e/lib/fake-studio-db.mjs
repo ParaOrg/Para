@@ -114,6 +114,10 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
         out[alias ?? rel] = tables.stop_entry_point
           .filter((e) => e.stop_id === row.id)
           .map((e) => shape('stop_entry_point', e, inner));
+      } else if (table === 'contribution' && rel === 'contribution_use') {
+        out[alias ?? rel] = tables.contribution_use
+          .filter((use) => use.contribution_id === row.id)
+          .map((use) => shape('contribution_use', use, inner));
       }
     }
     return out;
