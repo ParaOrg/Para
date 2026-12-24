@@ -340,6 +340,7 @@ async function publishBox(studio, id, over = {}) {
   const { hotspot } = hotspotToEdit(
     hotspots.find((h) => h.id === id),
     studio.tables.draft.find((d) => d.subject_id === id) ?? null,
+    'me',
   );
   const { result } = await saveHotspotDraft({
     ...{ hotspotId: id, kind: hotspot.kind, name: hotspot.name, informal: hotspot.informal ?? '' },
@@ -668,7 +669,11 @@ test('a bound and entry points survive a save, a publish, an unpublish, Keep my 
     const saved = await read(id);
     const { draft } = await unpublish('hotspot', id);
     assert.equal(await read(id), undefined, 'off the map');
-    const reopened = hotspotToEdit({ ...saved, bound: undefined, entryPoints: undefined }, draft);
+    const reopened = hotspotToEdit(
+      { ...saved, bound: undefined, entryPoints: undefined },
+      draft,
+      'me',
+    );
     assert.deepEqual(reopened.hotspot.entryPoints, saved.entryPoints);
     assert.equal(reopened.hotspot.bound, saved.bound);
     const { payload } = structuredClone(draft);

@@ -37,8 +37,8 @@ const KEEP_QUESTION =
 /**
  * The draft kept for the sidebar's route or hotspot, read under the key its Edit opened it by,
  * and what the footer does with it. Approve, with the draft just what is on screen, publishes the draft
- * at the revision read (publish_draft's check refuses one saved since); changed, it is the form's
- * Publish, which saves first. Discard drops it: the editor's own, or another's once it has gone 7 days without a change (`otherDiscard`). `footer` is SaveFooter's.
+ * at the revision read (publish_draft's check refuses one saved since); changed, or with the draft
+ * another editor's, it is the form's Publish, which saves first and is refused on theirs. Discard drops it: the editor's own, or another's once it has gone 7 days without a change (`otherDiscard`). `footer` is SaveFooter's.
  */
 export function useStoredDraft({
   kind,
@@ -62,7 +62,11 @@ export function useStoredDraft({
     draft !== null && userId !== null
       ? otherDiscardOf(draft, userId, new Date(query.dataUpdatedAt))
       : null;
+  // One whose maker is gone is nobody's, and taken as the editor's own.
   const isOwn = draft !== null && userId !== null && otherDiscard === null;
+  // What a form publishes as it is stored: never another editor's, which can be made while the
+  // form stands open and is read when its tab comes back, but is not what the form shows.
+  const isFormsDraft = draft !== null && otherDiscard === null;
 
   const run = (action: ReviewAction) => {
     if (!draft || mutation.isPending) return;
@@ -127,9 +131,9 @@ export function useStoredDraft({
         ? KEEPABLE_CONFLICT
         : refusal,
     footer: {
-      hasDraft: draft !== null,
+      hasDraft: isFormsDraft,
       draftBusy: mutation.isPending ? mutation.variables.action : null,
-      onPublish: (draft && !isChanged) || !publishForm ? approve : publishForm,
+      onPublish: (isFormsDraft && !isChanged) || !publishForm ? approve : publishForm,
       onDiscard: isOwn && onDiscarded ? () => run('discard') : undefined,
     },
   };

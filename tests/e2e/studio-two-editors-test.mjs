@@ -19,10 +19,11 @@
 // younger than 7 days, only a line saying from when (20261128090000_discard_stale_draft); once it has
 // gone 7 days without a change, the card offers Discard…, which asks first and drops it, and a card
 // that went stale (the draft changed after it opened) is refused in words and keeps the draft.
-// B's Keep my draft on A's draft, sent straight to the database, is refused (refresh_draft_base).
+// B's form open since before A's draft offers no Approve of it, a route's and a hotspot's, and its
+// Publish is refused. B's Keep my draft on A's draft, sent straight to the database, is refused (refresh_draft_base).
 import { chromium } from 'playwright';
 
-import { BASE, bareStyle, harness, waitForSource } from './lib/harness.mjs';
+import { BASE, bareStyle, comeBackTo, harness, waitForSource } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
@@ -597,6 +598,78 @@ check(
   (await b.page.getByRole('button', { name: /^(Edit terminal|Edit hintuan|Delete)/ }).count()) ===
     0 && (await b.page.getByRole('button', { name: /^Discard/ }).count()) === 0,
 );
+
+// ---- A form open before A's draft, its tab left and come back to: A's draft is read, and is never
+// what B publishes from the form.
+const T2_BOX = [LINE.at(-1)[0] + 0.0003, LINE.at(-1)[1] - 0.0002];
+const { informal, aliases, note, kind: boxKind, point, area, line } = seed.stop[1];
+const theirBox = { informal, aliases, note, kind: boxKind, point, area, line };
+const theirs = { is_new: false, revision: 1, status: 'draft', note: null, submitted_at: null };
+const rowOf = (kind, id) => db.tables[kind === 'route' ? 'route' : 'stop'].find((r) => r.id === id);
+for (const { kind, id, open, field, published, payload } of [
+  {
+    kind: 'route',
+    id: ROUTE_ID,
+    open: async () => {
+      await openRouteFromPlace(b.page);
+      await b.page.getByRole('button', { name: 'Edit route' }).click();
+    },
+    field: () => b.page.getByLabel('Via (if applicable)'),
+    published: () => rowOf('route', ROUTE_ID).via,
+    payload: structuredClone(aDraft.payload),
+  },
+  {
+    kind: 'hotspot',
+    id: T2,
+    open: async () => {
+      await tapAt(b.page, T2_BOX, 17);
+      await b.page.getByRole('button', { name: 'Edit terminal' }).click();
+    },
+    field: () => b.page.getByPlaceholder('SM Fairview Terminal A'),
+    published: () => rowOf('hotspot', T2).name,
+    payload: {
+      version: 1,
+      stop: { ...theirBox, name: 'Their Fairview' },
+      links: [{ route_variant_id: OUT_ID, stop_sequence: 1 }],
+    },
+  },
+]) {
+  db.tables.draft = [];
+  await load(b.page);
+  await open();
+  const panel = b.page.getByTestId(`${kind}-panel`);
+  await panel.waitFor({ timeout: 10000 });
+  await b.page.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
+  const before = published();
+  db.tables.draft.push({
+    ...{ ...theirs, id: 'eeeeeeee-0000-4000-8000-0000000000bb', kind, subject_id: id, payload },
+    ...{ editor_id: A_ID, created_at: NOW, updated_at: new Date().toISOString() },
+    // Begun on what is published now, so nothing but the form keeps it from being approved.
+    base_revision: rowOf(kind, id).revision,
+  });
+  const asked = db.log.length;
+  const isRead = await comeBackTo(b.page, () =>
+    db.log.slice(asked).some((r) => r.table === 'draft' && r.query.includes(id)),
+  );
+  await b.page.waitForTimeout(500);
+  const approve = panel.getByRole('button', { name: 'Approve', exact: true });
+  const isApproveOffered = (await approve.count()) > 0;
+  if (isApproveOffered) await approve.click();
+  await b.page.waitForTimeout(500);
+  check(
+    `B's open ${kind} form, A's draft of it read since: no Approve of what B isn't shown, and nothing published`,
+    isRead && !isApproveOffered && db.tables.draft.length === 1 && published() === before,
+    `Approve offered: ${isApproveOffered}, published "${published()}"`,
+  );
+  if (isApproveOffered) continue;
+  await field().fill("B's own");
+  await panel.getByRole('button', { name: 'Publish', exact: true }).click();
+  await panel.getByText('This is being changed by Marisol').waitFor({ timeout: 10000 });
+  check(
+    `  and with a change of B's own, Publish is refused with A's name, and A's draft stays as it was`,
+    db.tables.draft.length === 1 && db.tables.draft[0].revision === 1 && published() === before,
+  );
+}
 
 check('no page errors', errors.length === 0, errors.join(' | '));
 await browser.close();
