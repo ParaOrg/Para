@@ -2,10 +2,10 @@ import { haversine, type LngLat } from '@/shared/utils/geo';
 
 import type { OsmRoute } from './osm-route-schema';
 import type { RouteLine } from './seed-points';
-import type { LikelyEnds } from '../drawing/drawing-ends';
+import type { LikelyEnds } from '../drawing/end-names';
 
 /*
- * The names on a drawing's Start and End flags while it is seeded from an OSM route (Figma
+ * The names on a drawing's two ends, A and B, while it is seeded from an OSM route (Figma
  * 5132:21190): OSM's first and last stop, else the relation's From and To, as the OSM routes
  * page's drawer names them. Only likely ends: the editor picks the real ones, A and B, on the points
  * list.

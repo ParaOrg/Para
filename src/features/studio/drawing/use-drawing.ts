@@ -659,6 +659,7 @@ export function useDrawing(
     /** Puts back what the last Undo took, until another edit is made. */
     redo: history.redo,
     canRedo: history.canRedo,
+    isHolding: history.isHolding,
     addPoint,
     insertPoint,
     deletePoint,
@@ -673,7 +674,7 @@ export function useDrawing(
     lit,
     isByHandShown,
     setIsByHandShown,
-    /** The points selected, ascending; their card is point-card.tsx. */
+    /** The points selected, ascending; their card is selection-card.tsx. */
     selected,
     select,
     toggleSelect,

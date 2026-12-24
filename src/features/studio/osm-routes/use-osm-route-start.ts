@@ -9,7 +9,7 @@ import { osmLikelyEnds } from './osm-likely-ends';
 import type { OsmRoute } from './osm-route-schema';
 import { seedPoints, type RouteLine } from './seed-points';
 import { useLinkOsmRouteMutation } from '../data/use-link-osm-route-mutation';
-import { endNames, type TravelEnds } from '../drawing/drawing-ends';
+import { endNames, type TravelEnds } from '../drawing/end-names';
 import type { Drawing } from '../drawing/use-drawing';
 
 /** The part of a drawing the start needs. */
@@ -110,7 +110,7 @@ export function useOsmRouteStart({
     spots: start ? checkSpots(draw.line, start.part) : [],
     /** The drawing's likely ends, named from OSM's stops (osm-likely-ends.ts); null for none. */
     likelyEnds,
-    /** The names the drawing's flags carry (endNames): the route's own, else OSM's likely ones. */
+    /** The names of the drawing's ends (endNames): the route's own, else OSM's likely ones. */
     ends: start ? endNames(travelEnds, likelyEnds) : null,
     begin,
     forget: () => setStart(null),

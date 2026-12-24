@@ -72,6 +72,7 @@ export function sampleDrawing(state: Partial<Drawing> = {}): Drawing {
     redo: fn(),
     canUndo: hasPoints,
     canRedo: false,
+    isHolding: false,
     addPoint: fn(),
     insertPoint: fn(),
     deletePoint: fn(),

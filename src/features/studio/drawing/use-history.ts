@@ -137,6 +137,8 @@ export function useHistory(
     clear,
     latest,
     hold,
+    /** A press holds the drawing: a drag, or a box. */
+    isHolding,
     canUndo: history.past.length > 0 && !isHolding,
     canRedo: history.future.length > 0 && !isHolding,
     /** The entry the next Undo takes, as of this render. */

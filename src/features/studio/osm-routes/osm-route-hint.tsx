@@ -5,11 +5,11 @@ import type { LngLat } from '@/shared/utils/geo';
 import { CheckSpotList } from './check-spot-list';
 import type { CheckSpot } from './check-spots';
 import type { OsmRoute } from './osm-route-schema';
-import type { EndNames } from '../drawing/drawing-ends';
+import type { EndNames } from '../drawing/end-names';
 
 interface OsmRouteHintProps {
   route: OsmRoute;
-  /** The names on the drawing's Start and End flags (endNames): likely while they have a note. */
+  /** The names of the drawing's ends (endNames): likely while they have a note. */
   ends: EndNames;
   spots: CheckSpot[];
   /** Takes the camera to a place to check. */

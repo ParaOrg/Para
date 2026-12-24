@@ -1,0 +1,101 @@
+import type { MapLibreMap } from 'maplibre-gl';
+import { useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
+
+import { useMapMarker, useMarkerElement } from '@/features/routes/map/use-map-marker';
+import type { HotspotRow } from '@/features/routes/model/hotspots';
+import type { DirectionRow } from '@/features/routes/model/routes';
+
+import { endMarks, type EndMarkPlace } from './end-marks';
+import { lineEnds } from './line-ends';
+import { groupPlaces } from './places';
+import type { RouteStarts } from './use-route-starts';
+import type { SaveTarget } from './use-save-target';
+import { EndMark, type EndMarkKind } from '../drawing/end-mark';
+import { pointFacts } from '../drawing/point-rows';
+import { SelectionCard } from '../drawing/selection-card';
+import type { Drawing } from '../drawing/use-drawing';
+
+interface DrawingOnMapProps {
+  map: MapLibreMap | null;
+  draw: Drawing;
+  saved: { directions: DirectionRow[] };
+  hotspots: { hotspots: HotspotRow[] };
+  /** The start pickers: a line seeded from OSM names its ends as likely ones. */
+  starts: Pick<RouteStarts, 'osm' | 'isWhole'>;
+  /** What the drawing saves into: a route that has ends names them and says which way it runs. */
+  target: Pick<SaveTarget, 'editing' | 'parentRoute' | 'slotReversed'>;
+}
+
+/**
+ * What stands on the map over the drawing itself: A and B on the ends of a route's line, where
+ * the save will put them, and the card of the point or points selected. A hotspot's outline has
+ * the card alone: a box has no ends.
+ */
+export function DrawingOnMap({ map, draw, ...reads }: DrawingOnMapProps) {
+  if (!map || !draw.drawing) return null;
+  if (draw.area) return <CornersOnMap map={map} draw={draw} />;
+  return <LineOnMap map={map} draw={draw} {...reads} />;
+}
+
+function CornersOnMap({ map, draw }: { map: MapLibreMap; draw: Drawing }) {
+  const { controlPoints, segments } = draw;
+  const corners = useMemo(
+    () => pointFacts(controlPoints, segments, { isBackward: false, isEndReached: false }),
+    [controlPoints, segments],
+  );
+  return <SelectionCard map={map} draw={draw} points={corners} />;
+}
+
+function LineOnMap({
+  map,
+  draw,
+  saved: { directions },
+  hotspots: { hotspots },
+  starts,
+  target: { editing, parentRoute, slotReversed },
+}: DrawingOnMapProps & { map: MapLibreMap }) {
+  const { controlPoints, segments, pickedEnds } = draw;
+  const places = useMemo(() => groupPlaces(hotspots), [hotspots]);
+  const ends = lineEnds({
+    places,
+    hotspots,
+    directions,
+    line: controlPoints,
+    picked: pickedEnds,
+    route: editing?.route ?? parentRoute,
+    isReversed: editing?.reversed ?? slotReversed ?? false,
+    isEdit: editing !== null,
+    isWhole: starts.isWhole,
+  });
+  const { start, end } = endMarks(ends, starts.osm.likelyEnds);
+  const { isBackward, isEndReached } = ends;
+  const points = useMemo(
+    () => pointFacts(controlPoints, segments, { isBackward, isEndReached }),
+    [controlPoints, segments, isBackward, isEndReached],
+  );
+  return (
+    <>
+      {start && <EndMarker map={map} kind="start" end={start} />}
+      {end && <EndMarker map={map} kind="end" end={end} />}
+      <SelectionCard map={map} draw={draw} points={points} />
+    </>
+  );
+}
+
+interface EndMarkerProps {
+  map: MapLibreMap;
+  kind: EndMarkKind;
+  end: EndMarkPlace;
+}
+
+function EndMarker({ map, kind, end }: EndMarkerProps) {
+  const el = useMarkerElement('drawing-end', 'pointer-events-none');
+  useMapMarker(map, el, end.at);
+  // Said on the marker for the suites: which end, and its name.
+  useEffect(() => {
+    el.setAttribute('data-end', kind);
+    el.setAttribute('data-name', end.name);
+  }, [el, kind, end.name]);
+  return createPortal(<EndMark kind={kind} name={end.name} note={end.note} />, el);
+}

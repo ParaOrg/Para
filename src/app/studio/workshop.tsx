@@ -13,7 +13,7 @@ import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import {
   CONTRIBUTIONS,
   DRAFT_LINES_HIT,
-  DrawingEndFlags,
+  DrawingOnMap,
   lineOf,
   listDirections,
   loadHotspotsFromSupabase,
@@ -373,7 +373,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 isBeside={isBeside}
                 onDone={onDone}
               />
-              <DrawingEndFlags map={map} draw={draw} starts={starts} target={target} />
+              <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target }} />
             </div>
           </div>
         </div>

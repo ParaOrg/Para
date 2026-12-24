@@ -177,15 +177,11 @@ export const KeysOnASelectedPoint: Story = {
 };
 
 /**
- * Several points selected with Ctrl/⌘: the bar counts them, and Delete or Backspace is its Delete,
- * of them all.
+ * Several points selected with Ctrl/⌘: Delete or Backspace is their card's Delete, of them all.
  */
 export const KeysOnSelectedPoints: Story = {
   args: { draw: drawn({ selected: [0, 1, 2] }) },
-  play: async ({ canvasElement, args }) => {
-    await expect(within(canvasElement).getByTestId('point-bar')).toHaveTextContent(
-      '3 points selected',
-    );
+  play: async ({ args }) => {
     await waitFor(async () => {
       await userEvent.keyboard('{Delete}');
       await expect(args.draw.deleteSelected).toHaveBeenCalled();

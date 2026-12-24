@@ -8,7 +8,6 @@ import { ICON_TOOL, STRIP, STRIP_GROUP, STRIP_RULE } from './draw-toolbar-look';
 import { LeaveDialog } from './leave-dialog';
 import { leaveWords } from './leave-words';
 import { PickBar } from './pick-bar';
-import { PointBar } from './point-bar';
 import { SnapDraw } from './snap-draw';
 import { StripNote } from './strip-note';
 import { StripTool } from './strip-tool';
@@ -127,7 +126,6 @@ function Strip({ draw, onDone, isBeside = false, keys = true }: Omit<DrawToolbar
         )}
       </div>
       <StripNote draw={draw} />
-      <PointBar draw={draw} />
 
       {isLeaving && (
         <LeaveDialog

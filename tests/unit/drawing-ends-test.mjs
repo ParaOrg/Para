@@ -1,13 +1,16 @@
-// The studio's Start and End flags on a route being drawn (src/features/studio/drawing/drawing-ends.ts):
-// where each stands and what it is named, the likely names an OSM start gives
+// A and B on the ends of a route being drawn (src/features/studio/panels/end-marks.ts, over
+// line-ends.ts): where each stands and what it is named, the likely names an OSM start gives
 // (osm-routes/osm-likely-ends.ts), and the numbers the places to check share between the map
 // and the hint (osm-routes/check-spots.ts).
 //
-//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/drawing-end-flags-test.mjs
+//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/drawing-ends-test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { drawingEnds, endNames } from '../../src/features/studio/drawing/drawing-ends.ts';
+import { endNames } from '../../src/features/studio/drawing/end-names.ts';
+import { endMarks } from '../../src/features/studio/panels/end-marks.ts';
+import { lineEnds } from '../../src/features/studio/panels/line-ends.ts';
+import { groupPlaces } from '../../src/features/studio/panels/places.ts';
 import { numberedSpots } from '../../src/features/studio/osm-routes/check-spots.ts';
 import { NEAR_END_M, osmLikelyEnds } from '../../src/features/studio/osm-routes/osm-likely-ends.ts';
 import { splitAtTurnaround } from '../../src/features/studio/osm-routes/seed-points.ts';
@@ -19,14 +22,15 @@ const LINE = [at(0), at(500), at(1000)];
 const LIKELY = { start: 'Cubao', end: 'Bagumbayan', startNote: 'Likely start.' };
 const NO_NAMES = { start: '', end: '', startNote: null };
 const hotspot = (name, point) => ({
+  id: name,
+  kind: 'terminal',
   name,
   informal: null,
+  aliases: [],
   point: { type: 'Point', coordinates: point },
 });
 /** A route's ends in travel order: from Philcoa, near the line's first point, to UP Ikot. */
 const PHILCOA_TO_IKOT = { start: hotspot('Philcoa', at(-50)), end: hotspot('UP Ikot', at(1050)) };
-/** The return trip of that route: from UP Ikot back to Philcoa. */
-const IKOT_TO_PHILCOA = { start: PHILCOA_TO_IKOT.end, end: PHILCOA_TO_IKOT.start };
 
 test('the names: the route’s own ends win over likely ones, with no note', () => {
   assert.deepEqual(endNames(PHILCOA_TO_IKOT, LIKELY), {
@@ -38,46 +42,83 @@ test('the names: the route’s own ends win over likely ones, with no note', () 
   assert.deepEqual(endNames(null, null), NO_NAMES);
 });
 
-test('no line, no flags', () => {
-  assert.deepEqual(drawingEnds([], null, LIKELY), { start: null, end: null });
+/** The route those hotspots are the ends of, saved from Philcoa to UP Ikot. */
+const ROUTE_ENDS = { headHotspotId: 'Philcoa', tailHotspotId: 'UP Ikot' };
+const HOTSPOTS = [PHILCOA_TO_IKOT.start, PHILCOA_TO_IKOT.end];
+/** The marks of `line`: a new route's, far from any place, unless the test says otherwise. */
+const marksOf = (line, { likely = null, ...given } = {}) =>
+  endMarks(
+    lineEnds({
+      places: groupPlaces(given.hotspots ?? []),
+      hotspots: [],
+      directions: [],
+      line,
+      picked: { start: null, end: null },
+      route: null,
+      isReversed: false,
+      isEdit: false,
+      isWhole: true,
+      ...given,
+    }),
+    likely,
+  );
+/** For that route's own direction, or with `isReversed` its return trip. */
+const forRoute = { hotspots: HOTSPOTS, route: ROUTE_ENDS, isEdit: true };
+
+test('no line, no marks', () => {
+  assert.deepEqual(marksOf([], { likely: LIKELY }), { start: null, end: null });
 });
 
-test('a line by hand: Start on its first point, End on its last, neither named', () => {
-  const { start, end } = drawingEnds(LINE, null, NO_NAMES);
+test('a line by hand: A on its first point, and no B until it gets where it ends', () => {
+  const { start, end } = marksOf(LINE, { isWhole: false });
   assert.deepEqual(start, { at: LINE[0], name: '', note: null });
-  assert.deepEqual(end, { at: LINE[2], name: '', note: null });
+  assert.equal(end, null);
 });
 
-test('a line from OSM: the likely names, the note on Start alone', () => {
-  const { start, end } = drawingEnds(LINE, null, LIKELY);
+test('at a place each: both named for it, and a place far off names neither', () => {
+  const near = marksOf(LINE, { hotspots: HOTSPOTS, isWhole: false });
+  assert.deepEqual(near.start, { at: LINE[0], name: 'Philcoa', note: null });
+  assert.deepEqual(near.end, { at: LINE[2], name: 'UP Ikot', note: null });
+  const far = marksOf([at(300), at(500), at(700)], { hotspots: HOTSPOTS });
+  assert.deepEqual([far.start?.name, far.end?.name], ['', '']);
+});
+
+test('a line from OSM: the likely names, the note on the start alone', () => {
+  const { start, end } = marksOf(LINE, { likely: LIKELY });
   assert.deepEqual(start, { at: LINE[0], name: 'Cubao', note: 'Likely start.' });
   assert.deepEqual(end, { at: LINE[2], name: 'Bagumbayan', note: null });
 });
 
-test('a route’s own ends, drawn the way it runs: Start on the first point', () => {
-  const { start, end } = drawingEnds(LINE, PHILCOA_TO_IKOT, endNames(PHILCOA_TO_IKOT, null));
+test('a place picked by hand wins over a likely name, and takes its note with it', () => {
+  const picked = { start: 'Philcoa', end: null };
+  const { start } = marksOf([at(300), at(700)], { hotspots: HOTSPOTS, likely: LIKELY, picked });
+  assert.deepEqual(start, { at: at(300), name: 'Philcoa', note: null });
+});
+
+test('a route’s own ends, drawn the way it runs: A on the first point', () => {
+  const { start, end } = marksOf(LINE, forRoute);
   assert.deepEqual(start, { at: LINE[0], name: 'Philcoa', note: null });
   assert.deepEqual(end, { at: LINE[2], name: 'UP Ikot', note: null });
 });
 
-test('a line drawn from the far end: the save runs it the other way, and so do the flags', () => {
-  const { start, end } = drawingEnds(LINE, IKOT_TO_PHILCOA, endNames(IKOT_TO_PHILCOA, null));
+test('a line drawn from the far end: the save runs it the other way, and so do the marks', () => {
+  const { start, end } = marksOf(LINE, { ...forRoute, isReversed: true });
   assert.deepEqual(start, { at: LINE[2], name: 'UP Ikot', note: null });
   assert.deepEqual(end, { at: LINE[0], name: 'Philcoa', note: null });
 });
 
-test('a return trip drawn from its own start, the route’s tail: Start on the first point', () => {
+test('a return trip drawn from its own start, the route’s tail: A on the first point', () => {
   const back = [...LINE].reverse();
-  const { start, end } = drawingEnds(back, IKOT_TO_PHILCOA, endNames(IKOT_TO_PHILCOA, null));
+  const { start, end } = marksOf(back, { ...forRoute, isReversed: true });
   assert.deepEqual([start?.at, start?.name], [back[0], 'UP Ikot']);
   assert.deepEqual([end?.at, end?.name], [back[2], 'Philcoa']);
 });
 
-test('one point, or a line that closes on its first: Start alone', () => {
-  assert.equal(drawingEnds([at(0)], null, LIKELY).end, null);
-  assert.equal(drawingEnds([at(0), at(500), at(0)], null, LIKELY).end, null);
-  assert.equal(drawingEnds([at(0), at(500), at(0)], PHILCOA_TO_IKOT, NO_NAMES).end, null);
-  assert.equal(drawingEnds([at(0)], null, LIKELY).start?.name, 'Cubao');
+test('one point, or a line that closes on its first: A alone', () => {
+  assert.equal(marksOf([at(0)], { likely: LIKELY }).end, null);
+  assert.equal(marksOf([at(0), at(500), at(0)], { likely: LIKELY }).end, null);
+  assert.equal(marksOf([at(0), at(500), at(0)], forRoute).end, null);
+  assert.equal(marksOf([at(0)], { likely: LIKELY }).start?.name, 'Cubao');
 });
 
 const stop = (name, point) => ({ role: 'stop', point, name });
