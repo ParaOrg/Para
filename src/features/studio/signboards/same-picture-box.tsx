@@ -18,7 +18,7 @@ function words({ name, isTakenOut }: Signboard, routes: number): string {
   if (isTakenOut)
     return `It’s “${name}”, which was taken out. Use that one, and it’s back in the library.`;
   const shown = routes > 0 ? `, shown on ${routeCount(routes)}` : '';
-  return `It’s “${name}”${shown}. Use that one, so a change to it reaches every route.`;
+  return `It’s “${name}”${shown}. Use that one, so the same picture isn’t kept twice.`;
 }
 
 /** A picture added that the library already keeps (Figma 5488:11801): that one is offered instead. */

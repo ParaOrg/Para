@@ -84,6 +84,7 @@ export const SamePicture: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await pick(canvas, svgFile('FAIRVIEW', 'SM'));
+    await expect(await canvas.findByText(/so the same picture isn’t kept twice\.$/)).toBeVisible();
     await userEvent.click(await canvas.findByRole('button', { name: 'Use SM Fairview' }));
     await expect(args.onUse).toHaveBeenCalled();
   },
