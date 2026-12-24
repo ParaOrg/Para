@@ -36,10 +36,7 @@ interface SavePanelProps extends UseSavePanelOptions {
   saveBlocked?: string | null;
   /** Back to the map, when the form covers it. Absent beside the map, where Exit ends the drawing. */
   onCancel?: () => void;
-  /**
-   * The route as it stands is published, has no draft and its line is as it opened (the caller
-   * knows the line from before this form): Published until the line or a field changes.
-   */
+  /** The route is published and has no draft: Published until its line or a field changes. */
   isPublished?: boolean;
   /** The published route came off the map (Unpublish). */
   onUnpublished?: () => void;

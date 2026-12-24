@@ -26,7 +26,8 @@ const isSamePlace = (a: LngLat, b: LngLat): boolean => {
   const [p, q] = [roundLngLat(a), roundLngLat(b)];
   return p[0] === q[0] && p[1] === q[1];
 };
-const arePlacesSame = (a: readonly LngLat[], b: readonly LngLat[]): boolean =>
+/** The same points in the same order: a line's, or the corners of a hotspot's outline. */
+export const arePlacesSame = (a: readonly LngLat[], b: readonly LngLat[]): boolean =>
   a.length === b.length && a.every((p, i) => isSamePlace(p, b[i]));
 const isSameStretch = (a: Segment, b: Segment): boolean =>
   a.snap === b.snap && arePlacesSame(a.coordinates, b.coordinates);

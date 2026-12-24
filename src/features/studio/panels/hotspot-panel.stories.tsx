@@ -11,6 +11,16 @@ import { HotspotPanel } from './hotspot-panel';
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { sampleEntryPoints, sampleStation } from '../drawing/entry-points-story-data';
 
+const [X, Y] = [121.0424, 14.741507];
+const HALF = 0.0003;
+/** The four corners every sample hotspot is saved with, and is drawn by. */
+const CORNERS: LngLat[] = [
+  [X - HALF, Y - HALF],
+  [X + HALF, Y - HALF],
+  [X + HALF, Y + HALF],
+  [X - HALF, Y + HALF],
+];
+
 /** Sample data only, shaped like saved rows. Not read from Supabase. */
 function hotspot(
   id: string,
@@ -24,8 +34,8 @@ function hotspot(
     informal,
     aliases: [],
     kind,
-    point: { type: 'Point', coordinates: [121.0424, 14.741507] },
-    area: null,
+    point: { type: 'Point', coordinates: [X, Y] },
+    area: { type: 'Polygon', coordinates: [[...CORNERS, CORNERS[0]]] },
     note: null,
     createdAt: '2026-09-21T00:00:00Z',
   };
@@ -47,16 +57,8 @@ function outline(
   kind: 'terminal' | 'hintuan',
   hotspotId: string | null = null,
 ): ComponentProps<typeof HotspotPanel>['draw'] {
-  const [x, y] = [121.0424, 14.741507];
-  const d = 0.0003;
-  const controlPoints: LngLat[] = [
-    [x - d, y - d],
-    [x + d, y - d],
-    [x + d, y + d],
-    [x - d, y + d],
-  ];
   return {
-    controlPoints,
+    controlPoints: CORNERS,
     area: { kind, hotspotId },
     entryPoints: sampleEntryPoints(),
     cancel: fn(),
@@ -211,6 +213,22 @@ export const BesideTheMapPublished: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('line-detail')).toHaveTextContent('StatusPublished');
     await expect(canvas.getByRole('button', { name: 'Unpublish' })).toBeVisible();
+  },
+};
+
+/** The same terminal opened with a corner already moved, as after a reload: no longer as published. */
+export const BesideTheMapPublishedThenReshaped: Story = {
+  ...BesideTheMapPublished,
+  args: {
+    ...BesideTheMapPublished.args,
+    draw: {
+      ...outline('terminal', 's-tala'),
+      controlPoints: [[X - HALF, Y - 2 * HALF], ...CORNERS.slice(1)],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByTestId('line-detail')).not.toHaveTextContent('Published');
+    await expect(canvas.queryByRole('button', { name: 'Unpublish' })).toBeNull();
   },
 };
 
