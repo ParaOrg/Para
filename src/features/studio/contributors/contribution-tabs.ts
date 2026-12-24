@@ -14,15 +14,19 @@ const isOfRide = (c: Contribution, ride: RideFilter): boolean => {
   return c.vehicle === ride;
 };
 
-const isInTab = (c: Contribution, tab: ContributionTab): boolean =>
-  tab === 'all' || c.isUsed === (tab === 'used');
+/** A withdrawn recording never used waits for nothing, so only All has it. */
+const IS_IN: Record<ContributionTab, (c: Contribution) => boolean> = {
+  waiting: (c) => !c.isUsed && c.consentWithdrawnAt === null,
+  used: (c) => c.isUsed,
+  all: () => true,
+};
 
 /** The rows of a view, in the list's order. */
 export const rowsOf = (
   contributions: readonly Contribution[],
   tab: ContributionTab,
   ride: RideFilter,
-): Contribution[] => contributions.filter((c) => isOfRide(c, ride) && isInTab(c, tab));
+): Contribution[] => contributions.filter((c) => isOfRide(c, ride) && IS_IN[tab](c));
 
 /** How many rows each view holds, of the period read and the ride chosen: never of more. */
 export const tabCounts = (

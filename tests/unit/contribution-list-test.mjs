@@ -17,24 +17,31 @@ import {
 import { T0 } from './fixtures/contribution-ride.mjs';
 
 const MIN = 60_000;
-const row = (id, vehicle, isUsed, over = {}) => ({ id, vehicle, isUsed, ...over });
+const row = (id, vehicle, isUsed, over = {}) => ({
+  id,
+  vehicle,
+  isUsed,
+  consentWithdrawnAt: null,
+  ...over,
+});
 const rows = [
   row('a', 'jeep', false),
   row('b', 'jeep', true),
   row('c', 'bus', false),
   row('d', null, false),
   row('e', 'jeep', false, { consentWithdrawnAt: T0, line: null }),
+  row('f', 'jeep', true, { consentWithdrawnAt: T0, line: null }),
 ];
 
-test('Waiting and Used part the recordings, and together they are All', () => {
-  assert.deepEqual(tabCounts(rows, 'any'), { waiting: 4, used: 1, all: 5 });
+test('Waiting and Used part the recordings, but a withdrawn one never used is under All alone', () => {
+  assert.deepEqual(tabCounts(rows, 'any'), { waiting: 3, used: 2, all: 6 });
   assert.deepEqual(
     rowsOf(rows, 'waiting', 'any').map((c) => c.id),
-    ['a', 'c', 'd', 'e'],
+    ['a', 'c', 'd'],
   );
   assert.deepEqual(
     rowsOf(rows, 'used', 'any').map((c) => c.id),
-    ['b'],
+    ['b', 'f'],
   );
 });
 
@@ -43,9 +50,8 @@ test('a ride filter changes the counts with the rows, never one without the othe
     const counts = tabCounts(rows, ride);
     for (const tab of ['waiting', 'used', 'all'])
       assert.equal(counts[tab], rowsOf(rows, tab, ride).length, `${ride} ${tab}`);
-    assert.equal(counts.waiting + counts.used, counts.all, ride);
   }
-  assert.deepEqual(tabCounts(rows, 'jeep'), { waiting: 2, used: 1, all: 3 });
+  assert.deepEqual(tabCounts(rows, 'jeep'), { waiting: 1, used: 2, all: 4 });
   assert.deepEqual(tabCounts(rows, 'not-said'), { waiting: 1, used: 0, all: 1 });
 });
 
