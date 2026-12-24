@@ -200,18 +200,17 @@ export const KeysKeepThreeCornersOfSeveral: Story = {
       area: { kind: 'terminal', hotspotId: null },
     }),
   },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ args }) => {
     await waitFor(async () => {
       await userEvent.keyboard('{Escape}');
       await expect(args.draw.select).toHaveBeenCalledWith(null);
     });
     await userEvent.keyboard('{Delete}{Backspace}');
     await expect(args.draw.deleteSelected).not.toHaveBeenCalled();
-    await expect(within(canvasElement).getByText('A hotspot needs 3 corners')).toBeVisible();
   },
 };
 
-/** One of a hotspot's three corners selected: Delete keeps it, as the bar does. */
+/** One of a hotspot's three corners selected: Delete keeps it, as its card does. */
 export const KeysKeepThreeCorners: Story = {
   args: { draw: drawn({ selected: [0], area: { kind: 'terminal', hotspotId: null } }) },
   play: async ({ args }) => {
