@@ -1,0 +1,115 @@
+import { hotspotLabel, type Hotspot } from '@/features/routes/model/hotspots';
+import { foldForSearch } from '@/features/routes/model/place-search';
+import { placeKey } from '@/features/routes/model/places';
+
+import type { Signboard } from '../data/signboard-library-read';
+import type { Place } from '../panels/places';
+
+/** The hotspots of `ids` that are on the map, in the order the map lists them. */
+export const hotspotsOf = <S extends Hotspot>(
+  ids: readonly string[],
+  hotspots: readonly S[],
+): S[] => {
+  const wanted = new Set(ids);
+  return hotspots.filter((hotspot) => wanted.has(hotspot.id));
+};
+
+/** The places of a signboard's hotspots by name, each once: SM Fairview's six boxes are one. */
+export function placeNames(ids: readonly string[], hotspots: readonly Hotspot[]): string[] {
+  const names = new Map<string, string>();
+  for (const hotspot of hotspotsOf(ids, hotspots)) {
+    const key = placeKey(hotspot);
+    if (!names.has(key)) names.set(key, hotspotLabel(hotspot));
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** A signboard's places as its row says them: "Tala, Malaria", or that it has none. */
+export const placesLine = (ids: readonly string[], hotspots: readonly Hotspot[]): string =>
+  placeNames(ids, hotspots).join(', ') || 'No hotspot yet';
+
+/** Which signboards the library lists: all of them, or those with no hotspot yet. */
+export type LibraryFilter = 'all' | 'no-hotspot';
+
+/** The signboards whose name, or a hotspot's, has what was typed, accents and case aside. */
+export function matchingSignboards(
+  signboards: readonly Signboard[],
+  hotspots: readonly Hotspot[],
+  search: string,
+): Signboard[] {
+  const typed = foldForSearch(search);
+  if (!typed) return [...signboards];
+  return signboards.filter((signboard) =>
+    [
+      signboard.name,
+      ...hotspotsOf(signboard.hotspotIds, hotspots).flatMap((h) => [h.name, hotspotLabel(h)]),
+    ].some((name) => foldForSearch(name).includes(typed)),
+  );
+}
+
+/** Places matching what was typed, those starting with it first, less the ones chosen whole. */
+export function matchingPlaces(
+  places: readonly Place[],
+  chosenIds: ReadonlySet<string>,
+  search: string,
+): Place[] {
+  const typed = foldForSearch(search);
+  if (!typed) return [];
+  const starts = (place: Place) => Number(foldForSearch(place.label).startsWith(typed));
+  return places
+    .filter((place) => place.boxes.some((box) => !chosenIds.has(box.id)))
+    .filter((place) =>
+      [place.label, ...place.boxes.map((box) => box.name)].some((name) =>
+        foldForSearch(name).includes(typed),
+      ),
+    )
+    .sort((a, b) => starts(b) - starts(a));
+}
+
+/**
+ * The chosen hotspots with a place put in, or taken out when all its boxes were in: a place's
+ * boxes, one each side of a road or of a terminal, are chosen together.
+ */
+export function withPlaceToggled(chosenIds: readonly string[], place: Place): string[] {
+  const boxIds = place.boxes.map((box) => box.id);
+  const isChosen = boxIds.every((id) => chosenIds.includes(id));
+  const others = chosenIds.filter((id) => !boxIds.includes(id));
+  return isChosen ? others : [...others, ...boxIds];
+}
+
+/** The boards over one place on the map: the first drawn, the rest counted. */
+export interface PlaceBoards {
+  key: string;
+  hotspot: Hotspot;
+  signboards: Signboard[];
+}
+
+/**
+ * Where the library's boards stand on the map: one mark a place, over the first box any of its
+ * signboards has. `signboards` in the order the list has them, so the first is the one drawn.
+ */
+export function boardsByPlace(
+  signboards: readonly Signboard[],
+  hotspots: readonly Hotspot[],
+): PlaceBoards[] {
+  const byKey = new Map<string, PlaceBoards>();
+  for (const signboard of signboards)
+    for (const hotspot of hotspotsOf(signboard.hotspotIds, hotspots)) {
+      const key = placeKey(hotspot);
+      const mark = byKey.get(key) ?? { key, hotspot, signboards: [] };
+      if (!mark.signboards.includes(signboard)) mark.signboards.push(signboard);
+      byKey.set(key, mark);
+    }
+  return [...byKey.values()];
+}
+
+/** The box a signboard is pointed out at: one the direction passes, else its first on the map. */
+export function boxToPointAt(
+  signboard: Signboard,
+  passed: readonly Hotspot[],
+  hotspots: readonly Hotspot[],
+): Hotspot | null {
+  const own = hotspotsOf(signboard.hotspotIds, hotspots);
+  const keys = new Set(own.map(placeKey));
+  return passed.find((hotspot) => keys.has(placeKey(hotspot))) ?? own[0] ?? null;
+}
