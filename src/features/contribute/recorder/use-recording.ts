@@ -16,6 +16,7 @@ import { useRecordingFixes } from './use-recording-fixes';
 import { useRecordingInHand } from './use-recording-in-hand';
 import { useRecordingSave } from './use-recording-save';
 import { useRideNotice } from './use-ride-notice';
+import { useShowPhase } from './use-show-phase';
 import { useWakeLock } from './use-wake-lock';
 import { keepsRecordingInBackground } from '../native-bridge/native-fixes';
 import { useSavedRecordings } from '../storage/use-saved-recordings';
@@ -45,6 +46,7 @@ export function useRecording(consentVersion: number): RecordingState {
 
   const inHand = useRecordingInHand(reportStore);
   const { current, fixes, kept, currentRef, fixesRef, keep, hold, setFixList, forget } = inHand;
+  const showPhase = useShowPhase(inHand, setPhase);
 
   const { writeFixes, writeAllFixes, failedFixWrites, resetFixWrites, noteFailedWrites } =
     useRecordingFixWrites(currentRef, keep, reportStore);
@@ -64,7 +66,7 @@ export function useRecording(consentVersion: number): RecordingState {
     reportNativeLog,
     showOtherTab: problems.showOtherTab,
     clearOtherTab: problems.clearOtherTab,
-    setPhase,
+    setPhase: showPhase,
   });
   const { lastSaved, isSaving, save, cancel } = useRecordingSave({
     currentRef,
@@ -121,7 +123,7 @@ export function useRecording(consentVersion: number): RecordingState {
     failedFixWrites,
     setPhase,
   });
-  useRideNoticeInApp({ phase, recording: current, currentRef, keep, finish, setPhase });
+  useRideNoticeInApp({ phase, recording: current, currentRef, keep, finish, setPhase: showPhase });
 
   const stop = () => finish(Date.now(), 'paused');
   const stopAtLastFix = () => finishAtLastFix('paused');
@@ -130,7 +132,7 @@ export function useRecording(consentVersion: number): RecordingState {
     // Cleared, so the same words are announced again after the next Keep recording.
     setAnnouncement('');
     if (phase === 'recording') finish(Date.now(), 'form');
-    else setPhase('form');
+    else showPhase('form');
   }
 
   function resume() {
@@ -140,7 +142,7 @@ export function useRecording(consentVersion: number): RecordingState {
     // Past its limit it takes no more: what it has goes to the Save form.
     if (resumedAt >= rideLimitAt(recording.startedAt)) {
       if (phase === 'unfinished') finishAtLastFix('form');
-      else setPhase('form');
+      else showPhase('form');
       return;
     }
     const lastFixTime = fixes[fixes.length - 1]?.time ?? null;

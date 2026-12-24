@@ -116,6 +116,7 @@ const { setContributeClient } =
 const { accountKeys } = await import('../../src/features/contribute/api/account-keys.ts');
 const { useUploads } = await import('../../src/features/contribute/uploads/use-uploads.ts');
 const { useSavedCard } = await import('../../src/features/contribute/use-saved-card.ts');
+const { putRecording } = await import('../../src/features/contribute/storage/recording-store.ts');
 const { hasOpenRecording } =
   await import('../../src/features/contribute/storage/open-recording.ts');
 
@@ -495,6 +496,36 @@ test('a ride paused, or left open by a reload, past its six hours goes to Save o
     'stopped where its last fix left it',
   );
   assert.equal(fixes().length, 4);
+});
+
+test('a ride an earlier app left paused past six hours ends at them on its way to Save, and is sent', async (t) => {
+  const clockBefore = clock;
+  t.after(() => void (clock = clockBefore));
+  for (const action of ['openSave', 'resume']) {
+    const startedAt = clock;
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: startedAt });
+    const before = await openPage();
+    await before.tap('start');
+    await ride(20);
+    await before.tap('markPlace');
+    await before.close();
+    // As that app paused it, eight hours in: it had no limit.
+    const [left] = rides();
+    await putRecording({ ...left, status: 'stopped', stoppedAt: startedAt + 8 * HOUR });
+    t.mock.timers.setTime(startedAt + 9 * HOUR);
+    const page = await openPage();
+    assert.equal(page.phase(), 'paused');
+    await page.tap(action);
+    assert.equal(page.phase(), 'form');
+    assert.equal(rides()[0].stoppedAt, startedAt + 6 * HOUR, 'on the phone too');
+    assert.equal(rides()[0].marks.length, 1);
+    await page.tap('save', null);
+    await until(() => rides()[0].upload?.state === 'uploaded', `${action}: it was not sent`);
+    assert.equal(sent.at(-1).recording.point_count, 20);
+    await page.close();
+    phone.clear();
+    t.mock.timers.reset();
+  }
 });
 
 test('moving as a vehicle does on Lakad asks for Sakay once, until it is answered', async () => {
