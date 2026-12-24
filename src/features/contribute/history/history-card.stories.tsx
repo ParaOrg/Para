@@ -160,7 +160,9 @@ export const TapRetry: Story = {
     status: REFUSED,
   },
   play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: /^Tap retry upload/ }));
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: /^Not uploaded\. Try again/ }),
+    );
     await expect(args.onRetry).toHaveBeenCalled();
     await expect(args.onOpen).not.toHaveBeenCalled();
   },

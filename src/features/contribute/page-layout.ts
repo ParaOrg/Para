@@ -1,5 +1,5 @@
 import type { AccountGateState } from './account/use-account-gate';
-import { SCREENS } from './navigation/screen-routes';
+import { openableScreensOf } from './navigation/openable-screens';
 import type { Phase } from './recorder/recording-state';
 import type { ScreenTab } from './toolbar/toolbar-tabs';
 import type { TutorialDemo } from './tutorial/tutorial-steps';
@@ -46,7 +46,7 @@ export interface PageScreens {
   /** The recording screen, or the card of one left open: each has the credits' ⓘ. */
   isRideScreenShown: boolean;
   isFormShown: boolean;
-  /** The hashes of the toolbar's screens that can open now, space-separated (OPENABLE_SCREENS_ATTR). */
+  /** The toolbar's screens that can open now (openable-screens.ts). */
   openableScreens: string;
 }
 
@@ -76,17 +76,7 @@ export function pageScreens(state: PageScreensState): PageScreens {
     isRecordingShown,
     isRideScreenShown: isSignedIn && (isRecordingShown || phase === 'unfinished'),
     isFormShown: phase === 'form',
-    // A move to any other screen draws nothing to wait for (tab-motion.ts).
-    openableScreens: [
-      isSignedIn && SCREENS.history.hash,
-      isSignedIn && SCREENS.ride.hash,
-      hasAccount && SCREENS.profile.hash,
-      hasAccount && SCREENS.accountSettings.hash,
-      hasAccount && SCREENS.changePassword.hash,
-      hasAccount && SCREENS.deleteAccount.hash,
-    ]
-      .filter(Boolean)
-      .join(' '),
+    openableScreens: openableScreensOf(isSignedIn, hasAccount),
   };
 }
 
@@ -101,10 +91,14 @@ export interface PageOverlays {
   /** Closed and sliding down: still drawn, the page under it live again. */
   isCreditsLeaving: boolean;
   isStopNotesOpen: boolean;
+  /** The recording just saved has its card to show (use-saved-card.ts). */
+  isSavedCardOpen: boolean;
 }
 
 export interface PageLayout extends PageScreens {
   isStartShown: boolean;
+  /** The just-saved recording's card, over the map in Start's place. */
+  isSavedCardShown: boolean;
   /** The recording screen's ⓘ is there once the screen is, with the figures it waits for. */
   hasCreditsButton: boolean;
   isCreditsShown: boolean;
@@ -121,17 +115,20 @@ export interface PageLayout extends PageScreens {
 
 /** The whole page's layout: its screens, with what is drawn over them. */
 export function pageLayout(screens: PageScreens, overlays: PageOverlays): PageLayout {
-  const isStartShown = screens.isReadyClear && overlays.tutorialDemo === null;
+  const isRecordTab = screens.isReadyClear && overlays.tutorialDemo === null;
+  const isSavedCardShown = isRecordTab && overlays.isSavedCardOpen;
+  const isStartShown = isRecordTab && !isSavedCardShown;
   const hasCreditsButton = isStartShown || (screens.isRideScreenShown && overlays.hasFigures);
   const isCreditsShown = hasCreditsButton && overlays.isCreditsOpen;
   // The page's one toolbar, over Record, History and Account alike.
   let toolbarTab: ScreenTab | null = null;
   if (screens.isHistoryShown) toolbarTab = 'history';
   else if (screens.isProfileShown && !screens.isInsideAccount) toolbarTab = 'account';
-  else if (isStartShown) toolbarTab = 'record';
+  else if (isRecordTab) toolbarTab = 'record';
   return {
     ...screens,
     isStartShown,
+    isSavedCardShown,
     hasCreditsButton,
     isCreditsShown,
     isCreditsDrawn: hasCreditsButton && (overlays.isCreditsOpen || overlays.isCreditsLeaving),

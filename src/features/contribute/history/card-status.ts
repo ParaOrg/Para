@@ -6,15 +6,16 @@ import { TAP_TO_UPLOAD, UPLOAD_WORDS } from '../uploads/upload-words';
 export const HISTORY_HEADING_ID = 'history-heading';
 
 /**
- * How a card's status line looks: uploaded in green with a tick; a failure worth retrying in
- * Figma's orange with the turning arrows, the line being the button; a problem no retry mends in
- * red; everything else plain grey.
+ * How a card's status line looks (Figma's Recording card, 5449:8523): uploaded in green with a
+ * tick; a failure worth retrying in orange with the arrow back, the line being the button; on its
+ * way in grey with the arrow up; waiting, to go by itself, in grey with the ⓘ; a problem no retry
+ * mends in red; everything else plain grey.
  */
-export type CardStatusTone = 'uploaded' | 'retry' | 'quiet' | 'problem';
+export type CardStatusTone = 'uploaded' | 'sending' | 'waiting' | 'retry' | 'quiet' | 'problem';
 
 export interface CardStatus {
   tone: CardStatusTone;
-  /** What the line says: Uploaded, Tap retry upload, Waiting for signal, Sending…, … */
+  /** What the line says: Uploaded, Not uploaded. Try again, Waiting for signal, Sending…, … */
   words: string;
 }
 
@@ -29,33 +30,32 @@ export function cardStatusOf(status: UploadStatus, isOnline: boolean): CardStatu
     case 'waiting':
       // Queued: for the signal when the phone has none, else for its turn.
       return {
-        tone: 'quiet',
-        words: isOnline ? UPLOAD_WORDS.waiting.card.online : UPLOAD_WORDS.waiting.card.offline,
+        tone: 'waiting',
+        words: isOnline ? UPLOAD_WORDS.waiting.online : UPLOAD_WORDS.waiting.offline,
       };
     case 'checking':
     case 'uploading':
-      return { tone: 'quiet', words: UPLOAD_WORDS[status.state].card };
+      return { tone: 'sending', words: UPLOAD_WORDS[status.state] };
     case 'failed':
       if (status.willRetry) {
         return {
-          tone: 'quiet',
-          words:
-            status.brief === FAILED.offline.brief ? UPLOAD_WORDS.failed.card.offline : status.brief,
+          tone: 'waiting',
+          words: status.brief === FAILED.offline.brief ? UPLOAD_WORDS.failed.offline : status.brief,
         };
       }
       // Too long or too large never fits, however often it is sent: no retry to offer.
       return NEVER_FITS.has(status.brief)
         ? { tone: 'problem', words: status.brief }
-        : { tone: 'retry', words: UPLOAD_WORDS.failed.card.retry };
+        : { tone: 'retry', words: UPLOAD_WORDS.failed.retry };
     case 'uploaded':
-      return { tone: 'uploaded', words: UPLOAD_WORDS.uploaded.card };
+      return { tone: 'uploaded', words: UPLOAD_WORDS.uploaded };
     case 'removed':
       return status.byEditor
-        ? { tone: 'quiet', words: UPLOAD_WORDS.removed.card.byEditor }
-        : { tone: 'quiet', words: UPLOAD_WORDS.removed.card.byYou };
+        ? { tone: 'quiet', words: UPLOAD_WORDS.removed.byEditor }
+        : { tone: 'quiet', words: UPLOAD_WORDS.removed.byYou };
     case 'held':
     case 'unavailable':
-      return { tone: 'quiet', words: UPLOAD_WORDS[status.state].card };
+      return { tone: 'quiet', words: UPLOAD_WORDS[status.state] };
   }
 }
 

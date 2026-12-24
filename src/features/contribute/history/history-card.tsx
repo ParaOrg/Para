@@ -23,7 +23,7 @@ interface HistoryCardProps {
   isOnline: boolean;
   /** A tap on the card: the ride's own screen, where it can be deleted. */
   onOpen: () => void;
-  /** Tap retry upload: sends it again. */
+  /** Not uploaded. Try again: sends it again. */
   onRetry: () => void;
 }
 

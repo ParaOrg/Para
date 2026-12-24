@@ -10,9 +10,8 @@ export const RECORDING_VERSION = 2;
 
 /**
  * What the contributor says they rode; optional, so a recording may have none. Only ever added
- * to: a recording kept with any of these still reads. The save form offers RIDE_CHOICES
- * (ride-choices.ts), which leaves Tricycle out: it is under Others now, and stays here so a
- * recording kept with it still reads and uploads as a tricycle.
+ * to: a recording kept with any of these still reads. The Save form offers RIDE_CHOICES
+ * (ride-choices.ts), without Tricycle: it is under Others now, and stays here to still be read.
  */
 export const RIDE_KINDS = [
   'Jeep',

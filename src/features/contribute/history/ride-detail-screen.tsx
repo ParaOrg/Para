@@ -29,7 +29,7 @@ export interface RideDetail {
   trail: RecordingTrail | null;
   /** Its upload's line, as its History card shows it. */
   status: CardStatus;
-  /** Tap retry upload, or Tap to upload: sends it. */
+  /** Not uploaded. Try again, or Tap to upload: sends it. */
   onRetry: () => void;
   /** Mid-upload, deleting would cut it short: Delete this record waits. */
   canDelete: boolean;

@@ -1,12 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 
 import type { MapNoteGiven } from './map-note';
 import { PageToasts } from './page-toasts';
 import { OTHER_TAB_PROBLEM, STORAGE_PROBLEM } from './recorder-problems';
-import type { RouteRecordedGiven } from './route-recorded';
-import { uploadFailedProblem } from './upload-failed-problem';
-import type { UploadStatus } from '../uploads/upload-state';
 
 const meta = {
   title: 'Features/Contribute/PageToasts',
@@ -25,8 +22,7 @@ const meta = {
     mapNote: null,
     notesAdded: 0,
     stopNotesFailures: 0,
-    routeRecorded: null,
-    uploadProblem: null,
+    pointsLost: null,
   },
 } satisfies Meta<typeof PageToasts>;
 
@@ -122,76 +118,13 @@ export const NoteAdded: Story = {
   },
 };
 
-/** A save, as the page tells of it: the toasts put it in words (route-recorded.ts). */
-const saved = (
-  status: UploadStatus,
-  isOnline: boolean,
-  failedFixWrites = 0,
-): RouteRecordedGiven => ({ status, isOnline, failedFixWrites, times: 1 });
-
-/** A route just saved and on its way: "Route recorded", with the check, leaving by itself. */
-export const RouteRecordedOnItsWay: Story = {
-  args: { routeRecorded: saved({ state: 'uploading' }, true) },
+/** Part of the ride the phone could not keep, told at its save: until ✕. */
+export const PointsLost: Story = {
+  args: { pointsLost: { failedFixWrites: 3, times: 1 } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByTestId('toast')).toHaveTextContent('Route recorded');
-    await expect(canvas.getByRole('status')).toHaveTextContent(/^Route recorded\. Thanks!/);
-  },
-};
-
-/** Saved with no signal: kept on the phone until it is online. */
-export const RouteRecordedOffline: Story = {
-  args: { routeRecorded: saved({ state: 'waiting' }, false) },
-};
-
-/** Saved where it is not sent by itself (uploads off, or no consent yet): kept on the phone. */
-export const RouteRecordedKept: Story = {
-  args: { routeRecorded: saved({ state: 'unavailable' }, true) },
-};
-
-/** Saved with points the phone could not keep: "Route recorded", then the problem, until ✕. */
-export const RouteRecordedPointsLost: Story = {
-  args: { routeRecorded: saved({ state: 'uploading' }, true, 3) },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByTestId('toast')).toHaveTextContent('Route recorded');
-    await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
-    // Once it has slid in: it starts at opacity 0.
-    await waitFor(() => expect(canvas.getByText('Part of the ride wasn’t kept')).toBeVisible());
-    await expect(canvas.getByRole('alert')).toHaveTextContent('couldn’t keep 3 points');
-  },
-};
-
-/** The just-saved route's upload failed: a problem, in the failure's own words, until it goes. */
-export const UploadFailed: Story = {
-  args: {
-    uploadProblem: uploadFailedProblem({
-      state: 'failed',
-      message: "Para's checks refused this recording. It stays on this phone.",
-      brief: "Refused by Para's checks",
-      willRetry: false,
-    }),
-  },
-};
-
-/**
- * Saved and refused at once, as when the save itself fetched the toasts and the refusal came
- * meanwhile: "Route recorded" first, and the refusal after it, until ✕.
- */
-export const RouteRecordedThenRefused: Story = {
-  args: {
-    routeRecorded: saved({ state: 'uploading' }, true),
-    uploadProblem: uploadFailedProblem({
-      state: 'failed',
-      message: "Para's checks refused this recording. It stays on this phone.",
-      brief: "Refused by Para's checks",
-      willRetry: false,
-    }),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByTestId('toast')).toHaveTextContent('Route recorded');
-    await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(canvas.getByText('Upload didn’t go through')).toBeVisible());
+    await expect(await canvas.findByTestId('toast')).toHaveTextContent(
+      'Part of the ride wasn’t kept',
+    );
   },
 };

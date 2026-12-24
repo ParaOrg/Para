@@ -28,23 +28,26 @@ test('uploaded is green, whoever sent it', () => {
   });
 });
 
-test('only a failure the page will not retry by itself offers Tap retry upload', () => {
+test('only a failure the page will not retry by itself offers Try again', () => {
   for (const reason of ['refused', 'check-failed', 'blocked']) {
     assert.equal(cardStatusOf(failed(reason)).tone, 'retry', reason);
   }
-  assert.deepEqual(cardStatusOf(failed('offline')), { tone: 'quiet', words: 'Waiting for signal' });
+  assert.deepEqual(cardStatusOf(failed('offline')), {
+    tone: 'waiting',
+    words: 'Waiting for signal',
+  });
   // Queued: for the signal with none, else only for its turn.
   assert.deepEqual(cardStatusOf({ state: 'waiting' }, false), {
-    tone: 'quiet',
+    tone: 'waiting',
     words: 'Waiting for signal',
   });
   assert.deepEqual(cardStatusOf({ state: 'waiting' }, true), {
-    tone: 'quiet',
+    tone: 'waiting',
     words: 'Waiting to send',
   });
   // Retried by itself later, for a reason of its own: grey, with that reason.
   assert.deepEqual(cardStatusOf(failed('day-cap')), {
-    tone: 'quiet',
+    tone: 'waiting',
     words: FAILED['day-cap'].brief,
   });
 });

@@ -27,6 +27,7 @@ const NOTHING_OVER = {
   isCreditsOpen: false,
   isCreditsLeaving: false,
   isStopNotesOpen: false,
+  isSavedCardOpen: false,
 };
 
 function layoutOf(state, overlays = {}) {
@@ -41,6 +42,27 @@ test('Ready with nothing open shows Start, Record marked, the map uncovered', ()
   assert.equal(layout.isMapCovered, false);
   assert.equal(layout.hasCreditsButton, true);
   assert.equal(layout.isStartOutOfReach, false);
+});
+
+test('a recording just saved shows its card in place of Start, under the same toolbar', () => {
+  const layout = layoutOf({}, { isSavedCardOpen: true });
+  assert.equal(layout.isSavedCardShown, true);
+  assert.equal(layout.isStartShown, false);
+  assert.equal(layout.toolbarTab, 'record');
+  assert.equal(layout.isMapCovered, false);
+  // The ⓘ is Start's: without it the map draws its own credits.
+  assert.equal(layout.hasCreditsButton, false);
+});
+
+test('the card of a recording just saved waits under any other screen', () => {
+  const waiting = { isSavedCardOpen: true };
+  for (const state of [
+    { isHistoryOpen: true },
+    { isRideDetailOpen: true },
+    { phase: 'recording' },
+  ]) {
+    assert.equal(layoutOf(state, waiting).isSavedCardShown, false);
+  }
 });
 
 test('#history on Ready shows History over the map, History marked', () => {

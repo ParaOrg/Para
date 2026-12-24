@@ -1,4 +1,4 @@
-import { Activity, Suspense, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { Activity, Suspense, useRef, useState, type ComponentProps } from 'react';
 
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 import { ErrorBoundary } from '@/shared/ui/error-boundary';
@@ -7,6 +7,7 @@ import { canUpload } from './api/contribute-config';
 import { OPENABLE_SCREENS_ATTR, YOUR_RECORDINGS_ATTR } from './common/data-attributes';
 import { useLatch } from './common/use-latch';
 import { FlagStopMark } from './flag-stop-mark';
+import { HistoryTab } from './history-tab';
 import {
   AccountGate,
   MapDataSourceView,
@@ -32,7 +33,9 @@ import { SCREENS } from './navigation/screen-routes';
 import { useAndroidBack } from './navigation/use-android-back';
 import { useReturnFocus } from './navigation/use-return-focus';
 import { useRideView, useScreenView } from './navigation/use-screen-view';
+import { useStaleScreens } from './navigation/use-stale-screens';
 import { pageLayout, pageScreens } from './page-layout';
+import { SavedCardSlot } from './saved-card-slot';
 import { accountChunk, historyChunk, warmScreen } from './screen-loaders';
 import { ReadyScreen } from './screens/ready-screen';
 import { ScreenUnavailable } from './screens/screen-unavailable';
@@ -46,19 +49,10 @@ import { useTutorialEntry } from './tutorial/use-tutorial-entry';
 import { useCreditsSheet } from './use-credits-sheet';
 import { usePageNotices } from './use-page-notices';
 import { useRecorderHost } from './use-recorder-host';
+import { useSavedCard } from './use-saved-card';
 import { useScreenWarmup } from './use-screen-warmup';
 
-type HistoryViewProps = ComponentProps<typeof lazyScreens.history>;
 type AccountViewProps = ComponentProps<typeof lazyScreens.account>;
-
-/**
- * History, at once if its chunk is here, else lazily: decided once as it opens, so the chunk
- * arriving later never swaps it for another and resets its scroll, menus and focus.
- */
-function HistoryView(props: HistoryViewProps) {
-  const [Screen] = useState(() => historyChunk.loaded()?.HistoryView ?? lazyScreens.history);
-  return <Screen {...props} />;
-}
 
 /** Account, as History: at once if its chunk is here, else lazily, decided once as it opens. */
 function AccountView(props: AccountViewProps) {
@@ -109,14 +103,12 @@ export function ContributePage({ locator }: ContributePageProps) {
   const stopNotes = useStopNotes(recording, track.trail, accountGate === 'ready');
   const notices = usePageNotices({
     recording,
-    statusOf: uploads.statusOf,
     accountGate,
-    // Record opens with focus on Start tracking, the toast read out politely.
-    onRouteRecorded: () => setOpenedTab('save'),
     onFlagged: stopNotes.showPill,
     notesAdded: stopNotes.notesAdded,
     stopNotesFailures: stopNotes.viewFailures,
   });
+  const savedCard = useSavedCard(recording.lastSaved, uploads.statusOf);
   // Account is a tab, History inside it; a build with no accounts has History as the tab.
   const hasAccount = canUpload();
   const screens = pageScreens({
@@ -140,6 +132,7 @@ export function ContributePage({ locator }: ContributePageProps) {
     isCreditsOpen: credits.isOpen,
     isCreditsLeaving: credits.isLeaving,
     isStopNotesOpen: stopNotes.view !== null,
+    isSavedCardOpen: savedCard.recording !== null,
   });
   // The ride whose screen shows: the map draws an overview of its whole trail and frames it, from
   // its fixes when this phone keeps it, else from the line Para keeps of the upload.
@@ -151,8 +144,7 @@ export function ContributePage({ locator }: ContributePageProps) {
   const shownRideTrail = useRideTrail(shownRideId, shownRideSaved);
   // History and Account stay drawn once opened, hidden while another screen shows (<Activity>):
   // going back is a show, with no fetch, read or layout again. Hidden, their effects and queries
-  // rest. Signed out, they go.
-  // A ride's screen is History's too: it finds the ride among History's.
+  // rest. Signed out, they go. A ride's screen is History's too: it finds the ride there.
   const isHistoryKept = useLatch(layout.isHistoryShown || layout.isRideDetailShown, !isSignedIn);
   const isProfileKept = useLatch(layout.isProfileShown, !isSignedIn);
   // The recording card folded away, by the recording it was folded on: each recording opens with
@@ -162,42 +154,38 @@ export function ContributePage({ locator }: ContributePageProps) {
   const { fetchAhead: fetchStartMorph, startWithMorph } = useStartMorph();
   useScreenWarmup(phase, fetchStartMorph);
 
-  // A stale #history (a reload mid-recording, or before signing in) must not open History later,
-  // when a save returns to Record or the account signs in. The account is unknown until it has
-  // loaded; closing then would shut History on every reload.
-  useEffect(() => {
-    if (accountGate === 'loading') return;
-    if (history.isOpen && (!isSignedIn || (phase !== 'loading' && phase !== 'ready'))) {
-      history.close();
-    }
-  }, [accountGate, phase, isSignedIn, history]);
+  useStaleScreens({
+    phase,
+    accountGate,
+    history,
+    ride,
+    profile,
+    settings,
+    changePassword,
+    deleteAccount,
+  });
 
-  // A ride's address, as #history's: a stale one must not open the ride later.
-  useEffect(() => {
-    if (accountGate === 'loading') return;
-    if (ride.rideId !== null && (!isSignedIn || (phase !== 'loading' && phase !== 'ready'))) {
-      ride.replaceWith(SCREENS.record.hash);
-    }
-  }, [accountGate, phase, isSignedIn, ride]);
-
-  // Signing out, or leaving Ready, must not leave #profile or a screen inside Account settings to
-  // reopen Account after the next sign-in.
-  useEffect(() => {
-    const isUsable = accountGate === 'ready' && (phase === 'loading' || phase === 'ready');
-    if (isUsable || accountGate === 'loading') return;
-    if (profile.isOpen) profile.close();
-    if (settings.isOpen) settings.close();
-    if (changePassword.isOpen) changePassword.close();
-    if (deleteAccount.isOpen) deleteAccount.close();
-  }, [phase, accountGate, profile, settings, changePassword, deleteAccount]);
-
+  // Leaving Record is done with the card of the ride just saved, as its own Done is.
   const handleOpenHistory = () => {
+    savedCard.close();
     setOpenedTab('history');
     history.open();
   };
   const handleOpenAccount = () => {
+    savedCard.close();
     setOpenedTab('account');
     profile.open();
+  };
+  const handleOpenSaved = (recordingId: string) => {
+    savedCard.close();
+    // Its Back is History, and Record is left from there: focus on the tab History lives in.
+    setOpenedTab(hasAccount ? 'account' : 'history');
+    ride.open(recordingId);
+  };
+  // Record opens with focus on Start tracking.
+  const handleCloseSaved = () => {
+    setOpenedTab('save');
+    savedCard.close();
   };
   // Record, from History, goes to Start wherever History was opened from; Back and Account go back
   // to Account, where History lives (Record, in a build with no accounts).
@@ -206,11 +194,12 @@ export function ContributePage({ locator }: ContributePageProps) {
     hasAccount ? history.closeTo(SCREENS.profile.hash) : openRecordFromHistory();
 
   // The phone's Back closes what shows on top, as its own control does (use-back-layer.ts): the
-  // tutorial with its close, a ride back to History, History
+  // tutorial with its close, a saved ride's card, a ride back to History, History
   // back to Account (closeHistory), Account back to Record. With nothing over Record, it leaves.
   useAndroidBack();
   useBackLayer(tutorial.isOfferShown, tutorial.closeOffer);
   useBackLayer(tutorial.isShown, tutorial.close);
+  useBackLayer(layout.isSavedCardShown, handleCloseSaved);
   useBackLayer(ride.rideId !== null, () => ride.closeTo(SCREENS.history.hash));
   useBackLayer(history.isOpen, closeHistory);
   useBackLayer(profile.isOpen, profile.close);
@@ -327,6 +316,15 @@ export function ContributePage({ locator }: ContributePageProps) {
               />
             </div>
           )}
+          {layout.isSavedCardShown && savedCard.recording && (
+            <SavedCardSlot
+              recording={savedCard.recording}
+              uploads={uploads}
+              isOutOfReach={layout.isStartOutOfReach}
+              onOpen={handleOpenSaved}
+              onClose={handleCloseSaved}
+            />
+          )}
           {tutorial.isShown && (
             <Suspense fallback={null}>
               <Tutorial onDemoChange={tutorial.changeDemo} onClose={tutorial.close} />
@@ -376,7 +374,7 @@ export function ContributePage({ locator }: ContributePageProps) {
                 }
               >
                 <Suspense fallback={null}>
-                  <HistoryView
+                  <HistoryTab
                     recordings={recording.saved}
                     uploads={uploads}
                     rideId={layout.isRideDetailShown ? ride.rideId : null}
