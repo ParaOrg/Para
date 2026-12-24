@@ -1,7 +1,8 @@
 // The stations' entrances on the public map (commuter-test, its last part), on made-up entry points
 // put into the map file as the page reads it: the published map may hold none. What it drives: the
 // layer's code fetched only once an entrance is to show, every station's at street zoom, a basemap
-// switch, a tap that goes through a sign, a train's trip each way round, and a road trip.
+// switch, a tap that goes through a sign, a train's trip each way round, its card's words the same as
+// its signs, and a road trip.
 import { readFileSync } from 'node:fs';
 
 import {
@@ -59,6 +60,21 @@ const heldNow = (page) =>
     const data = await window.__map.getSource('entry-points')?.getData();
     const signs = (data?.features ?? []).map((f) => `${f.properties.line} ${f.properties.way}`);
     return [...new Set(signs)].sort();
+  });
+
+/** The entrances the open card says in words at the LRT-2's stations, as drawnNow says the signs. */
+const saidOnCard = (page) =>
+  page.evaluate(() => {
+    const rows = document.querySelectorAll(
+      '[data-testid="card"]:not([hidden]) [data-testid="station-entrances"] li',
+    );
+    const ways = [...rows].map((row) =>
+      row.textContent.startsWith('Entrance for both ways')
+        ? 'Both'
+        : (/^(\w+bound) entrance, about \d+ m [a-z-]+ of the middle/.exec(row.textContent)?.[1] ??
+          row.textContent),
+    );
+    return [...new Set(ways)].sort().map((way) => `LRT-2 ${way}`);
   });
 
 const settle = async (page, center, zoom) => {
@@ -182,6 +198,13 @@ export async function checkStationEntrances(browser, { check, errors, trainAt, r
     'entrances: the trip turned round, the other way’s and both',
     second !== first && isSecondWay(turned),
     `"${second}": ${said(turned)}`,
+  );
+
+  const words = await until(() => saidOnCard(page), isSecondWay, 10000);
+  check(
+    'entrances: the trip’s card says in words the very ones the map shows',
+    isSecondWay(words),
+    said(words),
   );
 
   await tripBack(page).click();

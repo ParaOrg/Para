@@ -7,7 +7,12 @@ import type { Direction } from '@/features/routes/model/routes';
 import { outlineOf } from '@/features/routes/search/area-hotspots';
 import type { CommuterResult } from '@/features/routes/search/commuter-groups';
 import { commuterRowFacts } from '@/features/routes/search/commuter-row-facts';
-import { hintuansNearPlace, nearStateOf, placeSpot } from '@/features/routes/search/place-near';
+import {
+  hintuansNearPlace,
+  nearStateOf,
+  placeSpot,
+  stationsMarked,
+} from '@/features/routes/search/place-near';
 import type { RouteMatch } from '@/features/routes/search/route-search';
 import type { SearchRow } from '@/features/routes/search/search-rows';
 import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
@@ -90,16 +95,21 @@ export function usePagePlaceSearch(
     onPick: pick,
     onEscape: found.handleEscape,
   });
-  /** The hintuans near a picked place: null while they can't be told yet, and what asks again. */
+  /**
+   * A picked place's own stations with their entrances, and the hintuans near it: null while they
+   * can't be told yet, and what asks again.
+   */
   const nearPlace = (row: SearchRow) => {
     const { state, retry } = found.landmarks;
     const landmarks = state.status === 'ready' ? state.landmarks.landmarks : [];
     const outline = outlineOf(row, area.boundary);
     const nearState = nearStateOf(row, inputs.directions.length > 0, state.status, outline);
-    if (nearState === 'waiting') return { near: null };
+    const stations = stationsMarked(row, inputs.hotspots);
+    if (nearState === 'waiting') return { near: null, stations };
     const edge = typeof outline === 'object' ? outline : null;
     const askAgain = row.type === 'area' ? area.control.onRetry : retry;
     return {
+      stations,
       near: hintuansNearPlace(row, inputs.hotspots, found.directionsAt, landmarks, edge),
       onRetry: nearState === 'incomplete' ? askAgain : undefined,
     };

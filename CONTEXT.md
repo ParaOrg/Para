@@ -131,7 +131,7 @@ _Avoid_: direction (a direction is one of a route's two ways)
 Where people enter a train's or the ferry's station, marked by an editor with
 the bound it serves, or Both. It belongs to the station, not to a route. The
 studio says Entry point, the public map **Entrance**. Editors mark them in the
-studio and the public map draws them (ADR 0021).
+studio; the public map draws them, and its cards say them in words (ADR 0021).
 _Avoid_: gate, exit, access point
 
 **Terminal**:

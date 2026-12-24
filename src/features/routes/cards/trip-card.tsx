@@ -17,9 +17,8 @@ import type { TripTimeline } from '../model/trip-timeline';
 
 /**
  * The chosen direction as Figma's trip card (TimelineRouteDetailCard), from the map file (tripFacts):
- * its ends and via, the ride's length and pesos, the hintuans on the way, and the colour it opened
- * in (useTripLivery), kept as it turns round. A picked hintuan's pill prices the ride to there. The
- * studio's editor facts sit at the foot (`extras`). The address does not follow the card.
+ * its ends and via, the ride's length and pesos, its stations' entrances and the hintuans on the way.
+ * A picked hintuan's pill prices the ride to there. The address does not follow the card.
  */
 export function TripCard({
   direction,
@@ -33,6 +32,7 @@ export function TripCard({
   pickedCode,
   start = null,
   startCode = null,
+  boardAt,
   onSetStart,
   onRemoveStart,
   onPick,
@@ -67,6 +67,7 @@ export function TripCard({
   start?: string | null;
   /** On a train, the start station's sign code (useRideTo's `startCode`); else null. */
   startCode?: string | null;
+  boardAt?: string | null; // Where the commuter boards, opened from Routes near (useFromYou's place).
   /** Set as start, under the picked hintuan's row (useRideTo's `setStart`). */
   onSetStart?: () => void;
   /** × Remove as start, under the start's row (useRideTo's `removeStart`). */
@@ -91,7 +92,6 @@ export function TripCard({
 }) {
   const trip = tripFacts(direction, directions, timeline);
   const { isLoop: loop, from, to, line, sibling, metres } = trip;
-  const ride = rideFactsOf(direction, metres, timeline.between.length);
   const canDrawOtherWay = trip.isOtherWayUndrawn && !!onDrawOtherWay;
   const [fareKind, setFareKind] = useFareKind();
   const others = onOtherRoute ? otherRoutesFrom(directions, direction, hotspots) : [];
@@ -134,9 +134,10 @@ export function TripCard({
       }}
       onClose={onClose}
       sheet={sheet}
-      ride={ride}
+      ride={rideFactsOf(direction, metres, timeline.between.length)}
       signboards={(direction.signboards ?? []).map(signboardUrl)}
       note={LINE_NOTES[direction.route?.routeCode ?? '']}
+      entrancesOf={extras ? undefined : { trip: direction, hotspots, boardAt }} // No signs on its map.
       otherRoutes={others.map((v) => ({ id: v.id, ...directionRowParts(v) }))}
       onOtherRoute={(id) => {
         const v = others.find((o) => o.id === id);
