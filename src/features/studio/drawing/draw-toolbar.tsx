@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { CloseIcon } from '@/shared/ui/route-icons';
+import { cn } from '@/shared/utils/cn';
 
 import { DrawCount } from './draw-count';
 import { ICON_TOOL, STRIP, STRIP_GROUP, STRIP_RULE } from './draw-toolbar-look';
@@ -39,7 +40,7 @@ interface DrawToolbarProps {
 /**
  * The drawing's strip (Figma 5448:3118), over the top of the map: Undo, Redo | Move, Snap, Draw |
  * Done, and under it the hint for the picked tool. On a narrow map, a phone's, it stays at the
- * foot, where a thumb is. What is drawn so far is read out to a screen reader (draw-count.tsx).
+ * foot, where a thumb is, clear of the map's own buttons at the right. What is drawn so far is read out to a screen reader (draw-count.tsx).
  *
  * Serves both a route trace and a hotspot outline. The outline needs three corners, has no router
  * to wait for, and has no tools because every edge is already straight.
@@ -80,7 +81,7 @@ function Strip({ draw, onDone, isBeside = false, keys = true }: Omit<DrawToolbar
     <div
       data-testid="draw-toolbar"
       data-draw-strip
-      className="group/strip pointer-events-none absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col-reverse items-center gap-2 @wide:top-[calc(1rem+var(--map-safe-top))] @wide:bottom-auto @wide:flex-col @wide:gap-4"
+      className="group/strip pointer-events-none absolute right-18 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 z-10 flex flex-col-reverse items-center gap-2 @wide:top-[calc(1rem+var(--map-safe-top))] @wide:right-4 @wide:bottom-auto @wide:flex-col @wide:gap-4"
     >
       <DrawCount draw={draw} />
       <div className={STRIP}>
@@ -88,7 +89,8 @@ function Strip({ draw, onDone, isBeside = false, keys = true }: Omit<DrawToolbar
           <UndoRedo draw={draw} />
         </div>
         {(!draw.area || onDone) && (
-          <div className={STRIP_GROUP}>
+          // On a phone the tools take a row of their own, under Undo, Redo and the ✕.
+          <div className={cn(STRIP_GROUP, !draw.area && 'order-1 @wide:order-none')}>
             {!draw.area && <SnapDraw draw={draw} />}
             {!draw.area && onDone && <span aria-hidden className={STRIP_RULE} />}
             {onDone && (
