@@ -6,10 +6,15 @@ interface SaveFrameProps {
   children: ReactNode;
 }
 
+interface SaveSheetFrameProps extends SaveFrameProps {
+  /** Out of the way while the form waits for a tap on the map; what was typed stays. */
+  isAside?: boolean;
+}
+
 /** A save form over the map: a card in the middle, or the whole screen on a phone. */
-export function SaveSheetFrame({ children }: SaveFrameProps) {
+export function SaveSheetFrame({ children, isAside = false }: SaveSheetFrameProps) {
   return (
-    <div className={OVERLAY}>
+    <div className={isAside ? 'hidden' : OVERLAY}>
       <div className={PANEL}>{children}</div>
     </div>
   );

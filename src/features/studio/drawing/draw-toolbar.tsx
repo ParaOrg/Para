@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { coarsePointer } from '@/features/routes/map/tap';
 import { cn } from '@/shared/utils/cn';
 
+import { DrawChips } from './draw-chips';
 import { DrawCount } from './draw-count';
 import { PILL, TOOL } from './draw-toolbar-look';
 import { PickBar } from './pick-bar';
-import { FollowChip, PointBar, PutBack } from './point-bar';
 import { SnapDraw } from './snap-draw';
 import { whyCannotSave, withCommand, type ExtendEnds } from './toolbar-text';
 import { UndoRedo } from './undo-redo';
@@ -89,9 +89,7 @@ function Toolbar({
       data-testid="draw-toolbar"
       className="absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-2"
     >
-      <PointBar draw={draw} />
-      <PutBack draw={draw} />
-      <FollowChip draw={draw} />
+      <DrawChips draw={draw} isBeside={!onDone} />
 
       {/* The count, for a screen reader only: the owner's toolbar shows none. */}
       <DrawCount draw={draw} />

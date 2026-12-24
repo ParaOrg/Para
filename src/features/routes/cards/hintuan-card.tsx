@@ -2,6 +2,7 @@ import { useState, type Ref } from 'react';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
+import { EntrancesWhenMarked } from './entrances-when-marked';
 import { HintuanCardBox } from './hintuan-card-box';
 import { HintuanCardCounter } from './hintuan-card-counter';
 import { HintuanCardHeader } from './hintuan-card-header';
@@ -63,25 +64,22 @@ interface Props {
 }
 
 /**
- * A place and every box of it — Figma's HintuanCard (3854:12690), the public
- * map's card for a hotspot.
+ * A place and every box of it — Figma's HintuanCard (3854:12690), the public map's card for a
+ * hotspot.
  *
- * Under the place's name, a HotspotSelectionBar per box: terminals first, in
- * sky, then the hintuans, in green, each in the order drawn, and boxes of one
- * name numbered (placeBoxes). The box tapped on the map is the Selected one,
- * pressed in; a tap on another row picks it, and the map goes there, the card
- * staying at its height (the caller's `onPickBox`). A tap on the Selected row
- * lets it go: no row Selected, and the routes below are the whole place's
- * until a row is picked again (`deselected`).
+ * Under the place's name, its stations' entrances, as on the place card, then a HotspotSelectionBar
+ * per box: terminals first, in sky, then the hintuans, in green, each in the order drawn, and boxes
+ * of one name numbered (placeBoxes). The box tapped on the map is the Selected one, pressed in; a
+ * tap on another row picks it, and the map goes there, the card staying at its height (the caller's
+ * `onPickBox`). A tap on the Selected row lets it go: no row Selected, and the routes below are the
+ * whole place's until a row is picked again (`deselected`).
  *
- * Under the rows, the routes that stop at the Selected box — only there:
- * Lagro 1, on the way to SM Fairview, lists Tala → SM Fairview and →
- * Novaliches; Lagro 2, across the road, their way back. The
- * HintuanCardRouteCounter (3851:12206) sits across the join, with SWITCH: the
- * other way round, at this box when it is passed both ways, else at the
- * nearest box of the place that is — the selection moves there. With no box
- * passed the other way, SWITCH rests disabled; with no route at all, the
- * counter is left out.
+ * Under the rows, the routes that stop at the Selected box — only there: Lagro 1, on the way to SM
+ * Fairview, lists Tala → SM Fairview and → Novaliches; Lagro 2, across the road, their way back.
+ * The HintuanCardRouteCounter (3851:12206) sits across the join, with SWITCH: the other way round,
+ * at this box when it is passed both ways, else at the nearest box of the place that is — the
+ * selection moves there. With no box passed the other way, SWITCH rests disabled; with no route at
+ * all, the counter is left out.
  *
  * ⓘ rests disabled, the owner's call, until the hintuan's description card is
  * designed. TODO: open that description from ⓘ once its card is designed.
@@ -131,52 +129,54 @@ export function HintuanCard({
       height={height}
       header={<HintuanCardHeader label={label} onBack={onBack} onClose={onClose} />}
     >
-      <ul>
-        {rows.map(({ box, label: name }, i) => {
-          const isSelected = !deselected && box.id === hotspot.id;
-          return (
-            <li key={box.id}>
-              <HintuanCardBox
-                box={box}
-                name={name}
-                isSelected={isSelected}
-                hasCounter={i === rows.length - 1 && shown.length > 0}
-                onToggle={() => {
-                  if (!isSelected) onPickBox(box.id);
-                  else onDeselect?.();
-                }}
-              />
-            </li>
-          );
-        })}
-      </ul>
+      <EntrancesWhenMarked stations={rows.map(({ box }) => box)} trip={null}>
+        <ul>
+          {rows.map(({ box, label: name }, i) => {
+            const isSelected = !deselected && box.id === hotspot.id;
+            return (
+              <li key={box.id}>
+                <HintuanCardBox
+                  box={box}
+                  name={name}
+                  isSelected={isSelected}
+                  hasCounter={i === rows.length - 1 && shown.length > 0}
+                  onToggle={() => {
+                    if (!isSelected) onPickBox(box.id);
+                    else onDeselect?.();
+                  }}
+                />
+              </li>
+            );
+          })}
+        </ul>
 
-      {shown.length > 0 && (
-        // The first RouteCard makes room at its top for the counter: 36 over
-        // its title's own 8 (Figma 3854:12526).
-        <div className="relative [&>:first-child]:pt-9">
-          <RouteCardStack
-            routes={routes}
-            back={back}
-            way={PLACE_WAY}
-            onRoute={onSelectDirection}
-            testId="card"
-          />
-          <HintuanCardCounter
-            count={count}
-            words={
-              showing.every(isLoop) ? null : { way: wayWord(showing), wayTo: switchWord(showing) }
-            }
-            isBack={back}
-            canSwitch={!!switchTo}
-            onFlip={() => {
-              if (!switchTo) return;
-              setFlipped(!back);
-              routeCards.onSwitch?.(switchTo.id !== hotspot.id ? switchTo.id : null);
-            }}
-          />
-        </div>
-      )}
+        {shown.length > 0 && (
+          // The first RouteCard makes room at its top for the counter: 36 over
+          // its title's own 8 (Figma 3854:12526).
+          <div className="relative [&>:first-child]:pt-9">
+            <RouteCardStack
+              routes={routes}
+              back={back}
+              way={PLACE_WAY}
+              onRoute={onSelectDirection}
+              testId="card"
+            />
+            <HintuanCardCounter
+              count={count}
+              words={
+                showing.every(isLoop) ? null : { way: wayWord(showing), wayTo: switchWord(showing) }
+              }
+              isBack={back}
+              canSwitch={!!switchTo}
+              onFlip={() => {
+                if (!switchTo) return;
+                setFlipped(!back);
+                routeCards.onSwitch?.(switchTo.id !== hotspot.id ? switchTo.id : null);
+              }}
+            />
+          </div>
+        )}
+      </EntrancesWhenMarked>
     </BottomSheet>
   );
 }

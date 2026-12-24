@@ -3,6 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
+import { sampleEntryPoints } from './entry-points-story-data';
 import { FollowChip, PointBar, PutBack } from './point-bar';
 import type { Drawing } from './use-drawing';
 
@@ -70,6 +71,7 @@ function drawing(state: Partial<Drawing> = {}): Drawing {
     toggleSegment: fn(() => Promise.resolve()),
     selected: [],
     select: fn(),
+    entryPoints: sampleEntryPoints(),
     hideHandles: fn(),
     deleteSelected: fn(),
     canPutBack: false,

@@ -324,6 +324,43 @@ export const OneBox: Story = {
   },
 };
 
+/** The LRT-2's Cubao with its entrances marked, and the place's others with none. */
+const cubao: Hotspot[] = [
+  {
+    ...box('c1', 'LRT-2 Cubao Station', 'hintuan', [121.0526, 14.6229], '2026-09-12T00:00:00Z'),
+    informal: 'Cubao',
+    line: 'LRT-2',
+    entryPoints: [
+      { bound: 'Eastbound', at: [121.0532, 14.6229] },
+      { bound: 'Both', at: [121.0526, 14.6225] },
+    ],
+  },
+  {
+    ...box('c2', 'MRT-3 Cubao Station', 'hintuan', [121.0512, 14.6194], '2026-09-13T00:00:00Z'),
+    informal: 'Cubao',
+    line: 'MRT-3',
+  },
+  { ...teraccess1, id: 'c3', name: 'Cubao Mercury', informal: 'Cubao' },
+];
+
+/**
+ * A place with a station whose entrances are marked: every one, whichever way, over its rows, and
+ * whichever of its boxes is Selected.
+ */
+export const StationWithEntrances: Story = {
+  args: { hotspot: teraccess1, hotspots: cubao },
+  render: (args) => <HintuanCard {...args} hotspot={cubao[2] ?? args.hotspot} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = await canvas.findByRole('region', { name: 'Entrances at Cubao' });
+    await expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    await expect(list).toHaveTextContent('Eastbound entrance, about 60 m east');
+    await expect(list.compareDocumentPosition(canvas.getAllByTestId('card-box')[0] ?? list)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  },
+};
+
 /** On a phone: a bottom sheet, opening at Low. */
 export const Phone: Story = {
   args: { hotspot: teraccess2, height: undefined },

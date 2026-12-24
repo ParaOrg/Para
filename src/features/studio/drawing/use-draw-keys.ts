@@ -20,11 +20,12 @@ interface UseDrawKeysOptions {
  * redoes; Ctrl/⌘+Enter is Done; V is Move, S is Snap, D is Draw, F flips
  * between Snap and Draw (a route's only); Escape deselects every point,
  * hiding the handles and closing the bar; Delete or Backspace is the point
- * bar's Delete, of every point selected; both with Shift held too, as a Shift+click
- * leaves it. Plain Enter is no shortcut: it stays a focused button's. A key
- * typed in a field is the field's.
+ * bar's Delete, of every point selected, or the entry point selected's; both
+ * with Shift held too, as a Shift+click leaves it. Plain Enter is no shortcut:
+ * it stays a focused button's. A key typed in a field is the field's.
  */
 export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: UseDrawKeysOptions) {
+  const entryPoint = draw.entryPoints.selectedId;
   useEffect(() => {
     if (!isOn) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -59,6 +60,9 @@ export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: Use
         // The bar's own Delete, Put back after it included; a hotspot keeps its three corners.
         event.preventDefault();
         if (canDeleteFrom(isArea, points, draw.selected.length)) draw.deleteSelected();
+      } else if ((event.key === 'Delete' || event.key === 'Backspace') && entryPoint !== null) {
+        event.preventDefault();
+        if (!event.repeat) draw.entryPoints.remove(entryPoint);
       } else if (event.shiftKey) {
         // Escape and Delete work with Shift still held from selecting; the letters are plain only.
         return;
@@ -72,5 +76,5 @@ export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: Use
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOn, points, canDone, isArea, draw, onDone]);
+  }, [isOn, points, canDone, isArea, draw, entryPoint, onDone]);
 }

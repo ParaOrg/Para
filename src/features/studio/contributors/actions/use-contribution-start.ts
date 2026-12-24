@@ -55,7 +55,7 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
     if (next.kind === 'direction') {
       setNames({ start: next.startName, end: next.endName });
       draw.startWithPoints(next.points, null, next.contributionId);
-    } else draw.loadArea('hintuan', null, next.ring, next.contributionId);
+    } else draw.loadArea('hintuan', null, next.ring, { uploadId: next.contributionId });
   };
 
   /**

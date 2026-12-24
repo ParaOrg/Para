@@ -19,6 +19,7 @@ import {
   hintuansNearPlace,
   nearStateOf,
   placeSpot,
+  stationsMarked,
 } from '../../src/features/routes/search/place-near.ts';
 import { rowOfChipPlace } from '../../src/features/routes/search/search-chips.ts';
 
@@ -116,6 +117,20 @@ test('a Para place’s own boxes come first, with no distance, whichever box the
     ['SM North', 'Hintuan', 1],
     ['Other', 'Hintuan · 50 m away', 1],
   ]);
+});
+
+test('a place’s own stations with an entrance marked are its card’s to list, and no other’s', () => {
+  const entryPoints = [{ bound: 'Both', at: AT }];
+  const place = { informal: 'Cubao' };
+  const hotspots = [
+    box('Lrt', 0, { ...place, line: 'LRT-2', entryPoints }),
+    box('Mrt', 40, { ...place, line: 'MRT-3' }),
+    box('Road', 80, place),
+    box('Legarda', 90, { line: 'LRT-2', entryPoints }),
+  ];
+  const ids = (row) => stationsMarked(row, hotspots).map(({ id }) => id);
+  assert.deepEqual(ids(boxRow(hotspots[2])), ['Lrt']);
+  assert.deepEqual(ids(landmarkRow(mall)), []);
 });
 
 test('a street looks from every point the landmark file has along it', () => {
