@@ -13,16 +13,15 @@ const byRoad = (main: string, street: string): ExpressionSpecification => [
 ];
 
 const ROAD = WARM_PAINT['Paint/warm-road'];
+const ROAD_SOFT = WARM_PAINT['Paint/warm-road-soft'];
+/** From `far`, up to zoom 13, to `near` from zoom 15: zoomed out, the routes at rest read on it. */
+const softened = (
+  far: string | ExpressionSpecification,
+  near: string | ExpressionSpecification,
+): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], 13, far, 15, near];
 /** No edge of its own far out, where a road is mostly edge and a route at rest on it a thin pale line. */
-const roadEdge = (street: string): ExpressionSpecification => [
-  'interpolate',
-  ['linear'],
-  ['zoom'],
-  12,
-  byRoad(ROAD, street),
-  14,
-  byRoad(WARM_PAINT['Paint/warm-road-edge'], street),
-];
+const roadEdge = (street: string): ExpressionSpecification =>
+  softened(byRoad(ROAD_SOFT, street), byRoad(WARM_PAINT['Paint/warm-road-edge'], street));
 const ROAD_FAR = WARM_PAINT['Paint/warm-road-far'];
 const STREET = WARM_PAINT['Paint/warm-street'];
 const STREET_EDGE = WARM_PAINT['Paint/warm-street-edge'];
@@ -35,7 +34,7 @@ const HALO = WARM_PAINT['Paint/warm-halo'];
 
 type Paint = Readonly<Record<string, string | ExpressionSpecification>>;
 
-const DECK: Paint = { 'line-color': byRoad(ROAD, STREET) };
+const DECK: Paint = { 'line-color': softened(byRoad(ROAD_SOFT, STREET), byRoad(ROAD, STREET)) };
 const TRACKS: Paint = { 'line-color': WARM_PAINT['Paint/warm-rail'] };
 const TRACK_DASHES: Paint = { 'line-color': LAND };
 const named = (colour: string): Paint => ({ 'text-color': colour, 'text-halo-color': HALO });
@@ -67,10 +66,10 @@ export const PAINT_BY_LAYER = new Map<string, Paint>([
   ['detail-street-edge', { 'line-color': STREET_EDGE }],
   ['highway_minor', { 'line-color': STREET }],
   ['highway_major_casing', { 'line-color': roadEdge(STREET_EDGE) }],
-  ['highway_major_inner', { 'line-color': byRoad(ROAD, STREET) }],
+  ['highway_major_inner', DECK],
   ['highway_major_subtle', { 'line-color': byRoad(ROAD_FAR, STREET_EDGE) }],
   ['highway_motorway_casing', { 'line-color': roadEdge(STREET_EDGE) }],
-  ['highway_motorway_inner', { 'line-color': ROAD }],
+  ['highway_motorway_inner', { 'line-color': softened(ROAD_SOFT, ROAD) }],
   ['highway_motorway_subtle', { 'line-color': ROAD_FAR }],
   ['tunnel_motorway_casing', { 'line-color': roadEdge(STREET_EDGE) }],
   ['tunnel_motorway_inner', { 'line-color': WARM_PAINT['Paint/warm-tunnel'] }],

@@ -218,7 +218,9 @@ const WARM_PRIMITIVES = {
   'park-name': 'green-700',
   halo: 'white',
   'building-edge': 'olive-300',
-  'road-far': 'amber-200',
+  'road-far': 'amber-100',
+  // No primitive: halfway between the two, with no Figma variable yet.
+  'road-soft': ['amber-50', 'amber-100'],
   tunnel: 'amber-50',
   'bridge-edge': 'olive-400',
   'skyway-edge': 'olive-500',
@@ -229,13 +231,24 @@ const WARM_PRIMITIVES = {
   'water-name': 'sky-700',
 };
 
+/** The colour halfway between two hexes. */
+const halfway = (a, b) =>
+  '#' +
+  [1, 3, 5]
+    .map((i) => (parseInt(a.slice(i, i + 2), 16) + parseInt(b.slice(i, i + 2), 16)) / 2)
+    .map((c) => Math.round(c).toString(16).padStart(2, '0'))
+    .join('');
+
 test("each of Warm's colours is the primitive the design names", () => {
   assert.deepEqual(
     Object.keys(WARM_PAINT),
     Object.keys(WARM_PRIMITIVES).map((name) => `Paint/warm-${name}`),
   );
   for (const [name, primitive] of Object.entries(WARM_PRIMITIVES)) {
-    const [hex, want] = [WARM_PAINT[`Paint/warm-${name}`], primitiveHex(primitive)];
+    const hex = WARM_PAINT[`Paint/warm-${name}`];
+    const want = Array.isArray(primitive)
+      ? halfway(...primitive.map(primitiveHex))
+      : primitiveHex(primitive);
     assert.ok(near(hex, want), `${name} is ${hex}, but ${primitive} is ${want}`);
   }
 });

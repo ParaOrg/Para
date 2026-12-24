@@ -45,11 +45,13 @@ Made while building, each for the owner to change. The names in brackets are the
 | Part | What Warm draws |
 | --- | --- |
 | Main roads | Motorway, trunk, primary and secondary are yellow. A tertiary road is a small street: white, `olive/6` edge |
-| Main roads, zoomed out | No orange edge below zoom 12, all of it from 14. Where the map draws a road as one thin line, it is `amber/5` |
+| Main roads, zoomed out | The owner took the softer version. Up to zoom 13 a main road is `#fff7d9`, halfway between `amber/2` and `amber/3`, with no orange edge; from zoom 15 it is the table's `amber/3` with its `amber/6` edge. **Figma has no variable for `#fff7d9` yet**: in code it is `Paint/warm-road-soft` (`warm-colours.ts`). Where the map draws a road as one thin line, it is `amber/3` |
 | Tunnels and underpasses | A main road's is `amber/2` under a dashed `amber/6` edge; a street's is land under a dashed `olive/7` edge |
 | Bridges and flyovers | The road's own colour, `olive/7` edge; three levels up and more, `olive/8` |
 | The map's own rail tracks | `olive/7` with land-coloured dashes, sidings and depots too, as thin as Monochrome's |
-| Para's train lines at rest | An edge either side in the colour the line is lit in: 1.5 px for LRT-1 and LRT-2, up to 2.8 px for MRT-3, whose pale yellow is nearly the road's. It lies under every route line and hotspot box, so where a jeep line runs beside the tracks it covers that side. A lit line looks as it does on every style |
+| Para's train lines at rest | An edge either side in the colour the line is lit in: from zoom 15, 1.5 px for LRT-1 and LRT-2 and up to 2.8 px for MRT-3, whose pale yellow is nearly the road's; up to zoom 13, 0.8 px at 55% strength, so the trains don't outweigh the other routes. A lit line looks as it does on every style |
+| What lies over the train edge | Every route line and hotspot box, so it hides none of them. Where a jeep line runs beside the tracks (LRT-2 east of Cubao), it covers that side of the edge |
+| MRT-3's own colour | Its resting pale stays as on every style, so close in it reads as gold lines around a pale one |
 | Footpaths and footbridges | Dashed `olive/7` |
 | Piers and residential areas | Land |
 | Woods | The parks' `lime/3` |

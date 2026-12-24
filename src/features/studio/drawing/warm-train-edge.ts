@@ -14,8 +14,9 @@ import { SRC } from '@/features/routes/map/saved-routes-layers';
  */
 
 /**
- * A pixel and a half either side of the light rail's lines at every zoom. MRT-3's gold is the
- * palest of the three and lies on yellow, so its edge is up to twice that between zooms 10 and 20.
+ * Close in, a pixel and a half either side of the light rail's lines. MRT-3's gold is the palest of
+ * the three and lies on yellow, so its edge is up to twice that between zooms 14 and 20. Zoomed out,
+ * three quarters of a pixel, and paler (below): the trains don't outweigh the other routes.
  * Never wider than a lit line's casing, which covers it. The curve is the lines' own (line-style.ts).
  */
 const EDGE_WIDTH: ExpressionSpecification = [
@@ -23,7 +24,11 @@ const EDGE_WIDTH: ExpressionSpecification = [
   ['exponential', 1.3],
   ['zoom'],
   10,
-  4.2,
+  2.7,
+  13.5,
+  4.1,
+  15,
+  ['match', ['get', 'line'], 'MRT-3', 8.31, 6.47],
   16,
   ['match', ['get', 'line'], 'MRT-3', 10, 7.4],
   18,
@@ -54,6 +59,7 @@ export const TRAIN_EDGE = {
       MAP_COLOURS['Map/Rail/MetroRailWayThree/surface'],
     ],
     'line-width': EDGE_WIDTH,
+    'line-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.55, 15, 1],
   },
 } satisfies LineLayerSpecification;
 

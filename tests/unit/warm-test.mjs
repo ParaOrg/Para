@@ -167,9 +167,19 @@ test('the main roads are yellow with an orange edge, every other street white wi
     assert.equal(lineColour('highway_major_casing', cls), paint('road-edge'), cls);
   }
   assert.equal(lineColour('highway_motorway_inner', 'motorway'), paint('road'));
-  // Far out the edge is the road's own yellow, so a route's thin pale line reads on it.
-  assert.equal(lineColour('highway_major_casing', 'primary', 11.5), paint('road'));
-  assert.equal(lineColour('highway_motorway_casing', 'motorway', 11.5), paint('road'));
+  // From zoom 13 out it is a softer yellow, its edge too, so a route's thin pale line reads on it.
+  for (const zoom of [11.5, 13]) {
+    for (const part of ['inner', 'casing']) {
+      assert.equal(lineColour(`highway_major_${part}`, 'primary', zoom), paint('road-soft'));
+      assert.equal(lineColour(`highway_motorway_${part}`, 'motorway', zoom), paint('road-soft'));
+    }
+    assert.equal(lineColour('detail-bridge-1', 'primary', zoom), paint('road-soft'));
+    assert.equal(lineColour('highway_major_inner', 'tertiary', zoom), paint('street'));
+    assert.equal(lineColour('highway_major_casing', 'tertiary', zoom), paint('street-edge'));
+  }
+  // Close in is from zoom 15.
+  assert.equal(lineColour('highway_major_inner', 'primary', 15), paint('road'));
+  assert.equal(lineColour('highway_major_casing', 'primary', 15), paint('road-edge'));
   assert.equal(lineColour('highway_major_inner', 'tertiary'), paint('street'));
   assert.equal(lineColour('highway_major_casing', 'tertiary'), paint('street-edge'));
   assert.equal(lineColour('highway_minor', 'minor'), paint('street'));
@@ -221,37 +231,54 @@ const over = (hex, opacity, ground) =>
     })
     .join('');
 
-// The measured contrast of what Para draws, on the land, a street, a main road at any zoom and its
-// thin line far out: no figure may fall below these. The pale ones are low on every map style; a lit
+// The measured contrast of what Para draws, on the land, a street, a main road close in, its
+// thin line far out and its softer yellow zoomed out: no figure may fall below these. The pale ones are low on every map style; a lit
 // line of theirs has the dark casing. MRT-3's are the reason for the edge below.
 test('every line Para draws stays as readable as it was measured', () => {
   const rail = (line, role) => MAP_COLOURS[`Map/Rail/${line}/${role}`];
   for (const [what, hex, ...floors] of [
-    ['a route or draft at rest', MAP_COLOURS['Map/RouteLine/surface-default'], 1.5, 1.7, 1.5, 1.35],
-    ['a lit route', MAP_COLOURS['Map/RouteLine/surface-selected'], 9, 10, 9, 8],
-    ['a lit line’s casing', MAP_COLOURS['Map/RouteLine/casing'], 13, 15, 13, 12],
-    ['the line being drawn', MAP_PAINT['Paint/draw-line'], 9, 10, 9, 8],
-    ['the line being drawn, in the new blue', '#155dfc', 4.7, 5.2, 4.7, 4.2],
-    ['Jeep', MODE_COLOURS['Card/Jeep/Jeep-surface'], 6, 6.5, 6, 5],
-    ['UV Express', MODE_COLOURS['Card/UVExpress/UVExpress-surface-border'], 2.3, 2.5, 2.3, 2],
-    ['E-Jeep', MODE_COLOURS['Card/Ejeep/Ejeep-surface-border'], 1.3, 1.4, 1.3, 1.15],
-    ['Bus', MODE_COLOURS['Card/Bus/Bus-surface'], 4.5, 5, 4.5, 4],
-    ['Carousel', MODE_COLOURS['Card/Red/Red-surface'], 7, 8, 7, 6.5],
-    ['Carousel’s pale', MODE_COLOURS['Card/Red/Red-surface-pale'], 1.7, 1.9, 1.7, 1.5],
-    ['Ferry', MAP_COLOURS['Map/Ferry/surface'], 9.5, 10.5, 9.5, 8.5],
-    ['LRT-1 lit', rail('LightRailWayOne', 'surface'), 5, 5.5, 5, 4.4],
-    ['LRT-2 lit', rail('LightRailWayTwo', 'surface'), 9, 9.9, 8.9, 7.9],
-    ['MRT-3 lit', rail('MetroRailWayThree', 'surface'), 1.5, 1.65, 1.5, 1.3],
+    [
+      'a route or draft at rest',
+      MAP_COLOURS['Map/RouteLine/surface-default'],
+      1.5,
+      1.7,
+      1.5,
+      1.5,
+      1.6,
+    ],
+    ['a lit route', MAP_COLOURS['Map/RouteLine/surface-selected'], 9, 10, 9, 9, 9.6],
+    ['a lit line’s casing', MAP_COLOURS['Map/RouteLine/casing'], 13, 15, 13, 13, 14],
+    ['the line being drawn', MAP_PAINT['Paint/draw-line'], 9, 10, 9, 9, 9.6],
+    ['the line being drawn, in the new blue', '#155dfc', 4.7, 5.2, 4.7, 4.7, 4.85],
+    ['Jeep', MODE_COLOURS['Card/Jeep/Jeep-surface'], 6, 6.5, 6, 6, 6.3],
+    [
+      'UV Express',
+      MODE_COLOURS['Card/UVExpress/UVExpress-surface-border'],
+      2.3,
+      2.5,
+      2.3,
+      2.3,
+      2.4,
+    ],
+    ['E-Jeep', MODE_COLOURS['Card/Ejeep/Ejeep-surface-border'], 1.3, 1.4, 1.3, 1.3, 1.35],
+    ['Bus', MODE_COLOURS['Card/Bus/Bus-surface'], 4.5, 5, 4.5, 4.5, 4.8],
+    ['Carousel', MODE_COLOURS['Card/Red/Red-surface'], 7, 8, 7, 7, 7.7],
+    ['Carousel’s pale', MODE_COLOURS['Card/Red/Red-surface-pale'], 1.7, 1.9, 1.7, 1.7, 1.75],
+    ['Ferry', MAP_COLOURS['Map/Ferry/surface'], 9.5, 10.5, 9.5, 9.5, 10],
+    ['LRT-1 lit', rail('LightRailWayOne', 'surface'), 5, 5.5, 5, 5, 5.2],
+    ['LRT-2 lit', rail('LightRailWayTwo', 'surface'), 9, 9.9, 8.9, 8.9, 9.2],
+    ['MRT-3 lit', rail('MetroRailWayThree', 'surface'), 1.5, 1.65, 1.5, 1.5, 1.55],
     [
       'a hintuan stretch',
       MAP_COLOURS['Map/RouteLine/Hintuan/surface-default'],
       1.6,
       1.7,
       1.55,
-      1.4,
+      1.55,
+      1.65,
     ],
   ])
-    for (const [i, ground] of ['land', 'street', 'road', 'road-far'].entries()) {
+    for (const [i, ground] of ['land', 'street', 'road', 'road-far', 'road-soft'].entries()) {
       const ratio = contrast(hex, paint(ground));
       assert.ok(ratio >= floors[i], `${what} on ${ground}: ${ratio.toFixed(2)}`);
     }
@@ -263,7 +290,7 @@ test('a hotspot’s box shows on every ground, and its name reads on the box', (
       `Map/OverlayCard/${kind}/surface`,
       `Map/OverlayCard/${kind}/content`,
     ];
-    for (const ground of ['land', 'street', 'road', 'building']) {
+    for (const ground of ['land', 'street', 'road', 'road-soft', 'building']) {
       const box = over(MAP_COLOURS[surface], MAP_OPACITY[surface], paint(ground));
       assert.ok(contrast(box, paint(ground)) >= 1.2, `${kind}'s box on ${ground}`);
       assert.ok(contrast(MAP_COLOURS[content], box) >= 4.5, `${kind}'s name on ${ground}`);
@@ -376,13 +403,17 @@ test('the edge shows either side of a line at rest, and a lit line covers it', (
   for (let zoom = 9; zoom <= 20; zoom += 0.5)
     for (const line of ['LRT-1', 'LRT-2', 'MRT-3']) {
       const width = valueOf('line', 'line-width', edge, zoom, { line });
-      assert.ok(width - widthOf(roadWidth(0), zoom) >= 2.9, `${line} at z${zoom}`);
+      const shown = width - widthOf(roadWidth(0), zoom);
+      if (zoom <= 13.5) assert.ok(shown >= 1.5 && shown <= 1.65, `${line} thin at z${zoom}`);
+      if (zoom >= 15) assert.ok(shown >= 2.9, `${line} full at z${zoom}`);
       assert.ok(width <= widthOf(litWidth(2), zoom), `${line} under a lit line at z${zoom}`);
     }
+  const opacity = (zoom) => valueOf('line', 'line-opacity', TRAIN_EDGE.paint['line-opacity'], zoom);
+  assert.deepEqual([10, 13, 15, 18].map(opacity), [0.55, 0.55, 1, 1]);
 });
 
 test('every name reads on what it is written over', () => {
-  for (const ground of ['land', 'street', 'road']) {
+  for (const ground of ['land', 'street', 'road', 'road-soft']) {
     assert.ok(contrast(paint('road-name'), paint(ground)) >= 7, `a road's on ${ground}`);
     assert.ok(contrast(paint('area-name'), paint(ground)) >= 7, `an area's on ${ground}`);
   }

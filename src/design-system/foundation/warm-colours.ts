@@ -4,7 +4,7 @@
  * changed together. Each hex is the Figma primitive named beside it, whose steps run 1 to 15;
  * tests/unit/map-colours-test.mjs holds it to tokens.css's or Tailwind's own. The first group is the
  * design's table (frames 5449:15654 and 5449:15901, sample map 5440:2743); the second follows its
- * palette for what the frames do not show.
+ * palette for what the frames do not show. One is no primitive: warm-road-soft.
  */
 export const WARM_PAINT = {
   'Paint/warm-land': '#f4f4f0', // color/olive/3
@@ -21,7 +21,9 @@ export const WARM_PAINT = {
   'Paint/warm-halo': '#ffffff', // color/white: under every name
 
   'Paint/warm-building-edge': '#d8d8d0', // color/olive/6
-  'Paint/warm-road-far': '#fee685', // color/amber/5: a main road's thin line, far out
+  'Paint/warm-road-far': '#fef3c6', // color/amber/3: a main road's thin line, far out
+  // Halfway from color/amber/2 to color/amber/3: a main road, zoomed out. No Figma variable yet.
+  'Paint/warm-road-soft': '#fff7d9',
   'Paint/warm-tunnel': '#fffbeb', // color/amber/2: a main road's underpass, under a dashed edge
   'Paint/warm-bridge-edge': '#abab9c', // color/olive/7: a bridge's or flyover's edge
   'Paint/warm-skyway-edge': '#7c7c67', // color/olive/8: three levels up and more, firmer still
