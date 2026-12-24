@@ -56,6 +56,25 @@ export const Picked: Story = {
 };
 export const PickedPhone: Story = { ...Picked, parameters: { phone: true } };
 
+/** A large file still being read as another is picked: the one picked last is kept. */
+export const TwoPicked: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const slow = svgFile('FIRST', 'SLOW');
+    const read = Promise.withResolvers<string>();
+    slow.text = () => read.promise;
+    await pick(canvas, slow);
+    await pick(canvas, svgFile('SECOND', 'QUICK'));
+    const src = async () =>
+      decodeURIComponent((await canvas.findByRole('img')).getAttribute('src') ?? '');
+    await expect(await src()).toContain('SECOND');
+    read.resolve(sampleSvg('FIRST', 'SLOW'));
+    // Cleaning and naming the first one takes a few turns more.
+    await new Promise((done) => setTimeout(done, 300));
+    await expect(await src()).toContain('SECOND');
+  },
+};
+
 /** Only an SVG is a signboard's picture. */
 export const NotAnSvg: Story = {
   play: async ({ canvasElement }) => {
