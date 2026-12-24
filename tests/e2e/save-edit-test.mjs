@@ -1036,6 +1036,17 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
       `${before} then ${await typed()}`,
     );
   }
+  // By the keyboard, the row picked goes out of sight with the form: the map has the focus.
+  await form.getByRole('button', { name: /^Point 2:/ }).press('Enter');
+  await form.waitFor({ state: 'hidden', timeout: 5000 });
+  await waitFor(async () => handset.getByTestId('point-bar').isVisible());
+  const holder = await handset.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  check(
+    '  a row picked by the keyboard leaves the focus on the map',
+    holder === 'Map',
+    `${holder}`,
+  );
+  await showForm();
   // The next line's form is a new one.
   await form.getByRole('button', { name: 'Back to map' }).tap();
   await discardDrawing(handset);
