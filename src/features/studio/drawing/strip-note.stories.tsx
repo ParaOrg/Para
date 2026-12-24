@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { sampleEntryPoints } from './entry-points-story-data';
 import { SAMPLE_POINTS, sampleDrawing } from './sample-drawing';
 import { StripNote } from './strip-note';
 
@@ -105,5 +106,35 @@ export const FollowOffer: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByTestId('follow-chip'));
     await expect(args.draw.takeFollowOffer).toHaveBeenCalledOnce();
+  },
+};
+
+/** The next entry point waiting for its place beside the form, one selected meanwhile: the map's next click is not a move, so nothing is said of moving. */
+export const PlacingWithOneSelected: Story = {
+  args: {
+    isBeside: true,
+    draw: sampleDrawing({
+      ...drawn,
+      area: { kind: 'hintuan', hotspotId: null },
+      entryPoints: sampleEntryPoints({ isPlacing: true, selectedId: 'sample-1' }),
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText(/Drag to move/)).toBeNull();
+  },
+};
+
+/** The same one selected with nothing waiting: how to move it. */
+export const EntryPointSelected: Story = {
+  args: {
+    isBeside: true,
+    draw: sampleDrawing({
+      ...drawn,
+      area: { kind: 'hintuan', hotspotId: null },
+      entryPoints: sampleEntryPoints({ selectedId: 'sample-1' }),
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/Drag to move/)).toBeVisible();
   },
 };

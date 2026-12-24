@@ -47,6 +47,13 @@ export function PlaygroundSaveSheets({
 }: PlaygroundSaveSheetsProps) {
   const { isSaving, setIsSaving, onDrafted, onPublished, onUnpublished, onDiscarded } = saveFlow;
 
+  // What was pressed had the focus and goes out of sight with the form: the map has it then, not
+  // the page. Once the form is away, as the map is out of reach under it.
+  const handleBackToMap = () => {
+    setIsSaving(false);
+    queueMicrotask(draw.focusMap);
+  };
+
   return (
     <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
       <SaveCheckContext value={contribution.checkSource}>
@@ -72,7 +79,7 @@ export function PlaygroundSaveSheets({
             if (routeId) void starts.osm.recordSaved(routeId);
             onPublished();
           }}
-          onCancel={() => setIsSaving(false)}
+          onCancel={handleBackToMap}
         />
       </SaveCheckContext>
     </div>

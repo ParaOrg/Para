@@ -26,7 +26,7 @@
 // the map is looked at;
 // no React warnings (the duplicate key).
 import { discardDrawing } from './lib/discard-drawing.mjs';
-import { waitFor } from './lib/harness.mjs';
+import { comeBackTo, waitFor } from './lib/harness.mjs';
 import {
   approveAll,
   approvedWrites,
@@ -60,6 +60,8 @@ import {
   tables,
   VIA,
   writesSince,
+  publishedRoutes,
+  remove,
 } from './lib/save-studio.mjs';
 
 // The ground: the two hintuans, the route between them drawn both ways, and a
@@ -1036,6 +1038,17 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
       `${before} then ${await typed()}`,
     );
   }
+  // By the keyboard, the row picked goes out of sight with the form: the map has the focus.
+  await form.getByRole('button', { name: /^Point 2:/ }).press('Enter');
+  await form.waitFor({ state: 'hidden', timeout: 5000 });
+  await waitFor(async () => handset.getByTestId('point-bar').isVisible());
+  const holder = await handset.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  check(
+    '  a row picked by the keyboard leaves the focus on the map',
+    holder === 'Map',
+    `${holder}`,
+  );
+  await showForm();
   // The next line's form is a new one.
   await form.getByRole('button', { name: 'Back to map' }).tap();
   await discardDrawing(handset);
@@ -1049,6 +1062,38 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
       !(await handset.getByTestId('save-loop-toggle').isChecked()),
   );
   await handset.close();
+}
+
+// ---- 15. A read of the draft that fails on coming back to the tab leaves what was typed
+// The page's own last: its drawing is left as it is.
+for (const isPhone of [true, false]) {
+  const lat = 0.0042;
+  // The routes drawn before leave the ground, so a press on this one's line meets no other.
+  tables.draft = [];
+  remove(
+    'route',
+    tables.route.filter((r) => !publishedRoutes.has(r.id)),
+  );
+  await approveAll();
+  await keepDraft({ isNew: false, lat, via: isPhone ? 'Phone Read Road' : 'Read Road' });
+  const editor = isPhone ? await open(true, '/studio/', true) : page;
+  await openToEdit(editor, lat);
+  if (isPhone) await editor.getByRole('button', { name: /Done/ }).tap();
+  const via = editor.getByLabel('Via (if applicable)');
+  await via.fill('Typed Road');
+  stub.fault = (method, table, url) =>
+    method === 'GET' && table === 'draft' && url.search.includes('subject_id=eq');
+  const isReadFailed = await comeBackTo(editor, () => stub.fault === null);
+  await editor.waitForTimeout(500);
+  const kept = await via.inputValue();
+  check(
+    `${isPhone ? 'phone: ' : ''}a read of the draft that fails on coming back to the tab leaves what was typed, and the form says nothing of it`,
+    isReadFailed &&
+      kept === 'Typed Road' &&
+      !(await editor.locator('body').innerText()).includes('read your draft of this route'),
+    `"${kept}"`,
+  );
+  if (isPhone) await editor.close();
 }
 
 await finish('save-edit-test.png');

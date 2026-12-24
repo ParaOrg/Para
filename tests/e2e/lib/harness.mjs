@@ -338,6 +338,17 @@ export const waitFor = async (holds, ms = 15000) => {
 };
 
 /**
+ * The editor coming back to the page's tab, which reads again what may have changed meanwhile:
+ * told until `isRead` holds, since one told while a read is still out starts none.
+ */
+export const comeBackTo = (page, isRead) =>
+  waitFor(async () => {
+    if (isRead()) return true;
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    return isRead();
+  });
+
+/**
  * The dev server's HMR socket, as `clientCode` — what `${base}/@vite/client`
  * serves — connects to it: `base`'s host and port, its token if the client
  * carries one. Null for anything that is not Vite's client (a preview build

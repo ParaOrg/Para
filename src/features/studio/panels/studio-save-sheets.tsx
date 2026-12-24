@@ -87,6 +87,9 @@ export function StudioSaveSheets({
   const approvedRoute = target.editing?.route ?? target.parentRoute;
   const routeToEdit = useRouteToEditQuery(approvedRoute);
   const draftedRoute = routeToEdit.data ?? approvedRoute;
+  // By what has ever been read: a later read that fails leaves the form and what was typed alone.
+  const isRouteRead = routeToEdit.data !== undefined;
+  const isHotspotRead = toEdit.data !== undefined;
   // A direction of a published route with no draft of the editor's own, read in the same cached
   // read routeToEdit made: what the sidebar opened on is published. Another editor's draft
   // leaves it published: the sidebar is theirs to change, not this editor's.
@@ -96,12 +99,12 @@ export function StudioSaveSheets({
     ? client.getQueryData<DraftRow | null>(reviewKeys.draftOf('route', approvedRoute.id))
     : undefined;
   const hasOwnDraft = !!routeDraft && (userId === null || !isAnothersDraft(routeDraft, userId));
-  const isPublished = !!target.editing && routeToEdit.isSuccess && !hasOwnDraft;
+  const isPublished = !!target.editing && isRouteRead && !hasOwnDraft;
   // Until the draft is read, Save would build on facts the form does not show: it waits.
   const draftNotRead =
     approvedRoute && routeToEdit.isPending
       ? 'Reading your draft of this route…'
-      : routeToEdit.isError
+      : routeToEdit.isError && !isRouteRead
         ? 'Couldn’t read your draft of this route. Close this and open it again.'
         : null;
   // A draft saved here makes every cached draft stale: the next Edit or card reads afresh.
@@ -162,9 +165,9 @@ export function StudioSaveSheets({
           <HotspotPanel
             // A new outline is a new form; the form takes its fields once, so it starts again
             // when the read lands after it opened.
-            key={`${draw.area.hotspotId ?? 'new'}:${toEdit.isSuccess ? 'read' : 'reading'}`}
+            key={`${draw.area.hotspotId ?? 'new'}:${isHotspotRead ? 'read' : 'reading'}`}
             {...hotspotForm}
-            isPublished={!!approvedHotspot && toEdit.isSuccess && !hasOwnHotspotDraft}
+            isPublished={!!approvedHotspot && isHotspotRead && !hasOwnHotspotDraft}
             saveBlocked={whyCannotSave(draw)}
           />
         </SaveBesideFrame>
@@ -174,7 +177,7 @@ export function StudioSaveSheets({
         <SaveSheetFrame isAside={draw.entryPoints.isPlacing}>
           <HotspotPanel
             // The form takes its fields once: started again if the read lands after it opened.
-            key={toEdit.isSuccess ? 'read' : 'reading'}
+            key={isHotspotRead ? 'read' : 'reading'}
             {...hotspotForm}
             onCancel={onCancel}
           />
@@ -187,7 +190,7 @@ export function StudioSaveSheets({
             // A new line is a new form: what was typed for the last one doesn't carry over. The
             // form takes the route's facts once, so it starts again when the draft is read (Edit
             // route reads it fresh into the cache, and a draft save drops the cached ones).
-            key={`${draw.target.routeId}:${draw.target.directionId}:${routeToEdit.isSuccess ? 'read' : 'reading'}`}
+            key={`${draw.target.routeId}:${draw.target.directionId}:${isRouteRead ? 'read' : 'reading'}`}
             {...routeForm}
             isPublished={isPublished}
             saveBlocked={draftNotRead ?? whyCannotSave(draw)}
@@ -198,7 +201,7 @@ export function StudioSaveSheets({
       {!isBeside && draw.drawing && !draw.area && (
         <KeptSaveSheet isOpen={isSaving}>
           <SavePanel
-            key={routeToEdit.isSuccess ? 'read' : 'reading'}
+            key={isRouteRead ? 'read' : 'reading'}
             {...routeForm}
             saveBlocked={draftNotRead}
             onCancel={onCancel}

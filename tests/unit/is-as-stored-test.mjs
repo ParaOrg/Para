@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { areFactsAsStored, isLineAsStored } from '../../src/features/studio/panels/is-as-stored.ts';
+import {
+  areEntryPointsSame,
+  areFactsAsStored,
+  areTicksSame,
+  isBoxAsStored,
+  isLineAsStored,
+} from '../../src/features/studio/panels/is-as-stored.ts';
 
 const A = [121.05, 14.6];
 const B = [121.06, 14.61];
@@ -26,6 +32,9 @@ test('a line is not as stored once a point or a stretch differs', () => {
   assert.equal(isLineAsStored({ controlPoints: [A, C], segments: [road(A, C)] }, stored), false);
   // The same points, one stretch by hand.
   assert.equal(isLineAsStored({ ...stored, segments: [road(A, B), byHand(B, C)] }, stored), false);
+  // The same points, a stretch more or fewer than is stored.
+  assert.equal(isLineAsStored({ ...stored, segments: [road(A, B)] }, stored), false);
+  assert.equal(isLineAsStored(stored, { ...stored, segments: [road(A, B)] }), false);
   // The same points and kinds, another road between two of them.
   const detour = [{ snap: 'snapped', coordinates: [A, C, B] }, road(B, C)];
   assert.equal(isLineAsStored({ ...stored, segments: detour }, stored), false);
@@ -59,4 +68,30 @@ test('an ikot has no ends to differ, and a new route has nothing stored', () => 
   assert.equal(areFactsAsStored(facts, null), true);
   assert.equal(areFactsAsStored({ ...facts, isLoop: true }, null), false);
   assert.equal(areFactsAsStored({ ...facts, headId: 'a' }, null), false);
+});
+
+test("a hotspot's fields are as stored as a save would keep them, until one differs", () => {
+  const box = { name: 'Boni', informal: 'Boni Tunnel', line: 'MRT-3', bound: 'Northbound' };
+  assert.equal(isBoxAsStored({ ...box, name: ' Boni ' }, box), true, 'spaces a save trims');
+  const same = { ...box, informal: null };
+  assert.equal(isBoxAsStored({ ...box, informal: 'boni' }, same), true, 'the name said again');
+  for (const change of [{ name: 'Bony' }, { informal: '' }, { line: null }, { bound: null }])
+    assert.equal(isBoxAsStored({ ...box, ...change }, box), false, JSON.stringify(change));
+  const nothing = { name: '', informal: '', line: null, bound: null };
+  assert.equal(isBoxAsStored(nothing, null), true);
+  assert.equal(isBoxAsStored({ ...nothing, name: 'Boni' }, null), false);
+});
+
+test("a terminal's ticks differ by which, not by their order; entry points by order and bound", () => {
+  assert.equal(areTicksSame(new Set(['a', 'b']), new Set(['b', 'a'])), true);
+  assert.equal(areTicksSame(new Set(['a']), new Set(['b'])), false);
+  assert.equal(areTicksSame(new Set(['a']), new Set(['a', 'b'])), false);
+  const [north, both] = [
+    { bound: 'Northbound', at: A },
+    { bound: 'Both', at: B },
+  ];
+  assert.equal(areEntryPointsSame([north, both], [{ ...north }, { ...both }]), true);
+  assert.equal(areEntryPointsSame([both, north], [north, both]), false);
+  assert.equal(areEntryPointsSame([{ ...north, bound: 'Both' }], [north]), false);
+  assert.equal(areEntryPointsSame([north], [north, both]), false);
 });
