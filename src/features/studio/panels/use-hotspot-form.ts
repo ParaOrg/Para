@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 
-import { hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots';
+import { hotspotLabel, hotspotRing, type HotspotRow } from '@/features/routes/model/hotspots';
 import { isLoop } from '@/features/routes/model/routes';
 
 import { groupBySignboard } from './hotspot-checks';
 import type { HotspotFormOptions } from './hotspot-form-options';
+import { arePlacesSame } from './is-as-stored';
 import type { SaveIntent } from './save-intent';
 import { useBoxBound } from './use-box-bound';
 import { useHintuanLinks } from './use-hintuan-links';
@@ -65,13 +66,15 @@ export function useHotspotForm({
   // An ikot links the terminals on it by itself (terminalLinks), so it is not a choice here.
   const groups = useMemo(() => groupBySignboard(lines.filter((v) => !isLoop(v))), [lines]);
 
-  // What Exit would lose: what changed since the sidebar opened, or for entry points since the box
-  // did. Whether the outline is as it opened is the caller's: the form starts again on a read.
+  // What Exit would lose, and Approve would leave out. The fields start as they are stored each time
+  // the form opens, so they are held to that; the outline and the entry points are the drawing's,
+  // which a form closed and opened again, or a reload, finds already changed.
   const fields = JSON.stringify([name, informal, station, bound, [...ticked].sort()]);
-  const outline = JSON.stringify(ring);
-  const [opened] = useState({ fields, outline });
-  const areFieldsAsOpened = fields === opened.fields && entryPoints.toSave === undefined;
-  const isChanged = !areFieldsAsOpened || outline !== opened.outline;
+  const [openedFields] = useState(fields);
+  const isChanged =
+    fields !== openedFields ||
+    entryPoints.toSave !== undefined ||
+    !arePlacesSame(ring, existing ? hotspotRing(existing) : []);
 
   const save = (intent: SaveIntent) => {
     void saveHotspot(
@@ -109,7 +112,7 @@ export function useHotspotForm({
   // Draft only when one is stored; published and as it was, Published; else nothing saved yet.
   const status = stored.footer.hasDraft
     ? 'draft'
-    : isPublished && areFieldsAsOpened
+    : isPublished && !isChanged
       ? 'published'
       : 'unsaved';
 

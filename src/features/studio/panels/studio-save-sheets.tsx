@@ -9,7 +9,6 @@ import { HotspotPanel } from './hotspot-panel';
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
 import type { OtherStart } from './start-choices';
-import { useIsLineAsOpened } from './use-is-line-as-opened';
 import type { SaveTarget } from './use-save-target';
 import { useStudioSession } from '../auth/use-studio-session';
 import { isAnothersDraft } from '../data/draft-lock';
@@ -96,8 +95,7 @@ export function StudioSaveSheets({
     ? client.getQueryData<DraftRow | null>(reviewKeys.draftOf('route', approvedRoute.id))
     : undefined;
   const hasOwnDraft = !!routeDraft && (userId === null || !isAnothersDraft(routeDraft, userId));
-  const isLineAsOpened = useIsLineAsOpened(draw);
-  const isPublished = !!target.editing && routeToEdit.isSuccess && !hasOwnDraft && isLineAsOpened;
+  const isPublished = !!target.editing && routeToEdit.isSuccess && !hasOwnDraft;
   // Until the draft is read, Save would build on facts the form does not show: it waits.
   const draftNotRead =
     approvedRoute && routeToEdit.isPending
@@ -165,9 +163,7 @@ export function StudioSaveSheets({
             // when the read lands after it opened.
             key={`${draw.area.hotspotId ?? 'new'}:${toEdit.isSuccess ? 'read' : 'reading'}`}
             {...hotspotForm}
-            isPublished={
-              !!approvedHotspot && toEdit.isSuccess && !hasOwnHotspotDraft && isLineAsOpened
-            }
+            isPublished={!!approvedHotspot && toEdit.isSuccess && !hasOwnHotspotDraft}
             saveBlocked={whyCannotSave(draw)}
           />
         </SaveBesideFrame>

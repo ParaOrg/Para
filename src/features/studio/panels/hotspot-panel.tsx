@@ -61,9 +61,7 @@ export function HotspotPanel({
     form.save('draft');
   };
   const [isLeaving, setIsLeaving] = useState(false);
-  // A new outline is nowhere else, so leaving it is asked about even when this form changed nothing.
-  const isUnsaved = form.isChanged || (!existing && draw.controlPoints.length > 0);
-  const handleExit = () => (isUnsaved ? setIsLeaving(true) : draw.cancel());
+  const handleExit = () => (form.isChanged ? setIsLeaving(true) : draw.cancel());
   const handleSaveInstead = () => {
     setIsLeaving(false);
     form.save('draft');
