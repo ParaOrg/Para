@@ -23,7 +23,15 @@
 // Publish that failed.
 import { chromium } from 'playwright';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
-import { BASE, bareStyle, harness, nodeFetch, waitFor, waitForSource } from './lib/harness.mjs';
+import {
+  BASE,
+  bareStyle,
+  comeBackTo,
+  harness,
+  nodeFetch,
+  waitFor,
+  waitForSource,
+} from './lib/harness.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
@@ -1019,6 +1027,21 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
     'a wrong name whose Publish failed, then the old name typed back: Approve publishes the old name',
     draftOf(db, 4) === undefined && published().name === 'Regalado',
     published().name,
+  );
+  await panel.waitFor({ state: 'detached', timeout: 10000 });
+
+  // The tab left and come back to, and the one read of the draft that starts fails.
+  await editBox(editor, LAGRO);
+  await name.fill('Typed Name');
+  db.fault = (method, table, url) =>
+    method === 'GET' && table === 'draft' && url.search.includes('subject_id=eq');
+  const isReadFailed = await comeBackTo(editor, () => db.fault === null);
+  await editor.waitForTimeout(500);
+  const kept = await name.inputValue();
+  check(
+    'a read of the draft that fails on coming back to the tab leaves the name typed',
+    isReadFailed && kept === 'Typed Name',
+    `"${kept}"`,
   );
   await editor.close();
 }
