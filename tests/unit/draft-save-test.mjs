@@ -340,7 +340,7 @@ test('an edit of a kept draft builds on it, saved at its revision through save_d
     draft: () => ({ data: kept }),
     rpc: () => ({ data: { code: 'ok', created: false, draft: { ...kept, revision: 4 } } }),
   });
-  const r = await signboardsDraft({ id: 'out', routeId: 'r' }, ['new.svg']);
+  const r = await signboardsDraft({ id: 'out', routeId: 'r' }, () => ['new.svg']);
   assert.equal(r.code, 'ok');
   assert.deepEqual(approvedWrites(f.log), []);
   assert.ok(

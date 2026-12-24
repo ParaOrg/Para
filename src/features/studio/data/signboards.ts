@@ -1,8 +1,7 @@
-import { cleanSignboardSvg } from '@/features/routes/model/signboard-svg';
-
 import { draftRefusal, signboardsDraft } from './draft-save';
 import type { DraftRow } from './review-schema';
 import { routeStateFromDraft } from './route-draft-state';
+import { cleanedSignboard, uploadSignboard } from './signboard-upload';
 import { getSupabase, supabaseConfig } from './supabase';
 
 /**
@@ -18,11 +17,9 @@ import { getSupabase, supabaseConfig } from './supabase';
  * that failed is only an unlisted file, which the publish never reads.
  */
 
-const BUCKET = 'signboards';
-
 /** Where a board is read in the studio: the bucket's public address. */
 export function signboardUrl(name: string): string {
-  return `${supabaseConfig?.url ?? ''}/storage/v1/object/public/${BUCKET}/${encodeURIComponent(name)}`;
+  return `${supabaseConfig?.url ?? ''}/storage/v1/object/public/signboards/${encodeURIComponent(name)}`;
 }
 
 /**
@@ -37,6 +34,16 @@ export function draftedSignboards(draft: DraftRow | null, directionId: string): 
   return direction?.signboards ?? null;
 }
 
+/**
+ * The hotspots a direction passes as a route draft links them, in the order its line reaches them;
+ * null where the approved links stand, as in draftedSignboards.
+ */
+export function draftedHotspotIds(draft: DraftRow | null, directionId: string): string[] | null {
+  if (!draft) return null;
+  const direction = routeStateFromDraft(draft).directions.find((d) => d.id === directionId);
+  return direction?.links.map((link) => link.stop_id) ?? null;
+}
+
 /** The direction's list, written as given; the new list back. */
 async function writeList(directionId: string, names: readonly string[]): Promise<string[]> {
   const client = getSupabase();
@@ -49,7 +56,7 @@ async function writeList(directionId: string, names: readonly string[]): Promise
     .single();
   if (readError) throw new Error(`The signboards were not saved: ${readError.message}`);
   const refusal = draftRefusal(
-    await signboardsDraft({ id: directionId, routeId: row.route_id }, names),
+    await signboardsDraft({ id: directionId, routeId: row.route_id }, () => names),
   );
   if (refusal) throw new Error(`The signboards were not saved: ${refusal}`);
   return [...names];
@@ -61,20 +68,9 @@ export async function addSignboard(
   current: readonly string[],
   file: File,
 ): Promise<string[]> {
-  const client = getSupabase();
-  if (!client) throw new Error('Supabase is not configured.');
-  if (!/\.svg$/i.test(file.name) && file.type !== 'image/svg+xml')
-    throw new Error(`${file.name} is not an SVG file.`);
-  const clean = cleanSignboardSvg(await file.text());
-  if ('error' in clean) throw new Error(`${file.name}: ${clean.error}`);
+  const svg = await cleanedSignboard(file);
   const name = `${crypto.randomUUID()}.svg`;
-  const { error } = await client.storage
-    .from(BUCKET)
-    .upload(name, new Blob([clean.svg], { type: 'image/svg+xml' }), {
-      contentType: 'image/svg+xml',
-      upsert: false,
-    });
-  if (error) throw new Error(`${file.name} was not uploaded: ${error.message}`);
+  await uploadSignboard(name, svg);
   return writeList(directionId, [...current, name]);
 }
 
