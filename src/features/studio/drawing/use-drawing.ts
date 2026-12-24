@@ -27,8 +27,8 @@ import type {
   Target,
 } from './drawing-types';
 import { removePoints } from './remove-points';
-import { toggled, withAdded } from './selection';
 import type { ReadHotspots } from './tap-point';
+import { useByHandMarks } from './use-by-hand-marks';
 import { useCursorLine } from './use-cursor-line';
 import { useDrawEvents } from './use-draw-events';
 import { useDrawRendering } from './use-draw-rendering';
@@ -36,8 +36,12 @@ import { useGapResolver } from './use-gap-resolver';
 import { useGhostDot } from './use-ghost-dot';
 import { useHistory } from './use-history';
 import { useLineBorrowing } from './use-line-borrowing';
+import { useLineTurns } from './use-line-turns';
+import { useLitPoint } from './use-lit-point';
+import { usePickedEnds } from './use-picked-ends';
 import { usePointBar } from './use-point-bar';
 import { useRestCursor } from './use-rest-cursor';
+import { useSelection } from './use-selection';
 import { useSnapPreview } from './use-snap-preview';
 import { findUTurns } from './uturns';
 
@@ -85,10 +89,8 @@ export function useDrawing(
   const [upload, setUpload] = useState<DrawnUpload | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
-  /** The points selected, ascending: one tapped or clicked, more with Shift or Ctrl/⌘. */
-  const [selected, setSelected] = useState<number[]>([]);
-  /** The point whose handles show: the one the mouse pressed, as a pen tool selects it. */
-  const [handlesAt, setHandlesAt] = useState<number | null>(null);
+  /** Show on route: the stretches drawn by hand are marked on the map. */
+  const [isByHandShown, setIsByHandShown] = useState(false);
 
   // Map event handlers are registered once and must always see current state,
   // so every mutator updates these refs synchronously.
@@ -111,6 +113,8 @@ export function useDrawing(
   const pendingOutRef = useRef<PendingOut | null>(null);
   /** Whether a press holds the drawing: Undo and Redo wait (draw-context.ts, grab). */
   const holdingRef = useRef(false);
+  /** Whether the line is turned round from how it began (reverse). */
+  const turnedRef = useRef(false);
   const borrowRef = useRef<Borrow | null>(null);
   const followRef = useRef(opts.onFollow);
   const hotspotsRef = useRef(opts.hotspots);
@@ -144,6 +148,7 @@ export function useDrawing(
       moving: movingRef,
       pendingOut: pendingOutRef,
       holding: holdingRef,
+      turned: turnedRef,
     }),
     [],
   );
@@ -152,7 +157,9 @@ export function useDrawing(
   const gaps = useGapResolver(drawRefs, setSegments);
   const { writeSegments, resolveGaps, isStandIn, markStandIn, settled, resumeWaiting } = gaps;
 
-  const showHandlesAt = useCallback((i: number | null) => setHandlesAt(i), []);
+  const selection = useSelection(selectedRef);
+  const { selected, handlesAt, select, toggleSelect, selectAlso, showHandlesAt } = selection;
+  const { pickedEnds, pickEnd, setIsTurned, clearEnds } = usePickedEnds(turnedRef);
 
   /** Snap (false) or Draw (true) for the stretches to come; either leaves Move. */
   const setFreehand = useCallback((isStraight: boolean) => {
@@ -162,28 +169,6 @@ export function useDrawing(
 
   /** Move, where clicks select and drag but never add a point; or back to Snap | Draw. */
   const setMoving = useCallback((isMoving: boolean) => setMovingState(isMoving), []);
-
-  /** With Shift or Ctrl/⌘ (`isAdding`), the handles stay only on a point selected alone. */
-  const writeSelection = useCallback((next: number[], isAdding = false) => {
-    selectedRef.current = next;
-    setSelected(next);
-    if (isAdding) setHandlesAt((at) => (next.length === 1 && next[0] === at ? at : null));
-  }, []);
-  /** Point `i` selected alone, or (null) none. */
-  const select = useCallback(
-    (i: number | null) => writeSelection(i === null ? [] : [i]),
-    [writeSelection],
-  );
-  /** Shift+click or Ctrl/⌘+click: point `i` added to the selection, or taken out. */
-  const toggleSelect = useCallback(
-    (i: number) => writeSelection(toggled(selectedRef.current, i), true),
-    [writeSelection],
-  );
-  /** A Shift+drag or Ctrl/⌘+drag box: its points added to the selection. */
-  const selectAlso = useCallback(
-    (indices: readonly number[]) => writeSelection(withAdded(selectedRef.current, indices), true),
-    [writeSelection],
-  );
 
   // A point added or taken away moves every index after it, so a selection
   // lasts only while the drawing keeps its number of points.
@@ -210,6 +195,7 @@ export function useDrawing(
     setBorrow,
     settled,
     resumeWaiting,
+    setIsTurned,
   });
   const { record, clear: clearHistory } = history;
 
@@ -324,19 +310,15 @@ export function useDrawing(
     [record, resolveGaps, writePoints, writeSegments],
   );
 
-  /**
-   * Flip one segment between routed and straight. This is the escape hatch for
-   * a stretch the router refuses, and the retry for one where it failed. None while held.
-   */
-  const toggleSegment = useCallback(
-    async (gap: number) => {
-      if (holdingRef.current) return;
-      const current: SnapMode = segRef.current[gap]?.snap ?? 'snapped';
-      record();
-      await resolveGaps(gap, [current === 'snapped' ? 'freehand' : 'snapped']);
-    },
-    [record, resolveGaps],
-  );
+  // The stretches turned straight or back to the streets, and the whole line turned round.
+  const { setStretches, toggleSegment, reverse } = useLineTurns(drawRefs, {
+    ...gaps,
+    record,
+    writePoints,
+    writeSelection: selection.writeSelection,
+    showHandlesAt,
+    setIsTurned,
+  });
 
   // The point bar's Delete, Put back and the follow offer. Called here so its Put
   // back timer keeps its place among the effects.
@@ -372,8 +354,10 @@ export function useDrawing(
     setPicking(null);
     pickingRef.current = null;
     joinRef.current = null;
+    clearEnds();
+    setIsByHandShown(false);
     clearHistory();
-  }, [writePoints, writeSegments, clearPointBar, clearHistory]);
+  }, [writePoints, writeSegments, clearPointBar, clearEnds, clearHistory]);
 
   /**
    * Every way a drawing begins: the last one cleared, snapping on, then what
@@ -615,6 +599,7 @@ export function useDrawing(
     pendingOut: pendingOutRef,
   });
   useDrawArrows(map, segments, area, isStandIn);
+  useByHandMarks(map, isByHandShown);
   useCursorLine(
     map,
     drawing,
@@ -631,6 +616,8 @@ export function useDrawing(
     freehand || moving,
     drawRefs,
   );
+
+  const lit = useLitPoint(map, drawing, controlPoints.length);
 
   return {
     drawing,
@@ -680,7 +667,18 @@ export function useDrawing(
     insertPoint,
     deletePoint,
     toggleSegment,
-    /** The points selected, ascending; their bar is point-bar.tsx. */
+    /** Several stretches made to follow the streets, or to go straight, in one edit. */
+    setStretches,
+    /** The line turned round, its ends' places with it (use-line-turns.ts). */
+    reverse,
+    /** The boxes picked by hand for where the line starts and ends, and picking one. */
+    pickedEnds,
+    pickEnd,
+    /** The point under the pointer, on the map or in the points list (lit-point.ts). */
+    lit,
+    isByHandShown,
+    setIsByHandShown,
+    /** The points selected, ascending; their card is point-card.tsx. */
     selected,
     select,
     /** Hides the selected point's handles: Escape, with select(null) (use-draw-keys.ts). */

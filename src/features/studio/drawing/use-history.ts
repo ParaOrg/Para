@@ -5,6 +5,7 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 import type { DrawRefs } from './draw-context';
 import type { Borrow } from './drawing-types';
 import { NO_HISTORY, recorded, redone, undone, type History, type Snapshot } from './history';
+import { useHolding } from './use-holding';
 
 /**
  * The drawing's Undo and Redo, through every edit in order: a point added, inserted, deleted
@@ -19,13 +20,17 @@ import { NO_HISTORY, recorded, redone, undone, type History, type Snapshot } fro
  * mutators are passed in, not owned, as useGapResolver's are.
  */
 export function useHistory(
-  refs: Pick<DrawRefs, 'points' | 'segments' | 'join' | 'borrow' | 'pendingOut' | 'holding'>,
+  refs: Pick<
+    DrawRefs,
+    'points' | 'segments' | 'join' | 'borrow' | 'pendingOut' | 'holding' | 'turned'
+  >,
   actions: {
     writePoints: (pts: LngLat[]) => void;
     writeSegments: (next: Segment[]) => void;
     setBorrow: (b: Borrow | null) => void;
     settled: (segments: Segment[]) => Segment[];
     resumeWaiting: () => void;
+    setIsTurned: (isTurned: boolean) => void;
   },
 ) {
   // Named as refs, so they read as the refs they are.
@@ -36,12 +41,13 @@ export function useHistory(
     borrow: borrowRef,
     pendingOut: pendingOutRef,
     holding: holdingRef,
+    turned: turnedRef,
   } = refs;
   const { writePoints, writeSegments, setBorrow, settled, resumeWaiting } = actions;
+  const { setIsTurned } = actions;
   const historyRef = useRef<History>(NO_HISTORY);
   const [history, setHistory] = useState<History>(NO_HISTORY);
-  /** holdingRef as state, for the toolbar's Undo and Redo to rest while a press holds. */
-  const [isHolding, setIsHolding] = useState(false);
+  const { isHolding, hold } = useHolding(holdingRef);
 
   const write = useCallback((next: History) => {
     historyRef.current = next;
@@ -56,8 +62,9 @@ export function useHistory(
       join: joinRef.current,
       borrow: borrowRef.current,
       pendingOut: pendingOutRef.current,
+      isTurned: turnedRef.current,
     }),
-    [pointsRef, segmentsRef, joinRef, borrowRef, pendingOutRef],
+    [pointsRef, segmentsRef, joinRef, borrowRef, pendingOutRef, turnedRef],
   );
 
   /**
@@ -78,6 +85,7 @@ export function useHistory(
       joinRef.current = s.join;
       borrowRef.current = s.borrow;
       setBorrow(s.borrow);
+      setIsTurned(s.isTurned);
       writePoints(s.points);
       writeSegments(settled(s.segments));
       // After writePoints, which keeps a lone smooth point's handle: the snapshot's is exact.
@@ -93,19 +101,8 @@ export function useHistory(
       writeSegments,
       settled,
       resumeWaiting,
+      setIsTurned,
     ],
-  );
-
-  /**
-   * A press holds the drawing, or lets it go (draw-context.ts, grab): while it holds, a drag or a
-   * box keeps indices into the drawing as it is, so Undo and Redo do nothing.
-   */
-  const hold = useCallback(
-    (isHeld: boolean) => {
-      holdingRef.current = isHeld;
-      setIsHolding(isHeld);
-    },
-    [holdingRef],
   );
 
   /** Takes back the last edit; whether it did (none while held, or with nothing to take). */

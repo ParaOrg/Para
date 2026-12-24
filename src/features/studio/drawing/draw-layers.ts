@@ -50,7 +50,8 @@ export function useDrawLayers(map: MapLibreMap | null): void {
     if (!map || map.getSource(LINE_SRC)) return;
 
     map.addSource(LINE_SRC, { type: 'geojson', data: EMPTY });
-    map.addSource(POINT_SRC, { type: 'geojson', data: EMPTY });
+    // `promoteId`: the lit point's feature state is keyed on its index (use-lit-point.ts).
+    map.addSource(POINT_SRC, { type: 'geojson', data: EMPTY, promoteId: 'index' });
     map.addSource(AREA_SRC, { type: 'geojson', data: EMPTY });
     map.addSource(UTURN_SRC, { type: 'geojson', data: EMPTY });
     map.addSource(BORROW_SRC, { type: 'geojson', data: EMPTY });

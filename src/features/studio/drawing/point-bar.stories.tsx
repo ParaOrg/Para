@@ -1,85 +1,27 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
-import type { LngLat, Segment } from '@/shared/utils/geo';
+import type { LngLat } from '@/shared/utils/geo';
 
 import { FollowChip, PointBar, PutBack } from './point-bar';
+import { SAMPLE_POINTS, routedStretch, sampleDrawing, straightStretch } from './sample-drawing';
 import type { Drawing } from './use-drawing';
 
-/** Four points of a sample route, Tala to SM Fairview. */
-const points: LngLat[] = [
-  [121.043326, 14.742006],
-  [121.04184, 14.742003],
-  [121.0424, 14.741507],
-  [121.0435, 14.7415],
-];
-const stretch = (snap: Segment['snap'], from: LngLat, to: LngLat): Segment => ({
-  snap,
-  coordinates: [from, to],
-});
-const segments: Segment[] = [
-  stretch('snapped', points[0], points[1]),
-  stretch('freehand', points[1], points[2]),
-  stretch('snapped', points[2], points[3]),
-];
+const points = SAMPLE_POINTS;
 
-/**
- * A drawing in memory, every part of it: sample data only. The bars are drawn
- * from what is passed and report their buttons through `fn()`.
- */
-function drawing(state: Partial<Drawing> = {}): Drawing {
-  return {
-    drawing: true,
+/** Four points: the stretch in the middle drawn by hand, the others on the streets. */
+const drawing = (state: Partial<Drawing> = {}) =>
+  sampleDrawing({
     controlPoints: points,
-    segments,
+    segments: [
+      routedStretch(points[0], points[1]),
+      straightStretch(points[1], points[2]),
+      routedStretch(points[2], points[3]),
+    ],
     line: points,
-    snapping: 0,
-    unresolved: false,
-    freehand: false,
-    setFreehand: fn(),
-    moving: false,
-    setMoving: fn(),
-    target: { routeId: null, directionId: null },
-    area: null,
-    borrow: null,
-    upload: null,
-    denyUpload: fn(),
-    picking: null,
-    startExtend: fn(),
-    keep: fn(),
-    joinGate: fn(),
-    connect: fn(),
-    lineNow: fn(() => points),
-    hasJoin: fn(() => false),
-    uTurns: [],
-    load: fn(),
     metres: 480,
-    start: fn(),
-    startWithPoints: fn(),
-    startArea: fn(),
-    loadArea: fn(),
-    adoptHotspot: fn(),
-    cancel: fn(),
-    undo: fn(),
-    redo: fn(),
-    canUndo: false,
-    canRedo: false,
-    addPoint: fn(),
-    insertPoint: fn(),
-    deletePoint: fn(),
-    toggleSegment: fn(() => Promise.resolve()),
-    selected: [],
-    select: fn(),
-    hideHandles: fn(),
-    deleteSelected: fn(),
-    canPutBack: false,
-    deletedCount: 0,
-    putBack: fn(),
-    followOffer: null,
-    takeFollowOffer: fn(),
     ...state,
-  };
-}
+  });
 
 const meta = {
   title: 'Features/Studio/PointBar',
@@ -216,7 +158,7 @@ export const LongRoute: Story = {
       selected: [46],
       controlPoints: Array.from({ length: 128 }, (_, i): LngLat => [121 + i / 1000, 14.74]),
       segments: Array.from({ length: 127 }, (_, i) =>
-        stretch(i % 2 ? 'freehand' : 'snapped', [121 + i / 1000, 14.74], [121 + i / 1000, 14.74]),
+        (i % 2 ? straightStretch : routedStretch)([121 + i / 1000, 14.74], [121 + i / 1000, 14.74]),
       ),
     }),
   },

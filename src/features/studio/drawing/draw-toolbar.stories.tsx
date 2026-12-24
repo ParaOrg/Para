@@ -2,27 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { DirectionDrawing, RouteRow } from '@/features/routes/model/routes';
-import type { LngLat, Segment } from '@/shared/utils/geo';
+import type { LngLat } from '@/shared/utils/geo';
 
 import { DrawToolbar } from './draw-toolbar';
+import { SAMPLE_POINTS, routedStretch, sampleDrawing, straightStretch } from './sample-drawing';
 import type { Drawing } from './use-drawing';
 
-/** The sample line: Tala to SM Fairview, three points. */
-const points: LngLat[] = [
-  [121.043326, 14.742006],
-  [121.04184, 14.742003],
-  [121.0424, 14.741507],
-];
-const routed = (from: LngLat, to: LngLat): Segment => ({
-  snap: 'snapped',
-  coordinates: [from, to],
-  streets: [{ name: 'Sinai Street', metres: 160 }],
-});
-const straight = (from: LngLat, to: LngLat): Segment => ({
-  snap: 'freehand',
-  coordinates: [from, to],
-});
-
+const points = SAMPLE_POINTS.slice(0, 3);
 const talaFairview: RouteRow & { name: string } = {
   id: 'sample-route',
   signboard: null,
@@ -51,76 +37,14 @@ const parent: DirectionDrawing = {
   updatedAt: '2026-09-21T00:00:00Z',
   route: talaFairview,
   controlPoints: points,
-  segments: [routed(points[0], points[1]), routed(points[1], points[2])],
+  segments: [routedStretch(points[0], points[1]), routedStretch(points[1], points[2])],
 };
-
-/**
- * A drawing in memory, every part of it: sample data only, nothing routed or
- * saved. The buttons report through `fn()`; the toolbar is drawn from what is
- * passed, so a story sets the state it shows rather than reaching it. Points
- * placed are placed by edits, so Undo can take them back unless a story says
- * otherwise (OpenedToEdit).
- */
-function drawing(state: Partial<Drawing> = {}): Drawing {
-  const hasPoints = (state.controlPoints ?? []).length > 0;
-  return {
-    drawing: true,
-    controlPoints: [],
-    segments: [],
-    line: [],
-    snapping: 0,
-    unresolved: false,
-    freehand: false,
-    setFreehand: fn(),
-    moving: false,
-    setMoving: fn(),
-    target: { routeId: null, directionId: null },
-    area: null,
-    borrow: null,
-    upload: null,
-    denyUpload: fn(),
-    picking: null,
-    startExtend: fn(),
-    keep: fn(),
-    joinGate: fn(),
-    connect: fn(),
-    lineNow: fn(() => []),
-    hasJoin: fn(() => false),
-    uTurns: [],
-    load: fn(),
-    metres: 0,
-    start: fn(),
-    startWithPoints: fn(),
-    startArea: fn(),
-    loadArea: fn(),
-    adoptHotspot: fn(),
-    cancel: fn(),
-    undo: fn(),
-    redo: fn(),
-    canUndo: hasPoints,
-    canRedo: false,
-    addPoint: fn(),
-    insertPoint: fn(),
-    deletePoint: fn(),
-    toggleSegment: fn(() => Promise.resolve()),
-    selected: [],
-    select: fn(),
-    hideHandles: fn(),
-    deleteSelected: fn(),
-    canPutBack: false,
-    deletedCount: 0,
-    putBack: fn(),
-    followOffer: null,
-    takeFollowOffer: fn(),
-    ...state,
-  };
-}
 
 /** Three points routed along the streets, 640 m of line. */
 const drawn = (state: Partial<Drawing> = {}) =>
-  drawing({
+  sampleDrawing({
     controlPoints: points,
-    segments: [routed(points[0], points[1]), routed(points[1], points[2])],
+    segments: [routedStretch(points[0], points[1]), routedStretch(points[1], points[2])],
     line: points,
     metres: 640,
     ...state,
@@ -171,7 +95,7 @@ type Story = StoryObj<typeof meta>;
 
 /** Nothing placed yet: Undo and Done rest, and a mouse is told nothing until the first point. */
 export const Empty: Story = {
-  args: { draw: drawing() },
+  args: { draw: sampleDrawing() },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Undo' })).toBeDisabled();
@@ -181,7 +105,7 @@ export const Empty: Story = {
 
 /** One point: Done still rests, and says why in its title. */
 export const OnePoint: Story = {
-  args: { draw: drawing({ controlPoints: [points[0]], segments: [], line: [points[0]] }) },
+  args: { draw: sampleDrawing({ controlPoints: [points[0]], segments: [], line: [points[0]] }) },
   play: async ({ canvasElement }) => {
     const done = within(canvasElement).getByRole('button', { name: 'Done' });
     await expect(done).toBeDisabled();
@@ -428,7 +352,7 @@ export const WithAStraightStretch: Story = {
   args: {
     draw: drawn({
       freehand: true,
-      segments: [routed(points[0], points[1]), straight(points[1], points[2])],
+      segments: [routedStretch(points[0], points[1]), straightStretch(points[1], points[2])],
     }),
   },
   play: async ({ canvasElement }) => {
@@ -512,7 +436,7 @@ export const LongContent: Story = {
   args: {
     draw: drawn({
       controlPoints: Array.from({ length: 48 }, (_, i): LngLat => [121 + i / 1000, 14.74]),
-      segments: [straight(points[0], points[1]), straight(points[1], points[2])],
+      segments: [straightStretch(points[0], points[1]), straightStretch(points[1], points[2])],
       metres: 12_345,
       uTurns: [
         { point: 3, stub: [], metres: 60 },
@@ -525,7 +449,7 @@ export const LongContent: Story = {
 /** Tracing a terminal: corners, not points, three needed, and no Snap | Draw. */
 export const TerminalOutline: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       area: { kind: 'terminal', hotspotId: null },
       controlPoints: points.slice(0, 2),
       line: points.slice(0, 2),
@@ -549,7 +473,7 @@ export const TerminalOutline: Story = {
 /** A hintuan's outline with its four corners: ready to save. */
 export const HintuanOutline: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       area: { kind: 'hintuan', hotspotId: null },
       controlPoints: [...points, [121.0435, 14.7415]],
     }),
@@ -558,13 +482,13 @@ export const HintuanOutline: Story = {
 
 /** Extend, before a spot is tapped: the bar asks for one. */
 export const ExtendPickASpot: Story = {
-  args: { draw: drawing({ picking: { direction: parent, spot: null } }) },
+  args: { draw: sampleDrawing({ picking: { direction: parent, spot: null } }) },
 };
 
 /** Extend from a line whose ends are not known: the buttons say the start and the end. */
 export const ExtendWithoutEnds: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       picking: {
         direction: parent,
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
@@ -581,7 +505,7 @@ export const ExtendWithoutEnds: Story = {
 /** Extend, a spot tapped: keep the part before it or after it, named in travel order. */
 export const ExtendKeepAPart: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       picking: {
         direction: parent,
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
@@ -598,7 +522,7 @@ export const ExtendKeepAPart: Story = {
 /** The stored line runs the other way round: the same words keep the other part. */
 export const ExtendKeepAPartBackwards: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       picking: {
         direction: parent,
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
@@ -617,7 +541,7 @@ export const ExtendKeepAPartBackwards: Story = {
 /** Ends with long names: the keep buttons wrap inside the map's width. */
 export const ExtendLongNames: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       picking: {
         direction: parent,
         spot: { seg: 0, edge: 0, point: points[1], metres: 2_480 },
@@ -633,13 +557,13 @@ export const ExtendLongNames: Story = {
 
 /** Under a finger, nothing placed: the toolbar alone, no hint over it. */
 export const FingerEmpty: Story = {
-  args: { draw: drawing() },
+  args: { draw: sampleDrawing() },
   beforeEach: asFinger,
 };
 
 /** Under a finger, one point placed: Done rests until a second. */
 export const FingerOnePoint: Story = {
-  args: { draw: drawing({ controlPoints: [points[0]], line: [points[0]] }) },
+  args: { draw: sampleDrawing({ controlPoints: [points[0]], line: [points[0]] }) },
   beforeEach: asFinger,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('button', { name: 'Done' })).toBeDisabled();
@@ -648,7 +572,7 @@ export const FingerOnePoint: Story = {
 
 /** Under a finger, a hotspot not yet begun: the toolbar alone, no Snap | Draw. */
 export const FingerHotspot: Story = {
-  args: { draw: drawing({ area: { kind: 'terminal', hotspotId: null } }) },
+  args: { draw: sampleDrawing({ area: { kind: 'terminal', hotspotId: null } }) },
   beforeEach: asFinger,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('snap-draw')).toBeNull();
@@ -658,7 +582,7 @@ export const FingerHotspot: Story = {
 /** Under a finger, ✕ on a hotspot's outline asks about the hotspot. */
 export const FingerConfirmDiscardHotspot: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       area: { kind: 'hintuan', hotspotId: null },
       controlPoints: [...points, [121.0435, 14.7415]],
     }),

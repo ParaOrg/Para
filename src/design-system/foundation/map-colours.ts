@@ -128,6 +128,7 @@ export const MAP_PAINT = {
   'Paint/footbridge-elevator': '#262626', // neutral/800: an elevator up to a footbridge, ringed in Paint/casing
   'Paint/draw-line': '#155dfc', // color/blue/9: the line being drawn and its points' rims
   'Paint/draw-line-halo': '#8ec5ff', // color/blue/6: round a selected point of the line
+  'Paint/draw-by-hand': '#ca3500', // color/orange/10: the stretches drawn by hand, while they are shown on the route
   'Paint/draw-outline': '#4900be', // parabrand/800: a hotspot's outline being drawn, its points' rims and its fill
   'Paint/draw-outline-halo': '#c1bfff', // parabrand/300: round a selected point of the outline
   'Paint/draw-select-box': '#4900be', // parabrand/800: the box points are picked with

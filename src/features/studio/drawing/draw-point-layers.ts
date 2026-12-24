@@ -25,8 +25,18 @@ export const pointPaint = (ink: string) => ({
   'circle-stroke-color': bySelected(MAP_PAINT['Paint/casing'], ink),
 });
 
-/** The two layers, on top of whatever the map holds. */
+/** The layers, on top of whatever the map holds: the lit point's halo, the selected ones', the dots. */
 export function addPointLayers(map: MapLibreMap): void {
+  map.addLayer({
+    id: 'draw-point-lit',
+    type: 'circle',
+    source: POINT_SRC,
+    paint: {
+      'circle-radius': 12,
+      'circle-color': MAP_PAINT['Paint/draw-line-halo'],
+      'circle-opacity': ['case', ['boolean', ['feature-state', 'lit'], false], 0.6, 0],
+    },
+  });
   map.addLayer({
     id: SELECTED_LAYER,
     type: 'circle',

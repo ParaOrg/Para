@@ -55,6 +55,8 @@ export interface DrawRefs {
   pendingOut: RefObject<PendingOut | null>;
   /** Whether a press holds the drawing (grab): Undo and Redo wait until it lets go. */
   holding: RefObject<boolean>;
+  /** Whether the line runs the other way round from how it began (use-line-turns.ts, reverse). */
+  turned: RefObject<boolean>;
 }
 
 /** What the pointer does to the drawing. */
