@@ -20,22 +20,20 @@ import { maskedStyle } from './station-mask';
 import { leaveTerrain, terrainStyle } from './terrain';
 
 /**
- * The basemap designs a commuter can choose between: Monochrome, Coloured and
- * Dark (the ids `positron`, `liberty` and `fiord`). All of them are
- * OpenFreeMap's styles (Positron, Liberty, Fiord) over the same tiles, sprite and glyphs, so a
- * switch fetches one small style file and nothing a phone has cached is wasted. They are read from
- * the configured basemap host (shared/config/env.ts): Para's own tiles server, which serves the
- * same three styles pointed at its tiles, or OpenFreeMap itself.
+ * The basemap designs a commuter can choose between: Monochrome, Coloured and Dark (the ids
+ * `positron`, `liberty` and `fiord`). All of them are OpenFreeMap's styles (Positron, Liberty,
+ * Fiord) over the same tiles, sprite and glyphs, so a switch fetches one small style file and
+ * nothing a phone has cached is wasted. They are read from the configured basemap host
+ * (shared/config/env.ts): Para's own tiles server, which serves the same three styles pointed at
+ * its tiles, or OpenFreeMap itself.
  *
- * Monochrome is the default: Positron, as detailed as its tiles allow and
- * still only grays, so the routes and hotspots painted on top carry all the
- * colour (monochrome.ts). Coloured is Liberty in Apple Maps' light palette, the
- * rest of it muted so the routes still carry the strongest colour
+ * Monochrome is the default: Positron, as detailed as its tiles allow and still only grays, so the
+ * routes and hotspots painted on top carry all the colour (monochrome.ts). Coloured is Liberty in
+ * Apple Maps' light palette, the rest of it muted so the routes still carry the strongest colour
  * (daylight.ts). Fiord, dark blue-gray, is for night.
  *
  * Warm, Satellite and Terrain are the studio's only: the studio adds them to these
- * (features/studio), so Warm's palette and the hosts of the photo and of the elevation never
- * reach the public page.
+ * (features/studio), so Warm's palette and the photo's and elevation's hosts stay off the public page.
  */
 export interface Basemap {
   /** What the device remembers; the studio's designs bring ids of their own. */
@@ -48,10 +46,7 @@ export interface Basemap {
   imagery?: Imagery;
   /** The ground's shape under the design: its slopes shaded, raised when tilted (terrain.ts). */
   elevation?: Elevation;
-  /**
-   * On a page's default design, where the page keeps the one picked: a key of its own (the
-   * studio's). The public pages have none and share BASEMAP_STORAGE_KEY.
-   */
+  /** On a page's default design: the page's own key for the one picked, else BASEMAP_STORAGE_KEY. */
   storageKey?: string;
 }
 
@@ -98,13 +93,13 @@ const FIORD: Basemap = {
 /** The public map's designs and the contributor page's, their default first. */
 export const BASEMAPS: readonly Basemap[] = [MONOCHROME, COLOUR, FIORD];
 
-/** Where a page that offers `offered` keeps the design picked on it. */
-const keyOf = ([{ storageKey = BASEMAP_STORAGE_KEY }]: readonly Basemap[]): string => storageKey;
+const storageKeyOf = ([{ storageKey = BASEMAP_STORAGE_KEY }]: readonly Basemap[]): string =>
+  storageKey;
 
 /** The remembered design among `offered`, else the page's default: the first it offers. */
 export function readBasemap(offered: readonly Basemap[]): Basemap {
   try {
-    const id = localStorage.getItem(keyOf(offered));
+    const id = localStorage.getItem(storageKeyOf(offered));
     return offered.find((b) => b.id === id) ?? offered[0];
   } catch {
     return offered[0];
@@ -112,14 +107,13 @@ export function readBasemap(offered: readonly Basemap[]): Basemap {
 }
 
 /**
- * Remembers `b`, picked on a page that offers `offered`. The public pages keep nothing for
- * Monochrome, their default; the studio, whose default is another, writes every pick down, so its
- * key is never empty again (startStudioBasemap).
+ * Remembers `b`, picked on a page that offers `offered`. The public pages keep nothing for their
+ * default, Monochrome; the studio writes every pick down, so its key stays (startStudioBasemap).
  */
 export function rememberBasemap(b: Basemap, offered: readonly Basemap[]): void {
   try {
     if (b === offered[0] && b === MONOCHROME) localStorage.removeItem(BASEMAP_STORAGE_KEY);
-    else localStorage.setItem(keyOf(offered), b.id);
+    else localStorage.setItem(storageKeyOf(offered), b.id);
   } catch {
     // Private mode or blocked storage: the choice lasts for this page only.
   }
