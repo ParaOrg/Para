@@ -29,11 +29,18 @@ interface UseDrawKeysOptions {
 export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: UseDrawKeysOptions) {
   const entryPoint = draw.entryPoints.selectedId;
   useEffect(() => {
+    // Enter held down on Done goes on repeating, by then on what Done moved the focus to: a button
+    // it would press, or a field whose form it would save.
+    const handleHeldEnter = (event: KeyboardEvent) => {
+      if (event.key === 'Enter' && event.repeat) event.preventDefault();
+    };
+    window.addEventListener('keydown', handleHeldEnter);
+    return () => window.removeEventListener('keydown', handleHeldEnter);
+  }, []);
+  useEffect(() => {
     if (!isOn) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isTyping(event.target) || event.altKey || isBehindDialog()) return;
-      // Enter held down on Done goes on repeating, by then on the button Done moved the focus to.
-      if (event.key === 'Enter' && event.repeat) return event.preventDefault();
       const isCommandHeld = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       if (isCommandHeld && ((event.shiftKey && key === 'z') || (!event.shiftKey && key === 'y'))) {
@@ -47,7 +54,7 @@ export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: Use
         if (draw.canUndo) draw.undo();
       } else if (isCommandHeld && !event.shiftKey && event.key === 'Enter') {
         event.preventDefault();
-        if (canDone) onDone();
+        if (canDone && !event.repeat) onDone();
       } else if (isCommandHeld) {
         // The keys below are plain keys only: Ctrl+S, Ctrl+D or Ctrl+Delete stay the browser's.
         return;

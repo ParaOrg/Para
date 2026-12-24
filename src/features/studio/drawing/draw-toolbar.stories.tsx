@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { DirectionDrawing, RouteRow } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
@@ -243,6 +243,21 @@ export const KeysInAField: Story = {
     await userEvent.type(within(canvasElement).getByLabelText('A field'), 'd{Backspace}');
     await expect(args.draw.setFreehand).not.toHaveBeenCalled();
     await expect(args.draw.deleteSelected).not.toHaveBeenCalled();
+  },
+};
+
+/**
+ * Enter held down on Done repeats in the field Done moved the focus to: it must not submit that
+ * field's form, even while the drawing's own keys are off.
+ */
+export const HeldEnterInAField: Story = {
+  ...KeysInAField,
+  args: { keys: false },
+  play: async ({ canvas }) => {
+    await settled();
+    const field = canvas.getByLabelText('A field');
+    await expect(fireEvent.keyDown(field, { key: 'Enter', repeat: true })).toBe(false);
+    await expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(true);
   },
 };
 
