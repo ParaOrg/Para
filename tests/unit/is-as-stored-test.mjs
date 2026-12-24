@@ -32,6 +32,9 @@ test('a line is not as stored once a point or a stretch differs', () => {
   assert.equal(isLineAsStored({ controlPoints: [A, C], segments: [road(A, C)] }, stored), false);
   // The same points, one stretch by hand.
   assert.equal(isLineAsStored({ ...stored, segments: [road(A, B), byHand(B, C)] }, stored), false);
+  // The same points, a stretch more or fewer than is stored.
+  assert.equal(isLineAsStored({ ...stored, segments: [road(A, B)] }, stored), false);
+  assert.equal(isLineAsStored(stored, { ...stored, segments: [road(A, B)] }), false);
   // The same points and kinds, another road between two of them.
   const detour = [{ snap: 'snapped', coordinates: [A, C, B] }, road(B, C)];
   assert.equal(isLineAsStored({ ...stored, segments: detour }, stored), false);
