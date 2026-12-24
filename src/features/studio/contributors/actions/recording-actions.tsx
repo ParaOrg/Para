@@ -32,20 +32,16 @@ export function RecordingActions({
   const say = (text: string) => onNotice({ kind: 'done', text });
   const handleError = (error: Error) => onNotice({ kind: 'problem', text: error.message });
 
+  // Awaited, not given callbacks: closing the recording first must not lose how it ended.
   const handleChoose = (action: RecordingMenuAction) => {
     if (action === 'show')
-      hiding.mutate(
-        { id, isHiding: false, note: '' },
-        { onSuccess: () => say('Recording shown again.'), onError: handleError },
-      );
+      hiding
+        .mutateAsync({ id, isHiding: false, note: '' })
+        .then(() => say('Recording shown again.'), handleError);
     else if (action === 'unblock')
-      blocking.mutate(
-        { isBlocking: false, note: '' },
-        {
-          onSuccess: () => say(`Phone ${phoneCode ?? ''} unblocked.`),
-          onError: handleError,
-        },
-      );
+      blocking
+        .mutateAsync({ isBlocking: false, note: '' })
+        .then(() => say(`Phone ${phoneCode ?? ''} unblocked.`), handleError);
     else if (action === 'retry') void phone.refetch();
     else setQuestion(action);
   };

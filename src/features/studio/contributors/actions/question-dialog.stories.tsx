@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { useState, type ComponentProps } from 'react';
+import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { BlockQuestion } from './block-question';
 import { DeleteQuestion } from './delete-question';
@@ -15,13 +15,12 @@ const meta = {
   args: {
     title: 'Hide this recording?',
     detail: 'For one that is no use.',
-    error: null,
     cancelLabel: 'Cancel',
     confirmLabel: 'Hide recording',
+    runningLabel: 'Hiding…',
     confirmVariant: 'primary',
-    isPending: false,
     onCancel: fn(),
-    onConfirm: fn(),
+    onConfirm: fn(() => Promise.resolve()),
   },
   decorators: [
     (Story) => (
@@ -76,24 +75,64 @@ export const Block: Story = {
   ),
 };
 
-export const Pending: Story = { args: { confirmLabel: 'Hiding…', isPending: true } };
+/**
+ * While it runs, it can be neither cancelled nor confirmed again: Cancel, Escape and a second press
+ * do nothing, so how it ended is always said.
+ */
+export const Running: Story = {
+  args: { onConfirm: fn(() => new Promise<void>(() => undefined)) },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const dialog = await canvas.findByRole<HTMLDialogElement>('dialog');
+    const confirm = canvas.getByRole('button', { name: 'Hide recording' });
+    confirm.focus();
+    // Both before React has drawn the button again.
+    confirm.click();
+    confirm.click();
+    await waitFor(() => expect(confirm).toHaveTextContent('Hiding…'));
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await expect(confirm).toHaveFocus();
+    const cancel = canvas.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toHaveAttribute('aria-disabled', 'true');
+    await fireEvent.click(cancel);
+    await fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    // As a browser closes it at a second Escape, asking no one.
+    dialog.close();
+    await waitFor(() => expect(dialog.open).toBe(true));
+    await expect(args.onCancel).not.toHaveBeenCalled();
+    await expect(args.onConfirm).toHaveBeenCalledTimes(1);
+  },
+};
 
-/** The last try failed: it says why, and may be tried again. */
+const failing = () =>
+  Promise.reject(new Error('The recording was not hidden: the network dropped.'));
+
+function QuestionWithNote(args: ComponentProps<typeof QuestionDialog>) {
+  const [value, setValue] = useState('A test');
+  return (
+    <QuestionDialog
+      {...args}
+      note={{ label: 'Why hide it? (optional)', value, onChange: setValue }}
+    />
+  );
+}
+
+/** The last try failed: it says why, keeps the note, and may be tried again or cancelled. */
 export const Failed: Story = {
-  args: {
-    error: 'The recording was not hidden: the network dropped.',
-    confirmVariant: 'error',
-  },
-  render: function Failed(args) {
-    const [value, setValue] = useState('A test');
-    return (
-      <QuestionDialog
-        {...args}
-        note={{ label: 'Why hide it? (optional)', value, onChange: setValue }}
-      />
-    );
-  },
-  play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByRole('alert')).toBeVisible();
+  args: { confirmVariant: 'error', onConfirm: fn(failing) },
+  render: (args) => <QuestionWithNote {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('dialog');
+    const confirm = canvas.getByRole('button', { name: 'Hide recording' });
+    await userEvent.click(confirm);
+    await expect(await canvas.findByRole('alert')).toBeVisible();
+    await expect(canvas.getByLabelText('Why hide it? (optional)')).toHaveValue('A test');
+    await waitFor(() => expect(confirm).toHaveAttribute('aria-disabled', 'false'));
+    await userEvent.click(confirm);
+    await expect(args.onConfirm).toHaveBeenCalledTimes(2);
+    await expect(await canvas.findByRole('alert')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+    await expect(args.onCancel).toHaveBeenCalledTimes(1);
   },
 };

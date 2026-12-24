@@ -23,17 +23,19 @@ export function BlockQuestion({
 }: BlockQuestionProps) {
   const [note, setNote] = useState('');
   const change = useBlockContributorMutation(contributorId);
-  const handleConfirm = () => change.mutate({ isBlocking: true, note }, { onSuccess: onBlocked });
+  const handleConfirm = async () => {
+    await change.mutateAsync({ isBlocking: true, note });
+    onBlocked();
+  };
   return (
     <QuestionDialog
       title={`Block phone ${phoneCode}?`}
       detail={`${sentWords(sent)}. Its next ones are refused. The ones already sent stay. Unblock undoes it.`}
       note={{ label: 'Why block it? (optional)', value: note, onChange: setNote }}
-      error={change.error?.message ?? null}
       cancelLabel="Cancel"
-      confirmLabel={change.isPending ? 'Blocking…' : 'Block phone'}
+      confirmLabel="Block phone"
+      runningLabel="Blocking…"
       confirmVariant="error"
-      isPending={change.isPending}
       onCancel={onCancel}
       onConfirm={handleConfirm}
     />
