@@ -103,12 +103,20 @@ _Avoid_: branch, variant, second start, sub-route
 **Signboard**:
 The short informal wording a jeep is called out by — `TALA – SM FAIRVIEW` —
 written by the editor in the jeepneys' own style. Since 2026-11-05 the
-studio no longer asks for it on a route: an uploaded signboard picture will
-stand for it (a design to come). A loop still needs a name, typed in a field
+studio no longer asks for it on a route: a signboard picture from the
+**signboard library** stands for it. A loop still needs a name, typed in a field
 labelled **Ikot name** and stored as the signboard, so existing loops keep
 theirs. It is the editor's words, never the app's: the route name is
 generated, the signboard is not.
 _Avoid_: route name, label
+
+**Signboard library**:
+The studio's own list of signboard pictures, each kept once, with a name and
+the hotspots it belongs to. A direction that passes one of them is
+**offered** the signboard; it **shows** it only once an editor switches it on.
+Taking a signboard out hides it from the library and changes no route.
+[ADR 0022](docs/adr/0022-a-signboard-picture-is-kept-once-and-offered-by-hotspot.md)
+_Avoid_: gallery, catalogue, assets
 
 ### Places
 
