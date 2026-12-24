@@ -1,4 +1,4 @@
-import type { MapLibreMap, MapLayerMouseEvent, MapStyleImageMissingEvent } from 'maplibre-gl';
+import type { MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { firstLayerOfType } from '@/features/routes/map/layers';
@@ -15,8 +15,8 @@ import {
 } from './contribution-layers';
 import type { RecordingPin } from './opened-data';
 import { addOpened, removeOpened, setOpened, setRideHighlight } from './opened-layers';
-import { addPins, removePins, setPins, setRideNameLit } from './pin-layers';
-import { addRecordingImage } from './recording-images';
+import { addPins, imagesOf, removePins, setPins, setRideNameLit } from './pin-layers';
+import { addRecordingImages, FIXED_IMAGES } from './recording-images';
 import type { Contribution, ContributionDetail } from '../data/contributions-read';
 
 /** The room round an opened recording, for its pins and their names. */
@@ -68,11 +68,7 @@ export function useContributionLayers(
     addUploads(map, before);
     addOpened(map, before);
     addPins(map);
-    // Each image as a layer first asks for it, and again after a basemap switch drops them all.
-    const handleMissing = (event: MapStyleImageMissingEvent) => addRecordingImage(map, event.id);
-    map.on('styleimagemissing', handleMissing);
     return () => {
-      map.off('styleimagemissing', handleMissing);
       removePins(map);
       removeOpened(map);
       removeUploads(map);
@@ -98,7 +94,14 @@ export function useContributionLayers(
   }, [map, detail]);
 
   useEffect(() => {
-    if (map) setPins(map, pins);
+    if (!map) return;
+    const addImages = () => addRecordingImages(map, [...FIXED_IMAGES, ...imagesOf(pins)]);
+    addImages();
+    setPins(map, pins);
+    map.on('style.load', addImages);
+    return () => {
+      map.off('style.load', addImages);
+    };
   }, [map, pins]);
 
   useEffect(() => {

@@ -112,6 +112,16 @@ export function addPins(map: MapLibreMap): void {
   });
 }
 
+/** The images with words in them that `pins` stand on the map with. */
+export const imagesOf = (pins: readonly RecordingPin[]): Set<string> =>
+  new Set(
+    pins.flatMap(({ kind, words }) => {
+      if (kind === 'hinto') return [HINTO_IMAGE + words];
+      return kind === 'ride' ? [RIDE_IMAGE + words, RIDE_LIT_IMAGE + words] : [];
+    }),
+  );
+
+/** Stands `pins` on the map in place of those before; their images are to be in already. */
 export function setPins(map: MapLibreMap, pins: readonly RecordingPin[]): void {
   map.getSource<GeoJSONSource>(PINS_SRC)?.setData(pinsData(pins));
 }

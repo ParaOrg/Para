@@ -116,12 +116,18 @@ function drawingOf(id: string): ImageData | null {
 }
 
 /**
- * Gives the map the image `id` when it is one of a recording's and the map lacks it: asked for as
- * a layer first draws it, and again after a basemap switch brings a style without any.
+ * Gives the map those of `ids` it lacks. MapLibre leaves out a symbol whose image is not there when
+ * it is laid out, so each goes in before what it is for, and again as a basemap switch brings a
+ * style without any.
  */
-export function addRecordingImage(map: MapLibreMap, id: string): void {
-  if (id === FOOT_IMAGE) addFootImage(map);
-  if (map.hasImage(id)) return;
-  const image = drawingOf(id);
-  if (image) map.addImage(id, image, { pixelRatio: SCALE });
+export function addRecordingImages(map: MapLibreMap, ids: Iterable<string>): void {
+  for (const id of ids) {
+    if (id === FOOT_IMAGE) addFootImage(map);
+    if (map.hasImage(id)) continue;
+    const image = drawingOf(id);
+    if (image) map.addImage(id, image, { pixelRatio: SCALE });
+  }
 }
+
+/** The images every recording may need, whatever its pins say. */
+export const FIXED_IMAGES: readonly string[] = [FOOT_IMAGE, ...FIXED.keys()];

@@ -116,7 +116,7 @@ export function ContributorsView({
           />
         )}
       </ContributorsPanel>
-      {hasList && !opened && (
+      {all.length > 0 && hasList && !opened && (
         <MapCard
           shown={shown}
           onChange={(id, isShown) => setShown((now) => ({ ...now, [id]: isShown }))}
