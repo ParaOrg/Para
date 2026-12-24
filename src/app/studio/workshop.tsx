@@ -36,6 +36,7 @@ import {
   useSaveTarget,
   useIsWideScreen,
   useStudioMap,
+  useWarmTrainEdge,
   useWheelNavigation,
   useContributionStart,
   useDeleteActions,
@@ -101,6 +102,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     hiddenDirectionId: draw.target.directionId,
     loadLine: lineOf,
   });
+  useWarmTrainEdge(map, draw.target.directionId);
   const hotspots = useSavedHotspots(map, loadHotspotsFromSupabase, {
     drawing: draw.drawing,
     hiddenHotspotId: draw.area?.hotspotId ?? null,

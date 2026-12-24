@@ -26,8 +26,7 @@ export const WARM_PAINT = {
   'Paint/warm-bridge-edge': '#abab9c', // color/olive/7: a bridge's or flyover's edge
   'Paint/warm-skyway-edge': '#7c7c67', // color/olive/8: three levels up and more, firmer still
   'Paint/warm-path': '#abab9c', // color/olive/7: a path or footbridge, dashed
-  'Paint/warm-rail': '#abab9c', // color/olive/7: a railway, and the rim of a train line at rest
-  'Paint/warm-rail-far': '#7c7c67', // color/olive/8: that rim far out, where it is thin
+  'Paint/warm-rail': '#abab9c', // color/olive/7: the tiles' tracks, dashed
   'Paint/warm-city-name': '#2a212c', // color/mauve/11
   'Paint/warm-house-number': '#79697b', // color/mauve/8
   'Paint/warm-water-name': '#0069a8', // color/sky/10

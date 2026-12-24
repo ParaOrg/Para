@@ -2,8 +2,6 @@ import type { ExpressionSpecification } from 'maplibre-gl';
 
 import { WARM_PAINT } from '@/design-system/foundation/warm-colours';
 
-import { TRACKS } from './warm-tracks';
-
 /** The roads that are yellow: the tier table's main roads (basemap-name-tiers.ts). A tertiary road is a street. */
 const MAIN_ROADS = ['motorway', 'trunk', 'primary', 'secondary'];
 const byRoad = (main: string, street: string): ExpressionSpecification => [
@@ -38,6 +36,8 @@ const HALO = WARM_PAINT['Paint/warm-halo'];
 type Paint = Readonly<Record<string, string | ExpressionSpecification>>;
 
 const DECK: Paint = { 'line-color': byRoad(ROAD, STREET) };
+const TRACKS: Paint = { 'line-color': WARM_PAINT['Paint/warm-rail'] };
+const TRACK_DASHES: Paint = { 'line-color': LAND };
 const named = (colour: string): Paint => ({ 'text-color': colour, 'text-halo-color': HALO });
 const AREA_NAME = named(WARM_PAINT['Paint/warm-area-name']);
 const CITY_NAME = named(WARM_PAINT['Paint/warm-city-name']);
@@ -86,8 +86,11 @@ export const PAINT_BY_LAYER = new Map<string, Paint>([
   ['detail-bridge-4', DECK],
 
   ['railway_transit', TRACKS],
-  ['railway', { 'line-color': WARM_PAINT['Paint/warm-rail'] }],
-  ['railway_dashline', { 'line-color': LAND }],
+  ['railway_transit_dashline', TRACK_DASHES],
+  ['railway_service', TRACKS],
+  ['railway_service_dashline', TRACK_DASHES],
+  ['railway', TRACKS],
+  ['railway_dashline', TRACK_DASHES],
 
   ['highway-name-major', ROAD_NAME],
   ['highway-name-minor', ROAD_NAME],

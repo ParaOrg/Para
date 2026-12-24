@@ -17,6 +17,7 @@ export { DrawingMarks } from './drawing/drawing-marks';
 export { STUDIO_BASEMAP_THUMBNAILS } from './drawing/studio-basemap-thumbnails';
 export { STUDIO_BASEMAPS } from './drawing/studio-basemaps';
 export { useDrawing } from './drawing/use-drawing';
+export { useWarmTrainEdge } from './drawing/warm-train-edge';
 export { useFollow } from './drawing/use-follow';
 export { useLoopClosing } from './drawing/use-loop-closing';
 export { DRAFT_LINES_HIT } from './maps/draft-lines';
