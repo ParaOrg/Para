@@ -446,7 +446,7 @@ The map drawn under the routes: Monochrome (the default, gray), Colour
 Fiord (dark blue-gray, for night). The studio adds Warm
 (Monochrome's drawing in olive, its main roads yellow; the studio's default),
 Terrain (Colour with the hills) and Satellite. A commuter's pick is kept on
-the phone.
+the phone; the studio keeps its own, so neither changes the other.
 
 **Basemap host**:
 The one address the map designs' styles, tiles, sprite and glyphs are read
