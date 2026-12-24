@@ -93,17 +93,17 @@ const FIORD: Basemap = {
 /** The public map's designs and the contributor page's, their default first. */
 export const BASEMAPS: readonly Basemap[] = [MONOCHROME, COLOUR, FIORD];
 
-const storageKeyOf = ([{ storageKey = BASEMAP_STORAGE_KEY }]: readonly Basemap[]): string =>
-  storageKey;
+const keyOf = ([{ storageKey = BASEMAP_STORAGE_KEY }]: readonly Basemap[]) => storageKey;
 
 /** The remembered design among `offered`, else the page's default: the first it offers. */
 export function readBasemap(offered: readonly Basemap[]): Basemap {
+  let id: string | null | undefined;
   try {
-    const id = localStorage.getItem(storageKeyOf(offered));
-    return offered.find((b) => b.id === id) ?? offered[0];
+    id = localStorage.getItem(keyOf(offered));
   } catch {
-    return offered[0];
+    // Blocked storage: nothing is remembered.
   }
+  return offered.find((b) => b.id === id) ?? offered[0];
 }
 
 /**
@@ -113,7 +113,7 @@ export function readBasemap(offered: readonly Basemap[]): Basemap {
 export function rememberBasemap(b: Basemap, offered: readonly Basemap[]): void {
   try {
     if (b === offered[0] && b === MONOCHROME) localStorage.removeItem(BASEMAP_STORAGE_KEY);
-    else localStorage.setItem(storageKeyOf(offered), b.id);
+    else localStorage.setItem(keyOf(offered), b.id);
   } catch {
     // Private mode or blocked storage: the choice lasts for this page only.
   }
@@ -163,7 +163,7 @@ function satelliteStyle(style: StyleSpecification, imagery: Imagery): StyleSpeci
 /** A fetched style with its design's photo, dressing and hills, every name in Livvic. */
 function dressed(b: Basemap, style: StyleSpecification): StyleSpecification {
   if (b.imagery) return satelliteStyle(inMapFonts(style), b.imagery);
-  const drawn = inMapFonts(b.dressing ? b.dressing(style) : style);
+  const drawn = inMapFonts(b.dressing?.(style) ?? style);
   return b.elevation ? terrainStyle(drawn, b.elevation) : drawn;
 }
 
