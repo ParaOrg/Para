@@ -41,11 +41,13 @@ export const Hide: Story = {
     <HideQuestion contributionId={STORY_JEEP.id} onCancel={onCancel} onHidden={fn()} />
   ),
   play: async ({ canvasElement, args }) => {
-    const reason = within(canvasElement).getByLabelText('Why hide it? (optional)');
+    const canvas = within(canvasElement);
+    await canvas.findByRole('dialog', { name: 'Hide this recording?' });
+    const reason = canvas.getByLabelText('Why hide it? (optional)');
     await expect(reason).toHaveFocus();
     await userEvent.type(reason, 'A test');
     await expect(reason).toHaveValue('A test');
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
     await expect(args.onCancel).toHaveBeenCalled();
   },
 };
@@ -56,7 +58,9 @@ export const Delete: Story = {
     <DeleteQuestion contributionId={STORY_JEEP.id} onCancel={onCancel} onDeleted={fn()} />
   ),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Keep it' })).toHaveFocus();
+    const canvas = within(canvasElement);
+    await canvas.findByRole('dialog', { name: 'Delete this recording from Para?' });
+    await expect(canvas.getByRole('button', { name: 'Keep it' })).toHaveFocus();
   },
 };
 
@@ -90,6 +94,6 @@ export const Failed: Story = {
     );
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('alert')).toBeVisible();
+    await expect(await within(canvasElement).findByRole('alert')).toBeVisible();
   },
 };

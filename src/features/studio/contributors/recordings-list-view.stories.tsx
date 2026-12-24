@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { rowsOf, tabCounts } from './contribution-tabs';
 import { STORY_CONTRIBUTIONS } from './contributor-story-data';
@@ -151,9 +151,8 @@ export const SignedOut: Story = { args: { isSignedIn: false } };
 export const Returned: Story = {
   args: { returnToId: STORY_CONTRIBUTIONS[1].id },
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByRole('button', { name: /^SM Fairview to Cubao/ }),
-    ).toHaveFocus();
+    const row = within(canvasElement).getByRole('button', { name: /^SM Fairview to Cubao/ });
+    await waitFor(() => expect(row).toHaveFocus());
   },
 };
 
@@ -161,6 +160,7 @@ export const Returned: Story = {
 export const ReturnedToNone: Story = {
   args: { returnToId: 'gone' },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('heading', { name: 'Recordings' })).toHaveFocus();
+    const heading = within(canvasElement).getByRole('heading', { name: 'Recordings' });
+    await waitFor(() => expect(heading).toHaveFocus());
   },
 };

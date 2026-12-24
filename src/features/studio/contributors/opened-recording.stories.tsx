@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import {
   STORY_CUT,
@@ -43,7 +43,8 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { name: 'Cubao to SM Fairview' })).toHaveFocus();
+    const heading = canvas.getByRole('heading', { name: 'Cubao to SM Fairview' });
+    await waitFor(() => expect(heading).toHaveFocus());
     await expect(canvas.getByText('Jeep · ₱35 · Jan 25, 2026')).toBeVisible();
     const way = within(canvas.getByRole('list', { name: 'Along the way' }));
     await expect(way.getAllByRole('listitem')).toHaveLength(8);
