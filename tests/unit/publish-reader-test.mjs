@@ -94,7 +94,7 @@ test('without the secret, a database closed to the publishable key stops it and 
   });
 });
 
-test('a table read back empty is never published, not even with --force', () => {
+test('no direction, no hotspot or no link at all is never published, not even with --force', () => {
   for (const table of ['route_variant', 'stop', 'route_stop']) {
     const tables = { ...smallTables(), [table]: [] };
     for (const reader of [true, false]) {

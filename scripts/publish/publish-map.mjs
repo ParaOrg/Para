@@ -65,8 +65,8 @@
 // and deploy it. The signboards are held the same way (board-guard.mjs):
 // many of the boards directions name gone from the bucket at once, or every
 // one of them.
-// `--force` overrides these checks, for a deliberate removal. A table read back
-// with no row at all is refused even then.
+// `--force` overrides these checks, for a deliberate removal. No direction,
+// no hotspot or no link at all is refused even then.
 //
 // The rules are the app's own, imported from src/ as check-map-data does —
 // the thinning, the rounding, a hotspot's label, the route and direction

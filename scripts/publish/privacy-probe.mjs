@@ -1,7 +1,9 @@
-// Proves on every publish that the key it reads with sees no contributor or
+// Proves on every publish that the publishable key sees no contributor or
 // editor-only row (publish-map.mjs; tests/unit/privacy-probe-test.mjs). The
-// publish reads as anon and the files are public, so anything anon can read
-// could reach them. A refusal or a table not made yet passes; a row back, or
+// key is in the page and in the repository, so anything it reads, anyone does;
+// and a publish without PUBLISH_DATABASE_URL reads the map with it. What the
+// publish's own login may read is checked beside this (read-postgres.mjs).
+// A refusal or a table not made yet passes; a row back, or
 // an answer that proves nothing (a server error), fails the run.
 
 export const PRIVATE_TABLES = [

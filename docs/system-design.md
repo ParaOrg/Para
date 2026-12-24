@@ -29,7 +29,7 @@ flowchart LR
   editor --> studio
   studio -- "reads and saves" --> db
   studio -- "snap requests" --> osrm
-  db -- "public tables, read-only" --> publish
+  db -- "published rows, read-only" --> publish
   publish -- "commits files" --> repo
   repo -- "every push deploys" --> site
   commuter --> publicmap
