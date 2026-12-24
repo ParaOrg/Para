@@ -630,6 +630,12 @@ check(
   for (const key of ['Delete', 'Control+z', 'Control+z']) await page.keyboard.press(key);
   await page.waitForTimeout(300);
   check('  no key edits the line behind the question', (await pointsShown()) === 2);
+  // On the question's words, not its buttons, which Space presses.
+  await question.locator('h2').evaluate((title) => {
+    title.dispatchEvent(new window.KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
+  });
+  const cursor = await page.evaluate(() => window.__map.getCanvas().style.cursor);
+  check('  nor does Space start a pan of the map there', cursor !== 'grab', cursor);
   await question.getByRole('button', { name: 'Keep drawing' }).click();
   await page.waitForTimeout(300);
   check(

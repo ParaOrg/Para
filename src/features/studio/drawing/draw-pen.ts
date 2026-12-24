@@ -7,6 +7,7 @@ import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } fr
 import { handleLines, lineFeatures } from './draw-features';
 import { HANDLE_DOT_LAYER, HANDLE_SRC, HIT_LAYER, LINE_SRC, isGeoJSON } from './draw-layers';
 import { POINT_LAYER } from './draw-point-layers';
+import { isBehindDialog } from './is-behind-dialog';
 import { isModifiedPress } from './selection';
 import { isTyping } from './toolbar-text';
 import { isNearClose, closeTargetOf } from './use-connect-hint';
@@ -108,7 +109,8 @@ export function penHandlers(ctx: DrawContext) {
   };
 
   // Space held pans, unless it is typed into a field, presses or ticks a control (button, link,
-  // input) or falls on a page over the map; let go, or the window left, and the pen is back.
+  // input) or falls on a page or a dialog over the map; let go, or the window left, and the pen is
+  // back.
   const release = () => {
     if (!ctx.pan.isSpaceHeld) return;
     ctx.pan.isSpaceHeld = false;
@@ -116,7 +118,8 @@ export function penHandlers(ctx: DrawContext) {
       canvas.style.cursor = restCursor(ctx);
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.code !== 'Space' || isTyping(e.target) || canvas.closest('[inert]')) return;
+    if (e.code !== 'Space' || isTyping(e.target)) return;
+    if (canvas.closest('[inert]') || isBehindDialog()) return;
     if (e.target instanceof Element && e.target.closest('button, a, [role="button"], input'))
       return;
     // Not a scroll of the page under the map.
