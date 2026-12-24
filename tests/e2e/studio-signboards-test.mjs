@@ -22,12 +22,13 @@
 // card, the focus and the map's taps go back to it, and Back steps through the
 // library, but not while another map covers it. With another editor at work:
 // their change to a signboard is kept, and their draft of the route switches
-// nothing.
+// nothing and is not shown as the route's. With Edit route: Approve there
+// publishes the boards switched. A read that fails later keeps what was typed.
 import { createHash } from 'node:crypto';
 
 import { chromium } from 'playwright';
 
-import { BASE, bareStyle, harness, waitFor, waitForSource } from './lib/harness.mjs';
+import { BASE, bareStyle, comeBackTo, harness, waitFor, waitForSource } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
@@ -284,6 +285,17 @@ async function studio(seed, viewport = { width: 1280, height: 800 }) {
     throw new Error('the routes did not load in 30 s');
   return { page, db, bucket, uploads };
 }
+
+/** Refuses the reads `url` matches; not a failure, after which the client asks again for seconds. */
+const refuse = (page, url) =>
+  page.route(url, (r) =>
+    r.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ code: 'XX000', message: 'no', details: null, hint: null }),
+    }),
+  );
 
 /** Taps the map at a [lng, lat], once it is drawn there. */
 async function tapAt(page, ll) {
@@ -736,17 +748,9 @@ await page.close();
 
   // The draft can't be read by the time the board is taken.
   await same();
-  // The route's own draft, not the list of every one the map draws. Refused, not failed: the client
-  // asks again after a failure, for seconds.
+  // The route's own draft, not the list of every one the map draws.
   const ownDraft = /\/rest\/v1\/draft\?.*subject_id=eq/;
-  await page.route(ownDraft, (r) =>
-    r.fulfill({
-      status: 400,
-      contentType: 'application/json',
-      headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ code: 'XX000', message: 'no', details: null, hint: null }),
-    }),
-  );
+  await refuse(page, ownDraft);
   const failed = page.waitForResponse((r) => ownDraft.test(r.url()));
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await failed;
@@ -856,6 +860,62 @@ await page.close();
       (await panel(page)
         .getByText(/^This route is being changed by another editor/)
         .isVisible()),
+  );
+  // Their draft lists Bayan Simbahan, which the route as published does not.
+  await panel(page).getByRole('button', { name: 'Cancel' }).click();
+  await panel(page)
+    .getByRole('button', { name: /^Bayan Simbahan/ })
+    .click();
+  await waitFor(() => toggle.isDisabled(), 5000);
+  check(
+    'and a board only their draft shows reads as it is published: off',
+    (await toggle.isDisabled()) && (await toggle.getAttribute('aria-checked')) === 'false',
+  );
+  await page.close();
+}
+
+// ---- The switch and Edit route's form, on the one draft; and reads that fail later.
+{
+  const { page } = await studio({ ...map, ...library });
+  await openRoute(page);
+  await settled(() => boardsOf(page), FIRST);
+  await card(page).getByRole('button', { name: 'All signboards' }).click();
+  await panel(page).getByTestId('library-row').first().click();
+  const name = panel(page).getByRole('textbox', { name: 'Name' });
+  await name.fill('Typed name');
+  // The tab left and come back to: the draft and the library can't be read again. The draft is read
+  // for the switch too, so its going says that the read failed.
+  const reads = /\/rest\/v1\/(draft\?.*subject_id=eq|signboard\?)/;
+  await refuse(page, reads);
+  const toggle = panel(page).getByRole('switch', { name: /going northbound/ });
+  let refusals = 0;
+  page.on('response', (r) => {
+    if (reads.test(r.url()) && r.status() === 400) refusals += 1;
+  });
+  await comeBackTo(page, () => refusals >= 2);
+  const isUnread = await waitFor(async () => (await toggle.count()) === 0, 5000);
+  check(
+    'reads that fail on coming back to the tab leave what was typed of a signboard',
+    isUnread && (await name.inputValue()) === 'Typed name',
+  );
+  await page.close();
+}
+{
+  const { page, db } = await studio({ ...map, ...library });
+  await openRoute(page);
+  await settled(() => boardsOf(page), FIRST);
+  await toggleOf(page, 'Tala Malaria').click();
+  const switched = ['fairview-old.svg', 'unknown.svg', 'tala.svg'];
+  await settled(async () => drafted(db), switched);
+  await page.getByRole('button', { name: 'Edit route' }).click();
+  const form = page.getByTestId('route-panel');
+  await form.getByRole('button', { name: 'Approve', exact: true }).click({ timeout: 10000 });
+  await waitFor(() => db.tables.draft.length === 0, 5000);
+  check(
+    'a board switched on is published by Approve in Edit route, with the line as it was',
+    isList(db.tables.route_variant[0].signboards, switched) &&
+      isList(db.tables.route_variant[0].shape.coordinates, LINE),
+    JSON.stringify(db.tables.route_variant[0].signboards),
   );
   await page.close();
 }
