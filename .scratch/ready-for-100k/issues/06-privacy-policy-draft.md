@@ -1,6 +1,6 @@
 # 06: The privacy policy
 
-Status: needs-info (owner: they already have a privacy policy document and send it on 2026-10-29; no draft is written)
+Status: needs-info (a first draft went to the owner on 2026-12-24, outside this public repo because its notes list open gaps; the owner comes back to it on 2027-01-03, then the lawyer reads it)
 Type: task
 Who: Opus, then the owner approves the words
 
