@@ -7,7 +7,6 @@ import type { DirectionTab } from './direction-tabs';
 import { OtherDestinations } from './other-destinations';
 import type { RouteStop } from './route-line-facts';
 import { RouteLineTabs, tabIdOf } from './route-line-tabs';
-import { RouteSignboardsSection } from './route-signboards-section';
 import { RouteStopsSection } from './route-stops-section';
 import { RouteSummaryCard, type RouteSummaryFact } from './route-summary-card';
 import { TransitLineInfo, type TransitLineFact } from './transit-line-info';
@@ -31,7 +30,8 @@ interface RouteLineDetailProps {
   facts: readonly TransitLineFact[];
   destinations: readonly OtherRoute[];
   onOpenDestination: (id: string) => void;
-  signboards: readonly string[];
+  /** Its Signboard: the boards to switch (RouteSignboards), or to read (RouteSignboardsSection). */
+  signboards: ReactNode;
   stops: readonly RouteStop[];
   onStop: (id: string) => void;
 }
@@ -86,7 +86,7 @@ export function RouteLineDetail({
         <RouteSummaryCard facts={summary} />
         <TransitLineInfo facts={facts} />
         <OtherDestinations destinations={destinations} onOpen={onOpenDestination} />
-        <RouteSignboardsSection signboards={signboards} />
+        {signboards}
         <RouteStopsSection stops={stops} onStop={onStop} />
       </div>
     </section>

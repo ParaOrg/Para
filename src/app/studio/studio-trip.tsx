@@ -7,7 +7,6 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
   StudioRouteLineDetail,
-  StudioTripCard,
   type useDeleteActions,
   type useDrawing,
   type useFollow,
@@ -15,6 +14,7 @@ import {
 } from '@/features/studio';
 
 import { LeftPanelDetail } from './left-panel-detail';
+import { PhoneTrip } from './phone-trip';
 
 interface StudioTripProps {
   trip: OpenTrip<DirectionRow, HotspotRow>;
@@ -61,7 +61,7 @@ export function StudioTrip({
   };
   if (!isWideScreen)
     return (
-      <StudioTripCard
+      <PhoneTrip
         key={direction.routeId}
         trip={trip}
         saved={saved}
@@ -76,22 +76,34 @@ export function StudioTrip({
     );
   if (!leftPanel) return null;
   return (
-    <LeftPanelDetail leftPanel={leftPanel} onLeave={trip.leaveTrip}>
-      <StudioRouteLineDetail
-        key={direction.routeId}
-        map={map}
-        direction={direction}
-        saved={saved}
-        hotspots={hotspots}
-        draw={draw}
-        timeline={trip.timeline}
-        canEdit={canEdit}
-        opening={opening}
-        onDelete={deletes.onDelete}
-        onShow={(v) => (v.routeId === direction.routeId ? trip.switchTrip(v) : trip.otherRoute(v))}
-        onAddOtherWay={handleAddOtherWay}
-        onClose={onCloseAll}
-      />
+    <LeftPanelDetail
+      key={direction.routeId}
+      leftPanel={leftPanel}
+      onLeave={trip.leaveTrip}
+      map={map}
+      direction={direction}
+      directions={saved.directions}
+      hotspots={hotspots}
+    >
+      {(signboardLibrary) => (
+        <StudioRouteLineDetail
+          map={map}
+          direction={direction}
+          saved={saved}
+          hotspots={hotspots}
+          draw={draw}
+          timeline={trip.timeline}
+          canEdit={canEdit}
+          opening={opening}
+          signboardLibrary={signboardLibrary}
+          onDelete={deletes.onDelete}
+          onShow={(v) =>
+            v.routeId === direction.routeId ? trip.switchTrip(v) : trip.otherRoute(v)
+          }
+          onAddOtherWay={handleAddOtherWay}
+          onClose={onCloseAll}
+        />
+      )}
     </LeftPanelDetail>
   );
 }

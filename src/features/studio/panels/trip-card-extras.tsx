@@ -8,6 +8,8 @@ import { CardActions } from './card-actions';
 import { DraftSignboards } from './draft-signboards';
 import { RouteExportPanel } from './route-export-panel';
 import { RouteFacts } from './route-facts';
+import { RouteSignboards } from '../signboards/route-signboards';
+import type { SignboardLibraryDoor } from '../signboards/use-signboard-library';
 
 interface TripCardExtrasProps {
   /** The direction on the trip card. */
@@ -29,6 +31,7 @@ interface TripCardExtrasProps {
   onDrawOtherWay?: () => void;
   onDelete: () => void;
   onSignboardsChanged: () => void;
+  signboardLibrary: SignboardLibraryDoor;
 }
 
 /**
@@ -48,6 +51,7 @@ export function TripCardExtras({
   onDrawOtherWay,
   onDelete,
   onSignboardsChanged,
+  signboardLibrary,
 }: TripCardExtrasProps) {
   return (
     <>
@@ -73,7 +77,17 @@ export function TripCardExtras({
         hotspots={hotspots}
         hotspotsAlong={hotspotsAlong}
       />
-      {canEdit && <DraftSignboards direction={direction} onChanged={onSignboardsChanged} />}
+      {canEdit && (
+        <RouteSignboards
+          direction={direction}
+          directions={directions}
+          hotspots={hotspots}
+          hotspotsAlong={hotspotsAlong}
+          library={signboardLibrary}
+          className="px-3 pb-4"
+          fallback={<DraftSignboards direction={direction} onChanged={onSignboardsChanged} />}
+        />
+      )}
     </>
   );
 }

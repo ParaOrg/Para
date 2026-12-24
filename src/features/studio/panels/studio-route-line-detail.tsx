@@ -4,13 +4,14 @@ import { lookAt } from '@/features/routes/map/look-at';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
-import { isDrawn, isLoop, type DirectionRow } from '@/features/routes/model/routes';
+import { isLoop, type DirectionRow } from '@/features/routes/model/routes';
 import type { TripTimeline } from '@/features/routes/model/trip-timeline';
 
 import type { AddWay } from './add-way';
+import { DetailActions } from './detail-actions';
+import { DetailSignboards } from './detail-signboards';
 import { directionTabs } from './direction-tabs';
 import { LockedDraft } from './locked-draft';
-import { RouteLineActions } from './route-line-actions';
 import { RouteLineDetail } from './route-line-detail';
 import {
   otherDestinations,
@@ -21,10 +22,9 @@ import {
 } from './route-line-facts';
 import type { useDeleteActions } from './use-delete-actions';
 import { useDraftLock } from './use-draft-lock';
-import { useRouteExport } from './use-route-export';
-import { signboardUrl } from '../data/signboards';
 import type { Drawing } from '../drawing/use-drawing';
 import type { useFollow } from '../drawing/use-follow';
+import type { SignboardLibraryDoor } from '../signboards/use-signboard-library';
 
 type Saved = ReturnType<typeof useSavedRoutes<DirectionRow>>;
 type Hotspots = ReturnType<typeof useSavedHotspots<HotspotRow>>;
@@ -46,6 +46,7 @@ interface StudioRouteLineDetailProps {
    */
   isDraftOnly?: boolean;
   opening: ReturnType<typeof useFollow>['opening'];
+  signboardLibrary: SignboardLibraryDoor;
   /** Absent on a draft only (isDraftOnly). */
   onDelete?: ReturnType<typeof useDeleteActions>['onDelete'];
   /** Another direction of the route, or another route, in this one's place. */
@@ -71,6 +72,7 @@ export function StudioRouteLineDetail({
   canEdit,
   isDraftOnly = false,
   opening,
+  signboardLibrary,
   onDelete,
   onShow,
   onAddOtherWay,
@@ -79,18 +81,6 @@ export function StudioRouteLineDetail({
   const { lock, hasDraft, retry } = useDraftLock('route', direction.routeId);
   const isEditable = canEdit && !lock;
   const status = routeStatus(isDraftOnly, hasDraft);
-  const routeDirections = saved.directions.filter((v) => v.routeId === direction.routeId);
-  const exporter = useRouteExport({
-    directions: routeDirections,
-    hotspots: hotspots.hotspots,
-    hotspotsAlong: hotspots.hotspotsAlong,
-  });
-  const startFromSelected = (start: typeof draw.load) => {
-    const v = saved.selected;
-    if (!v) return;
-    onClose();
-    void opening(v, start, start === draw.load ? { isToEdit: true } : undefined);
-  };
   const handleStop = (id: string) => {
     const hotspot = hotspots.hotspots.find((s) => s.id === id);
     if (hotspot) lookAt(map, hotspot.point.coordinates);
@@ -119,30 +109,33 @@ export function StudioRouteLineDetail({
         isEditable && !isDraftOnly && onAddOtherWay ? (_, how) => onAddOtherWay(how) : undefined
       }
       actions={
-        <RouteLineActions
-          exporter={exporter}
-          onEdit={isEditable ? () => startFromSelected(draw.load) : undefined}
-          onExtend={
-            // An ikot has no end to go on from (use-follow.ts says so when one is picked); a draft
-            // only has no approved line to go on from, and Edit Route extends its drawing.
-            isEditable && !isDraftOnly && isDrawn(direction) && !isLoop(direction)
-              ? () => startFromSelected(draw.startExtend)
-              : undefined
-          }
-          onDelete={
-            isEditable && onDelete && !isDraftOnly
-              ? () => {
-                  if (saved.selected) void onDelete(saved.selected);
-                }
-              : undefined
-          }
+        <DetailActions
+          direction={direction}
+          saved={saved}
+          hotspots={hotspots}
+          draw={draw}
+          opening={opening}
+          isEditable={isEditable}
+          isDraftOnly={isDraftOnly}
+          onDelete={onDelete}
+          onClose={onClose}
         />
       }
       summary={routeSummaryFacts(direction, saved.directions, timeline, status)}
       facts={transitLineFacts(direction, saved.directions, timeline)}
       destinations={otherDestinations(direction, saved.directions, hotspots.hotspots)}
       onOpenDestination={show}
-      signboards={(direction.signboards ?? []).map(signboardUrl)}
+      signboards={
+        <DetailSignboards
+          isEditable={isEditable}
+          direction={direction}
+          directions={saved.directions}
+          hotspots={hotspots.hotspots}
+          hotspotsAlong={hotspots.hotspotsAlong}
+          library={signboardLibrary}
+          map={map}
+        />
+      }
       stops={routeStops(timeline, isLoop(direction))}
       onStop={handleStop}
     />

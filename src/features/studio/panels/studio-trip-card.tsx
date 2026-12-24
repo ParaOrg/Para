@@ -13,6 +13,7 @@ import { useDraftLock } from './use-draft-lock';
 import { signboardUrl } from '../data/signboards';
 import type { Drawing } from '../drawing/use-drawing';
 import type { useFollow } from '../drawing/use-follow';
+import type { SignboardLibraryDoor } from '../signboards/use-signboard-library';
 
 type Saved = ReturnType<typeof useSavedRoutes<DirectionRow>>;
 type Hotspots = ReturnType<typeof useSavedHotspots<HotspotRow>>;
@@ -28,6 +29,7 @@ interface StudioTripCardProps {
   onDelete: ReturnType<typeof useDeleteActions>['onDelete'];
   /** The other way is not drawn yet: SWITCH starts drawing it, for an editor. */
   onDrawOtherWay: () => void;
+  signboardLibrary: SignboardLibraryDoor;
   /** Closes every card: Edit and Extend start a drawing. */
   onCloseAll: () => void;
 }
@@ -45,6 +47,7 @@ export function StudioTripCard({
   opening,
   onDelete,
   onDrawOtherWay,
+  signboardLibrary,
   onCloseAll,
 }: StudioTripCardProps) {
   const { direction, timeline, ride, picking } = trip;
@@ -120,6 +123,7 @@ export function StudioTripCard({
           }
           onDrawOtherWay={canDrawOtherWay ? onDrawOtherWay : undefined}
           onSignboardsChanged={() => void saved.reload()}
+          signboardLibrary={signboardLibrary}
         />
       }
     />

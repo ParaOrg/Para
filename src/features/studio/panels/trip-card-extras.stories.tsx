@@ -95,6 +95,7 @@ const meta = {
     onExtend: fn(),
     onDelete: fn(),
     onSignboardsChanged: fn(),
+    signboardLibrary: { openAll: fn(), openNew: fn() },
   },
 } satisfies Meta<typeof TripCardExtras>;
 

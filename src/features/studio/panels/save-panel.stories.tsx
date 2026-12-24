@@ -12,6 +12,7 @@ import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
 import { reviewKeys } from '../data/review-keys';
 import type { DraftRow } from '../data/review-schema';
+import { signboardLibraryKeys } from '../data/signboard-library-keys';
 import { sampleDrawing } from '../drawing/sample-drawing';
 import type { Drawing } from '../drawing/use-drawing';
 import type { PickedEnds } from '../drawing/use-picked-ends';
@@ -103,6 +104,9 @@ function clientWith(
     client.setQueryDefaults(reviewKeys.draftOf('route', noDraftOf), { staleTime: Infinity });
     client.setQueryData(reviewKeys.draftOf('route', noDraftOf), null);
   }
+  // Edit Route has a signboard editor only on a database without the signboard library.
+  client.setQueryDefaults(signboardLibraryKeys.all, { staleTime: Infinity });
+  client.setQueryData(signboardLibraryKeys.all, { isInPlace: false });
   if (existing) client.setQueryData(reviewKeys.approvedDrawingOf(existing.id), draw);
   return client;
 }

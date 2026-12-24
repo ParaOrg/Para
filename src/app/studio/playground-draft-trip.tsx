@@ -18,8 +18,8 @@ interface PlaygroundDraftTripProps {
   map: MapLibreMap | null;
   /** The route that is a draft only, open from its draft (useDraftTrip). */
   trip: DraftTrip;
-  /** The approved map, reloaded when a draft is approved from the detail. */
-  saved: Pick<ReturnType<typeof useSavedRoutes<DirectionRow>>, 'reload'>;
+  /** The approved map: its routes, reloaded when a draft is approved from the detail. */
+  saved: Pick<ReturnType<typeof useSavedRoutes<DirectionRow>>, 'directions' | 'reload'>;
   hotspots: ReturnType<typeof useSavedHotspots<HotspotRow>>;
   draw: ReturnType<typeof useDrawing>;
   canEdit: boolean;
@@ -47,21 +47,31 @@ export function PlaygroundDraftTrip({
   const timeline = useTripTimeline(direction, hotspots);
   if (!timeline) return null;
   return (
-    <LeftPanelDetail leftPanel={leftPanel} onLeave={close}>
-      <StudioRouteLineDetail
-        key={direction.routeId}
-        map={map}
-        direction={direction}
-        saved={{ directions, selected: direction, reload: saved.reload }}
-        hotspots={hotspots}
-        draw={draw}
-        timeline={timeline}
-        canEdit={canEdit}
-        isDraftOnly
-        opening={opening}
-        onShow={show}
-        onClose={close}
-      />
+    <LeftPanelDetail
+      key={direction.routeId}
+      leftPanel={leftPanel}
+      onLeave={close}
+      map={map}
+      direction={direction}
+      directions={saved.directions}
+      hotspots={hotspots}
+    >
+      {(signboardLibrary) => (
+        <StudioRouteLineDetail
+          map={map}
+          direction={direction}
+          saved={{ directions, selected: direction, reload: saved.reload }}
+          hotspots={hotspots}
+          draw={draw}
+          timeline={timeline}
+          canEdit={canEdit}
+          isDraftOnly
+          opening={opening}
+          signboardLibrary={signboardLibrary}
+          onShow={show}
+          onClose={close}
+        />
+      )}
     </LeftPanelDetail>
   );
 }

@@ -5,8 +5,8 @@ import { isLineMode } from '@/features/routes/model/routes';
 
 import { BabaanGuide } from './babaan-guide';
 import { DraftAlert } from './draft-alert';
-import { DraftSignboards } from './draft-signboards';
 import { DrawnLineSections, type DrawnLine } from './drawn-line-sections';
+import { EditRouteSignboards } from './edit-route-signboards';
 import { areFactsAsStored, isLineAsStored } from './is-as-stored';
 import { LineDetail } from './line-detail';
 import { RouteFields } from './route-fields';
@@ -160,7 +160,7 @@ export function SavePanel({
         {!isLoop && !panel.parent && <BabaanGuide />}
 
         {/* Add signboard, beside the map on an existing direction: a placeholder until it is drawn. */}
-        {isBeside && existing && <DraftSignboards direction={existing} />}
+        {isBeside && existing && <EditRouteSignboards direction={existing} />}
 
         {(isLoop || (head && tail)) && (
           <SaveTimeline
