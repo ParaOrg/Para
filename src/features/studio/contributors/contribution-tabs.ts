@@ -1,0 +1,35 @@
+import type { ContributionVehicle } from './contribution-format';
+import type { Contribution } from '../data/contributions-read';
+
+/** The list's three views, in order; it opens on the first. */
+export const CONTRIBUTION_TABS = ['waiting', 'used', 'all'] as const;
+export type ContributionTab = (typeof CONTRIBUTION_TABS)[number];
+
+/** The rides the list may be narrowed to: every one, one kind, or those with none said. */
+export type RideFilter = 'any' | 'not-said' | ContributionVehicle;
+
+const isOfRide = (c: Contribution, ride: RideFilter): boolean => {
+  if (ride === 'any') return true;
+  if (ride === 'not-said') return c.vehicle === null || c.vehicle === '';
+  return c.vehicle === ride;
+};
+
+const isInTab = (c: Contribution, tab: ContributionTab): boolean =>
+  tab === 'all' || c.isUsed === (tab === 'used');
+
+/** The rows of a view, in the list's order. */
+export const rowsOf = (
+  contributions: readonly Contribution[],
+  tab: ContributionTab,
+  ride: RideFilter,
+): Contribution[] => contributions.filter((c) => isOfRide(c, ride) && isInTab(c, tab));
+
+/** How many rows each view holds, of the period read and the ride chosen: never of more. */
+export const tabCounts = (
+  contributions: readonly Contribution[],
+  ride: RideFilter,
+): Record<ContributionTab, number> => ({
+  waiting: rowsOf(contributions, 'waiting', ride).length,
+  used: rowsOf(contributions, 'used', ride).length,
+  all: rowsOf(contributions, 'all', ride).length,
+});

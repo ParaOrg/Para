@@ -78,7 +78,7 @@ export function PlaygroundTools({
 
   return (
     <>
-      {isSignedIn && !draw.drawing && !isSaving && !isAccountDialogOpen && (
+      {isPlayground && isSignedIn && !draw.drawing && !isSaving && !isAccountDialogOpen && (
         <StudioDrafts
           key={session?.user.id}
           map={map}

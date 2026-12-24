@@ -301,6 +301,7 @@ flowchart TD
   features_routes_cards --> shared_lib
   features_routes_cards --> shared_ui
   features_routes_cards --> shared_utils
+  features_routes_geo --> features_routes_model
   features_routes_geo --> shared_utils
   features_routes_map --> design_system_foundation
   features_routes_map --> design_system_primitives
@@ -342,9 +343,15 @@ flowchart TD
   features_studio_auth --> shared_ui
   features_studio_contributors --> design_system_foundation
   features_studio_contributors --> design_system_primitives
+  features_studio_contributors --> features_routes_geo
+  features_studio_contributors --> features_routes_map
+  features_studio_contributors --> features_routes_model
   features_studio_contributors --> features_studio_data
   features_studio_contributors --> features_studio_drawing
+  features_studio_contributors --> features_studio_panels
+  features_studio_contributors --> shared_hooks
   features_studio_contributors --> shared_lib
+  features_studio_contributors --> shared_ui
   features_studio_contributors --> shared_utils
   features_studio_data --> features_routes_geo
   features_studio_data --> features_routes_model
@@ -448,14 +455,14 @@ flowchart TD
 | `features/locator` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/published-map` | `design-system/primitives`, `features/routes/map`, `features/routes/published`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/routes/cards` | `design-system/foundation`, `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `shared/lib`, `shared/ui`, `shared/utils` |
-| `features/routes/geo` | `shared/utils` |
+| `features/routes/geo` | `features/routes/model`, `shared/utils` |
 | `features/routes/map` | `design-system/foundation`, `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/model`, `features/routes/published`, `shared/config`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/routes/model` | `features/routes/geo`, `features/routes/published`, `shared/utils` |
 | `features/routes/published` | `features/routes/model` |
 | `features/routes/search` | `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `shared/ui`, `shared/utils` |
 | `features/studio` | `features/studio/auth`, `features/studio/contributors`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `features/studio/old-para-routes`, `features/studio/osm-routes`, `features/studio/panels`, `features/studio/public-view` |
 | `features/studio/auth` | `design-system/primitives`, `features/routes/map`, `features/studio/data`, `shared/hooks`, `shared/lib`, `shared/ui` |
-| `features/studio/contributors` | `design-system/foundation`, `design-system/primitives`, `features/studio/data`, `features/studio/drawing`, `shared/lib`, `shared/utils` |
+| `features/studio/contributors` | `design-system/foundation`, `design-system/primitives`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/data`, `features/studio/drawing`, `features/studio/panels`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/studio/data` | `features/routes/geo`, `features/routes/model`, `features/routes/published`, `features/studio/auth`, `shared/types`, `shared/utils` |
 | `features/studio/drawing` | `design-system/foundation`, `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/data`, `features/studio/maps`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/studio/maps` | `design-system/foundation`, `design-system/primitives`, `features/routes/cards`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `features/routes/search`, `features/studio/data`, `features/studio/panels`, `shared/ui`, `shared/utils` |

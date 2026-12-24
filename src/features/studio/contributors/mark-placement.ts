@@ -1,6 +1,6 @@
 import type { LngLat } from '@/shared/utils/geo';
 
-import type { TrailPoint } from '../data/contributions-read';
+import type { TrailPoint } from '../data/point-batches';
 
 /** Between two fixes further apart than this the phone lost its signal: the ride is not assumed to run straight. */
 export const MAX_INTERPOLATION_GAP_MS = 30_000;

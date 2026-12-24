@@ -9,6 +9,7 @@ import {
   NO_NEARBY_PLACE,
   stopPlaceName,
 } from '../../src/features/contribute/stop-notes/stop-place.ts';
+import { nearPlaceName } from '../../src/features/routes/geo/near-place.ts';
 
 /** A square box about 100 m across round [lng, lat], as a published hotspot has. */
 const hotspot = (name, [lng, lat], informal = null) => ({
@@ -49,4 +50,9 @@ test('beyond 500 m of every box, with no hotspots, or with no position: no nearb
   assert.equal(stopPlaceName([121.1, 14.7], [PHILCOA, UP]), NO_NEARBY_PLACE);
   assert.equal(stopPlaceName([121.0567, 14.6539], []), NO_NEARBY_PLACE);
   assert.equal(stopPlaceName(null, [PHILCOA]), NO_NEARBY_PLACE);
+});
+
+test('the studio calls a stop what the phone calls it', () => {
+  for (const at of [[121.0567, 14.6539], [121.0687, 14.6567], [121.1, 14.7], null])
+    assert.equal(nearPlaceName(at, [PHILCOA, UP]), stopPlaceName(at, [PHILCOA, UP]));
 });

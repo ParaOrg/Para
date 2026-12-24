@@ -1,46 +1,57 @@
+import type { LngLat } from '@/shared/utils/geo';
+
 import { placeMark } from './mark-placement';
 import { splitTrail } from './trail-parts';
 import type { ContributionDetail } from '../data/contributions-read';
 
-/**
- * The opened upload: its trail in walk and ride parts, a circle per hinto
- * sized by its minutes, and a pin per mark.
- */
+/** The opened recording's line in its walk and ride parts, each with which part it is. */
 export function openedData(detail: ContributionDetail | null) {
-  if (!detail) return { type: 'FeatureCollection' as const, features: [] };
-  const pieces = splitTrail(detail.trail, detail.parts);
+  const pieces = detail ? splitTrail(detail.trail, detail.parts) : [];
   return {
     type: 'FeatureCollection' as const,
-    features: [
-      ...pieces.flatMap((piece, index) => {
-        const line = piece.points.map((p) => [...p.at]);
-        return line.length >= 2
-          ? [
-              {
-                type: 'Feature' as const,
-                properties: { kind: 'trail', mode: piece.mode, piece: index },
-                geometry: { type: 'LineString' as const, coordinates: line },
-              },
-            ]
-          : [];
-      }),
-      ...detail.hintos.map((h) => ({
-        type: 'Feature' as const,
-        properties: { kind: 'hinto', minutes: Math.round(h.seconds / 60) },
-        geometry: { type: 'Point' as const, coordinates: [...h.at] },
-      })),
-      ...detail.marks.flatMap(({ at: time }) => {
-        const at = placeMark(detail.trail, time);
-        return at
-          ? [
-              {
-                type: 'Feature' as const,
-                properties: { kind: 'mark', time },
-                geometry: { type: 'Point' as const, coordinates: [...at] },
-              },
-            ]
-          : [];
-      }),
-    ],
+    features: pieces.flatMap((piece, index) => {
+      const line = piece.points.map((p) => [...p.at]);
+      return line.length >= 2
+        ? [
+            {
+              type: 'Feature' as const,
+              properties: { mode: piece.mode, piece: index },
+              geometry: { type: 'LineString' as const, coordinates: line },
+            },
+          ]
+        : [];
+    }),
   };
 }
+
+/** A pin on the map: a recording's end, a stop flagged, a hinto, or a ride's name. */
+export interface RecordingPin {
+  kind: 'start' | 'end' | 'cut' | 'flag' | 'hinto' | 'ride';
+  at: LngLat;
+  /** The words with it: an end's place, a hinto's length, a ride's name. */
+  words: string;
+  /** How long a hinto was, so that where they crowd the longest shows; 0 for the rest. */
+  seconds?: number;
+  /** A ride's trail part, for the one whose row is pointed at. */
+  piece?: number;
+}
+
+/** The pins as their source takes them. */
+export const pinsData = (pins: readonly RecordingPin[]) => ({
+  type: 'FeatureCollection' as const,
+  features: pins.map(({ kind, at, words, seconds = 0, piece = -1 }) => ({
+    type: 'Feature' as const,
+    properties: { kind, words, seconds, piece },
+    geometry: { type: 'Point' as const, coordinates: [...at] },
+  })),
+});
+
+/** The stops flagged on a stretch of trail, each on the trail by its time. */
+export const flagPins = ({
+  trail,
+  marks,
+}: Pick<ContributionDetail, 'trail' | 'marks'>): RecordingPin[] =>
+  marks.flatMap(({ at: time }) => {
+    const at = placeMark(trail, time);
+    return at ? [{ kind: 'flag', at, words: '' }] : [];
+  });

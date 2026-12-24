@@ -84,7 +84,7 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
       );
     } catch (err) {
       setNotice(
-        `Saved, but ${err instanceof Error ? err.message : 'the uploads it came from were not recorded.'}`,
+        `Saved, but ${err instanceof Error ? err.message : 'the recordings it came from were not recorded.'}`,
       );
     }
   };
