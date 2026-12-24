@@ -7,6 +7,7 @@ import { BabaanGuide } from './babaan-guide';
 import { DraftAlert } from './draft-alert';
 import { DraftSignboards } from './draft-signboards';
 import { DrawnLineSections, type DrawnLine } from './drawn-line-sections';
+import { areFactsAsStored, isLineAsStored } from './is-as-stored';
 import { LineDetail } from './line-detail';
 import { RouteFields } from './route-fields';
 import { RouteInfoHeading } from './route-info-heading';
@@ -21,6 +22,7 @@ import { useNextStepFocus } from './use-next-step-focus';
 import { useSavePanel, type UseSavePanelOptions } from './use-save-panel';
 import { useStoredDraft } from './use-stored-draft';
 import { useUnpublish } from './use-unpublish';
+import { useStoredDrawing } from '../data/use-stored-drawing';
 import { LeaveDialog } from '../drawing/leave-dialog';
 import { leaveWords } from '../drawing/leave-words';
 import type { Drawing } from '../drawing/use-drawing';
@@ -40,7 +42,7 @@ interface SavePanelProps extends UseSavePanelOptions {
   onCancel?: () => void;
   /**
    * The route as it stands is published, has no draft and its line is as it opened (the caller
-   * knows the line from before this form): Published until a field changes too.
+   * knows the line from before this form): Published until the line or a field changes.
    */
   isPublished?: boolean;
   /** The published route came off the map (Unpublish). */
@@ -78,22 +80,17 @@ export function SavePanel({
   const panel = useSavePanel(options);
   const { ends, facts, isLoop, routeLocked } = panel;
   const modeLocked = routeLocked || isLineMode(existing?.route.mode); // a saved line stays one
-  const { hotspots, head, tail } = ends;
+  const { hotspots, head, tail, headId, tailId } = ends;
   const { reversed, direction } = facts;
   const isBeside = !onCancel;
 
-  // What Exit would lose: the line or a field changed since the sidebar opened.
-  const fields = JSON.stringify([
-    panel.signboard,
-    panel.mode,
-    panel.via,
-    ends.headId,
-    ends.tailId,
-    isLoop,
-  ]);
-  const line = JSON.stringify(draw.controlPoints);
-  const [opened] = useState({ fields, line });
-  const isChanged = fields !== opened.fields || line !== opened.line;
+  // What Exit would lose, and Approve would leave out: anything that is not in the stored draft, or
+  // in the approved route. Until that is read, the line counts as changed.
+  const storedDrawing = useStoredDrawing(existing);
+  const isChanged =
+    !storedDrawing ||
+    !isLineAsStored(draw, storedDrawing) ||
+    !areFactsAsStored({ ...panel, headId, tailId }, panel.parent);
   const stored = useStoredDraft({
     kind: 'route',
     subjectId: panel.parent?.id ?? null,
@@ -105,7 +102,7 @@ export function SavePanel({
   // Draft only when one is stored; published and as it was, Published; else nothing saved yet.
   const status = stored.footer.hasDraft
     ? 'draft'
-    : isPublished && fields === opened.fields
+    : isPublished && !isChanged
       ? 'published'
       : 'unsaved';
   const stamps = useLineStamps('route', panel.parent?.id ?? null);
@@ -119,9 +116,7 @@ export function SavePanel({
     e.preventDefault();
     void panel.submit('draft');
   };
-  // A new line is nowhere else, so leaving it is asked about even when this form changed nothing.
-  const isUnsaved = isChanged || (!existing && draw.controlPoints.length > 0);
-  const handleExit = () => (isUnsaved ? setIsLeaving(true) : draw.cancel());
+  const handleExit = () => (isChanged ? setIsLeaving(true) : draw.cancel());
   const handleSaveInstead = () => {
     setIsLeaving(false);
     void panel.submit('draft');

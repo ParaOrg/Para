@@ -87,9 +87,14 @@ const routed = (streets?: Segment['streets']): Segment => ({
 
 /**
  * A query client, holding the route's stored draft when there is one, or the read of a route that
- * has none (`noDraftOf`, its id), so the signboards beside the map show without a request.
+ * has none (`noDraftOf`, its id), so the signboards beside the map show without a request. The
+ * direction edited is approved as it is drawn, so nothing is changed until the story changes it.
  */
-function clientWith(draft: DraftRow | undefined, noDraftOf: string | undefined) {
+function clientWith(
+  draft: DraftRow | undefined,
+  noDraftOf: string | undefined,
+  { draw, existing }: ComponentProps<typeof SavePanel>,
+) {
   const client = createQueryClient();
   if (draft) client.setQueryData(reviewKeys.draftOf('route', draft.subject_id), draft);
   if (noDraftOf) {
@@ -97,6 +102,7 @@ function clientWith(draft: DraftRow | undefined, noDraftOf: string | undefined) 
     client.setQueryDefaults(reviewKeys.draftOf('route', noDraftOf), { staleTime: Infinity });
     client.setQueryData(reviewKeys.draftOf('route', noDraftOf), null);
   }
+  if (existing) client.setQueryData(reviewKeys.approvedDrawingOf(existing.id), draw);
   return client;
 }
 
@@ -118,7 +124,7 @@ const meta = {
   decorators: [
     (Story, ctx) => (
       <QueryClientProvider
-        client={clientWith(ctx.parameters.storedDraft, ctx.parameters.noDraftOf)}
+        client={clientWith(ctx.parameters.storedDraft, ctx.parameters.noDraftOf, ctx.args)}
       >
         <Story />
       </QueryClientProvider>

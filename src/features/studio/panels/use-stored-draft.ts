@@ -12,7 +12,7 @@ interface UseStoredDraftOptions {
   kind: DraftKind;
   /** The route or hotspot the sidebar shows; null for one never saved. */
   subjectId: string | null;
-  /** Whether the form or the line changed since the sidebar opened; none, on a card. */
+  /** Whether the form or the line differs from what is stored; it never does on a card. */
   isChanged?: boolean;
   /** The form's own Publish: saves what is on screen as the draft, then publishes it. */
   publishForm?: () => void;
@@ -36,7 +36,7 @@ const KEEP_QUESTION =
 
 /**
  * The draft kept for the sidebar's route or hotspot, read under the key its Edit opened it by,
- * and what the footer does with it. Approve, with nothing changed on screen, publishes the draft
+ * and what the footer does with it. Approve, with the draft just what is on screen, publishes the draft
  * at the revision read (publish_draft's check refuses one saved since); changed, it is the form's
  * Publish, which saves first. Discard drops it: the editor's own, or another's once it has gone 7 days without a change (`otherDiscard`). `footer` is SaveFooter's.
  */
