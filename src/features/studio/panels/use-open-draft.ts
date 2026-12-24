@@ -1,10 +1,11 @@
-import { hotspotRing, type HotspotRow } from '@/features/routes/model/hotspots';
+import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionDrawing, DirectionRow } from '@/features/routes/model/routes';
 
 import { useIsWideScreen } from './use-is-wide-screen';
 import { isAnothersDraft } from '../data/draft-lock';
 import type { DraftRow } from '../data/review-schema';
 import { useFetchHotspotToEdit } from '../data/use-hotspot-to-edit-query';
+import { editHotspot } from '../drawing/edit-hotspot';
 import type { Drawing } from '../drawing/use-drawing';
 
 /**
@@ -91,7 +92,7 @@ export function useOpenDraft({
     if (isWideScreen && !isToEdit) return { place: drafted };
     if (isAnothers(draft)) return 'held';
     fetchToEdit(drafted).then(
-      ({ hotspot }) => draw.loadArea(hotspot.kind, hotspot.id, hotspotRing(hotspot)),
+      ({ hotspot }) => editHotspot(draw, hotspot),
       (err: unknown) => setNotice(err instanceof Error ? err.message : String(err)),
     );
     return 'opened';

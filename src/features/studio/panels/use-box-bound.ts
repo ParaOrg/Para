@@ -7,8 +7,8 @@ import { boundToSave, takesBound } from '../data/takes-bound';
 
 /**
  * The bound the form has for a box; what to give the save, nothing where the editor left it as it
- * opened or the box takes none, which leaves what is saved as it is (boundToSave); `onSaving`, for
- * the save to call as it goes; and the control's part, null where the box takes none.
+ * opened or the box takes none, which leaves what is saved as it is (boundToSave); `onStored`, for
+ * the save to call once it is stored; and the control's part, null where the box takes none.
  */
 export function useBoxBound(
   kind: HotspotKind,
@@ -24,7 +24,7 @@ export function useBoxBound(
   return {
     bound: isTaken ? chosen : opened,
     toSave,
-    onSaving: () => {
+    onStored: () => {
       if (toSave !== undefined) setIsSaid(true);
     },
     choice: isTaken ? { bound: chosen, onChange: setChosen } : null,

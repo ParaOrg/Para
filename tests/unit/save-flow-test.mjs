@@ -9,7 +9,9 @@ import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { notifyPlaceChecked } from '../../src/features/studio/data/review-events.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
+import { useBoxBound } from '../../src/features/studio/panels/use-box-bound.ts';
 import { useBoxesLeft } from '../../src/features/studio/panels/use-boxes-left.ts';
+import { useHotspotSave } from '../../src/features/studio/panels/use-hotspot-save.ts';
 import { useSaveFlow } from '../../src/features/studio/panels/use-save-flow.ts';
 import { fakeSupabase } from './fixtures/fake-supabase.mjs';
 
@@ -105,4 +107,86 @@ test('the boxes publishes left are kept until each is looked at again; Try again
   assert.equal(retried, 2, 'and can be pressed again after');
   await act(async () => root.unmount());
   client.clear();
+});
+
+test('a hotspot save says it is stored only once it may be; a refusal waits for the map read again', async () => {
+  let form;
+  const heard = [];
+  let readAgain;
+  const onConflict = () =>
+    new Promise((resolve) => {
+      heard.push('reading');
+      readAgain = resolve;
+    });
+  function Probe() {
+    form = useHotspotSave({ onConflict, onDrafted: () => heard.push('drafted') });
+    return null;
+  }
+  const north = {
+    position: 1,
+    bound: 'Northbound',
+    point: { type: 'Point', coordinates: [121, 14] },
+  };
+  let published = [north];
+  let answer = () => ({ data: { code: 'ok' } });
+  const { client: supabase } = fakeSupabase((q) => {
+    if (q.table === 'stop')
+      return { data: { revision: 9, line: 'MRT-3', bound: null, stop_entry_point: published } };
+    return q.table === 'rpc' ? answer() : { data: null };
+  });
+  setSupabase(supabase);
+  const client = new QueryClient();
+  const root = createRoot({ ...container });
+  await act(async () => root.render(h(QueryClientProvider, { client }, h(Probe))));
+
+  const ring = [
+    [121, 14],
+    [121.001, 14],
+    [121.001, 14.001],
+  ];
+  const names = { name: 'Boni', informal: '' };
+  const input = { kind: 'hintuan', ...names, aliases: [], note: '', ring, directions: [] };
+  const points = { entryPoints: [{ bound: 'Both', at: [121, 14.0005] }], openedEntryPoints: [] };
+  const save = () =>
+    form.save(
+      { ring, hotspots: [], hotspotId: 'h', ...names },
+      { ...input, ...points },
+      'draft',
+      () => heard.push('stored'),
+    );
+
+  await act(async () => void save());
+  assert.deepEqual([heard, form.busy, form.error], [['reading'], 'draft', null]);
+  await act(async () => readAgain());
+  assert.match(form.error, /^This changed on the map since you opened it\./);
+  assert.deepEqual([heard, form.busy], [['reading'], null], 'refused, so not stored');
+
+  published = [];
+  await act(async () => save());
+  assert.deepEqual([heard.splice(0), form.error], [['reading', 'stored', 'drafted'], null]);
+  // The answer lost on its way back: the draft may be there.
+  answer = () => ({ error: { message: 'Failed to fetch' } });
+  await act(async () => save());
+  assert.deepEqual(heard, ['stored']);
+  assert.match(form.error, /Failed to fetch/);
+  await act(async () => root.unmount());
+  client.clear();
+  setSupabase(null);
+});
+
+test('a bound chosen, refused and put back is not said; one stored is', async () => {
+  let box;
+  function Probe() {
+    box = useBoxBound('hintuan', null, null);
+    return null;
+  }
+  const root = createRoot({ ...container });
+  await act(async () => root.render(h(Probe)));
+  await act(async () => box.choice.onChange('Northbound'));
+  const { onStored } = box;
+  await act(async () => box.choice.onChange(null));
+  assert.equal(box.toSave, undefined, 'as it opened');
+  await act(async () => onStored());
+  assert.equal(box.toSave, null, 'the draft says Northbound: none is said');
+  await act(async () => root.unmount());
 });

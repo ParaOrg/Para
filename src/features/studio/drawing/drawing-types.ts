@@ -3,6 +3,7 @@ import type { DirectionDrawing } from '@/features/routes/model/routes';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import type { LineSpot } from './borrow';
+import type { StationEntryPoints } from './station-entry-points';
 
 /**
  * The drawing's shared types: what a save writes to, which hotspot an outline
@@ -74,6 +75,8 @@ export interface DrawingStart {
   moving?: boolean;
   /** The upload the drawing begins from. */
   uploadId?: string | null;
+  /** The entry points of the station whose box it is. */
+  station?: StationEntryPoints | null;
 }
 
 /** The handle the last point, placed smooth, sends the stretch to come (curves.ts, outHandle). */

@@ -163,9 +163,9 @@ The basemap's tiles already carry entrances (`src/features/routes/map/monochrome
 | 03 | [The bound rule, pure](issues/03-the-bound-rule.md) | built | none |
 | 04 | [The fields in the file, and readers skip](issues/04-fields-and-readers.md) | built | 03 |
 | 05 | [Publish and map check](issues/05-publish-and-map-check.md) | built | 02 applied, 04 |
-| 06 | [Studio save and drafts](issues/06-studio-save-and-drafts.md) | ready-for-agent | 02 applied, 03, 04 |
+| 06 | [Studio save and drafts](issues/06-studio-save-and-drafts.md) | built | 02 applied, 03, 04 |
 | 07 | [Studio: the box's bound](issues/07-studio-box-bound.md) | built, `claude/studio-box-bound` | 06; the design |
-| 08 | [Studio: the entry point editor](issues/08-studio-entry-points.md) | needs-info | 06, 07; the design |
+| 08 | [Studio: the entry point editor](issues/08-studio-entry-points.md) | built, `claude/studio-entry-points` | 06, 07; the design |
 | 09 | [Public map: the entrances](issues/09-public-map-entrances.md) | built | 04; the design |
 | 10 | [Entrance words on the cards](issues/10-entrance-words.md) | needs-info | 04; commuter search 08; Go here 11; the design |
 | 11 | [OpenStreetMap hints in the studio](issues/11-openstreetmap-hints.md) | needs-info | 08; the design |
