@@ -285,6 +285,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               pickedCode={trip.ride.pickedCode}
               start={trip.ride.startId}
               startCode={trip.ride.startCode}
+              boardAt={camera.fromYou.boardPlace?.id}
               onSetStart={trip.picking?.setStart}
               onRemoveStart={trip.picking?.removeStart}
               onPick={trip.picking?.pick}

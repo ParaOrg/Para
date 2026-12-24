@@ -2,6 +2,7 @@ import { fn } from 'storybook/test';
 
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
+import { sampleEntryPoints } from './entry-points-story-data';
 import { createLitPoint } from './lit-point';
 import type { Drawing } from './use-drawing';
 
@@ -87,6 +88,7 @@ export function sampleDrawing(state: Partial<Drawing> = {}): Drawing {
     selected: [],
     select: fn(),
     toggleSelect: fn(),
+    entryPoints: sampleEntryPoints(),
     hideHandles: fn(),
     deleteSelected: fn(),
     canPutBack: false,

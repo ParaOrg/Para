@@ -10,7 +10,7 @@ import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER } from './draw-layers';
 import { POINT_LAYER, SELECTED_LAYER } from './draw-point-layers';
 import { drawnGap, drawnPoint } from './drawn-index';
 import { mapClickAction } from './map-click';
-import { isToggleKey } from './selection';
+import { hasSelection, isToggleKey } from './selection';
 import { insertedAt, placedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
@@ -36,7 +36,7 @@ export function clickHandlers(ctx: DrawContext) {
   /** A click on the line with the point bar open only closes it, inserting nothing. */
   const closesBar = () => {
     setFollowOffer(null);
-    if (refs.selected.current.length === 0) return false;
+    if (!hasSelection(refs)) return false;
     select(null);
     return true;
   };
@@ -98,7 +98,7 @@ export function clickHandlers(ctx: DrawContext) {
       isToggle: isToggleKey(keys),
       isMoving: refs.moving.current,
       isPicking: refs.picking.current !== null,
-      hasSelection: refs.selected.current.length > 0,
+      hasSelection: hasSelection(refs),
       hasDragged: ctx.drag.moved && !!dot,
     });
     // This click's alone: the next press on a point sets it afresh.

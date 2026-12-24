@@ -1,9 +1,11 @@
 import * as z from 'zod/mini';
 
 import { lngLatSchema } from '@/features/routes/model/geojson-schema';
+import { entryPointSchema } from '@/features/routes/model/hotspot-schema';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import type { AreaTarget, Borrow, DrawnUpload, Target } from './drawing-types';
+import { newEntryPoint, type StationEntryPoints } from './station-entry-points';
 
 /** A gap still waiting for the router when the draft was written is marked `pending`. */
 export type DraftSegment = Segment & { pending?: boolean };
@@ -18,6 +20,8 @@ export interface Draft {
   join?: number | null;
   /** The upload the drawing began from, asked about before each save; absent in an older draft. */
   upload?: DrawnUpload | null;
+  /** The station's entry points, and those it opened with; absent in an older draft, which says none. */
+  station?: StationEntryPoints | null;
 }
 
 /**
@@ -49,6 +53,16 @@ export const storedDraftSchema = z.object({
   ),
   join: z.optional(z.nullable(z.number())),
   upload: z.optional(z.nullable(z.object({ id: z.string(), isDenied: z.boolean() }))),
+  entryPoints: z.optional(
+    z.nullable(
+      z.object({
+        line: z.enum(['LRT-1', 'LRT-2', 'MRT-3', 'PRFS']),
+        points: z.array(entryPointSchema),
+        opened: z.array(entryPointSchema),
+        isSaid: z.boolean(),
+      }),
+    ),
+  ),
 });
 type StoredDraft = z.infer<typeof storedDraftSchema>;
 
@@ -60,6 +74,11 @@ export const toStored = (d: Draft): StoredDraft => ({
   borrow: d.borrow ? { variantId: d.borrow.directionId, part: d.borrow.part } : d.borrow,
   join: d.join,
   upload: d.upload,
+  // An entry point's id is the drawing's own: each is given a new one as the draft is read.
+  entryPoints: d.station && {
+    ...d.station,
+    points: d.station.points.map(({ bound, at }) => ({ bound, at })),
+  },
 });
 
 export const fromStored = (d: StoredDraft): Draft => ({
@@ -70,4 +89,8 @@ export const fromStored = (d: StoredDraft): Draft => ({
   borrow: d.borrow ? { directionId: d.borrow.variantId, part: d.borrow.part } : d.borrow,
   join: d.join,
   upload: d.upload,
+  station: d.entryPoints && {
+    ...d.entryPoints,
+    points: d.entryPoints.points.map(({ bound, at }) => newEntryPoint(bound, at)),
+  },
 });

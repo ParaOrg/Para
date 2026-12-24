@@ -128,7 +128,7 @@ function Strip({ draw, onDone, isBeside = false, keys = true }: Omit<DrawToolbar
           </div>
         )}
       </div>
-      <StripNote draw={draw} />
+      <StripNote draw={draw} isBeside={isBeside} />
 
       {isLeaving && (
         <LeaveDialog

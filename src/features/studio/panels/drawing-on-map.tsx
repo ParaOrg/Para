@@ -12,6 +12,7 @@ import { groupPlaces } from './places';
 import type { RouteStarts } from './use-route-starts';
 import type { SaveTarget } from './use-save-target';
 import { EndMark, type EndMarkKind } from '../drawing/end-mark';
+import { EntryPointMarks } from '../drawing/entry-point-marks';
 import { pointFacts } from '../drawing/point-rows';
 import { SelectionCard } from '../drawing/selection-card';
 import type { Drawing } from '../drawing/use-drawing';
@@ -30,7 +31,7 @@ interface DrawingOnMapProps {
 /**
  * What stands on the map over the drawing itself: A and B on the ends of a route's line, where
  * the save will put them, and the card of the point or points selected. A hotspot's outline has
- * the card alone: a box has no ends.
+ * no ends: it has the card, and a station's has its entry points too.
  */
 export function DrawingOnMap({ map, draw, ...reads }: DrawingOnMapProps) {
   if (!map || !draw.drawing) return null;
@@ -44,7 +45,12 @@ function CornersOnMap({ map, draw }: { map: MapLibreMap; draw: Drawing }) {
     () => pointFacts(controlPoints, segments, { isBackward: false, isEndReached: false }),
     [controlPoints, segments],
   );
-  return <SelectionCard map={map} draw={draw} points={corners} />;
+  return (
+    <>
+      <EntryPointMarks map={map} draw={draw} />
+      <SelectionCard map={map} draw={draw} points={corners} />
+    </>
+  );
 }
 
 function LineOnMap({

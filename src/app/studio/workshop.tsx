@@ -208,6 +208,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip, target });
 
   const onDone = () => {
+    draw.entryPoints.stopPlacing();
     if (!isSignedIn) openSignIn();
     else setIsSaving(true);
   };
@@ -216,11 +217,10 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // hotspot is drawn. Not while Extend is still choosing where to leave a line: there is none yet.
   const isBeside = isWideScreen && isPlayground && isSignedIn && draw.drawing && !draw.picking;
 
-  // While a save sheet or an account dialog is open over the map, nothing behind it, the bar's
-  // search too, can be reached: the toolbar would change the line under the form. As shown by
-  // StudioSaveSheets and AuthDialogs. The form beside the map is no sheet: the map stays live.
-  const isSheetOpen =
-    (isPlayground && isSaving && draw.drawing && !isBeside) || isAccountDialogOpen;
+  // Nothing behind a save sheet or an account dialog can be reached, the bar's search too: the
+  // toolbar would change the line under it. A sheet steps aside for an entry point's tap.
+  const isFormOpen = isSaving && !isBeside && !draw.entryPoints.isPlacing;
+  const isSheetOpen = (isPlayground && isFormOpen && draw.drawing) || isAccountDialogOpen;
 
   // Delete on the trip's card and the hotspot's: signed out, it asks for sign-in.
   const deletes = useDeleteActions({

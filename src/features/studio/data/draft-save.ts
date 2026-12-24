@@ -6,7 +6,7 @@ import { routeDraftState, stateForNewLine } from './draft-reads';
 import { claimDraft, saveDraft, type DraftKind, type ReviewResult } from './drafts';
 import { hintuanLinksFor } from './hintuan-links';
 import { hotspotDraftBase } from './hotspot-draft-base';
-import { hotspotPayloadOf, NOTHING_KEPT } from './hotspot-draft-state';
+import { hotspotPayloadOf, isOverOthersEntryPoints, NOTHING_KEPT } from './hotspot-draft-state';
 import type { SaveHotspotInput } from './hotspot-save-input';
 import { withDirectionEmptied, withDirectionSaved, withSignboards } from './route-draft-edits';
 import { routePayloadOf, servedRouteOf, type DraftBase } from './route-draft-state';
@@ -94,6 +94,8 @@ export async function signboardsDraft(
  * A hotspot's save, as a draft of the hotspot with all its links. A new
  * hotspot gets its id here; its station line, bound and entry points are the
  * input's, or, where the input has none, those it has (hotspotDraftBase).
+ * Entry points that would go over others published since the form opened are
+ * not stored: it answers `conflict` (isOverOthersEntryPoints).
  */
 export async function saveHotspotDraft(
   input: SaveHotspotInput,
@@ -111,6 +113,7 @@ export async function saveHotspotDraft(
   }
   const hotspotId = input.hotspotId;
   const { base, kept } = await hotspotDraftBase(hotspotId);
+  if (isOverOthersEntryPoints(input, kept)) return { result: { code: 'conflict' }, hotspotId };
   const result = await storeDraft('hotspot', base, hotspotPayloadOf(input, kept));
   return { result, hotspotId };
 }

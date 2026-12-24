@@ -9,9 +9,12 @@
 // what a phone sends it. Points are put down on the pinned subject line
 // (lib/subject-line.mjs), on its own vertices, so the router has a road to snap to. The
 // router's requests are counted as the browser sends them (or as Node serves
-// them, with PARA_NODE_FETCH=1).
+// them, with PARA_NODE_FETCH=1). Last, on made-up tables, a train's station's entry point placed,
+// set and dragged by a finger, and saved.
 import { chromium } from 'playwright';
-import { BASE, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
+import { fakeStudioDb } from './lib/fake-studio-db.mjs';
+import { BASE, bareStyle, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
+import { signInAsEditor } from './lib/studio-session.mjs';
 import { drawing } from './lib/studio.mjs';
 import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
@@ -19,12 +22,13 @@ const W = 390,
   H = 844;
 const { check, tally } = harness({ bracketed: true });
 const b = await chromium.launch();
-const ctx = await b.newContext({
+const PHONE = {
   viewport: { width: W, height: H },
   isMobile: true,
   hasTouch: true,
   deviceScaleFactor: 3,
-});
+};
+const ctx = await b.newContext(PHONE);
 const page = await ctx.newPage();
 const overviews = watchOverviews(page);
 let routerCalls = 0;
@@ -742,6 +746,170 @@ check(
   await bar.textContent().catch(() => 'no bar'),
 );
 await discard();
+
+// ------------------------------------------------ a station's entry points
+// On the stand-in's own tables (lib/fake-studio-db.mjs), which can be saved to, and in a browser
+// context of its own: the page above would take up its sign-in.
+{
+  const own = await b.newContext(PHONE);
+  const STATION = '11111111-0000-4000-8000-000000000005';
+  const BONI = [121.056, 14.704];
+  /** Half the box's side, in degrees: about 44 m. */
+  const HALF = 0.0004;
+  const corner = (x, y) => [BONI[0] + x * HALF, BONI[1] + y * HALF];
+  const phone = await own.newPage();
+  phone.on('pageerror', (e) => errors.push(String(e)));
+  await bareStyle(phone);
+  await signInAsEditor(phone);
+  const db = await fakeStudioDb(phone, {
+    stop: [
+      {
+        id: STATION,
+        name: 'MRT-3 Boni Station',
+        informal: null,
+        aliases: [],
+        note: null,
+        created_at: '2026-10-22T00:00:00+00:00',
+        kind: 'hintuan',
+        point: { type: 'Point', coordinates: BONI },
+        area: {
+          type: 'Polygon',
+          coordinates: [
+            [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), corner(-1, -1)],
+          ],
+        },
+        owner_id: 'owner',
+        status: 'approved',
+        revision: 1,
+        line: 'MRT-3',
+        bound: null,
+      },
+    ],
+  });
+  await phone.goto(`${BASE}/studio/?e2e=1`, { waitUntil: 'load' });
+  await phone.waitForFunction(() => window.__map?.loaded(), null, { timeout: 30000 });
+  await waitForSource(phone, 'saved-stops', 30000);
+  const look = async () => {
+    await phone.evaluate((center) => {
+      window.__map.jumpTo({ center, zoom: 17 });
+    }, BONI);
+    await phone.waitForTimeout(500);
+  };
+  const canvas = await phone.locator('canvas.maplibregl-canvas').boundingBox();
+  const pixel = async (at) => {
+    const [x, y] = await drawing(phone).proj(at);
+    return [canvas.x + x, canvas.y + y];
+  };
+  const tapAt = async (at) => {
+    await phone.touchscreen.tap(...(await pixel(at)));
+    await phone.waitForTimeout(500);
+  };
+  const held = () =>
+    phone.evaluate(() => {
+      const draft = JSON.parse(localStorage.getItem('para.draft.v1') ?? 'null');
+      return { corners: draft?.controlPoints ?? [], points: draft?.entryPoints?.points ?? [] };
+    });
+  const heldOnce = async (isRight) => {
+    let now = await held();
+    for (let i = 0; i < 50 && !isRight(now); i++) {
+      await phone.waitForTimeout(100);
+      now = await held();
+    }
+    return now;
+  };
+
+  await look();
+  await tapAt(corner(0.7, -0.7));
+  const edit = phone.getByRole('button', { name: 'Edit hintuan' });
+  await edit.waitFor({ timeout: 10000 });
+  // The card opens part-way up with Edit under the fold: its handle raises it a third a tap.
+  const isPressed = () =>
+    edit.tap({ timeout: 1500 }).then(
+      () => true,
+      () => false,
+    );
+  for (let i = 0; i < 4 && !(await isPressed()); i++)
+    await phone.getByTestId('dock-handle').first().tap();
+  const done = phone.getByRole('button', { name: 'Done', exact: true });
+  await done.tap();
+  const form = phone.getByTestId('hotspot-panel');
+  await form.waitFor({ timeout: 10000 });
+  await look();
+  const name = phone.getByPlaceholder('SM Fairview Ilalim');
+  await name.fill('Boni');
+  const add = form.getByRole('button', { name: 'Add entry point' });
+  await add.tap();
+  const ask = phone.getByTestId('draw-toolbar').getByText('Tap the map to place it.');
+  await ask.waitFor({ timeout: 5000 });
+  const isAside = !(await form.isVisible());
+  await done.tap();
+  await form.waitFor({ timeout: 5000 });
+  check(
+    'Done while an entry point waits for its tap brings the form back, with the focus on Add',
+    (await ask.count()) === 0 &&
+      (await add.evaluate((e) => e === document.activeElement)) &&
+      (await name.inputValue()) === 'Boni',
+  );
+  await add.tap();
+  await ask.waitFor({ timeout: 5000 });
+  const door = [BONI[0], BONI[1] + 80 / 110_600];
+  await tapAt(door);
+  await form.waitFor({ timeout: 5000 });
+  const placed = await heldOnce(({ points }) => points.length === 1);
+  check(
+    "a station's form steps aside for the tap that places an entry point, and comes back as it was",
+    isAside &&
+      placed.points.length === 1 &&
+      metres(placed.points[0].at, door) < 3 &&
+      placed.corners.length === 4 &&
+      (await name.inputValue()) === 'Boni',
+    JSON.stringify(placed),
+  );
+  await form.getByText('Southbound', { exact: true }).tap();
+  const bound = (await heldOnce(({ points }) => points[0]?.bound === 'Southbound')).points[0]
+    ?.bound;
+  await form.getByRole('button', { name: 'Back to map' }).tap();
+  await form.waitFor({ state: 'detached', timeout: 5000 });
+
+  const fingers = await own.newCDPSession(phone);
+  const centreOf = () => phone.evaluate(() => window.__map.getCenter().toArray());
+  const still = await centreOf();
+  const [x, y] = await pixel(placed.points[0].at);
+  const send = (type, touchPoints) =>
+    fingers.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', [{ x, y, id: 0 }]);
+  for (let i = 1; i <= 10; i++) {
+    await send('touchMove', [{ x: x + i * 6, y, id: 0 }]);
+    await phone.waitForTimeout(16);
+  }
+  await send('touchEnd', []);
+  const moved = await heldOnce(({ points }) => metres(points[0].at, placed.points[0].at) > 5);
+  const far = metres(moved.points[0].at, placed.points[0].at);
+  check(
+    'an entry point is set and then dragged by a finger, the map held still',
+    bound === 'Southbound' &&
+      Math.abs(far - 35) < 4 &&
+      metres(await centreOf(), still) < 0.1 &&
+      moved.corners.length === 4,
+    `${bound}, ${far.toFixed(1)} m`,
+  );
+  await phone.screenshot({ path: 'studio-phone-entry-point.png' });
+
+  await done.tap();
+  await form.waitFor({ timeout: 10000 });
+  await form.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
+  await form.getByRole('button', { name: 'Save as draft', exact: true }).tap();
+  const saved = () => db.tables.draft.find((d) => d.subject_id === STATION)?.payload.entry_points;
+  for (let i = 0; i < 100 && !saved(); i++) await phone.waitForTimeout(100);
+  check(
+    '…and its draft holds it where the finger left it',
+    saved()?.length === 1 &&
+      saved()[0].bound === 'Southbound' &&
+      metres(saved()[0].point.coordinates, moved.points[0].at) < 0.5,
+    JSON.stringify(saved()),
+  );
+  await own.close();
+}
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await b.close();

@@ -1,29 +1,33 @@
-import { useCallback, useState, type RefObject } from 'react';
+import { useCallback, useRef, useState, type RefObject } from 'react';
 
 import { toggled, withAdded } from './selection';
 
 /**
- * Which of the drawing's points are selected, and whose handles show, with every way either
- * changes. The arithmetic is selection.ts; the ref, which the map's handlers read, is passed in,
- * not owned, as useGapResolver's are.
+ * What is selected on the drawing: its points, or one of a station's entry points, never both;
+ * and the point whose handles show. The refs are what the map's handlers read, written with the
+ * state. Every function keeps its identity.
  */
-export function useSelection(selectedRef: RefObject<number[]>) {
+export function useSelection() {
   /** The points selected, ascending: one tapped or clicked, more with Shift or Ctrl/⌘. */
   const [selected, setSelected] = useState<number[]>([]);
   /** The point whose handles show: the one the mouse pressed, as a pen tool selects it. */
   const [handlesAt, setHandlesAt] = useState<number | null>(null);
+  /** The entry point selected, by its id. */
+  const [entryPoint, setEntryPoint] = useState<string | null>(null);
+  const selectedRef: RefObject<number[]> = useRef([]);
+  const entryPointRef: RefObject<string | null> = useRef(null);
 
   const showHandlesAt = useCallback((i: number | null) => setHandlesAt(i), []);
+
   /** With Shift or Ctrl/⌘ (`isAdding`), the handles stay only on a point selected alone. */
-  const writeSelection = useCallback(
-    (next: number[], isAdding = false) => {
-      selectedRef.current = next;
-      setSelected(next);
-      if (isAdding) setHandlesAt((at) => (next.length === 1 && next[0] === at ? at : null));
-    },
-    [selectedRef],
-  );
-  /** Point `i` selected alone, or (null) none. */
+  const writeSelection = useCallback((next: number[], isAdding = false) => {
+    selectedRef.current = next;
+    setSelected(next);
+    entryPointRef.current = null;
+    setEntryPoint(null);
+    if (isAdding) setHandlesAt((at) => (next.length === 1 && next[0] === at ? at : null));
+  }, []);
+  /** Point `i` selected alone, or (null) nothing. */
   const select = useCallback(
     (i: number | null) => writeSelection(i === null ? [] : [i]),
     [writeSelection],
@@ -31,13 +35,35 @@ export function useSelection(selectedRef: RefObject<number[]>) {
   /** Shift+click or Ctrl/⌘+click: point `i` added to the selection, or taken out. */
   const toggleSelect = useCallback(
     (i: number) => writeSelection(toggled(selectedRef.current, i), true),
-    [selectedRef, writeSelection],
+    [writeSelection],
   );
   /** A Shift+drag or Ctrl/⌘+drag box: its points added to the selection. */
   const selectAlso = useCallback(
     (indices: readonly number[]) => writeSelection(withAdded(selectedRef.current, indices), true),
-    [selectedRef, writeSelection],
+    [writeSelection],
+  );
+  /** An entry point selected, and every point let go. */
+  const selectEntryPoint = useCallback(
+    (id: string) => {
+      select(null);
+      showHandlesAt(null);
+      entryPointRef.current = id;
+      setEntryPoint(id);
+    },
+    [select, showHandlesAt],
   );
 
-  return { selected, handlesAt, showHandlesAt, writeSelection, select, toggleSelect, selectAlso };
+  return {
+    selected,
+    selectedRef,
+    handlesAt,
+    showHandlesAt,
+    writeSelection,
+    select,
+    toggleSelect,
+    selectAlso,
+    entryPoint,
+    entryPointRef,
+    selectEntryPoint,
+  };
 }

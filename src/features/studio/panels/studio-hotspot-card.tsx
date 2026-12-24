@@ -5,7 +5,7 @@ import { APP_MOVE } from '@/features/routes/map/map-view';
 import type { useCardCamera } from '@/features/routes/map/use-card-camera';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
-import { hotspotRing, type HotspotRow } from '@/features/routes/model/hotspots';
+import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
@@ -15,6 +15,7 @@ import { LockedDraft } from './locked-draft';
 import type { useDeleteActions } from './use-delete-actions';
 import { useDraftLock } from './use-draft-lock';
 import { useFetchHotspotToEdit } from '../data/use-hotspot-to-edit-query';
+import { editHotspot } from '../drawing/edit-hotspot';
 import type { Drawing } from '../drawing/use-drawing';
 
 type Saved = ReturnType<typeof useSavedRoutes<DirectionRow>>;
@@ -96,7 +97,7 @@ export function StudioHotspotCard({
     // on the box, in close enough to take its corners. Already that close, the
     // map stays where it is.
     if (map && map.getZoom() < 16) map.flyTo({ center: s.point.coordinates, zoom: 16 }, APP_MOVE);
-    draw.loadArea(opened.kind, opened.id, hotspotRing(opened));
+    editHotspot(draw, opened);
   };
   return (
     <HotspotCard

@@ -1,18 +1,31 @@
 import { coarsePointer } from '@/features/routes/map/tap';
 
 import { DrawHint } from './draw-hint';
+import { EntryPointNote } from './entry-point-note';
 import { FollowChip } from './follow-chip';
+import { MoveHint } from './move-hint';
 import { PutBack } from './put-back';
 import { toolHint } from './toolbar-text';
 import type { Drawing } from './use-drawing';
 
+interface StripNoteProps {
+  draw: Drawing;
+  /** The form stands beside the map, and says itself what an entry point waits for. */
+  isBeside?: boolean;
+}
+
 /**
- * The one line beside the strip: what the last Delete took, to put back; else the offer to follow
- * a saved line; else the hint for the picked tool, when it has one.
+ * The one thing said beside the strip: what an entry point waits for, over a phone's map; else
+ * what the last Delete took, to put back; else the offer to follow a saved line; else how to move
+ * the entry point selected; else the hint for the picked tool, when it has one.
  */
-export function StripNote({ draw }: { draw: Drawing }) {
+export function StripNote({ draw, isBeside = false }: StripNoteProps) {
+  const { isPlacing, refusal, selectedId } = draw.entryPoints;
+  const isFinger = coarsePointer();
+  if ((isPlacing || refusal) && !isBeside) return <EntryPointNote entryPoints={draw.entryPoints} />;
   if (draw.canPutBack) return <PutBack draw={draw} />;
   if (draw.followOffer) return <FollowChip draw={draw} />;
-  const hint = toolHint(draw, coarsePointer());
+  if (selectedId !== null) return isFinger ? null : <MoveHint id={selectedId} />;
+  const hint = toolHint(draw, isFinger);
   return hint && <DrawHint text={hint} />;
 }

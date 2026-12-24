@@ -106,7 +106,13 @@ export function PlaygroundTools({
           draw={draw}
           onDone={isBeside ? (draw.area ? undefined : draw.finish) : onDone}
           isBeside={isBeside}
-          keys={isPlayground && !isCovered && !isSaving && !isAccountDialogOpen}
+          keys={
+            isPlayground &&
+            !isCovered &&
+            // A form out of the way for an entry point's tap leaves the map its keys.
+            (!isSaving || draw.entryPoints.isPlacing) &&
+            !isAccountDialogOpen
+          }
           ends={extendEnds}
         />
       ) : isChoosing ? null : (

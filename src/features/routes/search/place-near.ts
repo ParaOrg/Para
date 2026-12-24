@@ -68,6 +68,10 @@ export function placeSpot(row: SearchRow): { point: LngLat; box: BBox | null } {
 const ownBoxes = (row: SearchRow, hotspots: readonly Hotspot[]): Hotspot[] =>
   row.type === 'place' ? placeBoxes(boxToOpen(row.match), hotspots).map(({ box }) => box) : [];
 
+/** A Para place's own stations with an entrance marked, for the card to list; none for any other. */
+export const stationsMarked = (row: SearchRow, hotspots: readonly Hotspot[]): Hotspot[] =>
+  ownBoxes(row, hotspots).filter(({ entryPoints }) => entryPoints?.length);
+
 /** The points the hintuans are looked for from: every box of a place, every point of a street. */
 function reachOf(
   row: SearchRow,

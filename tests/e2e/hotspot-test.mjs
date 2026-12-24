@@ -15,7 +15,10 @@
 // Then, against a stand-in for the database (lib/fake-studio-db.mjs), which way a hintuan serves:
 // the choice made with the keyboard alone, the directions it skips and its warnings the same as
 // the links its draft holds, None saving no bound at all, no choice on a train's or an MRT-7
-// station, and the choice at a phone's width.
+// station, and the choice at a phone's width. Last, a train's station's entry points: placed by a
+// tap, none past 400 m, dragged, moved by the arrow keys, given a bound and deleted, on one undo
+// history with the box's corners, through a reload, by the keyboard alone, and left out of a save
+// that never touched them. By finger: studio-phone-test.
 import { chromium } from 'playwright';
 import { discardDrawing } from './lib/discard-drawing.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
@@ -385,6 +388,7 @@ const REGALADO = [121.05, 14.707];
 const ZABARTE = [121.05, 14.702];
 const BONI = [121.056, 14.704];
 const TANDANG_SORA = [121.056, 14.707];
+const GUADALUPE = [121.056, 14.701];
 const stops = [
   stopRow(1, 'Tala', ROAD[0], { kind: 'terminal' }),
   stopRow(2, 'Fairview', ROAD.at(-1), { kind: 'terminal' }),
@@ -394,6 +398,7 @@ const stops = [
   // As the station import makes an MRT-7 station: no line, and where its outline is from.
   stopRow(6, 'Tandang Sora Station', TANDANG_SORA, { note: 'OpenStreetMap way/1234' }),
   stopRow(7, 'Zabarte', ZABARTE),
+  stopRow(8, 'Guadalupe Ferry Station', GUADALUPE, { line: 'PRFS' }),
 ];
 const directionRow = (id, reversed) => {
   const line = reversed ? [...ROAD].reverse() : ROAD;
@@ -641,6 +646,330 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
     width.join(' of '),
   );
   await editor.screenshot({ path: 'hotspot-bound-phone.png' });
+  await editor.close();
+}
+
+// ---- A station's entry points (ADR 0021): placed, moved, given a bound and deleted, on the
+// drawing's own undo history, and kept by the page's own draft
+/** Metres between two [lng, lat], near enough at Manila's latitude. */
+const metres = (a, b) => Math.hypot((a[0] - b[0]) * 107_600, (a[1] - b[1]) * 110_600);
+/** What the page's own draft holds: the box's corners and the station's entry points. */
+const heldIn = (editor) =>
+  editor.evaluate(() => {
+    const held = JSON.parse(localStorage.getItem('para.draft.v1') ?? 'null');
+    return { corners: held?.controlPoints ?? [], points: held?.entryPoints?.points ?? [] };
+  });
+/** What it holds once `isRight` of it, or after 5 s, as it is then. */
+const heldOnce = async (editor, isRight) => {
+  let held = await heldIn(editor);
+  for (let i = 0; i < 50 && !isRight(held); i++) {
+    await editor.waitForTimeout(100);
+    held = await heldIn(editor);
+  }
+  return held;
+};
+/** Presses Save as draft, and gives hintuan `n`'s draft once `isRight` of it, or as it is after 10 s. */
+const saveUntil = async (editor, panel, db, n, isRight) => {
+  await panel.getByRole('button', { name: 'Save as draft', exact: true }).click();
+  for (let i = 0; i < 100 && !(draftOf(db, n) && isRight(draftOf(db, n))); i++)
+    await editor.waitForTimeout(100);
+  return draftOf(db, n);
+};
+const lookAt = async (editor, center, zoom) => {
+  await editor.evaluate(
+    (view) => {
+      window.__map.jumpTo(view);
+    },
+    { center, zoom },
+  );
+  await editor.waitForTimeout(400);
+};
+/** Page pixels of a [lng, lat]. */
+const pixelOf = async (editor, at) => {
+  const canvas = await editor.locator('canvas.maplibregl-canvas').boundingBox();
+  const [x, y] = await editor.evaluate((c) => {
+    const p = window.__map.project(c);
+    return [p.x, p.y];
+  }, at);
+  return [canvas.x + x, canvas.y + y];
+};
+/** Clicks the map at a [lng, lat], and lets a double click's time go by. */
+const clickAt = async (editor, at) => {
+  await editor.mouse.click(...(await pixelOf(editor, at)));
+  await editor.waitForTimeout(500);
+};
+const marksOn = (editor) => editor.locator('[id^="entry-point-mark-"]');
+const rowsIn = (panel) => panel.getByTestId('entry-point-row');
+const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
+
+{
+  const { editor, db } = await editorPage({ viewport: { width: 1280, height: 800 } });
+  let panel = await editBox(editor, BONI);
+  let section = panel.getByTestId('entry-points');
+  const add = section.getByRole('button', { name: 'Add entry point' });
+  const { corners } = await heldIn(editor);
+
+  await add.click();
+  const isAsking = await section.getByText('Tap the map to place it. Esc cancels.').isVisible();
+  await editor.keyboard.press('Escape');
+  await add.waitFor({ timeout: 5000 });
+  check(
+    'entry points: Add waits for a tap on the map, and Escape stops it with none added',
+    isAsking && (await rowsIn(panel).count()) === 0,
+  );
+
+  await add.click();
+  await lookAt(editor, BONI, 15);
+  await clickAt(editor, northOf(BONI, 500));
+  const refused = await saidIn(section.getByRole('alert'));
+  check(
+    'entry points: a tap past 400 m of the box is refused, with how far it is, and Add still waits',
+    /^That spot is 4[45]\d m from the station\. Tap within 400 m\./.test(refused) &&
+      (await section.getByRole('button', { name: 'Cancel' }).isVisible()) &&
+      (await marksOn(editor).count()) === 0,
+    refused,
+  );
+
+  await lookAt(editor, BONI, 17);
+  const door = northOf(BONI, 80);
+  await clickAt(editor, door);
+  let held = await heldOnce(editor, ({ points }) => points.length === 1);
+  check(
+    'entry points: a tap within it places one for both ways, and adds no corner',
+    held.points.length === 1 &&
+      held.points[0].bound === 'Both' &&
+      metres(held.points[0].at, door) < 2 &&
+      held.corners.length === corners.length,
+    JSON.stringify(held),
+  );
+  check(
+    '  on the map as a button named by its bound and place, with a row to match',
+    /^Both ways entry point, (79|80|81) m north of the middle$/.test(
+      (await marksOn(editor).first().getAttribute('aria-label')) ?? '',
+    ) && (await rowsIn(panel).count()) === 1,
+    await marksOn(editor).first().getAttribute('aria-label'),
+  );
+
+  check(
+    'entry points: a train offers its own two bounds and both ways, and no other',
+    /^Way it serves, \d+ m north of the middle Northbound Southbound Both ways$/.test(
+      await saidIn(rowsIn(panel).getByRole('group')),
+    ),
+    await saidIn(rowsIn(panel).getByRole('group')),
+  );
+  await rowsIn(panel).getByText('Northbound', { exact: true }).click();
+  held = await heldOnce(editor, ({ points }) => points[0]?.bound === 'Northbound');
+  const counts = await saidIn(section.getByRole('status'));
+  check(
+    'entry points: set to Northbound, the other way has none and the panel says so, read out in counts',
+    held.points[0]?.bound === 'Northbound' &&
+      (await section
+        .getByText('No entry point for Southbound. People going south will see no entrance.')
+        .isVisible()) &&
+      counts === '1 entry point, 1 warning',
+    counts,
+  );
+
+  const before = held.points[0].at;
+  const centre = () => editor.evaluate(() => window.__map.getCenter().toArray());
+  const still = await centre();
+  const [x, y] = await pixelOf(editor, before);
+  await editor.mouse.move(x, y);
+  await editor.mouse.down();
+  await editor.mouse.move(x + 30, y, { steps: 5 });
+  await editor.mouse.move(x + 60, y, { steps: 5 });
+  await editor.mouse.up();
+  held = await heldOnce(editor, ({ points }) => metres(points[0].at, before) > 5);
+  const dragged = held.points[0].at;
+  check(
+    'entry points: a drag moves it with the map held still, and no corner',
+    dragged[0] > before[0] &&
+      Math.abs(metres(dragged, before) - 35) < 4 &&
+      metres(await centre(), still) < 0.1 &&
+      JSON.stringify(held.corners) === JSON.stringify(corners),
+    `${metres(dragged, before).toFixed(1)} m`,
+  );
+
+  // The drag left the focus on it: the arrow keys go on from there.
+  await editor.keyboard.press('ArrowUp');
+  await editor.keyboard.press('Shift+ArrowRight');
+  held = await heldOnce(editor, ({ points }) => metres(points[0].at, dragged) > 9);
+  const stepped = held.points[0].at;
+  check(
+    'entry points: an arrow key moves it 1 m, and with Shift 10 m',
+    Math.abs((stepped[1] - dragged[1]) * 110_600 - 1) < 0.2 &&
+      Math.abs((stepped[0] - dragged[0]) * 107_600 - 10) < 0.5,
+    metres(stepped, dragged).toFixed(2),
+  );
+
+  // The first click away only lets the entry point go; the next adds a corner.
+  const away = northOf(BONI, -90);
+  await clickAt(editor, away);
+  const deselected = (await heldIn(editor)).corners.length;
+  await clickAt(editor, away);
+  held = await heldOnce(editor, (h) => h.corners.length === corners.length + 1);
+  check(
+    'entry points: with one selected a click on the map only lets it go, and the next adds a corner',
+    deselected === corners.length && held.corners.length === corners.length + 1,
+    `${corners.length}, ${deselected}, ${held.corners.length} corners`,
+  );
+  await editor.keyboard.press('Control+z');
+  const once = await heldOnce(editor, (h) => h.corners.length === corners.length);
+  await editor.keyboard.press('Control+z');
+  await editor.keyboard.press('Control+z');
+  const thrice = await heldOnce(editor, ({ points }) => metres(points[0].at, dragged) < 0.1);
+  check(
+    'entry points: undo takes the corner back first, then the arrow keys, one at a time',
+    once.corners.length === corners.length &&
+      metres(once.points[0].at, stepped) < 0.1 &&
+      metres(thrice.points[0].at, dragged) < 0.1,
+    JSON.stringify([once.points, thrice.points]),
+  );
+  await editor.keyboard.press('Control+Shift+z');
+  await editor.keyboard.press('Control+Shift+z');
+  held = await heldOnce(editor, ({ points }) => metres(points[0].at, stepped) < 0.1);
+  check(
+    '  and redo brings the moves again, in their order',
+    metres(held.points[0].at, stepped) < 0.1 && held.corners.length === corners.length,
+    JSON.stringify(held.points),
+  );
+  await editor.screenshot({ path: 'hotspot-entry-points.png' });
+
+  await editor.reload({ waitUntil: 'load' });
+  await marksOn(editor).first().waitFor({ timeout: 30000 });
+  await panel.waitFor({ timeout: 10000 });
+  await editor.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
+  check(
+    'entry points: a reload keeps them, with their bounds',
+    JSON.stringify((await heldIn(editor)).points) === JSON.stringify(held.points) &&
+      (await rowsIn(panel).getByRole('radio', { name: 'Northbound' }).isChecked()),
+    JSON.stringify((await heldIn(editor)).points),
+  );
+  const saved = await saveUntil(editor, panel, db, 5, (d) => d.entry_points?.length === 1);
+  check(
+    '  and the draft saved holds just them, and the box as it was',
+    saved?.entry_points?.length === 1 &&
+      saved.entry_points[0].bound === 'Northbound' &&
+      metres(saved.entry_points[0].point.coordinates, stepped) < 0.5 &&
+      saved.stop.line === 'MRT-3' &&
+      !('bound' in saved.stop),
+    JSON.stringify(saved),
+  );
+
+  // The draft opened again, and its last one deleted. One has been published since, by another
+  // editor, so the draft must say there is none: left out, it would leave that one standing.
+  db.tables.stop_entry_point.push({
+    stop_id: stopId(5),
+    position: 1,
+    bound: 'Both',
+    point: { type: 'Point', coordinates: door },
+  });
+  await panel.waitFor({ state: 'detached', timeout: 10000 });
+  panel = await editBox(editor, BONI);
+  section = panel.getByTestId('entry-points');
+  const opened = await rowsIn(panel).count();
+  await rowsIn(panel)
+    .getByRole('button', { name: /^Delete Northbound/ })
+    .click();
+  await section.getByText('No entry points yet.').waitFor({ timeout: 5000 });
+  const isOnAdd = await add.evaluate((e) => e === document.activeElement);
+  const emptied = await saveUntil(editor, panel, db, 5, (d) => d.entry_points?.length === 0);
+  check(
+    'entry points: the draft opens with its own; the last deleted, Add has the focus and it says none',
+    opened === 1 && isOnAdd && emptied?.entry_points?.length === 0,
+    `${opened} row, focus on Add: ${isOnAdd}, ${JSON.stringify(emptied)}`,
+  );
+  await editor.close();
+}
+
+{
+  const { editor, db } = await editorPage({ viewport: { width: 1280, height: 800 } });
+
+  // Another editor's entry point, published after this page read the map: a name alone keeps it.
+  db.tables.stop_entry_point.push({
+    stop_id: stopId(8),
+    position: 1,
+    bound: 'Both',
+    point: { type: 'Point', coordinates: northOf(GUADALUPE, 30) },
+  });
+  const ferry = await editBox(editor, GUADALUPE);
+  await editor.getByPlaceholder('SM Fairview Ilalim').fill('Guadalupe Ferry');
+  const renamed = await saveAsDraft(editor, ferry, db, 8);
+  check(
+    "entry points: a name fixed on a page from before another editor's says nothing of them",
+    renamed?.stop.name === 'Guadalupe Ferry' && !('entry_points' in renamed),
+    JSON.stringify(renamed),
+  );
+
+  // The keyboard alone, from the name to a moved entry point with its bound chosen, then deleted.
+  await ferry.waitFor({ state: 'detached', timeout: 10000 });
+  const station = await editBox(editor, BONI);
+  await editor.getByPlaceholder('SM Fairview Ilalim').focus();
+  const tabTo = async (isThere) => {
+    for (let i = 0; i < 25; i++) {
+      if (await editor.evaluate(isThere)) return true;
+      await editor.keyboard.press('Tab');
+    }
+    return false;
+  };
+  const isReached = await tabTo(() => document.activeElement?.id === 'entry-point-add');
+  await editor.keyboard.press('Enter');
+  await marksOn(editor).first().waitFor({ timeout: 5000 });
+  const isOnMark = await marksOn(editor)
+    .first()
+    .evaluate((e) => e === document.activeElement);
+  await editor.keyboard.press('Shift+ArrowUp');
+  await editor.keyboard.press('Shift+ArrowUp');
+  await heldOnce(editor, ({ points }) => points[0] && metres(points[0].at, BONI) > 19);
+  const spoken = await saidIn(editor.getByTestId('entry-point-marks').getByRole('status'));
+  check(
+    'entry points: by the keyboard alone, Add puts one at the middle, focused, for the arrow keys',
+    isReached && isOnMark && spoken === 'Both ways entry point, 20 m north of the middle',
+    `Add reached: ${isReached}, focus on the sign: ${isOnMark}, "${spoken}"`,
+  );
+  await editor.getByPlaceholder('SM Fairview Ilalim').focus();
+  await tabTo(() => document.activeElement?.type === 'radio');
+  await editor.keyboard.press('ArrowLeft');
+  let held = await heldOnce(editor, ({ points }) => points[0]?.bound === 'Southbound');
+  const chosen = held.points[0]?.bound;
+  await editor.keyboard.press('Delete');
+  held = await heldOnce(editor, ({ points }) => points.length === 0);
+  const isDeleted = held.points.length === 0;
+  await editor.keyboard.press('Control+z');
+  held = await heldOnce(editor, ({ points }) => points.length === 1);
+  check(
+    '  the arrows along its choice set the bound, Delete deletes it, and Ctrl+Z brings it back',
+    chosen === 'Southbound' && isDeleted && held.points[0]?.bound === 'Southbound',
+    `${chosen}, ${JSON.stringify(held.points)}`,
+  );
+
+  // One published for it by another editor since this page read the map: not saved over.
+  db.tables.stop_entry_point.push({
+    stop_id: stopId(5),
+    position: 1,
+    bound: 'Northbound',
+    point: { type: 'Point', coordinates: northOf(BONI, 60) },
+  });
+  // The whole list read again, not the save's own read of the one station.
+  const isReadAgain = editor.waitForResponse(
+    (r) => /\/rest\/v1\/stop\?.*offset=0/.test(r.url()) && !/[?&]id=/.test(r.url()),
+  );
+  await station.getByRole('button', { name: 'Save as draft', exact: true }).click();
+  await station
+    .getByText('This changed on the map since you opened it. Close this and open it again.')
+    .waitFor({ timeout: 10000 });
+  await isReadAgain;
+  await discardDrawing(editor);
+  await station.waitFor({ state: 'detached', timeout: 10000 });
+  await editBox(editor, BONI);
+  const theirs = await rowsIn(station).count();
+  check(
+    "entry points: a save over another editor's is refused, and the station opened again shows theirs",
+    draftOf(db, 5) === undefined &&
+      theirs === 1 &&
+      (await rowsIn(station).getByRole('radio', { name: 'Northbound' }).isChecked()),
+    `${theirs} row, draft ${JSON.stringify(draftOf(db, 5))}`,
+  );
   await editor.close();
 }
 

@@ -5,8 +5,10 @@ import type { DirectionDrawing, RouteRow } from '@/features/routes/model/routes'
 import type { LngLat } from '@/shared/utils/geo';
 
 import { DrawToolbar } from './draw-toolbar';
+import { sampleStation, sampleEntryPoints, STATION_RING } from './entry-points-story-data';
 import { SAMPLE_POINTS, routedStretch, sampleDrawing, straightStretch } from './sample-drawing';
 import type { Drawing } from './use-drawing';
+import { markId } from './use-focus-after';
 
 const points = SAMPLE_POINTS.slice(0, 3);
 const talaFairview: RouteRow & { name: string } = {
@@ -643,4 +645,84 @@ export const FingerPointSelected: Story = {
 export const Phone: Story = {
   parameters: { phone: true },
   beforeEach: asFinger,
+};
+
+/** The box of a station with one entry point, open to edit: `state` is the entry points'. */
+const stationBox = (state: Partial<Drawing['entryPoints']>) =>
+  sampleDrawing({
+    area: { kind: 'hintuan', hotspotId: 'sample-station' },
+    controlPoints: STATION_RING,
+    entryPoints: sampleEntryPoints({
+      station: sampleStation('MRT-3', [['Northbound', 48, 0]]),
+      ...state,
+    }),
+  });
+
+/** An entry point selected from its row: only a drag moves it, for the arrow keys are the row's. */
+export const EntryPointSelected: Story = {
+  args: { draw: stationBox({ selectedId: '1' }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Drag to move')).toBeVisible();
+  },
+};
+
+/** Its sign on the map has the focus: the keys that move it and take it off are named too. */
+export const EntryPointFocused: Story = {
+  args: EntryPointSelected.args,
+  decorators: [
+    (Story) => (
+      <>
+        <button type="button" id={markId('1')}>
+          Its sign
+        </button>
+        <Story />
+      </>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    canvas.getByRole('button', { name: 'Its sign' }).focus();
+    await expect(await canvas.findByText(/^Drag to move · arrow keys 1 m/)).toBeVisible();
+    canvas.getByRole('button', { name: 'Undo' }).focus();
+    await expect(await canvas.findByText('Drag to move')).toBeVisible();
+  },
+};
+
+/** An entry point being placed on a phone, its form out of the way: what to do, and Cancel. */
+export const PlacingOnAPhone: Story = {
+  parameters: { phone: true },
+  args: { draw: stationBox({ isPlacing: true }) },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByText('Tap the map to place it.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+    await expect(args.draw.entryPoints.stopPlacing).toHaveBeenCalledOnce();
+  },
+};
+
+/** On a phone, a tap too far from the station: said over the map. */
+export const PlacedTooFarOnAPhone: Story = {
+  parameters: { phone: true },
+  args: { draw: stationBox({ isPlacing: true, refusal: { kind: 'place', metres: 460 } }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Tap the map again, or cancel.');
+  },
+};
+
+/** On a phone, a drag let go too far from the station: said until the next edit or selection. */
+export const MovedTooFarOnAPhone: Story = {
+  parameters: { phone: true },
+  args: { draw: stationBox({ selectedId: '1', refusal: { kind: 'move', metres: 460 } }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'That spot is 460 m from the station. Keep it within 400 m.It stays where it was.',
+    );
+  },
+};
+
+/** The form beside the map says all of it itself: nothing more over the map. */
+export const PlacingBesideTheForm: Story = {
+  args: { ...PlacedTooFarOnAPhone.args, onDone: undefined, isBeside: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('alert')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  },
 };
