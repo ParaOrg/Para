@@ -1,8 +1,8 @@
 import { useContext, useRef, useState } from 'react';
 
 import { hotspotRefusal, type HotspotCheck } from './hotspot-checks';
-import { SaveCheckContext } from './save-check';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
+import { SaveSourceContext } from './save-source';
 import { draftRefusal, saveHotspotDraft } from '../data/draft-save';
 import type { SaveHotspotInput } from '../data/hotspot-save-input';
 import { reviewMessage } from '../data/review-commands';
@@ -28,7 +28,7 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
   // A new hotspot's id for its draft, the same on every retry (useRouteSave's newRouteId).
   const newHotspotId = useRef<string | null>(null);
   const review = useReviewMutation();
-  const checkSave = useContext(SaveCheckContext);
+  const source = useContext(SaveSourceContext);
 
   /**
    * Saves the form, `check` the refusal's view of it, `input` what is written, as `intent` asks.
@@ -48,7 +48,7 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
     }
     setBusy(intent);
     try {
-      await checkSave?.();
+      await source?.check();
       newHotspotId.current ??= crypto.randomUUID();
       const { result, hotspotId } = await saveHotspotDraft(
         { hotspotId: check.hotspotId, hotspots: check.hotspots, ...input },
@@ -63,6 +63,7 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
       onStored();
+      await source?.record(hotspotId, intent);
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
         if (!result.draft) throw new Error(NOT_PUBLISHED);

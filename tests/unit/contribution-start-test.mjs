@@ -4,7 +4,7 @@
 // save, nor after a reload. The drawing is the studio's own (useDrawing), with no map.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/contribution-start-test.mjs
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
@@ -15,10 +15,11 @@ import {
 } from '../../src/features/studio/contributors/actions/contribution-start.ts';
 import { useAvailableStart } from '../../src/features/studio/contributors/actions/use-available-start.ts';
 import { useContributionStart } from '../../src/features/studio/contributors/actions/use-contribution-start.ts';
+import { ANSWER_LIMIT_MS } from '../../src/features/studio/data/answer-limit.ts';
 import { contributionKeys } from '../../src/features/studio/data/contribution-keys.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
 import { useDrawing } from '../../src/features/studio/drawing/use-drawing.ts';
-import { SaveCheckContext } from '../../src/features/studio/panels/save-check.ts';
+import { SaveSourceContext } from '../../src/features/studio/panels/save-source.ts';
 import { useHotspotSave } from '../../src/features/studio/panels/use-hotspot-save.ts';
 import { useNewPlaceSave } from '../../src/features/studio/panels/use-new-place-save.ts';
 import { useRouteSave } from '../../src/features/studio/panels/use-route-save.ts';
@@ -239,7 +240,7 @@ async function playground() {
       draw: seen.draw,
       setNotice: (text) => seen.notices.push(text),
     });
-    return h(SaveCheckContext, { value: seen.source.checkSource }, h(Saves));
+    return h(SaveSourceContext, { value: seen.source.saveSource }, h(Saves));
   }, client);
   return { seen, unmount };
 }
@@ -308,7 +309,7 @@ test('a reload brings the drawing back with its ride: its save asks, and its use
     assert.equal(seen.draw.upload.id, RIDE, kind);
     assert.deepEqual(seen.source.source, { kind, names: null });
     if (kind === 'direction') {
-      await act(async () => seen.source.recordSaved('d1', LINE));
+      await act(async () => seen.source.saveSource.record('d1', 'draft'));
       assert.deepEqual(
         log.filter((q) => q.table === 'contribution_use').map((q) => q.payload),
         [[{ contribution_id: RIDE, kind, subject_id: 'd1' }]],
@@ -329,7 +330,7 @@ test('a drawing said not to be from its ride stays so over a reload, and its sav
   await before.unmount();
   const { seen, unmount } = await playground();
   assert.equal(seen.source.source, null);
-  await act(async () => seen.source.recordSaved('d1', LINE));
+  await act(async () => seen.source.saveSource.record('d1', 'draft'));
   assert.equal(log.filter((q) => q.table === 'contribution_use').length, 0);
   ride.withdrawnAt = WITHDRAWN_AT;
   await assertHeldBack(seen, log, NOT_SAVED, 'reloaded');
@@ -364,27 +365,183 @@ test('the next drawing keeps nothing of the last one’s ride, discarded or load
   await unmount();
 });
 
-test('a ride withdrawn or deleted between the save and the record of its use is said in plain words', async () => {
-  freshStorage();
-  const { ride } = rideDatabase();
-  const { seen, unmount } = await playground();
-  await act(async () => seen.source.begin(fromRide));
-  ride.useError = {
-    code: 'P0001',
-    message: 'ride_withdrawn: its person withdrew their consent, so nothing new is drawn from it',
+// ------------------------------------------- the draft, its use, its publish
+/**
+ * A database that keeps the drafts and the uses, for a whole save: `refuse[step]` answers for the
+ * step instead, `steps` is what was asked for, in order.
+ */
+function wholeDatabase() {
+  const kept = { draft: null, uses: new Set(), published: null, steps: [], refuse: {} };
+  const store = (payload) => {
+    kept.draft = {
+      ...{ id: 'd', kind: payload.p_kind, subject_id: payload.p_subject_id, is_new: true },
+      ...{ base_revision: null, revision: 1, status: 'draft', note: null, editor_id: null },
+      ...{ payload: payload.p_payload, created_at: '', updated_at: '', submitted_at: null },
+    };
   };
-  await act(async () => seen.source.recordSaved('d1', LINE));
-  ride.useError = {
-    code: '23503',
-    message: 'insert or update on table "contribution_use" violates foreign key constraint',
+  const answers = {
+    claim_draft: ({ payload }) => {
+      const created = kept.draft === null;
+      if (created) store(payload);
+      return { data: { code: 'ok', created, draft: kept.draft } };
+    },
+    save_draft: ({ payload }) => {
+      kept.draft = {
+        ...kept.draft,
+        revision: kept.draft.revision + 1,
+        payload: payload.p_payload,
+      };
+      return { data: { code: 'ok', draft: kept.draft } };
+    },
+    publish_draft: () => {
+      kept.published = kept.draft;
+      return { data: { code: 'approved' } };
+    },
+    contribution_use: ({ payload }) => {
+      for (const u of payload) kept.uses.add(`${u.contribution_id} ${u.kind} ${u.subject_id}`);
+      return {};
+    },
+    contribution: () => ({ data: [{ id: RIDE }] }),
+    hinto: () => ({ data: [{ contribution_id: RIDE, lng: LINE[0][0], lat: LINE[0][1] }] }),
+    route: () => ({ data: null }),
   };
-  await act(async () => seen.source.recordSaved('d1', LINE));
-  ride.useError = { message: 'no signal' };
-  await act(async () => seen.source.recordSaved('d1', LINE));
-  assert.deepEqual(seen.notices, [
-    'Saved, but the recording it came from is no longer available, so that was not recorded.',
-    'Saved, but the recording it came from is no longer available, so that was not recorded.',
-    'Saved, but The recordings it came from were not recorded: no signal',
-  ]);
-  await unmount();
+  const STEPS = ['claim_draft', 'save_draft', 'contribution_use', 'publish_draft'];
+  const fake = fakeSupabase((q) => {
+    const step = q.table === 'rpc' ? q.op : q.table;
+    if (STEPS.includes(step)) kept.steps.push(step);
+    return (kept.refuse[step] ?? answers[step] ?? (() => ({ data: [], count: 0 })))(q);
+  });
+  setSupabase(fake.client);
+  /** What the draft would put on the map: the direction with a line, or the hintuan. */
+  kept.subject = () =>
+    kept.draft.kind === 'route'
+      ? kept.draft.payload.directions.find((d) => d.shape).id
+      : kept.draft.subject_id;
+  return kept;
+}
+const ROUTE_FORM = {
+  ...{ routeId: null, directionId: null, signboard: '', mode: 'jeepney', fareNote: '', via: '' },
+  ...{ headHotspotId: 'fairview', tailHotspotId: 'cubao', isLoop: false },
+};
+const BOX = { kind: 'hintuan', name: 'Palengke', informal: '', aliases: [], note: '' };
+const FROM = {
+  direction: [fromRide, 'route', (seen, intent) => seen.route.save(ROUTE_FORM, intent)],
+  hintuan: [
+    fromHinto,
+    'hotspot',
+    (seen, intent) =>
+      seen.hotspot.save(
+        { hotspotId: null, ring: fromHinto.ring, hotspots: [], ...BOX },
+        { ...BOX, ring: fromHinto.ring, directions: [] },
+        intent,
+        noop,
+      ),
+  ],
+};
+/** Runs `then` for a line and for a box begun from the ride, each in a Playground of its own. */
+async function eachSource(then) {
+  for (const [kind, [from, form, save]] of Object.entries(FROM)) {
+    freshStorage();
+    const db = wholeDatabase();
+    const { seen, unmount } = await playground();
+    await act(async () => seen.source.begin(from));
+    db.steps.length = 0;
+    await then({
+      kind,
+      db,
+      press: (intent) => act(() => save(seen, intent)),
+      form: () => seen[form],
+    });
+    await unmount();
+  }
+}
+
+test('a publish records the ride its drawing came from once the draft is stored, before it is published', async () => {
+  await eachSource(async ({ kind, db, press, form }) => {
+    await press('publish');
+    assert.equal(form().error, null, kind);
+    assert.deepEqual(db.steps, ['claim_draft', 'contribution_use', 'publish_draft'], kind);
+    assert.deepEqual([...db.uses], [`${RIDE} ${kind} ${db.subject()}`]);
+  });
+});
+
+test('a draft that is refused, or never answered, leaves no ride recorded as used; pressed again, it is', async () => {
+  const lost = { error: { message: 'no signal' } };
+  await eachSource(async ({ kind, db, press, form }) => {
+    for (const answer of [{ data: { code: 'busy' } }, lost]) {
+      db.refuse.claim_draft = () => answer;
+      await press('publish');
+      assert.ok(form().error, kind);
+      assert.deepEqual([db.steps, db.uses.size], [['claim_draft'], 0], kind);
+      db.steps.length = 0;
+    }
+    db.refuse = {};
+    await press('publish');
+    assert.equal(form().error, null, kind);
+    assert.deepEqual([...db.uses], [`${RIDE} ${kind} ${db.subject()}`]);
+    assert.ok(db.published, kind);
+  });
+});
+
+test('a use that is refused, or never answered, stops the publish and is said; pressed again, both are done', async () => {
+  const failures = [
+    ['no signal', () => ({ error: { message: 'no signal' } })],
+    ['Para did not answer in time', () => new Promise(noop)],
+  ];
+  for (const [why, refusing] of failures) {
+    await eachSource(async ({ kind, db, press, form }) => {
+      db.refuse.contribution_use = refusing;
+      mock.timers.enable({ apis: ['setTimeout'] });
+      const pressed = press('publish');
+      while (!db.steps.includes('contribution_use')) await new Promise(setImmediate);
+      mock.timers.tick(ANSWER_LIMIT_MS);
+      await pressed;
+      mock.timers.reset();
+      assert.equal(
+        form().error,
+        `Saved as a draft, not published. Para could not record which recording it came from (${why}). Press Publish again.`,
+      );
+      assert.deepEqual([db.uses.size, db.published], [0, null], kind);
+      db.refuse = {};
+      await press('publish');
+      assert.equal(form().error, null, kind);
+      assert.deepEqual([...db.uses], [`${RIDE} ${kind} ${db.subject()}`]);
+      assert.ok(db.published, kind);
+    });
+  }
+});
+
+test('a draft whose publish failed is recorded once, against the same line, however often it is pressed', async () => {
+  await eachSource(async ({ kind, db, press, form }) => {
+    db.refuse.publish_draft = () => ({ data: { code: 'busy' } });
+    await press('publish');
+    await press('publish');
+    assert.match(form().error, /not published/, kind);
+    assert.deepEqual([...db.uses], [`${RIDE} ${kind} ${db.subject()}`]);
+  });
+});
+
+test('a ride withdrawn or deleted after the save asked stops the publish, and is said in plain words', async () => {
+  const gone = [
+    {
+      code: 'P0001',
+      message: 'ride_withdrawn: its person withdrew their consent, so nothing new is drawn from it',
+    },
+    {
+      code: '23503',
+      message: 'insert or update on table "contribution_use" violates foreign key constraint',
+    },
+  ];
+  for (const error of gone) {
+    await eachSource(async ({ kind, db, press, form }) => {
+      db.refuse.contribution_use = () => ({ error });
+      await press('publish');
+      assert.equal(
+        form().error,
+        'Saved as a draft, not published. The recording it came from is no longer available.',
+        kind,
+      );
+      assert.equal(db.published, null, kind);
+    });
+  }
 });

@@ -12,7 +12,8 @@
 // a recording says its fare and its phone's six characters, never a name; Block and Unblock call
 // the two functions with the note and show the state; Hide keeps its note; Use this line begins a
 // direction in the Playground from the recording's line, shows the two names as hints, and a save
-// records `contribution_use` (direction) against the direction it wrote, which moves the recording
+// records `contribution_use` (direction) against the direction it wrote, once its draft is stored
+// and before it is published, a step that fails stopping the next, which moves the recording
 // from Waiting to Used; Draw a hintuan here begins a box, and a save records one
 // `contribution_use` (hintuan) for each recording with a hinto inside the box, none for one outside;
 // a recording of two rides offers each on its own, its row highlighting it on
@@ -1558,6 +1559,62 @@ for (const [name, width, height] of [
   );
   await shot(`fit-${width}`);
 }
+
+// ------------------------------- the draft, its use, its publish: a step that fails stops the next
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.waitForTimeout(500);
+db.tables.draft.length = db.tables.contribution_use.length = 0;
+await back();
+await open('Bahay to Opisina');
+await page.getByRole('button', { name: /^Use this line/ }).click();
+await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
+await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
+const form = page.getByTestId('sidebar');
+/** Presses Publish with the database refusing `step` once; whether the form then says `words`. */
+const publishRefused = async (step, words) => {
+  db.fault = (_method, table) => table === step;
+  await form.getByRole('button', { name: 'Publish', exact: true }).click();
+  return waitFor(async () => db.fault === null && words.test(await form.innerText()));
+};
+const publishedLines = () => db.tables.route_variant.filter((v) => v.shape).length;
+const publishedBefore = publishedLines();
+/** The recording recorded once, against the line `lines` hold. */
+const isRecordedOnce = (lines) =>
+  db.tables.contribution_use.length === 1 &&
+  db.tables.contribution_use[0].contribution_id === C4 &&
+  db.tables.contribution_use[0].subject_id === lines?.find((v) => v.shape)?.id;
+check(
+  'a publish whose draft is refused leaves the recording unused',
+  (await publishRefused('claim_draft', /refused on purpose/)) &&
+    db.tables.draft.length === 0 &&
+    db.tables.contribution_use.length === 0,
+);
+check(
+  '  one whose recording could not be recorded stops there, a draft, and says so',
+  (await publishRefused(
+    'contribution_use',
+    /Saved as a draft, not published\. Para could not record which recording it came from/,
+  )) &&
+    db.tables.draft.length === 1 &&
+    db.tables.contribution_use.length === 0 &&
+    publishedLines() === publishedBefore,
+);
+await shot('use-not-recorded');
+check(
+  '  one refused at the last step has its recording recorded, against the line its draft holds',
+  (await publishRefused('publish_draft', /refused on purpose/)) &&
+    db.tables.draft.length === 1 &&
+    isRecordedOnce(db.tables.draft[0].payload.directions),
+  JSON.stringify(db.tables.contribution_use),
+);
+await form.getByRole('button', { name: 'Publish', exact: true }).click();
+check(
+  '  and pressed again it is published, the recording recorded once, against the published line',
+  (await waitFor(() => publishedLines() === publishedBefore + 1)) &&
+    db.tables.draft.length === 0 &&
+    isRecordedOnce(db.tables.route_variant),
+  JSON.stringify(db.tables.contribution_use),
+);
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await b.close();

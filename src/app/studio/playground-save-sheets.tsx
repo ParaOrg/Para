@@ -3,7 +3,7 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
-  SaveCheckContext,
+  SaveSourceContext,
   StudioSaveSheets,
   type RouteStarts,
   type useContributionStart,
@@ -56,7 +56,7 @@ export function PlaygroundSaveSheets({
 
   return (
     <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
-      <SaveCheckContext value={contribution.checkSource}>
+      <SaveSourceContext value={contribution.saveSource}>
         <StudioSaveSheets
           isSaving={isSaving}
           isBeside={isBeside}
@@ -67,21 +67,19 @@ export function PlaygroundSaveSheets({
           isWhole={starts.isWhole}
           onStartFrom={starts.startInstead}
           draftHotspots={draftHotspots}
-          onDrafted={(subjectId, routeId) => {
-            void contribution.recordSaved(subjectId, draw.controlPoints);
+          onDrafted={(routeId) => {
             if (routeId) void starts.osm.recordSaved(routeId);
             onDrafted();
           }}
           onUnpublished={onUnpublished}
           onDiscarded={onDiscarded}
-          onPublished={(subjectId, routeId) => {
-            void contribution.recordSaved(subjectId, draw.controlPoints);
+          onPublished={(routeId) => {
             if (routeId) void starts.osm.recordSaved(routeId);
             onPublished();
           }}
           onCancel={handleBackToMap}
         />
-      </SaveCheckContext>
+      </SaveSourceContext>
     </div>
   );
 }

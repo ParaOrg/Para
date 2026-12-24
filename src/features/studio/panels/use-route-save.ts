@@ -2,8 +2,8 @@ import { useContext, useRef, useState } from 'react';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
-import { SaveCheckContext } from './save-check';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
+import { SaveSourceContext } from './save-source';
 import type { useSaveFacts } from './use-save-facts';
 import { draftRefusal, saveRouteDraft } from '../data/draft-save';
 import { reviewMessage } from '../data/review-commands';
@@ -59,13 +59,13 @@ export function useRouteSave({
   const newRouteId = useRef<string | null>(null);
   const lastSaved = useRef<RouteSaveIds | null>(null);
   const review = useReviewMutation();
-  const checkSave = useContext(SaveCheckContext);
+  const source = useContext(SaveSourceContext);
 
   async function save(form: RouteSaveForm, intent: SaveIntent) {
     setBusy(intent);
     setError(null);
     try {
-      await checkSave?.();
+      await source?.check();
       // The borrow on the parent's full line, read now if it has not come.
       const borrowed = await facts.borrowedForSave();
       const input: SaveInput = {
@@ -87,6 +87,7 @@ export function useRouteSave({
       );
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
+      await source?.record(directionId, intent);
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
         // Without the draft's row there is nothing to publish: never call that published.
