@@ -956,5 +956,29 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   );
   await handset.close();
 }
+for (const { isNew, name, lat } of DRAFT_KINDS) {
+  const via = isNew ? 'New Other End Road' : 'Other End Road';
+  const farLat = lat * 1.3;
+  await approveAll();
+  await keepDraft({ isNew, lat: farLat, via });
+  const handset = await open(true, '/studio/', true);
+  await openToEdit(handset, farLat);
+  await handset.getByRole('button', { name: /Done/ }).tap();
+  const arrivesAt = handset.getByTestId('save-tail');
+  const other = (await arrivesAt.locator('option').allTextContents()).find((o) =>
+    o.includes('Stand-in Phase'),
+  );
+  await arrivesAt.selectOption({ label: other });
+  await handset.getByRole('button', { name: /^Point 2:/ }).tap();
+  await arrivesAt.waitFor({ state: 'hidden' });
+  await handset.getByRole('button', { name: /Done/ }).tap();
+  const { route } = await approveOn(handset, via);
+  check(
+    `phone: ${name}, another B picked and a point looked at: Approve publishes that B`,
+    !!phase && route?.tail_stop_id === phase.id,
+    `${tables.stop.find((s) => s.id === route?.tail_stop_id)?.name}`,
+  );
+  await handset.close();
+}
 
 await finish('save-edit-test.png');
