@@ -1,16 +1,17 @@
-import { useState } from 'react';
-
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import { directionEndHotspots, directionLine } from '@/features/routes/model/routes';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { offeredSignboards, shownSignboards, type ShownSignboard } from './shown-signboards';
+import type { SignboardLibraryDoor } from './use-signboard-library';
+import { OTHER_EDITOR, type DraftLock } from '../data/draft-lock';
 import type { Signboard } from '../data/signboard-library-read';
 import { withSignboardChange, type SignboardListChange } from '../data/signboard-list-change';
 import { useDirectionDraftQuery } from '../data/use-direction-draft-query';
 import { useSignboardChanges } from '../data/use-signboard-changes';
 import { useSignboardLibraryQuery } from '../data/use-signboard-library-query';
+import { useDraftLock } from '../panels/use-draft-lock';
 
 /** What the map holds of its hotspots, and which each direction passes (useSavedHotspots). */
 export interface MapHotspots {
@@ -27,6 +28,8 @@ export interface DirectionBoards {
   passed: readonly Hotspot[];
   /** Why the last change was refused; null once another is made. */
   problem: string | null;
+  /** Why none can be changed: another editor holds the route's draft. Null when they can. */
+  lockedReason: string | null;
   switchOn: (signboard: Pick<Signboard, 'fileName' | 'fileNames'>) => void;
   switchOff: (row: ShownSignboard) => void;
   /** Puts a row at `index` of the shown ones. */
@@ -46,21 +49,35 @@ const REFUSED = {
   move: 'It was not moved.',
 } satisfies Record<SignboardListChange['kind'], string>;
 
+function lockedReason(lock: DraftLock): string {
+  switch (lock.state) {
+    case 'checking':
+      return 'Checking whether another editor is changing this route…';
+    case 'unknown':
+      return 'Could not check whether another editor is changing this route.';
+    case 'other':
+      return `This route is being changed by ${lock.name ?? OTHER_EDITOR}, so its signboards can’t be switched.`;
+  }
+}
+
 /**
  * One direction's signboards for the route card: those its route's draft shows, or the approved
  * list with no draft, and those it is offered because it passes their place. A change is on show
- * at once and is saved to the draft after those before it; refused, it is undone and said.
+ * at once and is saved to the draft after those before it; refused, it is undone and said, on the
+ * card or in the library, whichever is open by then: the door between them keeps it.
  */
 export function useDirectionSignboards(
   direction: DirectionRow,
   { hotspots, hotspotsAlong }: MapHotspots,
+  { refusal, setRefusal }: Pick<SignboardLibraryDoor, 'refusal' | 'setRefusal'>,
 ): DirectionSignboards {
   const library = useSignboardLibraryQuery();
   const draft = useDirectionDraftQuery(direction.routeId, direction.id);
-  const [refused, setRefused] = useState<{ directionId: string; text: string } | null>(null);
+  const { lock } = useDraftLock('route', direction.routeId);
   const { pending, change } = useSignboardChanges(direction, (asked, error) =>
-    setRefused({
+    setRefusal({
       directionId: asked.direction.id,
+      fileNames: asked.change.fileNames,
       text: `${REFUSED[asked.change.kind]} ${error.message}`,
     }),
   );
@@ -81,7 +98,7 @@ export function useDirectionSignboards(
   const shown = shownSignboards(pending.reduce(withSignboardChange, [...saved]), signboards);
   const passed = hotspotsPassed(direction, draft.data.hotspotIds, { hotspots, hotspotsAlong });
   const make = (asked: SignboardListChange) => {
-    setRefused(null);
+    setRefusal(null);
     change(asked);
   };
   return {
@@ -89,7 +106,8 @@ export function useDirectionSignboards(
     shown,
     offered: offeredSignboards(shown, signboards, passed, hotspots),
     passed,
-    problem: refused?.directionId === direction.id ? refused.text : null,
+    problem: refusal?.directionId === direction.id ? refusal.text : null,
+    lockedReason: lock && lockedReason(lock),
     switchOn: ({ fileName, fileNames }) => make({ kind: 'on', fileName, fileNames }),
     switchOff: ({ fileNames }) => make({ kind: 'off', fileNames }),
     moveTo: (row, index) => {

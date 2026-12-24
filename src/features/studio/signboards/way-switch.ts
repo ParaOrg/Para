@@ -3,6 +3,7 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 import type { WaySwitch } from './signboard-page';
 import { shownTo } from './signboard-routes';
 import type { DirectionSignboards } from './use-direction-signboards';
+import type { SwitchRefusal } from './use-signboard-library';
 import type { Signboard } from '../data/signboard-library-read';
 import { directionTabs } from '../panels/direction-tabs';
 
@@ -17,6 +18,7 @@ export function waySwitches(
   boards: DirectionSignboards,
   direction: DirectionRow,
   directions: readonly DirectionRow[],
+  refusal: SwitchRefusal | null,
 ): (signboard: Signboard) => WaySwitch | null {
   return (signboard) => {
     if (boards.status !== 'ready') return null;
@@ -24,7 +26,11 @@ export function waySwitches(
     return {
       label: shownToOn(direction, directions),
       isOn: row !== undefined,
-      problem: boards.problem,
+      // Its own alone: the last one refused may have been another board's.
+      problem: refusal?.fileNames.some((name) => signboard.fileNames.includes(name))
+        ? boards.problem
+        : null,
+      lockedReason: boards.lockedReason,
       onSwitch: () => (row ? boards.switchOff(row) : boards.switchOn(signboard)),
     };
   };

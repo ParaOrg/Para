@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 
 import { RouteSignboardsSection } from './route-signboards-section';
 import { signboardUrl } from '../data/signboards';
+import { RefusedSwitch } from '../signboards/refused-switch';
 import { RouteSignboards } from '../signboards/route-signboards';
 
 interface DetailSignboardsProps extends Omit<ComponentProps<typeof RouteSignboards>, 'fallback'> {
@@ -14,5 +15,11 @@ export function DetailSignboards({ isEditable, ...boards }: DetailSignboardsProp
   const pictures = (
     <RouteSignboardsSection signboards={(boards.direction.signboards ?? []).map(signboardUrl)} />
   );
-  return isEditable ? <RouteSignboards {...boards} fallback={pictures} /> : pictures;
+  if (isEditable) return <RouteSignboards {...boards} fallback={pictures} />;
+  return (
+    <>
+      {pictures}
+      <RefusedSwitch refusal={boards.library.refusal} directionId={boards.direction.id} />
+    </>
+  );
 }

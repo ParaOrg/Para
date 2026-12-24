@@ -23,6 +23,8 @@ export interface WaySwitch {
   isOn: boolean;
   /** Why the last switch was refused. */
   problem: string | null;
+  /** Why it can't be switched: another editor holds the route's draft. Null when it can. */
+  lockedReason: string | null;
   onSwitch: () => void;
 }
 
@@ -51,6 +53,7 @@ export function SignboardPage({
 }: SignboardPageProps) {
   const titleId = useId();
   const wayId = useId();
+  const lockedId = useId();
   const [isAsking, setIsAsking] = useState(false);
   const save = useSaveSignboardMutation();
   const takeOut = useSignboardTakenOutMutation();
@@ -90,8 +93,19 @@ export function SignboardPage({
               <span id={wayId} className="min-w-0 flex-1 text-sm/5 font-semibold text-text-primary">
                 {way.label}
               </span>
-              <Switch state={way.isOn ? 'on' : 'rest'} labelledBy={wayId} onClick={way.onSwitch} />
+              <Switch
+                state={way.isOn ? 'on' : 'rest'}
+                labelledBy={wayId}
+                disabled={way.lockedReason !== null}
+                aria-describedby={way.lockedReason === null ? undefined : lockedId}
+                onClick={way.onSwitch}
+              />
             </div>
+            {way.lockedReason && (
+              <p id={lockedId} role="status" className="text-xs/4 text-text-tertiary">
+                {way.lockedReason}
+              </p>
+            )}
             {way.problem && (
               <p role="alert" className="text-sm/5 text-content-error">
                 {way.problem}

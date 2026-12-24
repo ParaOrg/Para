@@ -34,6 +34,7 @@ const meta = {
       label: 'Shown to commuters going northbound',
       isOn: true,
       problem: null,
+      lockedReason: null,
       onSwitch: fn(),
     },
     onDone: fn(),
@@ -49,6 +50,23 @@ export const NoRouteShowsIt: Story = {
     signboard: LITEX,
     routes: [],
     way: { ...meta.args.way, isOn: false },
+  },
+};
+
+/** Another editor holds the route's draft: the switch is off limits, and says why. */
+export const RouteHeldByAnother: Story = {
+  args: {
+    way: {
+      ...meta.args.way,
+      lockedReason: 'This route is being changed by Marisol, so its signboards can’t be switched.',
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const toggle = within(canvasElement).getByRole('switch');
+    await expect(toggle).toBeDisabled();
+    await expect(toggle).toHaveAccessibleDescription(/being changed by Marisol/);
+    await userEvent.click(toggle, { pointerEventsCheck: 0 });
+    await expect(args.way?.onSwitch).not.toHaveBeenCalled();
   },
 };
 

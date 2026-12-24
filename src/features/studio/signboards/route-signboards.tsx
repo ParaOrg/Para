@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import type { DirectionRow } from '@/features/routes/model/routes';
 
+import { RefusedSwitch } from './refused-switch';
 import { SignboardMark } from './signboard-mark';
 import { boxToPointAt } from './signboard-places';
 import { SignboardSwitches } from './signboard-switches';
@@ -40,7 +41,7 @@ export function RouteSignboards({
   fallback,
   className,
 }: RouteSignboardsProps) {
-  const boards = useDirectionSignboards(direction, { hotspots, hotspotsAlong });
+  const boards = useDirectionSignboards(direction, { hotspots, hotspotsAlong }, library);
   const [pointed, setPointed] = useState<Signboard | null>(null);
   if (boards.status === 'no-library') return fallback;
   if (boards.status !== 'ready')
@@ -49,6 +50,7 @@ export function RouteSignboards({
         <SignboardsNotice
           listed={(direction.signboards ?? []).map(signboardUrl)}
           onRetry={boards.status === 'failed' ? boards.retry : undefined}
+          refused={<RefusedSwitch refusal={library.refusal} directionId={direction.id} />}
         />
       </div>
     );

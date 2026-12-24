@@ -8,6 +8,7 @@ import { CardActions } from './card-actions';
 import { DraftSignboards } from './draft-signboards';
 import { RouteExportPanel } from './route-export-panel';
 import { RouteFacts } from './route-facts';
+import { RefusedSwitch } from '../signboards/refused-switch';
 import { RouteSignboards } from '../signboards/route-signboards';
 import type { SignboardLibraryDoor } from '../signboards/use-signboard-library';
 
@@ -77,7 +78,7 @@ export function TripCardExtras({
         hotspots={hotspots}
         hotspotsAlong={hotspotsAlong}
       />
-      {canEdit && (
+      {canEdit ? (
         <RouteSignboards
           direction={direction}
           directions={directions}
@@ -86,6 +87,12 @@ export function TripCardExtras({
           library={signboardLibrary}
           className="px-3 pb-4"
           fallback={<DraftSignboards direction={direction} onChanged={onSignboardsChanged} />}
+        />
+      ) : (
+        <RefusedSwitch
+          refusal={signboardLibrary.refusal}
+          directionId={direction.id}
+          className="px-3 pb-4"
         />
       )}
     </>

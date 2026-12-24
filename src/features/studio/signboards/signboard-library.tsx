@@ -15,6 +15,7 @@ import { useHeldTaps } from './use-hotspot-picking';
 import { useLibraryFocus } from './use-library-focus';
 import type { LibraryScreen, OpenLibrary } from './use-signboard-library';
 import { waySwitches } from './way-switch';
+import type { Signboard } from '../data/signboard-library-read';
 import { useSignboardLibraryQuery } from '../data/use-signboard-library-query';
 
 export interface SignboardLibraryProps extends Pick<MapHotspots, 'hotspotsAlong'> {
@@ -45,10 +46,25 @@ export function SignboardLibrary({
 }: SignboardLibraryProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const query = useSignboardLibraryQuery();
-  const boards = useDirectionSignboards(direction, { hotspots, hotspotsAlong });
-  const wayOf = waySwitches(boards, direction, directions);
+  const boards = useDirectionSignboards(direction, { hotspots, hotspotsAlong }, library);
+  const wayOf = waySwitches(boards, direction, directions, library.refusal);
   useHeldTaps(map);
-  useLibraryFocus(panelRef, screen);
+  useLibraryFocus(panelRef, screen, library.openedFrom);
+
+  /** Switches a board on for the way whose card asked for one; not possible, the card says so. */
+  const switchOnCard = (signboard: Pick<Signboard, 'fileName' | 'fileNames'>) => {
+    if (boards.status === 'ready' && boards.lockedReason === null) boards.switchOn(signboard);
+    else
+      library.setRefusal({
+        directionId: direction.id,
+        fileNames: signboard.fileNames,
+        text: `It is in the library, but it was not switched on. ${
+          boards.status === 'ready'
+            ? boards.lockedReason
+            : 'This route’s signboards were not read yet. Switch it on from All signboards.'
+        }`,
+      });
+  };
 
   const signboards = query.data?.isInPlace ? query.data.signboards : null;
   const inLibrary = signboards?.filter((s) => !s.isTakenOut) ?? [];
@@ -99,13 +115,12 @@ export function SignboardLibrary({
           map={map}
           routesOf={(signboard) => routesListing(signboard, directions).length}
           onSaved={(fileName) => {
-            if (library.isFromCard && boards.status === 'ready')
-              boards.switchOn({ fileName, fileNames: [fileName] });
+            if (library.isFromCard) switchOnCard({ fileName, fileNames: [fileName] });
             library.back();
           }}
           onUse={(signboard) => {
             if (library.isFromCard) {
-              if (boards.status === 'ready') boards.switchOn(signboard);
+              switchOnCard(signboard);
               library.back();
             } else library.replaceWith(signboard.id);
           }}

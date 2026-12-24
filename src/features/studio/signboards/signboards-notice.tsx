@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 
@@ -10,13 +10,15 @@ interface SignboardsNoticeProps {
   listed: readonly string[];
   /** Given once a read failed: reads again. Without it, the read is still on its way. */
   onRetry?: () => void;
+  /** Why a board was not switched on or off, said here as the switches can't (RefusedSwitch). */
+  refused?: ReactNode;
 }
 
 /**
  * What stands for the switches while the library and the route's draft are read, or when either
  * can't be: a switch changes the draft's list, so none is offered until that list is known.
  */
-export function SignboardsNotice({ listed, onRetry }: SignboardsNoticeProps) {
+export function SignboardsNotice({ listed, onRetry, refused }: SignboardsNoticeProps) {
   const headingId = useId();
   return (
     <section
@@ -45,6 +47,7 @@ export function SignboardsNotice({ listed, onRetry }: SignboardsNoticeProps) {
           Loading signboards…
         </p>
       )}
+      {refused}
     </section>
   );
 }
