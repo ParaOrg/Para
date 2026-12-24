@@ -769,9 +769,8 @@ run), and so do `takedown`'s, which the nightly publish reads through.
 reapply. `public.waitlist` holds the emails people left on `/app/` and Coming soon to be told when the app is
 out. Nothing in the app reads it. The form on `/app/` and the `waitlist` Edge Function's code are removed from the
 repo; Coming soon goes with the site Worker's switch (#1439). The deployed function, its secrets and the table's
-end are the owner's steps in "Ending the waitlist" (#1440). The schema snapshot does not list the table yet
-(`verify/schema-snapshot.sh`): adding it needs a `--write` on Postgres 17, a change of its own. Its three files
-stay as the record of how it was made:
+end are the owner's steps in "Ending the waitlist" (#1440). Its three files stay as the record of how
+it was made:
 
 | File | What it does |
 | --- | --- |
@@ -1071,7 +1070,7 @@ and 3).
 
 # Ending the waitlist on the live project
 
-**Not applied live.** Para is live, so the waitlist's form (on `/app/` and Coming soon) and the `waitlist` Edge
+**The first is applied live** (ledger `20261224030921`, seen on 2026-12-24); **the second is not.** Para is live, so the waitlist's form (on `/app/` and Coming soon) and the `waitlist` Edge
 Function are removed from the code, in the same release as the first migration below (#1439 and #1441). Two
 migrations end the list itself, in two steps, weeks apart:
 
@@ -1127,8 +1126,8 @@ editor. Sending it with every address in Bcc keeps the people on the list from s
 4. Record the ledger version in `migrations/README.md`, and regenerate `src/shared/types/database.types.ts`: the
    `waitlist` type goes.
 
-The schema snapshot (`verify/schema-snapshot.sh`, `schema/snapshot.sql`) does not list `waitlist` yet, though it
-was applied live in November; adding it, then these two, needs a `--write` on Postgres 17, a change of its own.
+The schema snapshot has the list as `stop_waitlist_writes` left it. Once `drop_waitlist` is applied, add it to `APPLIED`
+in `verify/ledger.sh` and rewrite the snapshot (`--write`, on Postgres 17).
 
 ## Recovery
 

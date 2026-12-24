@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The migrations the live project has, in the ledger's order (migrations/README.md). Sourced by
 # schema-snapshot.sh and scripts/preview/contributions-db.sh, so both build the same database.
-# 20261022100000_backup_reader is written but not applied, so it is left out.
+# 20261022100000_backup_reader has no ledger row, but the live project has it. It comes last: its
+# grants cover each table that is there when it runs, and live's cover the newest ones.
 # When a migration is recorded as applied, add it here and rewrite the snapshot.
 APPLIED=(
   0001_init 0002_pin_function_search_path 0003_rls_performance 0004_stop_hotspot 0005_editor_role
@@ -16,11 +17,13 @@ APPLIED=(
   20261105130000_draft_update_makerless 20261105180000_keep_uploads_on_user_delete
   20261105160000_draft_published 20261105190000_lock_map_tables
   20261105200000_drop_dead_weight 20261106090000_my_contribution_uses
-  20261110190000_retire_review_steps 20261112100000_drop_inert_write_policies
+  20261110190000_retire_review_steps 20261112120000_waitlist
+  20261112100000_drop_inert_write_policies
   20261125090000_edsa_carousel 20261128090000_discard_stale_draft
   20261128120000_refresh_draft_base_maker 20261201090000_osm_route_link
   20261215090000_many_terminals_per_place 20261223090000_contributor_consent
-  20261223100000_box_bound_and_entry_points
+  20261223100000_box_bound_and_entry_points 20261210120000_stop_waitlist_writes
+  20261022100000_backup_reader
 )
 
 # Every migration in APPLIED, each through its paste file where it has one, as the owner applied it.
@@ -41,6 +44,6 @@ apply_ledger() {
       sed -n '/^insert into supabase_migrations.schema_migrations/,/;$/p' "$file" | apply
     elif [ -f "../apply/${name}_apply.sql" ]; then apply < "../apply/${name}_apply.sql"
     elif [ -f "../apply/${name%%_*}_apply.sql" ]; then apply < "../apply/${name%%_*}_apply.sql"
-    else apply < ../migrations/${name}.sql; fi
+    else apply -o /dev/null < ../migrations/${name}.sql; fi
   done
 }
