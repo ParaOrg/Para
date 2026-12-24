@@ -6,6 +6,7 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { HotspotPanel } from './hotspot-panel';
+import { KeptSaveSheet } from './kept-save-sheet';
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
 import type { OtherStart } from './start-choices';
@@ -194,15 +195,15 @@ export function StudioSaveSheets({
         </SaveBesideFrame>
       )}
 
-      {!isBeside && isSaving && draw.drawing && !draw.area && (
-        <SaveSheetFrame>
+      {!isBeside && draw.drawing && !draw.area && (
+        <KeptSaveSheet isOpen={isSaving}>
           <SavePanel
             key={routeToEdit.isSuccess ? 'read' : 'reading'}
             {...routeForm}
             saveBlocked={draftNotRead}
             onCancel={onCancel}
           />
-        </SaveSheetFrame>
+        </KeptSaveSheet>
       )}
     </>
   );

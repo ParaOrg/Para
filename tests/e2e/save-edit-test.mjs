@@ -22,7 +22,8 @@
 // the drawing keys alive after signing in from Done (9); a line back to its
 // start; the save panel and the toast on a phone with a notch and a home bar; Approve
 // publishing an edit made before the form opened, on a phone and after a
-// reload, of a new route's draft and an approved one's;
+// reload, of a new route's draft and an approved one's; a phone's form keeping what was typed while
+// the map is looked at;
 // no React warnings (the duplicate key).
 import { discardDrawing } from './lib/discard-drawing.mjs';
 import { waitFor } from './lib/harness.mjs';
@@ -977,6 +978,62 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
     `phone: ${name}, another B picked and a point looked at: Approve publishes that B`,
     !!phase && route?.tail_stop_id === phase.id,
     `${tables.stop.find((s) => s.id === route?.tail_stop_id)?.name}`,
+  );
+  await handset.close();
+}
+
+// ---- 14. On a phone, the map looked at from the form gives back what was typed
+{
+  const handset = await open(true, '/studio/', true);
+  await handset.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
+  await handset.getByRole('menuitem', { name: /Routes/ }).tap();
+  await handset.evaluate(
+    (c) => {
+      window.__map.jumpTo({ center: c, zoom: 14.5 });
+    },
+    at(0, 0),
+  );
+  await handset.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).tap();
+  for (const ll of pointsAt(0.0065).slice(0, 3)) await pressAt(handset, ll);
+  const form = handset.getByTestId('route-panel');
+  const showForm = async () => {
+    await handset.getByRole('button', { name: /Done/ }).tap();
+    await form.waitFor({ timeout: 5000 });
+  };
+  await showForm();
+  await handset.getByTestId('save-loop-toggle').check();
+  await handset.getByLabel('Ikot name').fill('Typed Ikot');
+  await handset.getByLabel('Via (if applicable)').fill('Typed Road');
+  await handset.getByLabel('Transportation mode').selectOption({ index: 1 });
+  const typed = async () =>
+    JSON.stringify([
+      await handset.getByTestId('save-loop-toggle').isChecked(),
+      await handset.getByLabel('Ikot name').inputValue(),
+      await handset.getByLabel('Via (if applicable)').inputValue(),
+      await handset.getByLabel('Transportation mode').inputValue(),
+    ]);
+  const before = await typed();
+  for (const name of [/^Point 2:/, 'Show on route']) {
+    await form.getByRole('button', { name }).tap();
+    await form.waitFor({ state: 'hidden', timeout: 5000 });
+    await showForm();
+    check(
+      `phone: ${name === 'Show on route' ? name : 'a point of the list'} shows the map, and Done brings the form back as it was filled in`,
+      (await typed()) === before && before.includes('Typed Road'),
+      `${before} then ${await typed()}`,
+    );
+  }
+  // The next line's form is a new one.
+  await form.getByRole('button', { name: 'Back to map' }).tap();
+  await discardDrawing(handset);
+  await handset.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
+  await handset.getByRole('menuitem', { name: /Routes/ }).tap();
+  for (const ll of pointsAt(0.0065).slice(0, 3)) await pressAt(handset, ll);
+  await showForm();
+  check(
+    '  and the next route starts with nothing filled in',
+    (await handset.getByLabel('Via (if applicable)').inputValue()) === '' &&
+      !(await handset.getByTestId('save-loop-toggle').isChecked()),
   );
   await handset.close();
 }
