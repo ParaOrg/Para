@@ -8,14 +8,22 @@ export interface NewSignboardPicture {
   fingerprint: string;
 }
 
-export interface SignboardToSave {
+/** What an editor changes about a signboard. */
+export interface SignboardFacts {
+  name: string;
+  hotspotIds: readonly string[];
+}
+
+export interface SignboardToSave extends SignboardFacts {
   /** The signboard changed; null for a new one, which comes with its picture. */
   id: string | null;
   picture: NewSignboardPicture | null;
-  name: string;
-  hotspotIds: readonly string[];
-  /** Its name and hotspots as the form was opened with them; what differs is the editor's change. */
-  opened: { name: string; hotspotIds: readonly string[] };
+  /**
+   * How it may stand now, as far as this editor knows: as the form was opened with it, and as each
+   * save since would have it, whose answer may be all that was lost. What differs from any of them
+   * is the editor's change.
+   */
+  mayStandAs: readonly SignboardFacts[];
 }
 
 const INSUFFICIENT_PRIVILEGE = '42501';
@@ -37,20 +45,24 @@ function refusal(error: { code: string; message: string }): Error {
 /**
  * A signboard's name and hotspots saved together, with a new one's file sent first, so the library
  * never names a file that is not there. Only what the editor changed is sent, so what another
- * editor changed since the form was opened stays. The signboard's id.
+ * editor changed since the form was opened stays; what was sent before and put back is a change
+ * too. The signboard's id.
  */
 export async function saveSignboard({
   id,
   picture,
   name,
   hotspotIds,
-  opened,
+  mayStandAs,
 }: SignboardToSave): Promise<string> {
+  const mayHave = new Set(mayStandAs.flatMap((facts) => facts.hotspotIds));
   if (picture) await uploadSignboard(picture.fileName, picture.svg);
   const { data, error } = await requireSupabase().rpc('save_signboard', {
-    ...(name !== opened.name && { p_name: name }),
-    p_added: hotspotIds.filter((hotspotId) => !opened.hotspotIds.includes(hotspotId)),
-    p_removed: opened.hotspotIds.filter((hotspotId) => !hotspotIds.includes(hotspotId)),
+    ...(mayStandAs.some((facts) => facts.name !== name) && { p_name: name }),
+    p_added: hotspotIds.filter((hotspotId) =>
+      mayStandAs.some((facts) => !facts.hotspotIds.includes(hotspotId)),
+    ),
+    p_removed: [...mayHave].filter((hotspotId) => !hotspotIds.includes(hotspotId)),
     ...(id && { p_id: id }),
     ...(picture && { p_file_name: picture.fileName, p_fingerprint: picture.fingerprint }),
   });

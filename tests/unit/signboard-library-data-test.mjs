@@ -73,7 +73,13 @@ const PICTURE = { fileName: 'new.svg', svg: '<svg/>', fingerprint: 'f' };
 
 test("a new signboard's file goes first, then its name and hotspots together", async () => {
   const { log, storage } = answering({ save_signboard: { data: 'id' } });
-  const saved = { id: null, picture: PICTURE, name: 'Tala', hotspotIds: ['h1'], opened: NOTHING };
+  const saved = {
+    id: null,
+    picture: PICTURE,
+    name: 'Tala',
+    hotspotIds: ['h1'],
+    mayStandAs: [NOTHING],
+  };
   assert.equal(await saveSignboard(saved), 'id');
   assert.equal(storage.calls[0].path, 'new.svg');
   assert.deepEqual(log[0].payload, {
@@ -97,7 +103,7 @@ test("a change sends no file, and a refusal is in the editor's words", async () 
     signboard: { data: [] },
   });
   await assert.rejects(
-    saveSignboard({ id: 'a', picture: null, name: 'Tala', hotspotIds: [], opened: NOTHING }),
+    saveSignboard({ id: 'a', picture: null, name: 'Tala', hotspotIds: [], mayStandAs: [NOTHING] }),
     /^Error: This account may not change the signboards\.$/,
   );
   assert.deepEqual(log[0].payload, { p_name: 'Tala', p_added: [], p_removed: [], p_id: 'a' });
@@ -109,9 +115,24 @@ test("a change sends no file, and a refusal is in the editor's words", async () 
 test('only what the editor changed is sent, so what another editor changed stays', async () => {
   const { log } = answering({ save_signboard: { data: 'a' } });
   const opened = { name: 'Tala', hotspotIds: ['h1', 'h2'] };
-  const signboard = { id: 'a', picture: null, name: 'Tala', opened };
+  const signboard = { id: 'a', picture: null, name: 'Tala', mayStandAs: [opened] };
   await saveSignboard({ ...signboard, hotspotIds: ['h2', 'h3'] });
   assert.deepEqual(log[0].payload, { p_added: ['h3'], p_removed: ['h1'], p_id: 'a' });
+});
+
+test('after a save that may have gone through, what is put back is sent, and nothing untouched', async () => {
+  const { log } = answering({ save_signboard: { data: 'a' } });
+  const opened = { name: 'Centris', hotspotIds: ['h1', 'h2'] };
+  const sent = { name: 'Wrong', hotspotIds: ['h2', 'h3'] };
+  const again = { id: 'a', picture: null, mayStandAs: [opened, sent] };
+  await saveSignboard({ ...again, ...opened });
+  const putBack = { p_name: 'Centris', p_added: ['h1'], p_removed: ['h3'], p_id: 'a' };
+  assert.deepEqual(log[0].payload, putBack, 'h2 was never changed');
+  await saveSignboard({ ...again, ...sent });
+  const asBefore = { p_name: 'Wrong', p_added: ['h3'], p_removed: ['h1'], p_id: 'a' };
+  assert.deepEqual(log[1].payload, asBefore, 'tried again as it was');
+  await saveSignboard({ ...again, name: 'Centris', mayStandAs: [opened, opened], hotspotIds: [] });
+  assert.equal('p_name' in log[2].payload, false, 'a name never changed is never sent');
 });
 
 test('the same drawing has the same fingerprint, as the database keeps it', async () => {

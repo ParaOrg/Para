@@ -29,6 +29,7 @@ import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 
 import { BASE, bareStyle, comeBackTo, harness, waitFor, waitForSource } from './lib/harness.mjs';
+import { saveSignboard } from './lib/fake-signboards.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
@@ -870,6 +871,47 @@ await page.close();
   check(
     'and a board only their draft shows reads as it is published: off',
     (await toggle.isDisabled()) && (await toggle.getAttribute('aria-checked')) === 'false',
+  );
+  await page.close();
+}
+
+// ---- A save whose answer is lost, though the database has it.
+{
+  const { page, db } = await studio({ ...map, ...library });
+  await openRoute(page);
+  await settled(() => boardsOf(page), FIRST);
+  await card(page).getByRole('button', { name: 'All signboards' }).click();
+  await panel(page)
+    .getByRole('button', { name: /^Centris/ })
+    .click();
+  const name = panel(page).getByRole('textbox', { name: 'Name' });
+  const save = panel(page).getByRole('button', { name: 'Save signboard' });
+  const centris = () => [
+    db.tables.signboard[4].name,
+    ...db.tables.signboard_stop
+      .filter((link) => link.signboard_id === BOARDS[4].id)
+      .map((link) => link.stop_id),
+  ];
+  await name.fill('Wrong');
+  await panel(page).getByRole('combobox', { name: 'Add a hotspot' }).fill('bay');
+  await page.keyboard.press('Enter');
+  const saves = /\/rpc\/save_signboard/;
+  await page.route(saves, (r) => {
+    saveSignboard(db.tables, r.request().postDataJSON(), { now: NOW });
+    return r.abort();
+  });
+  await save.click();
+  await panel(page).getByRole('alert').waitFor({ timeout: 5000 });
+  await page.unroute(saves);
+  const stored = centris();
+  await name.fill('Centris');
+  await panel(page).getByTestId('chosen-place').getByRole('button').click();
+  await save.click();
+  await panel(page).getByRole('searchbox').waitFor({ timeout: 5000 });
+  check(
+    'after a save whose answer was lost, what is put back is put back in the library too',
+    isList(stored, ['Wrong', BAYAN]) && isList(centris(), ['Centris']),
+    `${stored.join(' ')}, then ${centris().join(' ')}`,
   );
   await page.close();
 }

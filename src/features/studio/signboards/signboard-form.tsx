@@ -9,19 +9,12 @@ import { SignboardHotspots } from './signboard-hotspots';
 import { SignboardNameField } from './signboard-name-field';
 import { hotspotsOf, withPlaceToggled } from './signboard-places';
 import { useHotspotPicking } from './use-hotspot-picking';
+import type { SignboardFacts, SignboardToSave } from '../data/signboard-library-write';
 import { groupPlaces, placeOfBox } from '../panels/places';
-
-/** What the form changes about a signboard. */
-export interface SignboardFacts {
-  name: string;
-  hotspotIds: string[];
-  /** The name and hotspots the form opened with. */
-  opened: { name: string; hotspotIds: readonly string[] };
-}
 
 interface SignboardFormProps {
   /** The signboard's as they are saved; empty for a new one. */
-  initial: { name: string; hotspotIds: readonly string[] };
+  initial: SignboardFacts;
   hotspots: HotspotRow[];
   /** Beside the form on a computer, to pick a hotspot on; null where the form covers it. */
   map: MapLibreMap | null;
@@ -32,7 +25,7 @@ interface SignboardFormProps {
   /** Why it was not saved. */
   problem: string | null;
   isSaving: boolean;
-  onSave: (facts: SignboardFacts) => void;
+  onSave: (facts: Omit<SignboardToSave, 'id' | 'picture'>) => void;
   onCancel: () => void;
 }
 
@@ -50,9 +43,11 @@ export function SignboardForm({
 }: SignboardFormProps) {
   const formId = useId();
   // Held as it was: the library read again under the form may have another editor's changes.
-  const [opened] = useState({ name: initial.name, hotspotIds: initial.hotspotIds });
-  const [name, setName] = useState(opened.name);
-  const [hotspotIds, setHotspotIds] = useState<string[]>([...opened.hotspotIds]);
+  const [mayStandAs, setMayStandAs] = useState<readonly SignboardFacts[]>([
+    { name: initial.name, hotspotIds: initial.hotspotIds },
+  ]);
+  const [name, setName] = useState(initial.name);
+  const [hotspotIds, setHotspotIds] = useState<string[]>([...initial.hotspotIds]);
   const [isNameMissing, setIsNameMissing] = useState(false);
   useHotspotPicking(map, (hotspotId) => {
     const place = placeOfBox(groupPlaces(hotspots), hotspotId);
@@ -61,8 +56,11 @@ export function SignboardForm({
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSaving) return;
-    setIsNameMissing(name.trim() === '');
-    if (name.trim() !== '') onSave({ name: name.trim(), hotspotIds, opened });
+    const facts = { name: name.trim(), hotspotIds };
+    setIsNameMissing(facts.name === '');
+    if (facts.name === '') return;
+    onSave({ ...facts, mayStandAs });
+    setMayStandAs((now) => [...now, facts]);
   };
   return (
     <>
