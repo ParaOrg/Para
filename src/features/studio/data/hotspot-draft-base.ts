@@ -4,7 +4,12 @@ import { boundSchema } from '@/features/routes/model/hotspot-schema';
 
 import { assertNotAnothersDraft } from './draft-guard';
 import { draftOf } from './drafts';
-import { ENTRY_POINTS_SELECT, entryPointRowsSchema, toEntryPoint } from './entry-points';
+import {
+  ENTRY_POINTS_SELECT,
+  entryPointRowsSchema,
+  entryPointsOfRows,
+  toEntryPoint,
+} from './entry-points';
 import { hotspotPayloadSchema, NOTHING_KEPT, type KeptHotspot } from './hotspot-draft-state';
 import { parsed } from './read-all';
 import type { DraftBase } from './route-draft-state';
@@ -20,7 +25,7 @@ function approvedFieldsOf(row: unknown): KeptHotspot['approved'] {
   const [fields] = parsed(approvedFieldsSchema, [row], 'hotspot');
   return {
     bound: fields.bound ?? null,
-    hasEntryPoints: (fields.stop_entry_point ?? []).length > 0,
+    entryPoints: entryPointsOfRows(fields.stop_entry_point ?? []),
   };
 }
 

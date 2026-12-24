@@ -9,6 +9,7 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { HotspotPanel } from './hotspot-panel';
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
+import { sampleEntryPoints, sampleStation } from '../drawing/entry-points-story-data';
 
 /** Sample data only, shaped like saved rows. Not read from Supabase. */
 function hotspot(
@@ -54,7 +55,12 @@ function outline(
     [x + d, y + d],
     [x - d, y + d],
   ];
-  return { controlPoints, area: { kind, hotspotId }, cancel: fn() };
+  return {
+    controlPoints,
+    area: { kind, hotspotId },
+    entryPoints: sampleEntryPoints(),
+    cancel: fn(),
+  };
 }
 
 const meta = {
@@ -131,14 +137,19 @@ export const BoundBeforeOutline: Story = {
   },
 };
 
-/** A train's station serves both ways: no choice of a bound. */
+/** A train's station serves both ways: no choice of a bound for its box, but its entry points. */
 export const TrainStation: Story = {
   args: {
-    draw: outline('hintuan', 's-boni'),
+    draw: {
+      ...outline('hintuan', 's-boni'),
+      entryPoints: sampleEntryPoints({ station: sampleStation('MRT-3', []) }),
+    },
     existing: { ...hotspot('s-boni', 'MRT-3 Boni Station', 'hintuan'), line: 'MRT-3' },
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole('radio')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('radio')).toBeNull();
+    await expect(canvas.getByRole('heading', { name: 'Entry points' })).toBeVisible();
   },
 };
 
@@ -152,7 +163,9 @@ export const PlannedStation: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole('radio')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('radio')).toBeNull();
+    await expect(canvas.queryByRole('heading', { name: 'Entry points' })).toBeNull();
   },
 };
 

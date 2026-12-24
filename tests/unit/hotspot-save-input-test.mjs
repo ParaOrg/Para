@@ -13,11 +13,18 @@ import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
 import { boundPreview } from '../../src/features/studio/data/bound-preview.ts';
 import {
   hotspotPayloadOf,
+  isOverOthersEntryPoints,
   NOTHING_KEPT,
 } from '../../src/features/studio/data/hotspot-draft-state.ts';
 import { hotspotColumns, hotspotLinks } from '../../src/features/studio/data/hotspot-save-input.ts';
 import { owedLinks, placeToCheck } from '../../src/features/studio/data/place-links.ts';
 import { nearOutline } from '../../src/features/studio/data/near-outline.ts';
+import {
+  boundsOffered,
+  entranceFor,
+  entryPointsToSave,
+  stationOf,
+} from '../../src/features/studio/drawing/station-entry-points.ts';
 import { boundToSave, takesBound } from '../../src/features/studio/data/takes-bound.ts';
 
 const ring = [
@@ -554,7 +561,7 @@ const savedAs = ({ opened, chosen, said = false, approved = null, drafted }) => 
       hotspots: placeOf(approved),
       bound: boundToSave(opened, chosen, said),
     },
-    { ...NOTHING_KEPT, bound: drafted, approved: { bound: approved, hasEntryPoints: false } },
+    { ...NOTHING_KEPT, bound: drafted, approved: { bound: approved, entryPoints: [] } },
   );
   const linked = links.map((l) => l.route_variant_id).sort();
   return { bound: 'bound' in stop ? stop.bound : 'left as it is', linked };
@@ -592,4 +599,82 @@ test('a form whose first save stored a bound can still take it off, back at the 
   // A publish refused after its draft was stored leaves the form open.
   const back = { opened: null, chosen: null, drafted: 'Northbound', approved: 'Southbound' };
   assert.deepEqual(savedAs({ ...back, said: true }), { bound: null, linked: BOTH });
+});
+
+// ------------------------------------------------------------- entry points
+/** What the draft says of a station's entry points, saved from a form that opened on `opened`. */
+const entriesSaid = ({ opened, edit = (points) => points, said = false, drafted, approved }) => {
+  const station = stationOf({ line: 'MRT-3', entryPoints: opened });
+  const now = { ...station, points: edit(station.points), isSaid: said };
+  const payload = hotspotPayloadOf(
+    { ...input, line: 'MRT-3', entryPoints: entryPointsToSave(now) },
+    {
+      line: 'MRT-3',
+      entryPoints: drafted,
+      approved: { bound: null, entryPoints: approved ? [NORTH] : [] },
+    },
+  );
+  return payload.entry_points?.map((e) => e.bound) ?? 'left as they are';
+};
+const NORTH = { bound: 'Northbound', at: [121.04, 14.7] };
+const EITHER = { bound: 'Both', at: [121.0401, 14.7] };
+
+test('a page from before another editor’s entry points were published leaves them alone', () => {
+  assert.equal(entriesSaid({ opened: [], approved: true }), 'left as they are');
+  assert.equal(entriesSaid({ opened: undefined, approved: true }), 'left as they are');
+  // Added and taken off again: as it opened.
+  const back = (points) => points.map((p) => ({ ...p, at: [...p.at] }));
+  assert.equal(entriesSaid({ opened: [NORTH], edit: back, approved: true }), 'left as they are');
+});
+
+test('changed entry points are said, and all of them deleted is said as none', () => {
+  const south = (points) => points.map((p) => ({ ...p, bound: 'Southbound' }));
+  assert.deepEqual(entriesSaid({ opened: [NORTH], edit: south, approved: true }), ['Southbound']);
+  const turned = (points) => [...points].reverse();
+  const order = entriesSaid({ opened: [NORTH, EITHER], edit: turned, approved: true });
+  assert.deepEqual(order, ['Both', 'Northbound'], 'their order is theirs too');
+  assert.deepEqual(entriesSaid({ opened: [NORTH], edit: () => [], approved: true }), []);
+});
+
+test('a draft that says entry points goes on saying them, none at all included', () => {
+  const again = { opened: [NORTH], drafted: [NORTH], approved: false };
+  assert.deepEqual(entriesSaid(again), ['Northbound']);
+  assert.deepEqual(entriesSaid({ opened: [], drafted: [], approved: true }), []);
+  // The form still open on a draft it stored: back as they opened, and still said.
+  const undone = { opened: [NORTH], drafted: [], said: true, approved: true };
+  assert.deepEqual(entriesSaid(undone), ['Northbound']);
+});
+
+test('entry points are not saved over others published since the form opened', () => {
+  const isOver = (openedEntryPoints, published, entryPoints = [EITHER]) =>
+    isOverOthersEntryPoints(
+      { ...input, entryPoints, openedEntryPoints },
+      { line: 'MRT-3', approved: { bound: null, entryPoints: published } },
+    );
+  assert.equal(isOver([], [NORTH]), true, 'the page showed none');
+  assert.equal(isOver(undefined, [NORTH]), true);
+  assert.equal(isOver([NORTH], []), true, 'theirs were taken off');
+  assert.equal(isOver([NORTH], [{ ...NORTH, bound: 'Both' }]), true);
+  assert.equal(isOver([NORTH, EITHER], [EITHER, NORTH]), true);
+  assert.equal(isOver([NORTH], [NORTH]), false);
+  // The draft that was published rounded them.
+  const drawn = { bound: 'Northbound', at: [121.04000000004, 14.7] };
+  assert.equal(isOver([drawn], [NORTH]), false);
+  assert.equal(isOver([], []), false);
+  assert.equal(isOver([], [NORTH], [drawn]), false, 'published already, its answer lost');
+  assert.equal(isOver([NORTH], [], []), false, 'taken off already');
+  const untouched = { ...input, entryPoints: undefined, openedEntryPoints: [] };
+  const theirs = { line: 'MRT-3', approved: { bound: null, entryPoints: [NORTH] } };
+  assert.equal(isOverOthersEntryPoints(untouched, theirs), false, 'none sent, none overwritten');
+});
+
+test('only a train’s and a ferry’s station takes entry points, each its own line’s bounds', () => {
+  for (const line of [null, undefined, 'EDSA Carousel', 'MRT-7'])
+    assert.equal(stationOf({ line }), null, String(line));
+  assert.deepEqual(boundsOffered('LRT-1'), ['Northbound', 'Southbound', 'Both']);
+  assert.deepEqual(boundsOffered('MRT-3'), ['Northbound', 'Southbound', 'Both']);
+  assert.deepEqual(boundsOffered('LRT-2'), ['Eastbound', 'Westbound', 'Both']);
+  assert.deepEqual(boundsOffered('PRFS'), ['Both']);
+  // A bound that is not its line's is still drawn, as both ways.
+  assert.deepEqual(entranceFor('LRT-2', 'Northbound'), { line: 'LRT-2', way: 'Both' });
 });

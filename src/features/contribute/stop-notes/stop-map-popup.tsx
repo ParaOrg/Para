@@ -4,6 +4,7 @@ import { useBackLayer } from '@/shared/hooks/use-back-layer';
 import { useDialogFocus } from '@/shared/hooks/use-dialog-focus';
 import { useEscape } from '@/shared/hooks/use-escape';
 import { useTabLoop } from '@/shared/hooks/use-tab-loop';
+import { DeleteIcon } from '@/shared/ui/delete-icon';
 import { CloseIcon } from '@/shared/ui/route-icons';
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -11,7 +12,6 @@ import { CardButton } from './card-button';
 import { StopMap } from './stop-map';
 import { LocationIcon } from './stop-note-icons';
 import { FlagStopIcon } from '../common/flag-stop-icon';
-import { DeleteIcon } from '../common/history-icons';
 import type { RecordingTrail } from '../map/recording-trail';
 
 interface StopMapPopupProps {

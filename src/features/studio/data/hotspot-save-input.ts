@@ -36,6 +36,8 @@ export interface SaveHotspotInput {
   bound?: Bounded['bound'];
   /** A station's entry points, in order, all of them; absent keeps those it has. */
   entryPoints?: EntryPoint[];
+  /** Those the form opened on, for a save that has some to be refused over another editor's. */
+  openedEntryPoints?: EntryPoint[];
   /** Every saved hotspot: a hintuan is also linked to the road directions it stands beside (linksThrough). */
   hotspots: readonly Hotspot[];
 }
