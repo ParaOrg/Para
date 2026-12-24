@@ -36,7 +36,7 @@ export interface UseSavePanelOptions {
    * another route already has.
    */
   directions?: DirectionRow[];
-  /** The line was laid out whole, from an OSM route: its last point is where it ends. */
+  /** The line was laid out whole (useRouteStarts): its last point is where it ends. */
   isWhole?: boolean;
   /** Hears the direction a save stored as a draft, and its route. */
   onDrafted?: (directionId: string, routeId: string) => void;

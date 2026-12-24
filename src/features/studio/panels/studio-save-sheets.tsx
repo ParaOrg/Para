@@ -35,7 +35,7 @@ interface StudioSaveSheetsProps {
   saved: Pick<Saved, 'directions'>;
   hotspots: Pick<Hotspots, 'hotspots' | 'linkedDirectionIds' | 'reload'>;
   target: Pick<SaveTarget, 'editing' | 'parentRoute' | 'slotReversed'>;
-  /** The line was laid out whole, from another route's: its last point is where it ends. */
+  /** The line was laid out whole (useRouteStarts): its last point is where it ends. */
   isWhole?: boolean;
   /** Starts the route from another line instead (SavePanel). */
   onStartFrom?: (start: OtherStart) => void;

@@ -560,6 +560,10 @@ check(
   !rideOnly.controlPoints.some(([lng]) => Math.abs(lng - 121.08) < 1e-6),
   JSON.stringify(rideOnly?.controlPoints),
 );
+check(
+  '  with B on its last point, a line laid out whole, though no place is near',
+  (await page.locator('[data-testid="drawing-end"][data-end="end"]').count()) === 1,
+);
 await shot('5-walk-and-ride');
 await discardDrawing(page);
 await waitFor(

@@ -25,7 +25,7 @@ interface UseSaveEndsOptions {
   parent: RouteRow | null;
   /** Which way round the direction runs, when the route says. */
   isReversed: boolean;
-  /** The line was laid out whole, from an OSM route. */
+  /** The line was laid out whole (useRouteStarts). */
   isWhole: boolean;
   directions: DirectionRow[];
   /** Hears of a place made from the pickers, so the map's own list is read again. */

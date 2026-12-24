@@ -14,7 +14,7 @@ import { useOsmRouteStart, type StartableDrawing } from '../osm-routes/use-osm-r
 
 interface UseRouteStartsOptions {
   map: MapLibreMap | null;
-  draw: StartableDrawing & Pick<Drawing, 'target' | 'cancel'>;
+  draw: StartableDrawing & Pick<Drawing, 'target' | 'cancel' | 'upload'>;
   /** Says something in the Playground's toast. */
   setNotice: (text: string | null) => void;
   /** The saved directions, for the slot's route and its drawn way, and the hotspots they end at. */
@@ -76,8 +76,9 @@ export function useRouteStarts({
     else oldPara.openPicker(slot);
   };
 
-  /** The drawing was seeded with a whole line, start to end, not drawn from its first click. */
-  const isWhole = osm.route !== null || !!oldPara.start?.part;
+  // Seeded with a whole line, start to end, not drawn from its first click. An upload its editor
+  // has said the drawing is not from is still where its line came from.
+  const isWhole = osm.route !== null || !!oldPara.start?.part || draw.upload !== null;
 
   return { osm, oldPara, addOtherWay, startInstead, isWhole };
 }

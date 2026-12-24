@@ -56,7 +56,7 @@ interface LineEndsInput {
   isReversed: boolean;
   /** An existing direction is edited: its line reaches both its ends already. */
   isEdit: boolean;
-  /** The line was laid out whole, from an OSM route: its last point is where it ends. */
+  /** The line was laid out whole (useRouteStarts): its last point is where it ends. */
   isWhole: boolean;
 }
 
