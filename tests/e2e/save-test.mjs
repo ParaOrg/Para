@@ -679,6 +679,17 @@ check(
     await focused(),
   );
 
+  // The Map Style card open over the map, which stays drawn on: its keys are its own.
+  await row.press('Enter');
+  await card.waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Map design' }).click();
+  const styles = page.getByTestId('basemap-menu');
+  await styles.waitFor({ timeout: 5000 });
+  for (const key of ['Delete', 'Control+z']) await page.keyboard.press(key);
+  await page.waitForTimeout(300);
+  check('  no key edits the line behind the Map Style card', (await pointsShown()) === 2);
+  await styles.getByRole('button', { name: 'Close' }).click();
+
   await exit.click();
   await question.getByRole('button', { name: 'Discard', exact: true }).click();
   await page.waitForTimeout(300);
