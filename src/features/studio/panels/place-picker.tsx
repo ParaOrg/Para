@@ -54,8 +54,9 @@ export function PlacePicker({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         data-testid={testId}
+        // 16 px where the form covers the map, a phone's: iOS zooms in on a smaller field.
         className={cn(
-          'field-sizing-content h-8 max-w-full appearance-none truncate rounded-md bg-transparent text-sm/5 font-medium',
+          'field-sizing-content h-8 max-w-full appearance-none truncate rounded-md bg-transparent text-base/5 font-medium lg:text-sm/5',
           isDisabled ? 'cursor-not-allowed' : 'cursor-pointer pr-5',
           isSettled ? 'text-text-primary' : 'text-text-tertiary',
         )}

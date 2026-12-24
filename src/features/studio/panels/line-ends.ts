@@ -25,6 +25,8 @@ export interface LineEnd {
    * from far off is still what a save would write, and is shown as one still to be settled.
    */
   isSettled: boolean;
+  /** The route's own place, or one picked by hand: no longer a likely one, however near. */
+  isChosen: boolean;
   /** The line's point at this end, once there is one. */
   at: LngLat | undefined;
 }
@@ -100,12 +102,14 @@ export function lineEnds({
   const start = { boxId: startId, box: boxOf(startId), at: startAt };
   const end = { boxId: endId, box: boxOf(endId), at: endAt };
   const isEndNear = isNear(end.box, endAt);
+  const [isStartChosen, isEndChosen] = [!!own || !!picked.start, !!own || !!picked.end];
   return {
     start: {
       ...start,
-      isSettled: !!startId && (!!own || !!picked.start || isNear(start.box, startAt)),
+      isChosen: isStartChosen,
+      isSettled: !!startId && (isStartChosen || isNear(start.box, startAt)),
     },
-    end: { ...end, isSettled: !!endId && (!!own || !!picked.end || isEndNear) },
+    end: { ...end, isChosen: isEndChosen, isSettled: !!endId && (isEndChosen || isEndNear) },
     isEndReached: !!endAt && (isEdit || isWhole || !!picked.end || isEndNear),
     isFromTail: own ? isReversed : guess.isWayBack,
     isBackward,

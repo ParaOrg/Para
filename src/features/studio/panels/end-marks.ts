@@ -13,7 +13,7 @@ export interface EndMarkPlace {
   at: LngLat;
   /** '' for an end with no name yet: the mark has only its letter. */
   name: string;
-  /** Why the name is only a guess; null for one that is not. */
+  /** Why the end is only a likely one; null once it is the route's own or picked. */
   note: string | null;
 }
 
@@ -41,12 +41,11 @@ export function endMarks(
   likely: LikelyEnds | null,
 ): EndMarkPlaces {
   if (!start.at) return { start: null, end: null };
-  const isStartKnown = start.isSettled && !!start.box;
   return {
     start: {
       at: start.at,
       name: nameOf(start, likely?.start),
-      note: isStartKnown ? null : (likely?.startNote ?? null),
+      note: start.isChosen ? null : (likely?.startNote ?? null),
     },
     end:
       isEndReached && end.at && !isSamePoint(start.at, end.at)

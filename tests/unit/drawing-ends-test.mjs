@@ -89,6 +89,11 @@ test('a line from OSM: the likely names, the note on the start alone', () => {
   assert.deepEqual(end, { at: LINE[2], name: 'Bagumbayan', note: null });
 });
 
+test('a likely start right at a place: that place’s name, and still the note until it is picked', () => {
+  const { start } = marksOf(LINE, { hotspots: HOTSPOTS, likely: LIKELY });
+  assert.deepEqual(start, { at: LINE[0], name: 'Philcoa', note: 'Likely start.' });
+});
+
 test('a place picked by hand wins over a likely name, and takes its note with it', () => {
   const picked = { start: 'Philcoa', end: null };
   const { start } = marksOf([at(300), at(700)], { hotspots: HOTSPOTS, likely: LIKELY, picked });
