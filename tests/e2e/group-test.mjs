@@ -238,7 +238,7 @@ const tap = async (x, y) => {
     const first = r.origins[i].rows[0];
     return { card: r.origins[i], first, title: await tripTitle(), ...(await read()) };
   };
-  /** The empty map tapped: the trip's way back, as on the public map; the list back at rest. */
+  /** The empty map tapped: the studio's trip's way back; the list back at rest. */
   const tapEmpty = async () => {
     const at = await emptyMapPoint(page);
     if (!at) throw new Error('no empty map in sight to tap');
@@ -398,7 +398,7 @@ const tap = async (x, y) => {
     `${out.doubled} doubled pair(s)`,
   );
   const levelsOut = await levels();
-  // The empty map tapped leaves the trip for the list, as on the public map: everything listed lit.
+  // The empty map tapped leaves the trip for the list: everything listed lit.
   await tapEmpty();
   const letGo = await read();
   check(

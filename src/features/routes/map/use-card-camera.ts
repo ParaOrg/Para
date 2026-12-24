@@ -13,23 +13,10 @@ import type { Highlight } from './use-saved-routes';
 import { framedBy, type Framed } from '../cards/card-stack';
 import type { PickedPlace } from '../cards/route-card-stack';
 import type { Hotspot } from '../model/hotspots';
-import { nearestStopOn, walkToLandmark, type HintuanNearHere } from '../model/landmark-goal';
 import type { Livery } from '../model/liveries';
 import type { ModePicks } from '../model/mode-filter';
 import { directionLine, type Direction } from '../model/routes';
-import { rowOfBox } from '../model/timeline';
 import { tripRows, tripTimeline } from '../model/trip-timeline';
-import type { Landmark } from '../published/landmark-file-schema';
-
-/**
- * A landmark made the goal by "Go here" (ticket 07): the hintuans near it, and, once a route is
- * opened from the place's card, where that trip's end was picked for it.
- */
-interface LandmarkGoal {
-  landmark: Landmark;
-  near: readonly HintuanNearHere[];
-  end: { directionId: string; rowId: string; distanceM: number } | null;
-}
 
 interface Routes<V extends Direction> {
   directions: readonly V[];
@@ -52,8 +39,6 @@ interface Hotspots<S extends Hotspot> {
 }
 
 interface Cards {
-  /** Any card up: with none, a landmark's "Go here" is let go. */
-  open: boolean;
   snap: Snap;
   backFromTrip: (() => void) | null;
   height: SheetHeight;
@@ -89,6 +74,8 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
     tipId?: string | null;
     /** A route near's trip let go (useFromYou's `letGo`): a trip opened any other way has no walk. */
     letGoFromYou?: () => void;
+    /** The walks at either end of the open trip's ride (RouteCardsOptions). */
+    walks?: readonly (readonly LngLat[])[] | null;
   } = {},
 ) {
   // The map the overviews and the camera kept from before move: none with
@@ -105,16 +92,8 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
   const ride = useRideTo(map, saved.selected, hotspots.hotspots, {
     onGlide: () => cards.clearOf(tripDock)(),
     tipId: opts.tipId ?? null,
+    isTakenIn: !!opts.walks,
   });
-  // "Go here" from a landmark (ticket 07). Gone with the cards: once none is up, the trip it was
-  // for is over. Let go in the render that finds them closed, as the ride's picks are (useRidePicks).
-  const [goal, setGoal] = useState<LandmarkGoal | null>(null);
-  if (goal && !cards.open) setGoal(null);
-  // The walk from the trip's end to the landmark, while that end is the one picked for it.
-  const walk =
-    goal?.end && saved.selected?.id === goal.end.directionId && ride.pickedId === goal.end.rowId
-      ? walkToLandmark(goal.end.distanceM, goal.landmark.name)
-      : null;
   // The page, and the card's sheet on show in it, for what the camera keeps clear of.
   const root = useRef<HTMLDivElement>(null);
   const openSheet = () =>
@@ -134,6 +113,11 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
   const takeInTheRide = () => setEndPicks((n) => n + 1);
   // What the Overview button frames: a trip's route or ride, a picked card's routes (framedBy).
   const framed = (): Framed => {
+    if (saved.selected && opts.walks) {
+      const isWhole = ride.startId === null && ride.pickedId === null;
+      const wayLine = ride.ridden?.line ?? (isWhole ? directionLine(saved.selected) : []);
+      return { lines: [wayLine, ...opts.walks] };
+    }
     const ids = saved.highlight && new Set(saved.highlight.ids);
     const picked = ids && saved.directions.filter((v) => ids.has(v.id));
     return framedBy(
@@ -179,45 +163,6 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
     openTrip: (v: { id: string }, livery?: Livery) => {
       opts.letGoFromYou?.();
       cards.openTrip(v, livery);
-    },
-
-    /** The landmark "Go here" made the goal, while it holds: its pin stays on the map. */
-    goalLandmark: goal?.landmark ?? null,
-    /** The walk to it from the trip's end, in words for the trip card; null unless that end is picked. */
-    walk,
-
-    /**
-     * "Go here" on a hintuan near a landmark (ticket 07): the landmark made the goal, and the
-     * hintuan's place opened, its routes listed as a tap on its name lists them.
-     */
-    goHere: (landmark: Landmark, near: readonly HintuanNearHere[], hotspotId: string) => {
-      setGoal({ landmark, near, end: null });
-      cards.openPlace(hotspotId, tripDock.current ? tripDock : hotspotDock);
-    },
-
-    /** The search started over: the goal let go. */
-    letGoalGo: () => setGoal(null),
-
-    /**
-     * A route picked on a place's card: its trip, the camera left where it is. With a landmark the
-     * goal (ticket 07), its end is already picked at the hintuan nearest the landmark that the
-     * route stops at.
-     */
-    openTripFromPlace: (v: Direction, livery?: Livery) => {
-      opts.letGoFromYou?.();
-      cards.openTrip(v, livery);
-      const stop = goal && nearestStopOn(v.id, goal.near);
-      if (!stop) return;
-      const timeline = tripTimeline(
-        v,
-        hotspots.hotspots,
-        hotspots.hotspotsAlong(v.id, directionLine(v)),
-      );
-      const rows = tripRows(timeline);
-      const rowId = rowOfBox(stop.hintuan, rows, hotspots.hotspots);
-      if (!rowId) return;
-      ride.pickOn(v.id, rowId);
-      setGoal({ ...goal, end: { directionId: v.id, rowId, distanceM: stop.distanceM } });
     },
 
     /** The trip's ‹ (useCardStack's), the camera left where it is. Null: no ‹. */

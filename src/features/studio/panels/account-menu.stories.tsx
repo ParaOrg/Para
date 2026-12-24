@@ -23,7 +23,7 @@ const meta = {
   ],
   parameters: { layout: 'fullscreen' },
   args: {
-    email: 'villaralvorovic2@gmail.com',
+    email: 'villanueva.sam@example.com',
     routes: 39,
     hotspots: 194,
     onSignIn: fn(),
@@ -35,7 +35,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const ACCOUNT = 'Account, villaralvorovic2@gmail.com';
+const ACCOUNT = 'Account, villanueva.sam@example.com';
 
 /** Signed in: the email's first letter on pale purple, and ▾; a menu button named for the account. */
 export const SignedIn: Story = {
@@ -53,7 +53,7 @@ export const Open: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: ACCOUNT }));
     const menu = await canvas.findByRole('menu', {
-      name: /^Signed in as\s*villaralvorovic2@gmail\.com\s*39 routes · 194 hotspots$/,
+      name: /^Signed in as\s*villanueva\.sam@example\.com\s*39 routes · 194 hotspots$/,
     });
     await expect(
       within(menu)

@@ -9,6 +9,7 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { nameDirections } from '@/features/routes/model/route-names';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
+import { storedEntryPointSchema, toEntryPoint } from './entry-points';
 import { parsed } from './read-all';
 import type { DraftRow } from './review-schema';
 import { routeStateFromDraft } from './route-draft-state';
@@ -18,8 +19,11 @@ import { routeStateFromDraft } from './route-draft-state';
 // sidebar opens on it as on an approved one. A save builds on the draft
 // (draft-reads.ts), so these are only how the sidebar finds it.
 
-/** The parts of a hotspot draft's payload its row is made from (drafts.ts hotspotDraftPayload). */
-const hotspotDraftStopSchema = z.object({ stop: z.looseObject({}) });
+/** The parts of a hotspot draft's payload its row is made from (hotspotPayloadOf). */
+const hotspotDraftStopSchema = z.object({
+  stop: z.looseObject({}),
+  entry_points: z.optional(z.array(storedEntryPointSchema)),
+});
 
 /**
  * Every direction of each route drafted with no approved route, named from the hotspots at its
@@ -65,8 +69,14 @@ export function draftOnlyHotspots(
   return readable(
     drafts.filter((d) => d.kind === 'hotspot' && !approvedHotspotIds.has(d.subject_id)),
     (d) => {
-      const { stop } = hotspotDraftStopSchema.parse(d.payload);
-      const row = { line: null, ...stop, id: d.subject_id, created_at: d.created_at };
+      const { stop, entry_points: points = [] } = hotspotDraftStopSchema.parse(d.payload);
+      const row = {
+        line: null,
+        ...stop,
+        ...(points.length > 0 ? { entry_points: points.map(toEntryPoint) } : {}),
+        id: d.subject_id,
+        created_at: d.created_at,
+      };
       return parsed(hotspotRowSchema, [row], 'drafted hotspot');
     },
   );

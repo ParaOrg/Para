@@ -83,11 +83,11 @@ export function ReadyScreen({
   // Figma's Record stands the right-hand column 20 in and 24 over Start tracking.
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--dock-right', '1.25rem');
-    root.style.setProperty('--dock-gap', '1.5rem');
+    root.style.setProperty('--screen-dock-right', '1.25rem');
+    root.style.setProperty('--screen-dock-gap', '1.5rem');
     return () => {
-      root.style.removeProperty('--dock-right');
-      root.style.removeProperty('--dock-gap');
+      root.style.removeProperty('--screen-dock-right');
+      root.style.removeProperty('--screen-dock-gap');
     };
   }, []);
   const startBar = StartGate ? <StartGate onStart={onStart} /> : <StartBar onClick={onStart} />;

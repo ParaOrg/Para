@@ -24,7 +24,8 @@ interface Props {
   /**
    * Under a tap, `every-line`: a route with nothing drawn the way round
    * showing is listed by its drawn direction (chooserDepartures). Behind a
-   * trip opened on its own, `way-round`: the routes sharing its end its way.
+   * trip opened on its own, `way-round`: the routes sharing its end its way. A route picked in
+   * search, `both-ways`: its two directions, a card each.
    */
   listing: Listing;
   /** The Selected card and what picks or lets one go, where a page selects cards (RouteCardStack). */
@@ -43,6 +44,8 @@ interface Props {
    * cards follow it. Without one, every route is listed.
    */
   modeFilter?: ModeFilterControl;
+  /** Its bar, over the cards: "‹ Results" on a route picked in search. Without one, no bar. */
+  head?: ReactNode;
   /** After the last card: the public map's DonationCard (4885:42554). */
   end?: ReactNode;
 }
@@ -86,6 +89,7 @@ export function RouteCardList({
   hidden,
   height,
   modeFilter,
+  head = null,
   end,
 }: Props) {
   const picks = modeFilter?.picks ?? [];
@@ -104,7 +108,7 @@ export function RouteCardList({
       // list taller than the screen scrolls (the owner, 2026-11-23).
       fits
       handle="hidden"
-      header={null}
+      header={head}
     >
       {/* The list ends at its last card, the sheet's own surface below it (the owner, 2026-11-22). */}
       <div className="flex flex-col">

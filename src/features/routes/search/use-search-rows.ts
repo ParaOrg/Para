@@ -14,6 +14,7 @@ import type { AreaSource } from './use-areas';
 import type { LandmarksState } from './use-landmarks';
 import type { Hotspot } from '../model/hotspots';
 import { combineResults, searchLandmarks } from '../model/landmark-search';
+import { paraPlaceNames } from '../model/para-place-names';
 import {
   placeVehicles,
   searchPlaces,
@@ -40,8 +41,8 @@ const LIMITS: SearchLimits = { results: MAX_RESULTS, areas: MAX_AREA_RESULTS };
 
 /** More results from the caller (areas; streets and stores), and longer lists (the studio's groups). */
 export interface MoreSources {
-  areas?: AreaSource;
-  spots?: SpotSource;
+  areas?: Omit<AreaSource, 'onPick'>;
+  spots?: Omit<SpotSource, 'onPick'>;
   limits?: SearchLimits;
 }
 
@@ -55,7 +56,8 @@ export interface MoreSources {
  * (tests/unit/landmark-search-test.mjs), and the public map renders far more often than the query
  * changes. It is worked out for the query a moment behind the typing (useDeferredValue): a key
  * shows in the field at once, and the rows follow when the phone has time, a later key taking the
- * place of a match not yet finished.
+ * place of a match not yet finished. Where it was typed from (`from`) is held back with the query:
+ * a new `from` in the key's own render would match the last query again before the key could show.
  */
 export function useSearchRows(
   query: string,
@@ -67,6 +69,7 @@ export function useSearchRows(
   { areas, spots, limits = LIMITS }: MoreSources = {},
 ): SearchRows {
   const places = useMemo(() => searchablePlaces(hotspots), [hotspots]);
+  const placeNames = useMemo(() => paraPlaceNames(places), [places]);
   // The same set while the index stands (useAreas), so the memo below holds.
   const areaIds = areas?.status === 'ready' ? areas.ids : null;
   const landmarkList = useMemo(() => {
@@ -75,38 +78,46 @@ export function useSearchRows(
     return areaIds ? landmarksBesideAreas(all, areaIds) : all;
   }, [landmarks, areaIds]);
   const matchedQuery = useDeferredValue(query);
+  const matchedFrom = useDeferredValue(from);
   const matched = useMemo(() => {
     if (matchedQuery.trim() === '') return null;
     return combineResults(
-      searchPlaces(matchedQuery, places, from),
-      landmarkList ? searchLandmarks(matchedQuery, landmarkList, from) : [],
-      places,
+      searchPlaces(matchedQuery, places, matchedFrom),
+      landmarkList ? searchLandmarks(matchedQuery, landmarkList, matchedFrom) : [],
+      placeNames,
       limits.results,
     );
-  }, [matchedQuery, places, landmarkList, from, limits.results]);
+  }, [matchedQuery, places, placeNames, landmarkList, matchedFrom, limits.results]);
   // The sources' own searches, each a new function once read: the memos key on them.
   const searchAreas = areas?.search;
   const areaMatches = useMemo(
     () =>
       searchAreas && matchedQuery.trim() !== ''
-        ? searchAreas(matchedQuery, from).slice(0, limits.areas)
+        ? searchAreas(matchedQuery, matchedFrom).slice(0, limits.areas)
         : [],
-    [searchAreas, matchedQuery, from, limits.areas],
+    [searchAreas, matchedQuery, matchedFrom, limits.areas],
   );
   const searchSpots = spots?.search;
   const spotMatches = useMemo(
     () =>
       searchSpots && matchedQuery.trim() !== ''
-        ? (searchSpots(matchedQuery, from)?.slice(0, limits.results) ?? null)
+        ? (searchSpots(matchedQuery, matchedFrom)?.slice(0, limits.results) ?? null)
         : [],
-    [searchSpots, matchedQuery, from, limits.results],
+    [searchSpots, matchedQuery, matchedFrom, limits.results],
   );
   const isStillLooking =
     spotMatches === null || [landmarks.status, areas?.status, spots?.status].includes('loading');
-  if (!matched) return { rows: [], isStillLooking };
-  const rows = searchRowsOf(matched, areaMatches, spotMatches ?? [], (place) => ({
-    vehicles: placeVehicles(place, directionsAt),
-    note: noteOf(place),
-  }));
+  // The same rows while none of their parts change: the studio's groups (useStudioSearchResults)
+  // are worked out from them, and a key's own render, an arrow key or focus changes none of them.
+  const rows = useMemo(
+    () =>
+      matched
+        ? searchRowsOf(matched, areaMatches, spotMatches ?? [], (place) => ({
+            vehicles: placeVehicles(place, directionsAt),
+            note: noteOf(place),
+          }))
+        : [],
+    [matched, areaMatches, spotMatches, directionsAt, noteOf],
+  );
   return { rows, isStillLooking };
 }

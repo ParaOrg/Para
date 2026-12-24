@@ -7,6 +7,7 @@ import { openPlaceOf, openTripOf, type OpenPlace, type OpenTrip } from './route-
 import type { RouteCardsState } from './use-route-cards';
 import type { useSavedHotspots } from './use-saved-hotspots';
 import type { useSavedRoutes } from './use-saved-routes';
+import { isPickedRoute } from '../cards/card-stack';
 import { RouteCardList } from '../cards/route-card-list';
 import type { PickedPlace } from '../cards/route-card-stack';
 import type { Hotspot } from '../model/hotspots';
@@ -23,6 +24,8 @@ interface RouteCardLayerProps<V extends Direction, S extends Hotspot> {
   renderTrip: (trip: OpenTrip<V, S>) => ReactNode;
   /** A hotspot's card: the public map's HintuanCard. */
   renderPlace: (place: OpenPlace<V, S>) => ReactNode;
+  /** Over the cards of a route picked in search: the public map's "‹ Results". */
+  listHead?: ReactNode;
   /** At the route list's end, after its cards: the public map's donation card. */
   listEnd?: ReactNode;
   /**
@@ -47,6 +50,7 @@ export function RouteCardLayer<V extends Direction, S extends Hotspot>({
   routeCards,
   renderTrip,
   renderPlace,
+  listHead,
   listEnd,
   besideControls,
   underCards,
@@ -95,6 +99,7 @@ export function RouteCardLayer<V extends Direction, S extends Hotspot>({
           onRoute={camera.openTrip}
           onHotspot={(s) => cards.openHotspot(s.id)}
           onClose={cards.closeAll}
+          head={isPickedRoute(saved) ? listHead : undefined}
           end={listEnd}
         />
       )}

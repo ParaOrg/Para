@@ -11,11 +11,47 @@ const SOURCE_LAYER = 'transportation';
  * The shallowest tiles that hold every footway and alley. The basemap's deepest tiles are this
  * deep or deeper (OpenFreeMap's go to 15, Para's own to 14), and those the map has loaded are read.
  */
-const STREET_ZOOM = 14;
+export const STREET_ZOOM = 14;
 /** How far round the two ends the streets are read: as far as streetWalk looks (its MARGIN_M). */
 const AROUND_M = 200;
 
 type Box = [number, number, number, number];
+
+/** The loaded tiles a walk's streets are read from (streetTilesAround). */
+export interface StreetTiles {
+  /** Every street in them; none unless some zoom's tiles are in at both ends. */
+  features: GeoJSONFeature[];
+  /** Which of the tiles round the walk are in, as one name: the same name, the same streets. */
+  name: string;
+  /** Every tile round the walk is in. One with no street, all sea, looks as if it is not. */
+  isWhole: boolean;
+}
+
+/**
+ * The tiles round a walk from `start` to `board` that the map has loaded, of one zoom: see
+ * walkWaysAround for which. A tile that failed or is out of sight is not in, though the map says
+ * its source is loaded.
+ */
+export function streetTilesAround(map: MapLibreMap, start: LngLat, board: LngLat): StreetTiles {
+  const all = map.querySourceFeatures(SOURCE, { sourceLayer: SOURCE_LAYER });
+  const deepest = all.reduce((z, feature) => Math.max(z, feature._z), STREET_ZOOM);
+  const [west, south, east, north] = boxAround(start, board);
+  for (let z = deepest; z >= STREET_ZOOM; z--) {
+    const features = all.filter((feature) => feature._z === z);
+    const loaded = new Set(features.map((feature) => `${feature._x}/${feature._y}`));
+    if (!loaded.has(tileAt(start, z).join('/')) || !loaded.has(tileAt(board, z).join('/')))
+      continue;
+    const [left, top] = tileAt([west, north], z);
+    const [right, bottom] = tileAt([east, south], z);
+    const names: string[] = [];
+    for (let x = left; x <= right; x++) {
+      for (let y = top; y <= bottom; y++) names.push(`${x}/${y}`);
+    }
+    const isIn = names.filter((name) => loaded.has(name));
+    return { features, name: [z, ...isIn].join(' '), isWhole: isIn.length === names.length };
+  }
+  return { features: [], name: '', isWhole: false };
+}
 
 /**
  * The basemap's ways round a walk from `start` to `board`, read from the tiles the map has loaded
@@ -26,14 +62,11 @@ type Box = [number, number, number, number];
  * zoom is, so a walk is never found through a gap where a tile is missing: it is then straight.
  */
 export function walkWaysAround(map: MapLibreMap, start: LngLat, board: LngLat): WalkWay[] {
-  const all = map.querySourceFeatures(SOURCE, { sourceLayer: SOURCE_LAYER });
-  const deepest = all.reduce((z, feature) => Math.max(z, feature._z), STREET_ZOOM);
-  let features: GeoJSONFeature[] = [];
-  for (let z = deepest; z >= STREET_ZOOM && features.length === 0; z--) {
-    const atZoom = all.filter((feature) => feature._z === z);
-    const loaded = new Set(atZoom.map((feature) => `${feature._x}/${feature._y}`));
-    if (loaded.has(tileKey(start, z)) && loaded.has(tileKey(board, z))) features = atZoom;
-  }
+  return waysRound(streetTilesAround(map, start, board), start, board);
+}
+
+/** The ways of `tiles` round a walk from `start` to `board`. */
+export function waysRound({ features }: StreetTiles, start: LngLat, board: LngLat): WalkWay[] {
   const box = boxAround(start, board);
   const ways: WalkWay[] = [];
   for (const feature of features) {
@@ -45,13 +78,13 @@ export function walkWaysAround(map: MapLibreMap, start: LngLat, board: LngLat): 
   return ways;
 }
 
-/** The tile at zoom `z` that `point` is in, as "x/y". */
-function tileKey([lng, lat]: LngLat, z: number): string {
+/** The tile at zoom `z` that `point` is in: its x and y. */
+function tileAt([lng, lat]: LngLat, z: number): [number, number] {
   const n = 2 ** z;
   const rad = (lat * Math.PI) / 180;
   const x = Math.floor(((lng + 180) / 360) * n);
   const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
-  return `${x}/${y}`;
+  return [x, y];
 }
 
 /** The box round both ends, AROUND_M wider each way: west, south, east, north. */

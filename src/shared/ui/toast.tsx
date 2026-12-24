@@ -19,7 +19,7 @@ interface ToastWords {
   icon: ReactNode;
   /** One line, bold: what happened. */
   title: string;
-  /** One more line, in Content/secondary: what to do about it. */
+  /** One more line, in Content/secondary: what to do about it. A line break in it starts another. */
   body?: string;
 }
 
@@ -142,7 +142,7 @@ export function Toast({
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-1">
         <p className="truncate text-base/6 font-bold text-content-primary">{title}</p>
-        {body && <p className="text-sm/5 text-content-secondary">{body}</p>}
+        {body && <p className="text-sm/5 whitespace-pre-line text-content-secondary">{body}</p>}
       </div>
       {action && (
         <span className="shrink-0">

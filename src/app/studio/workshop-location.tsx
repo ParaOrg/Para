@@ -10,7 +10,13 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { useTerminalDots } from '@/features/routes/map/use-terminal-dots';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
-import { FootbridgesSwitch, STUDIO_BASEMAPS, STUDIO_BASEMAP_THUMBNAILS } from '@/features/studio';
+import {
+  boxesLeftToasts,
+  FootbridgesSwitch,
+  STUDIO_BASEMAPS,
+  STUDIO_BASEMAP_THUMBNAILS,
+  useBoxesLeft,
+} from '@/features/studio';
 import type { Turn } from '@/shared/hooks/commit-turn';
 import { retryingLazy } from '@/shared/lib/retrying-lazy';
 import type { StandingToast } from '@/shared/ui/standing-toasts';
@@ -38,7 +44,7 @@ interface SaidNote {
   saying: number;
 }
 
-// The locator's toast, fetched the first time it has something to say, as the public map's is.
+// The toasts, fetched the first time there is something to say, as the public map's are.
 const StandingToasts = retryingLazy(() =>
   retryingImport(() => import('@/shared/ui/standing-toasts'))().then(
     (module) => module.StandingToasts,
@@ -48,8 +54,9 @@ const StandingToasts = retryingLazy(() =>
 /**
  * The commuter's own position and the map's design, one pill, as on the
  * public map: the studio sees the map the way a commuter does. What the
- * locator has to say is a problem toast at the top, as there; on a phone the
- * route list's filter stands over it, as there too.
+ * locator has to say is a problem toast at the top, as there, and so is what
+ * a publish left to do at its place (boxesLeftToasts), one host for both; on a
+ * phone the route list's filter stands over the pill, as there too.
  */
 export function WorkshopLocation({
   map,
@@ -71,10 +78,8 @@ export function WorkshopLocation({
   const handleNote = (note: LocatorNote | null) => {
     setSaid((last) => note && { note, saying: (last?.saying ?? 0) + 1 });
   };
-  // The toast's code comes with the first note, and stays.
-  const [hasToasts, setHasToasts] = useState(false);
-  if (said && !hasToasts) setHasToasts(true);
-  const toasts: StandingToast[] = said
+  const boxesLeft = useBoxesLeft(() => void Promise.all([saved.reload(), hotspots.reload()]));
+  const located: StandingToast[] = said
     ? [
         {
           id: said.note.id,
@@ -88,6 +93,10 @@ export function WorkshopLocation({
         },
       ]
     : [];
+  const toasts = [...located, ...boxesLeftToasts(boxesLeft)];
+  // The toasts' code comes with the first one, and stays.
+  const [hasToasts, setHasToasts] = useState(false);
+  if (toasts.length > 0 && !hasToasts) setHasToasts(true);
 
   return (
     <FootbridgesSwitch map={map}>

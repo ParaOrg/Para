@@ -11,8 +11,15 @@
 // vertex of the pinned subject line, lib/subject-line.mjs (or a fixed Metro Manila
 // fallback when there are none) before drawing, so clicks land on real streets instead of
 // wherever the saved-routes bounding box happens to fit right now.
+//
+// Then, against a stand-in for the database (lib/fake-studio-db.mjs), which way a hintuan serves:
+// the choice made with the keyboard alone, the directions it skips and its warnings the same as
+// the links its draft holds, None saving no bound at all, no choice on a train's or an MRT-7
+// station, and the choice at a phone's width.
 import { chromium } from 'playwright';
-import { BASE, harness, nodeFetch, waitFor, waitForSource } from './lib/harness.mjs';
+import { fakeStudioDb } from './lib/fake-studio-db.mjs';
+import { BASE, bareStyle, harness, nodeFetch, waitFor, waitForSource } from './lib/harness.mjs';
+import { signInAsEditor } from './lib/studio-session.mjs';
 import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
 const { check, tally } = harness();
@@ -334,6 +341,307 @@ check(
   route.freehandVisible && route.distanceShown,
 );
 await page.screenshot({ path: 'route-regression.png' });
+
+// ---- Which way a hintuan serves (ADR 0021): one road north, a direction each way along it
+const NOW = '2026-10-22T00:00:00+00:00';
+const ROUTE = 'cccccccc-0000-4000-8000-00000000000c';
+const NORTH = 'dddddddd-0000-4000-8000-00000000000d';
+const SOUTH = 'dddddddd-0000-4000-8000-00000000000e';
+const stopId = (n) => `11111111-0000-4000-8000-00000000000${n}`;
+const ROAD = Array.from({ length: 21 }, (_, i) => [121.05, 14.7 + i * 0.0005]);
+/** Half a box's side, in degrees: about 44 m. */
+const HALF = 0.0004;
+const stopRow = (n, name, [x, y], over = {}) => ({
+  id: stopId(n),
+  name,
+  informal: null,
+  aliases: [],
+  note: null,
+  created_at: NOW,
+  kind: 'hintuan',
+  point: { type: 'Point', coordinates: [x, y] },
+  area: {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [x - HALF, y - HALF],
+        [x + HALF, y - HALF],
+        [x + HALF, y + HALF],
+        [x - HALF, y + HALF],
+        [x - HALF, y - HALF],
+      ],
+    ],
+  },
+  owner_id: 'owner',
+  status: 'approved',
+  revision: 1,
+  line: null,
+  bound: null,
+  ...over,
+});
+const LAGRO = [121.05, 14.704];
+const REGALADO = [121.05, 14.707];
+const ZABARTE = [121.05, 14.702];
+const BONI = [121.056, 14.704];
+const TANDANG_SORA = [121.056, 14.707];
+const stops = [
+  stopRow(1, 'Tala', ROAD[0], { kind: 'terminal' }),
+  stopRow(2, 'Fairview', ROAD.at(-1), { kind: 'terminal' }),
+  stopRow(3, 'Lagro', LAGRO),
+  stopRow(4, 'Regalado', REGALADO),
+  stopRow(5, 'MRT-3 Boni Station', BONI, { line: 'MRT-3' }),
+  // As the station import makes an MRT-7 station: no line, and where its outline is from.
+  stopRow(6, 'Tandang Sora Station', TANDANG_SORA, { note: 'OpenStreetMap way/1234' }),
+  stopRow(7, 'Zabarte', ZABARTE),
+];
+const directionRow = (id, reversed) => {
+  const line = reversed ? [...ROAD].reverse() : ROAD;
+  const drawn = { type: 'LineString', coordinates: line };
+  return {
+    id,
+    route_id: ROUTE,
+    owner_id: 'owner',
+    direction_name: null,
+    origin_terminal: null,
+    destination_terminal: null,
+    shape: drawn,
+    overview: drawn,
+    control_points: [line[0], line.at(-1)],
+    segments: [{ snap: 'snapped', coordinates: line, streets: [] }],
+    reversed,
+    confidence: 'drawn',
+    borrowed_from: null,
+    borrowed_part: null,
+    borrowed_m: null,
+    signboards: [],
+    created_at: NOW,
+    updated_at: NOW,
+  };
+};
+const boundSeed = {
+  stop: stops,
+  route: [
+    {
+      id: ROUTE,
+      owner_id: 'owner',
+      signboard: null,
+      route_code: null,
+      short_name: null,
+      long_name: null,
+      mode: 'jeepney',
+      fare_note: null,
+      fare_as_of: null,
+      head_stop_id: stopId(1),
+      tail_stop_id: stopId(2),
+      via: null,
+      is_loop: false,
+      status: 'approved',
+      revision: 1,
+      created_at: NOW,
+      updated_at: NOW,
+    },
+  ],
+  route_variant: [directionRow(NORTH, false), directionRow(SOUTH, true)],
+  route_stop: [NORTH, SOUTH].flatMap((v) =>
+    [1, 2, 3, 4, 7].map((n) => ({ route_variant_id: v, stop_id: stopId(n), stop_sequence: n })),
+  ),
+};
+
+/** An editor's page on the stand-in, with the map and its route loaded. */
+async function editorPage(options, shared) {
+  const editor = await browser.newPage({ reducedMotion: 'reduce', ...options });
+  editor.on('pageerror', (e) => errors.push(String(e)));
+  editor.on('console', (m) => {
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
+  });
+  await bareStyle(editor);
+  await signInAsEditor(editor);
+  const db = await fakeStudioDb(editor, boundSeed, shared);
+  await editor.goto(`${BASE}/studio/?e2e=1`, { waitUntil: 'load' });
+  await editor.waitForFunction(() => window.__map && window.__map.loaded(), null, {
+    timeout: 30000,
+  });
+  // The studio frames the routes once, as they arrive: a tap before that lands elsewhere.
+  await waitForSource(editor, 'saved-routes', 30000);
+  return { editor, db };
+}
+
+/** Taps a hintuan's box, clear of the road and its label, and opens its sidebar from its card. */
+async function editBox(editor, [lng, lat]) {
+  const spot = [lng + HALF * 0.7, lat - HALF * 0.7];
+  await editor.evaluate((center) => {
+    window.__map.jumpTo({ center, zoom: 17 });
+  }, spot);
+  await editor.waitForFunction(() => !window.__map.isMoving() && window.__map.loaded(), null, {
+    timeout: 10000,
+  });
+  await editor.waitForTimeout(300);
+  const canvas = await editor.locator('canvas.maplibregl-canvas').boundingBox();
+  const [x, y] = await editor.evaluate((c) => {
+    const p = window.__map.project(c);
+    return [p.x, p.y];
+  }, spot);
+  await editor.mouse.click(canvas.x + x, canvas.y + y);
+  const edit = editor.getByRole('button', { name: 'Edit hintuan' });
+  await edit.waitFor({ timeout: 10000 });
+  // A phone's card opens part-way up with Edit under the fold: its handle raises it a third a tap.
+  const isPressed = () =>
+    edit.click({ timeout: 1500 }).then(
+      () => true,
+      () => false,
+    );
+  for (let i = 0; i < 4 && !(await isPressed()); i++)
+    await editor.getByTestId('dock-handle').first().click();
+  const panel = editor.getByTestId('hotspot-panel');
+  // On a phone the outline is drawn first, and the form comes over the map at Done.
+  const doneButton = editor.getByRole('button', { name: /Done/ });
+  await panel.or(doneButton).first().waitFor({ timeout: 10000 });
+  if (!(await panel.isVisible())) await doneButton.click();
+  await panel.waitFor({ timeout: 10000 });
+  await editor.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
+  return panel;
+}
+const saidIn = async (locator) => (await locator.innerText()).replace(/\s+/g, ' ').trim();
+const draftOf = (db, n) => db.tables.draft.find((d) => d.subject_id === stopId(n))?.payload;
+/** Saves hintuan `n` as a draft, and gives the draft stored; undefined where none was. */
+const saveAsDraft = async (editor, panel, db, n) => {
+  await panel.getByRole('button', { name: 'Save as draft', exact: true }).click();
+  await editor.getByText('Saved as a draft').first().waitFor({ timeout: 10000 });
+  // The notice may still be the save before's, so the draft itself is waited for too.
+  for (let i = 0; i < 100 && !draftOf(db, n); i++) await editor.waitForTimeout(100);
+  return draftOf(db, n);
+};
+const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort() ?? [];
+
+{
+  const { editor, db } = await editorPage({ viewport: { width: 1280, height: 800 } });
+
+  // A train's station, then an MRT-7 one: neither asks which way it serves.
+  for (const [name, spot] of [
+    ["a train's station", BONI],
+    ['an MRT-7 station', TANDANG_SORA],
+  ]) {
+    const panel = await editBox(editor, spot);
+    check(
+      `bound: ${name} is not asked which way it serves`,
+      (await panel.getByRole('radio').count()) === 0,
+    );
+    await panel.getByRole('button', { name: 'Exit' }).click();
+    await panel.waitFor({ state: 'detached', timeout: 10000 });
+  }
+
+  // Another editor's bound is published after this page read the map: a save of the name alone keeps it.
+  Object.assign(
+    db.tables.stop.find((row) => row.id === stopId(7)),
+    { bound: 'Northbound' },
+  );
+  let panel = await editBox(editor, ZABARTE);
+  await editor.getByPlaceholder('SM Fairview Ilalim').fill('Zabarte Road');
+  const renamed = await saveAsDraft(editor, panel, db, 7);
+  check(
+    "bound: a name fixed on a page from before another editor's bound leaves that bound, and its links",
+    renamed?.stop.name === 'Zabarte Road' &&
+      !('bound' in renamed.stop) &&
+      linkedIn(renamed).join() === NORTH,
+    JSON.stringify(renamed),
+  );
+
+  // None, the way every hintuan starts: picked again after a bound, its save says no bound.
+  panel = await editBox(editor, REGALADO);
+  check(
+    'bound: a hintuan opens at None, with nothing said of it',
+    (await panel.getByRole('radio', { name: 'None' }).isChecked()) &&
+      (await panel.getByTestId('box-bound').getByRole('status').innerText()) === '',
+  );
+  await panel.getByRole('radio', { name: 'Southbound' }).check({ force: true });
+  await panel.getByRole('radio', { name: 'None' }).check({ force: true });
+  await editor.getByPlaceholder('SM Fairview Ilalim').fill('Regalado Avenue');
+  const plain = await saveAsDraft(editor, panel, db, 4);
+  check(
+    'bound: with None the draft holds what it held before bounds: no bound, and both directions',
+    plain?.stop.name === 'Regalado Avenue' &&
+      !('bound' in plain.stop) &&
+      linkedIn(plain).join() === [NORTH, SOUTH].join(),
+    JSON.stringify(plain),
+  );
+  await editor.close();
+}
+
+{
+  const { editor, db } = await editorPage({ viewport: { width: 1280, height: 800 } });
+  const panel = await editBox(editor, LAGRO);
+  const section = panel.getByTestId('box-bound');
+  const result = section.getByTestId('bound-result');
+
+  // The keyboard alone: Tab from the name to the choice, then the arrows along it.
+  await editor.getByPlaceholder('SM Fairview Ilalim').focus();
+  const isOnChoice = () => editor.evaluate(() => document.activeElement?.type === 'radio');
+  for (let i = 0; i < 8 && !(await isOnChoice()); i++) await editor.keyboard.press('Tab');
+  check('bound: Tab reaches the choice', await isOnChoice());
+  for (let i = 0; i < 3; i++) await editor.keyboard.press('ArrowRight');
+  await section.getByText(/^Which way these go past this box/).waitFor({ timeout: 10000 });
+  const across = await saidIn(result);
+  check(
+    'bound: across the road each way is unclear, so both still stop, listed under one warning',
+    across.startsWith('Which way these go past this box is unclear, so they still stop. ') &&
+      /Jeepney · Tala to Fairview/.test(across) &&
+      /Jeepney · Fairview to Tala/.test(across) &&
+      !/Skipped|No saved route goes/.test(across),
+    across,
+  );
+  await editor.keyboard.press('ArrowLeft');
+  await editor.keyboard.press('ArrowLeft');
+  await section.getByText('Skipped, going the other way · 1').waitFor({ timeout: 10000 });
+  const north = await saidIn(result);
+  const readOut = await saidIn(section.getByRole('status'));
+  const passes = await saidIn(panel);
+  check(
+    'bound: Northbound skips the way south, and says Lagro loses it',
+    north ===
+      "Skipped, going the other way · 1 Jeepney · Fairview to Tala With this bound, 1 direction doesn't stop at Lagro.",
+    north,
+  );
+  check(
+    '  read out in counts, with no name in it',
+    readOut === '1 skipped · 1 with no stop here',
+    readOut,
+  );
+  check(
+    '  and only the way north is listed as passing through',
+    /Tala → Fairview/.test(passes) && !/Fairview → Tala/.test(passes),
+    passes,
+  );
+  await editor.screenshot({ path: 'hotspot-bound.png' });
+  const saved = await saveAsDraft(editor, panel, db, 3);
+  check(
+    '  and its draft holds just that: the bound, and the way north alone',
+    saved?.stop.bound === 'Northbound' && linkedIn(saved).join() === NORTH,
+    JSON.stringify(saved),
+  );
+  await editor.close();
+}
+
+{
+  const { editor } = await editorPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const panel = await editBox(editor, LAGRO);
+  const section = panel.getByTestId('box-bound');
+  await section.getByText('Southbound', { exact: true }).tap();
+  await section.getByText('Skipped, going the other way · 1').waitFor({ timeout: 10000 });
+  const width = await section.evaluate((e) => [e.scrollWidth, e.clientWidth]);
+  check(
+    'bound: on a phone a tap picks it, the skipped directions show, and nothing runs off the side',
+    (await section.getByRole('radio', { name: 'Southbound' }).isChecked()) &&
+      /Jeepney · Tala to Fairview/.test(await saidIn(section)) &&
+      width[0] <= width[1],
+    width.join(' of '),
+  );
+  await editor.screenshot({ path: 'hotspot-bound-phone.png' });
+  await editor.close();
+}
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();

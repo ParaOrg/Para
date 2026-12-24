@@ -78,3 +78,7 @@ test('the alert says which run failed, on what, in words with no raw error', () 
   assert.match(result.answer, /actions\/runs\/1 failed \(schedule on main\)/);
   assert.equal(result.isEvent, true);
 });
+
+test('an hourly workflow that keeps failing keeps one issue, with no comment each hour', () => {
+  assert.equal(run('error-reports.yml').isEvent, false);
+});

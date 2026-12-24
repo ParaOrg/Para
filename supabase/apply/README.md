@@ -1175,3 +1175,78 @@ After it, `0018_check.sql`'s row 6 (three uniqueness indexes) reads false: expec
 - Applied, and it must be withdrawn: while two approved terminals share a place the revert refuses and names
   them. Take one of each down, or give it another informal name, then run
   `20261215090000_many_terminals_per_place_revert.sql`.
+
+# Applying contributor_consent to the live project
+
+**Applied on 2026-12-23** (ledger `20261223102401`); its check passed, 11 rows all `t`. Kept for the record; do not reapply.
+
+Ticket C1 of the plan to put Record and Account inside the commuter app. It records what each
+account agreed to, lets it withdraw and delete the rides it sent, and marks each ride, since a deleted account's rides
+no longer say whose they were. A ride may be sold or train only if it began with that choice on, and nothing new is
+drawn from a withdrawn one (ADR 0004). It also makes the phone number optional, and closes a gap: deleting an account
+left the notes typed on stops. The pages and apps already out keep working: an account that never agreed still sends
+rides, and the studio still uses every ride that isn't withdrawn.
+
+| File | What it does |
+| --- | --- |
+| `20261223090000_contributor_consent_count.sql` | Read-only, run first. One row: rides stored, rides from deleted accounts, how many of those hold notes, and how many notes the clean-up will erase. Shows no one's words. |
+| `20261223090000_contributor_consent_apply.sql` | One transaction. Checks this has not run and that the six functions it replaces are the ones in `schema/snapshot.sql`. Applies `migrations/20261223090000_contributor_consent.sql` (carried unchanged; `verify/contributor-consent.sh` checks the copy). Then, as its own step 3, the **one-time clean-up**: on rides of accounts already deleted, and no others, it erases the notes on stops and marks the ride as a deleted account's. Checks the result and writes the ledger row `contributor_consent`. Any failed check raises and nothing is changed. A second run stops at the first check. |
+| `20261223090000_contributor_consent_check.sql` | Part one adds test users with rides, goes through agreeing, choosing, withdrawing, claiming, deleting rides and deleting accounts, and rolls all of it back. Part two is read-only: 11 rows, all `ok` should be `t`. |
+| `20261223090000_contributor_consent_revert.sql` | One transaction: the table, the columns and the calls go, the six functions come back as they were, and the ledger row goes. Refuses, changing nothing, once anyone has agreed or withdrawn, or a ride carries a yes or a withdrawal. Safe to run twice. It does not bring back the notes the clean-up erased, or rides people deleted. |
+
+## Steps
+
+1. Run `20261223090000_contributor_consent_count.sql` and read its last two numbers: that is all the clean-up erases.
+2. Run `20261223090000_contributor_consent_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+   "canceling statement due to lock timeout" means a table was busy for more than 5 seconds: wait a minute and run
+   the whole file again.
+3. Run `20261223090000_contributor_consent_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 11 rows, all `ok = t`.
+4. If `backup_reader` has been applied by then, run `migrations/20261022100000_backup_reader.sql` again: it now names
+   the new table. `.github/workflows/backup.yml` names its tables too and needs the new one added.
+5. Record the ledger version
+   (`select version from supabase_migrations.schema_migrations where name = 'contributor_consent';`) in
+   `migrations/README.md`, add `20261223090000_contributor_consent` to `APPLIED` in `verify/ledger.sh` and rewrite the
+   snapshot (`--write`, on Postgres 17). The generated types already have it.
+
+## Recovery
+
+- Apply failed: nothing changed. The message names what it found.
+- Applied, and it must be withdrawn: run `20261223090000_contributor_consent_revert.sql` before anyone agrees. After that the
+  answers are the only proof of what people chose, so fix forward with a new migration instead.
+
+# Applying box_bound_and_entry_points to the live project
+
+**Applied on 2026-12-23** (ledger `20261223121708`); its check passed, 6 rows all `t`. Kept for the record; do not reapply.
+
+Ticket 02 of the plan for station entry points and a bound on a hotspot's box. It adds an empty
+column, `stop.bound`, and an empty table, `stop_entry_point`, and teaches the four functions that carry a hotspot's
+draft about both. No row changes and nothing an editor or commuter sees does either. The studio already out sends
+neither field, and a field left out leaves what is stored as it is. It does not need `contributor_consent`, nor the
+other way round: apply them in either order.
+
+| File | What it does |
+| --- | --- |
+| `20261223100000_box_bound_and_entry_points_apply.sql` | One transaction. Checks this has not run and that the four functions it replaces are the ones in `schema/snapshot.sql`. Applies `migrations/20261223100000_box_bound_and_entry_points.sql` (carried unchanged; `verify/entry-points.sh` checks the copy). Checks the table's policies and grants, and that no box took a bound. Writes the ledger row `box_bound_and_entry_points`. Any failed check raises and nothing is changed. A second run stops at the first check. |
+| `20261223100000_box_bound_and_entry_points_check.sql` | Part one adds a test editor and five boxes, publishes, unpublishes, takes down and puts back, and rolls all of it back. Part two is read-only: 6 rows, all `ok` should be `t`. |
+| `20261223100000_box_bound_and_entry_points_revert.sql` | One transaction: the column, the table and the new function go, the four functions come back as they were, and the ledger row goes. Refuses, changing nothing, while any box has a bound, any station an entry point, or a draft holds either. Safe to run twice. |
+
+## Steps
+
+1. Run `20261223100000_box_bound_and_entry_points_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+   "canceling statement due to lock timeout" means a table was busy for more than 5 seconds: wait a minute and run
+   the whole file again.
+2. Run `20261223100000_box_bound_and_entry_points_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 6 rows, all
+   `ok = t`.
+3. Only then may the code that reads the new column and table be merged: the publish names them.
+4. If `backup_reader` has been applied by then, run `migrations/20261022100000_backup_reader.sql` again: it now names
+   the new table. `.github/workflows/backup.yml` names its tables too and needs the new one added.
+5. Record the ledger version
+   (`select version from supabase_migrations.schema_migrations where name = 'box_bound_and_entry_points';`) in
+   `migrations/README.md`, add `20261223100000_box_bound_and_entry_points` to `APPLIED` in `verify/ledger.sh` and rewrite
+   the snapshot (`--write`, on Postgres 17). The generated types already have it.
+
+## Recovery
+
+- Apply failed: nothing changed. The message names what it found.
+- Applied, and it must be withdrawn: run `20261223100000_box_bound_and_entry_points_revert.sql`. Once bounds or entry points are in
+  use it refuses; clear them in the studio first. Withdraw the code that reads them before it.

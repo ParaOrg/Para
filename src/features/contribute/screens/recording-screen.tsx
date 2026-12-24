@@ -82,9 +82,9 @@ export function RecordingScreen({
   // The recording frames stand the right-hand column 20 in, where Start keeps 16.
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--dock-right', '1.25rem');
+    root.style.setProperty('--screen-dock-right', '1.25rem');
     return () => {
-      root.style.removeProperty('--dock-right');
+      root.style.removeProperty('--screen-dock-right');
     };
   }, []);
 

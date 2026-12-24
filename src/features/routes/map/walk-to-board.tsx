@@ -7,7 +7,7 @@ import { useMapMarker, useMarkerElement } from './use-map-marker';
 import { useStreetWalk, type WalkEnds } from './use-street-walk';
 import { useBehindDrawn, useWalkDrawn, type Behind } from './walk-drawing';
 import { hotspotLabel, type Hotspot } from '../model/hotspots';
-import { walkMinutes, walkTimeWords } from '../model/walk-time';
+import { walkMinutes, walkTimeWords } from '../model/walk-words';
 
 interface WalkToBoardProps {
   map: MapLibreMap;

@@ -9,6 +9,7 @@ import {
   clearOfRects,
   framedAt,
   isMapOutOfSight,
+  roomBeside,
   roomFromRects,
 } from '../../src/features/routes/map/sheet-room.ts';
 import { FRAMED_SHARE } from '../../src/shared/ui/sheet-gesture.ts';
@@ -92,13 +93,46 @@ test('a strip under the least room: the margins give way, never below 0', () => 
   });
 });
 
+/** A sheet docked along a phone's bottom, 20 of it lifted clear of the home bar (getComputedStyle). */
+const sheetOf = (dataset, isMaxFull = false) => ({
+  hidden: false,
+  offsetHeight: 800,
+  dataset: { lowPx: '80', ...dataset },
+  hasAttribute: (name) => name === 'data-max-full' && isMaxFull,
+  getBoundingClientRect: () => docked,
+});
+const roomOver = (dataset, isMaxFull) => {
+  const map = { getBoundingClientRect: () => phone };
+  const real = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ paddingBottom: '20px' });
+  const { top, bottom } = roomBeside(map, sheetOf(dataset, isMaxFull), 'full');
+  globalThis.getComputedStyle = real;
+  return { top, bottom };
+};
+
+test('a trip as tall as its own steps: a route is fitted over it as it stands', () => {
+  // 440 of steps and the home bar's 20.
+  assert.deepEqual(roomOver({ stripPx: '84', fitPx: '440' }), { top: 48, bottom: 460 + 48 });
+  // Past the framed height, still over it: 800 − 620 leaves 180.
+  assert.deepEqual(roomOver({ stripPx: '84', fitPx: '600' }), { top: 48, bottom: 620 + 48 });
+  // Taller than full height: over the strip of 84, 18 a side round the least room.
+  assert.deepEqual(roomOver({ stripPx: '84', fitPx: '900' }), { top: 18, bottom: 716 + 18 });
+});
+
+test('any other sheet at full height: framed as at the framed height', () => {
+  const framed = { top: 48, bottom: 440 + 20 + 48 };
+  assert.deepEqual(roomOver({ stripPx: '84' }), framed);
+  // The route list, fitted, whose full height leaves no strip.
+  assert.deepEqual(roomOver({ fitPx: '900' }, true), framed);
+});
+
 /**
  * A map on a page (`[data-dock-host]`) with one shown sheet: `glides` whether its translate
  * transition runs (getAnimations), `snap` where it rests, `top` its top on the screen.
  */
-const page = ({ dragging = false, glides = false, snap = 'low', top = 600 } = {}) => {
+const page = ({ dragging = false, glides = false, snap = 'low', top = 600, isShort } = {}) => {
   const sheet = {
-    dataset: { snap },
+    dataset: { snap, reachesTop: isShort ? undefined : 'true' },
     getAnimations: () => (glides ? [{}] : []),
     getBoundingClientRect: () => ({ top, width: 400 }),
   };
@@ -119,4 +153,6 @@ test('the map is out of sight under a finger, and while a sheet glides; at rest 
   assert.equal(isMapOutOfSight(page({ glides: true })), true);
   assert.equal(isMapOutOfSight(page()), false);
   assert.equal(isMapOutOfSight(page({ snap: 'full', top: 24 })), true);
+  // At its own full height, short of the map's top: the map is in sight over it.
+  assert.equal(isMapOutOfSight(page({ snap: 'full', top: 380, isShort: true })), false);
 });

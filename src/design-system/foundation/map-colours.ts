@@ -83,6 +83,15 @@ export const MODE_COLOURS = {
 } as const satisfies Record<`Card/${string}`, `#${string}`>;
 
 /**
+ * The text/… colours the map paints, in hex, keyed by their Figma names as MODE_COLOURS is: Go
+ * here's dashed straight walks are text/secondary (frame 11). Each hex is the primitive its token
+ * aliases, held to tokens.css by tests/unit/map-colours-test.mjs.
+ */
+export const TEXT_COLOURS = {
+  'text/secondary': '#404040', // neutral/10
+} as const satisfies Record<`text/${string}`, `#${string}`>;
+
+/**
  * Everything else the map paints — the public map's and the editor's: colours
  * no Figma variable names yet, but for Monochrome's palette, which is in
  * monochrome-colours.ts. Colours live here and beside it, never in the map's

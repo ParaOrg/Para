@@ -19,7 +19,9 @@ export type Database = {
     Tables: {
       contribution: {
         Row: {
+          account_deleted_at: string | null
           consent_version: number
+          consent_withdrawn_at: string | null
           contributor_id: string | null
           description: string | null
           distance_m: number
@@ -36,6 +38,8 @@ export type Database = {
           id: string
           line: Json | null
           lost_s: number
+          may_sell: boolean
+          may_train: boolean
           moving_s: number
           north: number | null
           point_count: number
@@ -56,7 +60,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_deleted_at?: string | null
           consent_version: number
+          consent_withdrawn_at?: string | null
           contributor_id?: string | null
           description?: string | null
           distance_m: number
@@ -73,6 +79,8 @@ export type Database = {
           id: string
           line?: Json | null
           lost_s: number
+          may_sell?: boolean
+          may_train?: boolean
           moving_s: number
           north?: number | null
           point_count: number
@@ -92,7 +100,9 @@ export type Database = {
           west?: number | null
         }
         Update: {
+          account_deleted_at?: string | null
           consent_version?: number
+          consent_withdrawn_at?: string | null
           contributor_id?: string | null
           description?: string | null
           distance_m?: number
@@ -109,6 +119,8 @@ export type Database = {
           id?: string
           line?: Json | null
           lost_s?: number
+          may_sell?: boolean
+          may_train?: boolean
           moving_s?: number
           north?: number | null
           point_count?: number
@@ -206,6 +218,57 @@ export type Database = {
           profile_updated_at?: string | null
         }
         Relationships: []
+      }
+      contributor_consent: {
+        Row: {
+          agreed_at: string | null
+          consent_version: number | null
+          contributor_id: string
+          id: number
+          is_adult: boolean | null
+          may_sell: boolean
+          may_sell_since: string | null
+          may_train: boolean
+          may_train_since: string | null
+          recorded_at: string
+          withdrawn_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agreed_at?: string | null
+          consent_version?: number | null
+          contributor_id: string
+          id?: never
+          is_adult?: boolean | null
+          may_sell?: boolean
+          may_sell_since?: string | null
+          may_train?: boolean
+          may_train_since?: string | null
+          recorded_at?: string
+          withdrawn_at?: string | null
+        }
+        Update: {
+          agreed_at?: string | null
+          consent_version?: number | null
+          contributor_id?: string
+          id?: never
+          is_adult?: boolean | null
+          may_sell?: boolean
+          may_sell_since?: string | null
+          may_train?: boolean
+          may_train_since?: string | null
+          recorded_at?: string
+          withdrawn_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contributor_consent_contributor_id_fkey"
+            columns: ["contributor_id"]
+            isOneToOne: false
+            referencedRelation: "contributor"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       draft: {
         Row: {
@@ -1886,6 +1949,7 @@ export type Database = {
         Row: {
           aliases: string[]
           area: Json | null
+          bound: string | null
           created_at: string
           id: string
           informal: string | null
@@ -1908,6 +1972,7 @@ export type Database = {
         Insert: {
           aliases?: string[]
           area?: Json | null
+          bound?: string | null
           created_at?: string
           id?: string
           informal?: string | null
@@ -1929,6 +1994,7 @@ export type Database = {
         Update: {
           aliases?: string[]
           area?: Json | null
+          bound?: string | null
           created_at?: string
           id?: string
           informal?: string | null
@@ -1948,6 +2014,36 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      stop_entry_point: {
+        Row: {
+          bound: string
+          point: NonNullable<Json>
+          position: number
+          stop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bound: string
+          point: NonNullable<Json>
+          position: number
+          stop_id: string
+        }
+        Update: {
+          bound?: string
+          point?: NonNullable<Json>
+          position?: number
+          stop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stop_entry_point_stop_id_fkey"
+            columns: ["stop_id"]
+            isOneToOne: false
+            referencedRelation: "stop"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       takedown: {
         Row: {
@@ -2022,6 +2118,7 @@ export type Database = {
         Args: { delete_uploads?: boolean }
         Returns: undefined
       }
+      delete_my_rides: { Args: Record<PropertyKey, never>; Returns: number }
       discard_draft: {
         Args: { p_draft: string; p_revision?: number }
         Returns: Json
@@ -2074,6 +2171,34 @@ export type Database = {
           profile_updated_at: string
         }[]
       }
+      give_consent: {
+        Args: {
+          agree_again?: boolean
+          consent_version: number
+          is_adult: boolean
+          may_sell?: boolean
+          may_train?: boolean
+        }
+        Returns: {
+          agreed_at: string | null
+          consent_version: number | null
+          contributor_id: string
+          id: number
+          is_adult: boolean | null
+          may_sell: boolean
+          may_sell_since: string | null
+          may_train: boolean
+          may_train_since: string | null
+          recorded_at: string
+          withdrawn_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "contributor_consent"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       publish_draft: {
         Args: { p_draft: string; p_revision: number }
         Returns: Json
@@ -2091,7 +2216,32 @@ export type Database = {
         Args: { p_draft: string; p_payload: Json; p_revision: number }
         Returns: Json
       }
-      set_profile: { Args: { name: string; phone: string }; Returns: undefined }
+      set_consent_choices: {
+        Args: { may_sell?: boolean; may_train?: boolean }
+        Returns: {
+          agreed_at: string | null
+          consent_version: number | null
+          contributor_id: string
+          id: number
+          is_adult: boolean | null
+          may_sell: boolean
+          may_sell_since: string | null
+          may_train: boolean
+          may_train_since: string | null
+          recorded_at: string
+          withdrawn_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "contributor_consent"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_profile: {
+        Args: { name: string; phone?: string }
+        Returns: undefined
+      }
       take_down: {
         Args: { p_kind: string; p_subject_id: string }
         Returns: Json
@@ -2100,6 +2250,28 @@ export type Database = {
       unpublish: {
         Args: { p_kind: string; p_subject_id: string }
         Returns: Json
+      }
+      withdraw_consent: {
+        Args: { delete_rides?: boolean }
+        Returns: {
+          agreed_at: string | null
+          consent_version: number | null
+          contributor_id: string
+          id: number
+          is_adult: boolean | null
+          may_sell: boolean
+          may_sell_since: string | null
+          may_train: boolean
+          may_train_since: string | null
+          recorded_at: string
+          withdrawn_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "contributor_consent"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {

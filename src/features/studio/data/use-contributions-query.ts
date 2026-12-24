@@ -7,6 +7,7 @@ import {
   type ContributionPeriod,
 } from './contributions-read';
 import { deleteContribution, hideContribution, showContribution } from './contributions-write';
+import { isUploadAvailable } from './upload-available';
 
 /** Asked only when signed in: row security answers no one else, and an empty list would mislead. */
 export function useContributionsQuery(
@@ -22,10 +23,33 @@ export function useContributionsQuery(
 }
 
 export function useContributionDetailQuery(id: string | null) {
+  const client = useQueryClient();
   return useQuery({
     queryKey: contributionKeys.detail(id ?? ''),
-    queryFn: () => fetchContributionDetail(id ?? ''),
+    queryFn: async () => {
+      const detail = await fetchContributionDetail(id ?? '');
+      // The list that offered it is older than this read, and still draws its line.
+      if (!detail.isAvailable)
+        void client.invalidateQueries({ queryKey: contributionKeys.lists() });
+      return detail;
+    },
     enabled: id !== null,
+  });
+}
+
+/**
+ * Asks whether an upload may still be drawn from, at the press that would draw from it. A mutation,
+ * not a query, so no cached yes is ever taken; on a no, everything read of uploads is read again.
+ */
+export function useUploadCheckMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: isUploadAvailable,
+    // Offline, the default waits for the signal and then begins a drawing no one is asking for.
+    networkMode: 'always',
+    onSuccess: (isAvailable) => {
+      if (!isAvailable) void client.invalidateQueries({ queryKey: contributionKeys.all });
+    },
   });
 }
 

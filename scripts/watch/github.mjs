@@ -3,13 +3,35 @@
 
 import { ALERT_LABEL } from './alerts.mjs';
 
+const PAGE_SIZE = 100;
+
+// The labels the watch's scripts make, as GitHub shows them.
+const LABELS = {
+  [ALERT_LABEL]: {
+    color: 'd73a4a',
+    description: 'Something live is broken; opened and closed by the watch',
+  },
+  'error-alarm': {
+    color: 'e99695',
+    description: 'An error on many phones; opened and closed by error-reports.yml',
+  },
+  'error-digest': {
+    color: 'c5def5',
+    description: "The week's commonest errors; opened and closed by error-reports.yml",
+  },
+};
+
 const API = 'https://api.github.com';
 // A file's own bytes from the contents API, not a description of it.
 const RAW = 'application/vnd.github.raw+json';
 
-/** A client for one repository (`owner/name`). */
-export function gitHub({ repository, token }) {
+/**
+ * A client for one repository (`owner/name`) and one label's issues. `beforeWrite` is waited for
+ * before each write.
+ */
+export function gitHub({ repository, token, label = ALERT_LABEL, beforeWrite }) {
   async function call(method, path, body, accept = 'application/vnd.github+json') {
+    if (method !== 'GET') await beforeWrite?.();
     const response = await fetch(`${API}/repos/${repository}${path}`, {
       method,
       headers: {
@@ -54,32 +76,42 @@ export function gitHub({ repository, token }) {
       return { publishedAt: index.published_at, committedAt };
     },
 
-    /** The `alert` issues, open and closed, most recently updated first. */
-    async alertIssues() {
-      const answer = await call(
-        'GET',
-        `/issues?labels=${ALERT_LABEL}&state=all&sort=updated&direction=desc&per_page=100`,
-      );
-      return (answer ?? [])
+    /**
+     * The label's issues, open and closed, most recently updated first: the newest 100, or
+     * with `everyPage` all of them.
+     */
+    async alertIssues({ everyPage = false } = {}) {
+      const items = [];
+      for (let page = 1; ; page += 1) {
+        const answer = await call(
+          'GET',
+          `/issues?labels=${label}&state=all&sort=updated&direction=desc&per_page=${PAGE_SIZE}&page=${page}`,
+        );
+        items.push(...(answer ?? []));
+        if (!everyPage || (answer ?? []).length < PAGE_SIZE) break;
+      }
+      return items
         .filter((item) => !item.pull_request)
         .map((item) => ({
           number: item.number,
           state: item.state,
           body: item.body ?? '',
           closedAt: item.closed_at,
+          labels: item.labels.map(({ name }) => name),
         }));
     },
 
     /** Does what `planAlerts` decided. */
     async apply(action) {
+      let { number } = action;
       if (action.type === 'create') {
         await ensureLabel();
         const issue = await call('POST', '/issues', {
           title: action.title,
           body: action.body,
-          labels: [ALERT_LABEL, ...(action.labels ?? [])],
+          labels: [label, ...(action.labels ?? [])],
         });
-        return issue.number;
+        number = issue.number;
       }
       if (action.type === 'reopen') {
         await call('PATCH', `/issues/${action.number}`, { state: 'open', body: action.body });
@@ -88,7 +120,7 @@ export function gitHub({ repository, token }) {
         await call('PATCH', `/issues/${action.number}`, { body: action.body });
       }
       if (action.comment) {
-        await call('POST', `/issues/${action.number}/comments`, { body: action.comment });
+        await call('POST', `/issues/${number}/comments`, { body: action.comment });
       }
       if (action.type === 'close') {
         await call('PATCH', `/issues/${action.number}`, {
@@ -96,16 +128,12 @@ export function gitHub({ repository, token }) {
           state_reason: 'completed',
         });
       }
-      return action.number;
+      return number;
     },
   };
 
   async function ensureLabel() {
-    if (await call('GET', `/labels/${ALERT_LABEL}`)) return;
-    await call('POST', '/labels', {
-      name: ALERT_LABEL,
-      color: 'd73a4a',
-      description: 'Something live is broken; opened and closed by the watch',
-    });
+    if (await call('GET', `/labels/${label}`)) return;
+    await call('POST', '/labels', { name: label, ...LABELS[label] });
   }
 }

@@ -96,6 +96,7 @@ export const tables = {
     stop_id: l.stop_id,
     stop_sequence: l.stop_sequence,
   })),
+  stop_entry_point: [],
   draft: [],
   editor_name: [],
   // Read by the studio only with uploads on (VITE_CONTRIBUTIONS=1, as profile-test runs the dev
@@ -186,11 +187,15 @@ const splitTop = (s) => {
   if (cur) out.push(cur);
   return out;
 };
-/** A row as a select asks for it, embedding `route:route(*)` and `route_variant(…)`. */
+/** A row as a select asks for it, embedding `route:route(*)`, `route_variant(…)` and `stop_entry_point(…)`. */
 const shapeRow = (table, row, select) => {
   if (!select || select === '*') return { ...row };
   const out = {};
   for (const item of splitTop(select)) {
+    if (item === '*') {
+      Object.assign(out, row);
+      continue;
+    }
     const emb = item.match(/^(?:(\w+):)?(\w+)\((.*)\)$/);
     if (!emb) {
       if (item in row) out[item] = row[item];
@@ -204,6 +209,10 @@ const shapeRow = (table, row, select) => {
       out[alias ?? rel] = tables.route_variant
         .filter((v) => v.route_id === row.id)
         .map((v) => shapeRow('route_variant', v, inner));
+    } else if (table === 'stop' && rel === 'stop_entry_point') {
+      out[alias ?? rel] = tables.stop_entry_point
+        .filter((e) => e.stop_id === row.id)
+        .map((e) => shapeRow('stop_entry_point', e, inner));
     }
   }
   return out;
@@ -326,6 +335,7 @@ export const remove = (table, rows) => {
   if (table === 'stop') {
     const ids = new Set(rows.map((r) => r.id));
     tables.route_stop = tables.route_stop.filter((l) => !ids.has(l.stop_id));
+    tables.stop_entry_point = tables.stop_entry_point.filter((e) => !ids.has(e.stop_id));
   }
   return null;
 };

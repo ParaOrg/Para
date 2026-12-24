@@ -86,7 +86,7 @@ const meta = {
             : ctx.parameters.phone
               ? '@container relative h-[700px] w-[390px] overflow-clip bg-surface-quaternary'
               : '@container relative h-[40rem] w-[1024px] overflow-clip bg-surface-quaternary',
-          ctx.parameters.underSearch && '[--sheet-float-top:7.375rem]',
+          ctx.parameters.underSearch && '[--sheet-float-top:4.5rem]',
         )}
       >
         <Story />
@@ -292,7 +292,7 @@ const sheetEdges = (canvasElement: HTMLElement) => {
 };
 
 /**
- * The corner panel under the public map's place search (`--sheet-float-top`, 118 = 7.375rem):
+ * The corner panel under the public map's place search (`--sheet-float-top`, 72 = 4.5rem):
  * it starts there, and a long body still ends inside the map.
  */
 export const CornerUnderSearch: Story = {
@@ -300,7 +300,7 @@ export const CornerUnderSearch: Story = {
   parameters: { phone: false, underSearch: true },
   play: async ({ canvasElement }) => {
     const { top, bottomGap } = sheetEdges(canvasElement);
-    await expect(top).toBe(118);
+    await expect(top).toBe(72);
     await expect(bottomGap).toBeGreaterThanOrEqual(0);
   },
 };
@@ -380,13 +380,13 @@ export const HandleHidden: Story = {
   },
 };
 
-/** The docked list under the public map's place search: from 118 down to the map's bottom. */
+/** The docked list under the public map's place search: from 72 down to the map's bottom. */
 export const DockUnderSearch: Story = {
   args: { floats: 'dock', header: null, handle: 'hidden', children: <Rows count={30} /> },
   parameters: { phone: false, underSearch: true },
   play: async ({ canvasElement }) => {
     const { top, bottomGap } = sheetEdges(canvasElement);
-    await expect(top).toBe(118);
+    await expect(top).toBe(72);
     await expect(bottomGap).toBe(0);
   },
 };

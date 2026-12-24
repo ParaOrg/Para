@@ -16,6 +16,8 @@ export interface VerifyPasswordCodeInput {
 }
 
 export interface NewPasswordInput {
+  /** The account the code signed in to: the only one the password may be set for. */
+  accountId: string;
   password: string;
 }
 
@@ -56,10 +58,18 @@ export async function verifyPasswordCode(input: VerifyPasswordCodeInput): Promis
   }
 }
 
-/** Sets the signed-in account's password: the last step of a reset, after the code signed in. */
+/**
+ * Sets the account's password: the last step of a reset, after the code signed in. Another account
+ * signed in meanwhile (from another tab) keeps its own: this one is to sign in again.
+ */
 export async function setNewPassword(input: NewPasswordInput): Promise<void> {
   try {
     const client = await requireClient();
+    const { data, error: sessionError } = await client.auth.getSession();
+    if (sessionError) throw authError(sessionError);
+    if (data.session?.user.id !== input.accountId) {
+      throw new AccountError('needs-recent-sign-in', 'The account of the code is not signed in.');
+    }
     const { error } = await client.auth.updateUser({ password: input.password });
     if (error) throw authError(error);
   } catch (error) {

@@ -3,10 +3,8 @@
  * para.ph, www.para.ph, the Worker's own workers.dev address, and any other name that reaches the
  * Worker. The old address, www.para-commute.org, sends its pages to para.ph before they get here
  * (old-address.ts); only its files, /sw.js among them, still come through. Only the hosts that are
- * meant to show the map keep it: every branch's Preview and version preview
- * (<name>-para.para-ph-info.workers.dev), the staging site among them, and a local server. The list
- * is of the map's hosts, not production's, so a name no one thought of (para.ph. with its trailing
- * dot) shows Coming soon. The contributor page (/contribute/) works as before on every host; the
+ * meant to show the map keep it: every Preview and a local server (hosts.ts). The contributor page
+ * (/contribute/) works as before on every host, unlisted on the production site (docs/adr/0019); the
  * editor (/studio/) is served only where a Cloudflare Access login guards it (below), and on every
  * Preview.
  *
@@ -17,6 +15,7 @@
  * Preview are built and deployed from the same dist/, so what CI checks is what serves.
  */
 
+import { isPreviewHost } from './hosts';
 import { retiringWorkerResponse } from './retiring-worker';
 
 /** The public map's offline worker, as the page registers it (src/features/published-map/pwa.ts). */
@@ -60,14 +59,9 @@ const STUDIO_HOSTS: readonly string[] = ['www.para-commute.org', 'para.ph'];
 const isKeptPage = (pathname: string, hostname: string): boolean =>
   KEPT_PAGES.includes(pathname) && (pathname !== STUDIO_PAGE || STUDIO_HOSTS.includes(hostname));
 
-/** A Preview's or a version preview's address: `<name>-para`, never the Worker's own `para.`. */
-const PREVIEW_HOST = /^[a-z0-9-]+-para\.para-ph-info\.workers\.dev$/;
-const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
-
 /** Whether `hostname` shows Coming soon: every host but a Preview's and a local server's. */
 export function isComingSoonHost(hostname: string): boolean {
-  const name = hostname.toLowerCase().replace(/\.$/, '');
-  return !PREVIEW_HOST.test(name) && !LOCAL_HOSTS.includes(name);
+  return !isPreviewHost(hostname);
 }
 
 /**

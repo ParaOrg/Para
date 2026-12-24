@@ -3,6 +3,7 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
+  SaveCheckContext,
   StudioSaveSheets,
   type OsmRouteStart,
   type useContributionStart,
@@ -29,7 +30,8 @@ interface PlaygroundSaveSheetsProps {
 
 /**
  * The Playground's save sheets, out of the page's reach, not unmounted, on the
- * other maps. A save also records which uploads, or which OSM route, its drawing came from.
+ * other maps. A save is refused when the upload its drawing began from is no longer available, and
+ * records which uploads, or which OSM route, its drawing came from.
  */
 export function PlaygroundSaveSheets({
   isPlayground,
@@ -47,28 +49,30 @@ export function PlaygroundSaveSheets({
 
   return (
     <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
-      <StudioSaveSheets
-        isSaving={isSaving}
-        isBeside={isBeside}
-        draw={draw}
-        saved={saved}
-        hotspots={hotspots}
-        target={target}
-        draftHotspots={draftHotspots}
-        onDrafted={(subjectId, routeId) => {
-          void contribution.recordSaved(subjectId, draw.controlPoints);
-          if (routeId) void osmStart.recordSaved(routeId);
-          onDrafted();
-        }}
-        onUnpublished={onUnpublished}
-        onDiscarded={onDiscarded}
-        onPublished={(subjectId, routeId) => {
-          void contribution.recordSaved(subjectId, draw.controlPoints);
-          if (routeId) void osmStart.recordSaved(routeId);
-          onPublished();
-        }}
-        onCancel={() => setIsSaving(false)}
-      />
+      <SaveCheckContext value={contribution.checkSource}>
+        <StudioSaveSheets
+          isSaving={isSaving}
+          isBeside={isBeside}
+          draw={draw}
+          saved={saved}
+          hotspots={hotspots}
+          target={target}
+          draftHotspots={draftHotspots}
+          onDrafted={(subjectId, routeId) => {
+            void contribution.recordSaved(subjectId, draw.controlPoints);
+            if (routeId) void osmStart.recordSaved(routeId);
+            onDrafted();
+          }}
+          onUnpublished={onUnpublished}
+          onDiscarded={onDiscarded}
+          onPublished={(subjectId, routeId) => {
+            void contribution.recordSaved(subjectId, draw.controlPoints);
+            if (routeId) void osmStart.recordSaved(routeId);
+            onPublished();
+          }}
+          onCancel={() => setIsSaving(false)}
+        />
+      </SaveCheckContext>
     </div>
   );
 }

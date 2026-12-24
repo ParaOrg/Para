@@ -1,11 +1,12 @@
 # para (the site's Worker)
 
 The Worker that serves the site, `para` (`wrangler.jsonc` at the repo root). Every address runs this script
-first (`"run_worker_first": true`) and is served from `dist/` as before, but for what follows. It answers one
-address, `/api/report`, a commuter's route report, redirects `/app` and everything under it to the map
+first (`"run_worker_first": true`) and is served from `dist/` as before, but for what follows. It answers two
+addresses, `/api/report`, a commuter's route report, and `/api/errors`, the pages' anonymous error reports,
+redirects `/app` and everything under it to the map
 (302): the download page that was there is gone, and old links and the posters' QR codes still land
 somewhere. It serves the published signboards (below). On the production site it shows Coming soon
-(below), and on the old address it sends pages to `para.ph` (below). Its record and ADR are in open draft
+and on the old address it sends pages to `para.ph` (below). Its record and ADR are in open draft
 PR #909, not yet merged; ADR 0010 is now another decision, so #909's ADR takes the next free number, 0012,
 when it resumes.
 
@@ -45,6 +46,14 @@ them) and a local server's, so on `para.ph`, `www.para.ph`, `www.para-commute.or
 
 Every Preview, staging's among them, keeps the map. To put the map on show, take `servePage` out of
 `src/index.ts`, and `run_worker_first` back to the paths the script needs.
+
+## The contributor page, unlisted on the production site
+
+`/contribute/` and its offline worker, `/contribute/sw.js`, are served as built on `para.ph` as on any host.
+Nothing on the public map links to the page: its HTML says `noindex`, and the public map draws no App tabs
+(`src/app/public-map/app-tabs-hosts.ts`). It stays until Record and Account are inside the commuter app
+(`docs/adr/0019`), so rides a phone has not sent can still be sent, and a contributor can manage their
+account.
 
 ## The old address, www.para-commute.org
 
@@ -113,7 +122,8 @@ A POST of JSON, checked in this order:
 2. **Rate limit:** the `REPORT_LIMIT` binding allows 5 reports a minute from one sender, or 429 `too_many`.
    The sender's address is passed only to that binding, in Cloudflare's memory. It is never stored or logged
    (Q196).
-3. **Size:** a body over 4 KB is 413.
+3. **Size:** a body over 4 KB is 413. It is read piece by piece and dropped past that
+   (`src/bounded-body.ts`), whatever size it says it is.
 4. **Shape:** the same schema the page uses (`src/features/routes/model/route-report-schema.ts`), or 400
    `bad_request`.
 5. **Turnstile:** checked with Cloudflare's siteverify, or 403 `not_verified`. The sender's address is not sent.
@@ -128,7 +138,59 @@ A POST of JSON, checked in this order:
 
 Nothing logs the body, the token or the database's error.
 
-## The owner's steps
+## /api/errors
+
+The anonymous reports the public map and the studio send when something fails (`src/errors.ts`; the plan is
+`.scratch/error-reports/spec.md`, the decision ADR 0020). A POST of JSON, sent as text by `sendBeacon`,
+checked in this order:
+
+1. **Method:** only a POST, or 405.
+2. **Host:** the channel the report is kept under (`src/shared/config/report-channel.ts`). A host with none is
+   answered 204, and nothing is kept.
+
+   | Host | Channel |
+   | --- | --- |
+   | `para.ph`, `para.para-ph-info.workers.dev` | `production` |
+   | `staging-para.para-ph-info.workers.dev` | `staging` |
+   | any other `<name>-para.para-ph-info.workers.dev` | `preview` |
+   | the old address, a local server, any other name | none |
+
+3. **Type:** `text/plain` or `application/json`, or 415.
+4. **Same site:** a `Sec-Fetch-Site` other than `same-origin` is 403. No header is let through: curl and old
+   browsers send none.
+5. **Bots:** a user-agent that is empty, or names itself a bot, crawler, spider or headless browser, is answered
+   204, and nothing is kept.
+6. **Rate limits:** `ERROR_LIMIT` allows 60 requests a minute from one address, since many phones share one,
+   and `ERROR_ALL_LIMIT` 120 a minute from everyone at each Cloudflare location. Past either, 429. The address
+   is passed only to the first, in Cloudflare's memory, and is never stored or logged (Q196).
+7. **Size:** a body over 8 KB is 413, read as `/api/report`'s is.
+8. **Shape:** 1 to 5 notes (`src/shared/lib/error-report-schema.ts`, the schema the page's types come from), or
+   400.
+9. **The write:** each note is scrubbed again (`src/shared/utils/error-scrub.ts` and `error-stack.ts`), given its
+   fingerprint (32 hex characters of SHA-256) and written to Analytics Engine. The answer waits for the
+   fingerprint, not for the write. The answer is 204 with no body.
+
+If a binding is missing, or the write or a limit fails, the answer is 204 and nothing is kept.
+
+**What is written** (`src/error-point.ts`), to the dataset `para_errors` in production and
+`para_errors_preview` on staging and every Preview, kept three months: the fingerprint; the channel, page, kind,
+error name, scrubbed message and stack, build, browser and system family with their major versions, and the
+coarse device class; how often it happened, and how long after opening. The graphics family and whether the
+browser's zoom had changed are written for map failures only. **Never written or logged:** the
+address, the user-agent string, cookies, the country, the page's address, or the body as it came.
+
+**Anyone can send a report,** so nothing read back from the dataset is to be trusted as the page's own words.
+
+The owner's steps for it:
+
+1. **Before this is merged:** Cloudflare (the Para account) → Workers & Pages → **Analytics Engine**; if it offers
+   to set it up, accept. Until then a deploy with the binding may be refused. The datasets are made by the first
+   report.
+2. **The emergency stop, made and left off:** Cloudflare → `para.ph` → Security → WAF → Custom rules → Create: name
+   "Stop error reports", URI Path equals `/api/errors`, action Block, then turn it off. Turned on, it stops
+   every report to `para.ph` before the Worker runs. The `workers.dev` addresses are not covered.
+
+## The owner's steps, for the route report
 
 These run only after the route_report migration is applied (`supabase/apply/README.md`, "Applying route_report",
 steps 1–4).
@@ -179,7 +241,9 @@ From the repo root:
 - `npm run typecheck`, which includes `tsc -p workers/site`;
 - `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs`,
   `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs`,
-  `site-old-address-test.mjs`, `site-retiring-contribute-worker-test.mjs` and `report-database-tls-test.mjs`;
+  `site-old-address-test.mjs`, `site-retiring-contribute-worker-test.mjs`, `report-database-tls-test.mjs`,
+  `errors-worker-test.mjs`, `error-scrub-test.mjs`, `error-stack-test.mjs`, `error-fingerprint-test.mjs`,
+  `browser-family-test.mjs` and `report-channel-test.mjs`;
 - `npm run check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.

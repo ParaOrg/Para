@@ -6,7 +6,10 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/route-draft-state-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hotspotPayloadOf } from '../../src/features/studio/data/hotspot-draft-state.ts';
+import {
+  hotspotPayloadOf,
+  NOTHING_KEPT,
+} from '../../src/features/studio/data/hotspot-draft-state.ts';
 import {
   DIRECTION_GONE,
   withSignboards,
@@ -152,7 +155,7 @@ test("a hotspot's payload carries its row, the line it is given and its links", 
       directions: [],
       hotspots: [],
     },
-    'LRT-1',
+    { ...NOTHING_KEPT, line: 'LRT-1' },
   );
   assert.equal(p.version, 1);
   assert.equal(p.stop.name, 'Puregold');

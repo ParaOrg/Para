@@ -19,6 +19,7 @@ A direction's line does not always start and stop at its route's ends. A Novalic
 - **The End mirrors the Start** (the owner, 2026-11-30): it sits on the last box of the tail's place along the line, the middle of the line's last pass of it. It replaces the coordinator's first call, to keep the End on the route's own tail box.
 - **Every route, 2026-11-30** (the owner): the Start and the End sit on those boxes whether or not the line passes the route's own head or tail box. Only a line that passes no box of the place keeps its label at its own point. This replaces the first rule's gate, under which a line that never passed the route's own box kept the label at its own point. It came from Bagong Silang Kanan 5 → Philcoa, whose End sat at its tip near Old Capitol: its own tail box, "Philcoa underpass to Memorial Circle", lies close to the line but is never passed, while the line passes the Philcoa box on Commonwealth. The End now sits on that box, and the line is still drawn on past it.
 - Each stays at the line's own point when the line starts or stops in the box, and both stay when the End would come before the Start. One rule, mirrored, for the map's labels and the ride: `src/features/routes/model/end-boxes.ts`.
+- Amended 2026-12-22 by [ADR 0021](0021-a-box-can-say-its-bound-and-a-station-marks-its-entrances.md): a box of the place bound the other way is passed over; the route's own box never is.
 
 ### The ride and its fare
 

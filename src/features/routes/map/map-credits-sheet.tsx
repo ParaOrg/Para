@@ -42,7 +42,7 @@ function CreditsUnavailable({ onUnavailable }: SheetProps) {
   return null;
 }
 
-// The Map Data Source sheet, fetched on the ⓘ's first tap: the opening page does not carry it.
+// The Map Data Source sheet, fetched as it is first opened: the opening page does not carry it.
 // Precached, so it opens offline too; a fetch that fails all the same never blanks the page: the
 // credits go back to MapLibre's corner (CreditsUnavailable). Caught here rather than by an error
 // boundary, which would add its code to what the pages share.
@@ -63,8 +63,8 @@ interface MapCreditsSheetProps {
 }
 
 /**
- * The Map Data Source sheet the map's ⓘ opens (useMapCredits), over the whole page: its caller
- * makes what is under it inert while it is open.
+ * The Map Data Source sheet (useMapCredits), over the whole page: its caller makes what is under
+ * it inert while it is open.
  */
 export function MapCreditsSheet({ credits, children }: MapCreditsSheetProps) {
   if (credits.state === 'shut') return null;

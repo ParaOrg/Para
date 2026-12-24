@@ -121,7 +121,7 @@ export function buttonClasses({
   tone?: PlainTone;
 }): string {
   return (
-    'inline-flex items-center justify-center rounded-full disabled:opacity-60 ' +
+    'inline-flex items-center justify-center rounded-full disabled:opacity-60 aria-disabled:opacity-60 ' +
     VARIANT[variant] +
     ' ' +
     (variant === 'primary' ? PRIMARY_FILL[fill] + ' ' : '') +
