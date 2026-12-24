@@ -1,0 +1,45 @@
+import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+
+import { PIN_SHADOW_ROOM_PX } from './trail-pins';
+
+/*
+ * The white round, or pill, that a mark of a recording stands on (2e, 5448:8667), on its small
+ * shadow, drawn on a canvas as a map image.
+ */
+
+/** A pin across, in CSS pixels. */
+export const PIN_PX = 30;
+/** shadow-sm under it, its blur, its drop and its colour (tokens.css), which a canvas cannot read. */
+const SHADOW_PX = 12;
+const SHADOW_DROP_PX = 3;
+const SHADOW = 'rgb(43 43 43 / 0.12)';
+/** Drawn at twice its size, for a sharp screen. */
+const SCALE = 2;
+
+/**
+ * A white shape `width` by `height` with round ends, and room round it for its shadow; `draw`
+ * paints over it, in CSS pixels, the origin at its middle. Null where there is no canvas.
+ */
+export function roundImage(
+  width: number,
+  height: number,
+  draw: (context: CanvasRenderingContext2D) => void,
+): ImageData | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = (width + 2 * PIN_SHADOW_ROOM_PX) * SCALE;
+  canvas.height = (height + 2 * PIN_SHADOW_ROOM_PX) * SCALE;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.translate(canvas.width / 2, canvas.height / 2);
+  context.scale(SCALE, SCALE);
+  context.shadowColor = SHADOW;
+  context.shadowBlur = SHADOW_PX * SCALE;
+  context.shadowOffsetY = SHADOW_DROP_PX * SCALE;
+  context.beginPath();
+  context.roundRect(-width / 2, -height / 2, width, height, height / 2);
+  context.fillStyle = MAP_PAINT['Paint/casing'];
+  context.fill();
+  context.shadowColor = 'transparent';
+  draw(context);
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+}

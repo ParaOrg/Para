@@ -1,4 +1,4 @@
-import { isWalkOnlyOf, type RideFacts } from './ride-facts';
+import { isWalkOnlyOf, type RideFacts } from './stored-facts';
 import { totalFareFigure } from '../account/commute-figures';
 import { dayText, distanceFigure, tripTimeText } from '../common/format';
 import { RIDE_LABEL } from '../screens/ride-choices';

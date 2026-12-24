@@ -1,16 +1,20 @@
 import type { Ref } from 'react';
 
+import { Button } from '@/design-system/primitives/button';
 import { CreditsButton } from '@/features/routes/map/credits-button';
 import { useFocusHeading } from '@/shared/hooks/use-focus-heading';
 
+import { PlayIcon } from './play-icon';
 import { RecordingCard } from './recording-card';
-import { TrackingButton } from './tracking-button';
+import { FinishIcon } from './tracking-icons';
 import { BackToMapButton } from '../common/back-to-map-button';
 import { useHeightVar } from '../common/use-height-var';
 import type { RecordingFigures } from '../recorder/recording-figures';
+import type { Mode } from '../recorder/recording-rules';
 
 interface UnfinishedScreenProps {
   figures: RecordingFigures;
+  mode: Mode;
   onResume: () => void;
   onStop: () => void;
   /** The map's ⓘ: opens its credits, the Map Data Source sheet. */
@@ -26,6 +30,7 @@ interface UnfinishedScreenProps {
  */
 export function UnfinishedScreen({
   figures,
+  mode,
   onResume,
   onStop,
   onOpenCredits,
@@ -60,13 +65,23 @@ export function UnfinishedScreen({
             Resume it, and the time since its last fix is logged as a gap, or stop it where it was.
           </p>
         </div>
-        <RecordingCard
-          elapsedSeconds={figures.elapsedSeconds}
-          distanceM={figures.distanceM}
-          state="paused"
-        >
-          <TrackingButton variant="resume" corner="bottom-left" onClick={onResume} />
-          <TrackingButton variant="stop" corner="bottom-right" onClick={onStop} />
+        <RecordingCard figures={figures} mode={mode} status="paused">
+          <div className="flex gap-2 *:flex-1">
+            <Button
+              variant="primary"
+              size="large"
+              firstIcon={<PlayIcon />}
+              label="Resume"
+              onClick={onResume}
+            />
+            <Button
+              variant="secondary"
+              size="large"
+              firstIcon={<FinishIcon />}
+              label="Stop"
+              onClick={onStop}
+            />
+          </div>
         </RecordingCard>
       </section>
     </>

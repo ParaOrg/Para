@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { TextField } from '@/design-system/primitives/text-field';
 import { coarse } from '@/features/routes/map/map-view';
 
-import { DraftBadge } from './draft-badge';
+import { StatusPill } from './status-pill';
 
 interface HotspotInformationProps {
   /** The heading's id, which names the form. */
@@ -44,7 +44,7 @@ export function HotspotInformation({
         <h2 id={headingId} className="text-xl/7 font-semibold text-content-primary">
           {label} Information
         </h2>
-        {hasDraft && <DraftBadge />}
+        {hasDraft && <StatusPill status="draft" />}
       </div>
       <p className="-mt-2 text-xs text-content-quaternary">
         {isSaved ? `Update this ${label.toLowerCase()}` : `Save this ${label.toLowerCase()}`}

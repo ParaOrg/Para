@@ -1,5 +1,5 @@
-import { isWalkOnlyOf, type RideFacts } from './ride-facts';
 import { rideTitleOf } from './ride-title';
+import { isWalkOnlyOf, type RideFacts } from './stored-facts';
 import { dayText, distanceFigure, hoursMinutesText, type Figure } from '../common/format';
 import { RIDE_LABEL } from '../screens/ride-choices';
 import type { Recording } from '../storage/recording-schema';

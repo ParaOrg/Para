@@ -133,6 +133,7 @@ async function historyAlone() {
     pendingOut: { current: null },
     station: { current: null },
     holding: { current: false },
+    turned: { current: false },
   };
   const answer = { snap: 'snapped', coordinates: [A, [121.041, 14.701], B] };
   const actions = {
@@ -149,6 +150,7 @@ async function historyAlone() {
     setBorrow: (b) => log.push(`borrow ${b?.directionId ?? null}`),
     settled: (segs) => segs.map((s) => (s === standIn ? answer : s)),
     resumeWaiting: () => log.push('resume'),
+    setIsTurned: noop,
   };
   const standIn = { snap: 'snapped', coordinates: [A, B] };
   const hook = await mount(() => useHistory(refs, actions));
@@ -275,6 +277,85 @@ test('a join undone clears its borrow and lets the drawing join again', async ()
   assert.equal(d.now.borrow, null);
   gate = d.now.joinGate();
   assert.equal(gate.go, true, 'a join is allowed again');
+  await d.unmount();
+});
+
+/** A line of three points drawn by hand, so that nothing is asked of the router. */
+async function drawnByHand() {
+  const d = await mount(() => useDrawing(null));
+  await act(async () => d.now.start());
+  await act(async () => d.now.setFreehand(true));
+  for (const point of [A, B, C]) await act(async () => void d.now.addPoint(point));
+  return d;
+}
+
+test('Reverse turns the line and its picked ends round in one step, which Undo and Redo take', async () => {
+  const d = await drawnByHand();
+  await act(async () => {
+    d.now.pickEnd('start', 'tala');
+    d.now.pickEnd('end', 'fairview');
+    d.now.select(0);
+  });
+  await act(async () => d.now.reverse());
+  assert.deepEqual(d.now.controlPoints, [C, B, A]);
+  assert.deepEqual(d.now.line, [C, B, A]);
+  assert.deepEqual(d.now.pickedEnds, { start: 'fairview', end: 'tala' });
+  assert.deepEqual(d.now.selected, [2], 'the point selected is still the one selected');
+  await act(async () => d.now.undo());
+  assert.deepEqual(d.now.controlPoints, [A, B, C]);
+  assert.deepEqual(d.now.pickedEnds, { start: 'tala', end: 'fairview' });
+  await act(async () => d.now.redo());
+  assert.deepEqual(d.now.pickedEnds, { start: 'fairview', end: 'tala' });
+  // An end picked while the line is turned is the end it is picked for, turned back or not.
+  await act(async () => d.now.pickEnd('start', 'lagro'));
+  assert.deepEqual(d.now.pickedEnds, { start: 'lagro', end: 'tala' });
+  await act(async () => d.now.undo());
+  assert.deepEqual(d.now.pickedEnds, { start: 'tala', end: 'lagro' });
+  // Another drawing starts with nothing picked.
+  await act(async () => d.now.start());
+  assert.deepEqual(d.now.pickedEnds, { start: null, end: null });
+  await d.unmount();
+});
+
+test('a stretch still waiting for its road when the line is reversed gets it the new way round', async () => {
+  asked.length = 0;
+  const d = await mount(() => useDrawing(null));
+  await act(async () => d.now.start());
+  await act(async () => void d.now.addPoint(A));
+  await act(async () => void d.now.addPoint(B));
+  await until(() => waiting().length === 1);
+  await act(async () => d.now.reverse());
+  assert.equal(d.now.unresolved, true, 'still no road: it cannot be saved');
+  await until(() => waiting().length === 1);
+  assert.deepEqual(waiting()[0].points[0], B, 'asked for from its new start');
+  await act(async () => waiting()[0].answer());
+  await until(() => d.now.segments[0]?.coordinates.length === 3);
+  assert.equal(d.now.unresolved, false);
+  await d.unmount();
+});
+
+test('several stretches change in one step, and the ones that already run that way are left', async () => {
+  asked.length = 0;
+  const d = await drawnByHand();
+  const before = d.now.segments;
+  await act(async () => void d.now.setStretches([0, 1], 'freehand'));
+  assert.equal(d.now.segments, before, 'nothing to change is no edit');
+  await act(async () => void d.now.setStretches([0, 1], 'snapped'));
+  await until(() => waiting().length === 1);
+  assert.equal(waiting()[0].points.length, 3, 'side by side, one request');
+  await act(async () => waiting()[0].answer());
+  await until(() => !d.now.unresolved);
+  await act(async () => void d.now.setStretches([1], 'freehand'));
+  assert.deepEqual(
+    d.now.segments.map((s) => s.snap),
+    ['snapped', 'freehand'],
+  );
+  await act(async () => d.now.undo());
+  await act(async () => d.now.undo());
+  assert.deepEqual(
+    d.now.segments.map((s) => s.snap),
+    ['freehand', 'freehand'],
+  );
   await d.unmount();
 });
 

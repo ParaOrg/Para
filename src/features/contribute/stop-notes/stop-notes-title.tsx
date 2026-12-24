@@ -9,7 +9,7 @@ interface StopNotesTitleProps {
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/** "Stops notes" and the flag count (4720:28619), over the stops on the page and on the save form. */
+/** "Stops notes" and the flag count (4720:28619), over the stops on the page and on a ride read back in History. */
 export function StopNotesTitle({ id, count, headingRef }: StopNotesTitleProps) {
   return (
     <div className="flex items-center justify-between gap-2">

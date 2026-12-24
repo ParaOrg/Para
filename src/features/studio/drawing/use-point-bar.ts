@@ -12,8 +12,9 @@ const PUT_BACK_MS = 6000;
  * The point bar's half of the drawing's edits: its Delete of every point
  * selected (by button, or by Delete or Backspace), the Put back it offers for
  * a while after, and the offer to follow a saved line a finger's tap just
- * added a point on (point-bar.tsx shows them; a finger's tap or long-press, or
- * a mouse's click on a point, opens the bar, use-draw-events.ts). Put back is
+ * added a point on (selection-card.tsx shows Delete, strip-note.tsx the offers; a
+ * finger's tap or long-press, or a mouse's click on a point, opens the bar,
+ * use-draw-events.ts). Put back is
  * that Delete's Undo (use-history.ts), offered while it is still the edit the
  * next Undo takes. The drawing's refs and mutators are passed in, not owned,
  * as useGapResolver's are. Which points are selected stays the hook's

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { entranceSignUrl, entranceSignWidth } from '@/features/routes/cards/entrance-sign-svg';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { isBehindDialog } from './is-behind-dialog';
 import { entranceFor, type EntryPointLine } from './station-entry-points';
 
 /** The sign's height on the pointer, as it will stand on the map. */
@@ -40,7 +41,7 @@ export function usePlacing(
     map.doubleClickZoom.disable();
     const handleClick = (e: MapMouseEvent) => onPlace([e.lngLat.lng, e.lngLat.lat]);
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) onStop();
+      if (e.key === 'Escape' && !e.defaultPrevented && !isBehindDialog()) onStop();
     };
     map.on('click', handleClick);
     window.addEventListener('keydown', handleKeyDown);

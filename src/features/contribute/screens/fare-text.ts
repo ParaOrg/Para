@@ -24,6 +24,19 @@ function withoutCommas(typed: string): string | null {
   return null;
 }
 
+const PESOS = new Intl.NumberFormat('en-US');
+const PESOS_AND_CENTAVOS = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 });
+
+/** A fare as the Save form's row says it: `₱35`, or `₱13.50` with centavos. */
+export const fareLabel = (farePhp: number): string =>
+  `₱${(Number.isInteger(farePhp) ? PESOS : PESOS_AND_CENTAVOS).format(farePhp)}`;
+
+/** What the fare's field shows for what was typed: the ₱ sign stands before it. */
+export const fareFieldValue = (typed: string): string => (typed === '' ? '' : `₱${typed}`);
+
+/** What was typed in the fare's field, without its ₱ sign. */
+export const fareTyped = (fieldValue: string): string => fieldValue.replaceAll('₱', '').trimStart();
+
 /**
  * The fare as typed, read: none for an empty field, the pesos for an amount from 0 to
  * FARE_PHP_MAX with at most two decimals, and an error for anything else. "0" is a free ride,

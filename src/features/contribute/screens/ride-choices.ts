@@ -1,7 +1,7 @@
 import type { RideKind } from '../storage/recording-schema';
 
 /**
- * What the save form's "What did you ride?" offers, in the sheet's order (Figma 4525:15313). Every
+ * What the Save form's "What did you ride?" offers, in the sheet's order (3b, 5449:7983). Every
  * one is a RideKind; Tricycle is not offered, as Others covers it (the owner's call).
  */
 export const RIDE_CHOICES = [

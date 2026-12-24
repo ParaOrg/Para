@@ -2,11 +2,22 @@ import type { FilterSpecification, GeoJSONSource, MapLibreMap } from 'maplibre-g
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { CASING_EXTRA, litRadius, litWidth } from '@/features/routes/map/line-style';
-import { FEET_LAYOUT, WALK_DASH, addFootImage } from '@/features/routes/map/walk-foot';
+import { FEET_LAYOUT, WALK_DASH } from '@/features/routes/map/walk-foot';
 import type { Mode } from '@/features/routes/model/ride-recording';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { FLAG_IMAGE, FLAG_POINT_X, addFlagImage } from './trail-flag';
+import { addTrailEnds, endPoints, type TrailEnds } from './trail-ends';
+import {
+  addLabelImages,
+  addTrailLabels,
+  addTrailMarks,
+  markPoints,
+  type PlaceOf,
+  type TrailMark,
+} from './trail-marks';
+import { addTrailImages } from './trail-pin-images';
+
+export { addTrailImage } from './trail-pin-images';
 
 /** A run of the trail on one mode: walk is Lakad, ride is Sakay. */
 export interface TrailLine {
@@ -20,17 +31,21 @@ export interface TrailMarker {
   mode: Mode;
 }
 
-/** A flagged stop: a pin where the contributor marked the place they were. */
-export interface TrailMark {
-  at: LngLat;
-}
-
-/** What the contributor's recording has drawn so far. */
-export interface RecordingTrail {
+/** What the recording has drawn so far. No `endAt` while it goes on: the rider's own dot is there. */
+export interface RecordingTrail extends TrailEnds {
   lines: readonly TrailLine[];
   markers: readonly TrailMarker[];
   marks: readonly TrailMark[];
 }
+
+/** A trail with nothing on it yet. */
+export const NO_TRAIL: RecordingTrail = {
+  lines: [],
+  markers: [],
+  marks: [],
+  startAt: null,
+  endAt: null,
+};
 
 export const TRAIL_SRC = 'recording-trail';
 const CASING = 'recording-trail-casing';
@@ -38,9 +53,15 @@ const RIDE = 'recording-trail-line';
 const WALK = 'recording-trail-walk';
 const FEET = 'recording-trail-feet';
 const MARKERS = 'recording-trail-markers';
-const MARKS = 'recording-trail-marks';
-/** The trail as its source takes it: a line per run, a point per switch, and a point per mark. */
-export function trailData(trail: RecordingTrail) {
+
+const pointAt = (at: LngLat, properties: Record<string, string>) => ({
+  type: 'Feature' as const,
+  properties,
+  geometry: { type: 'Point' as const, coordinates: [...at] },
+});
+
+/** The trail as its source takes it: a line per run, then a point per switch, end and mark. */
+export function trailData(trail: RecordingTrail, placeOf: PlaceOf | null = null) {
   return {
     type: 'FeatureCollection' as const,
     features: [
@@ -51,16 +72,11 @@ export function trailData(trail: RecordingTrail) {
           properties: { mode: line.mode },
           geometry: { type: 'LineString' as const, coordinates: line.path.map((p) => [...p]) },
         })),
-      ...trail.markers.map((marker) => ({
-        type: 'Feature' as const,
-        properties: { kind: 'switch', mode: marker.mode },
-        geometry: { type: 'Point' as const, coordinates: [...marker.at] },
-      })),
-      ...trail.marks.map((mark) => ({
-        type: 'Feature' as const,
-        properties: { kind: 'mark' },
-        geometry: { type: 'Point' as const, coordinates: [...mark.at] },
-      })),
+      ...trail.markers.map(({ at, mode }) => pointAt(at, { kind: 'switch', mode })),
+      ...endPoints(trail).map(({ at, image }) => pointAt(at, { kind: 'end', image })),
+      ...markPoints(trail.marks, placeOf).map(({ at, ...label }) =>
+        pointAt(at, { kind: 'mark', ...label }),
+      ),
     ],
   };
 }
@@ -68,12 +84,8 @@ export function trailData(trail: RecordingTrail) {
 /** Adds the trail's source and layers, empty. A basemap switch carries them across (basemap.ts). */
 export function addRecordingTrail(map: MapLibreMap): void {
   if (map.getSource(TRAIL_SRC)) return;
-  addFootImage(map);
-  addFlagImage(map);
-  map.addSource(TRAIL_SRC, {
-    type: 'geojson',
-    data: trailData({ lines: [], markers: [], marks: [] }),
-  });
+  addTrailImages(map);
+  map.addSource(TRAIL_SRC, { type: 'geojson', data: trailData(NO_TRAIL) });
   const isLine: FilterSpecification = ['==', ['geometry-type'], 'LineString'];
   const isWalk: FilterSpecification = ['all', isLine, ['==', ['get', 'mode'], 'walk']];
   const isRide: FilterSpecification = ['all', isLine, ['==', ['get', 'mode'], 'ride']];
@@ -135,23 +147,17 @@ export function addRecordingTrail(map: MapLibreMap): void {
       'circle-stroke-width': 3,
     },
   });
-  // Figma's flagstop pin, its point (the stem's foot) on the place: always drawn, over the rest.
-  map.addLayer({
-    id: MARKS,
-    type: 'symbol',
-    source: TRAIL_SRC,
-    filter: ['==', ['get', 'kind'], 'mark'],
-    layout: {
-      'icon-image': FLAG_IMAGE,
-      'icon-anchor': 'bottom-left',
-      'icon-offset': [-FLAG_POINT_X, 0],
-      'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
-    },
-  });
+  addTrailLabels(map, TRAIL_SRC);
+  addTrailEnds(map, TRAIL_SRC);
+  addTrailMarks(map, TRAIL_SRC);
 }
 
-/** Lays the trail out in its source. */
-export function setRecordingTrail(map: MapLibreMap, trail: RecordingTrail): void {
-  map.getSource<GeoJSONSource>(TRAIL_SRC)?.setData(trailData(trail));
+/** Lays the trail out in its source, each flagged stop with its place where `placeOf` knows one. */
+export function setRecordingTrail(
+  map: MapLibreMap,
+  trail: RecordingTrail,
+  placeOf: PlaceOf | null,
+): void {
+  addLabelImages(map, trail.marks, placeOf);
+  map.getSource<GeoJSONSource>(TRAIL_SRC)?.setData(trailData(trail, placeOf));
 }

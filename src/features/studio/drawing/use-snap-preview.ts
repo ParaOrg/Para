@@ -6,7 +6,8 @@ import { featuresUnder } from '@/features/routes/map/hover-query';
 import { LAYERS, useLayerReady } from '@/features/routes/map/layers';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { DRAW_LINE_WIDTH, EMPTY, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
+import { DRAW_LINE_WIDTH, EMPTY, HIT_LAYER, isGeoJSON } from './draw-layers';
+import { POINT_LAYER } from './draw-point-layers';
 import type { AreaTarget, Picking } from './drawing-types';
 import { hoverSource } from './hover-source';
 import { previewRoute } from './snap';
@@ -22,9 +23,8 @@ import { previewRoute } from './snap';
  * routes and adds its own stretch; the preview only shows. Over the line or
  * a point, where a click inserts or drags, nothing is offered.
  *
- * None in Draw (freehand) or Move, for a hotspot, while a line is picked for Extend,
- * or before anything is drawn; and none on a touch screen, which has no
- * resting cursor.
+ * None in Draw (freehand) or Move, for a hotspot, while a line is picked for Extend, or before
+ * anything is drawn; and none on a touch screen, which has no resting cursor.
  */
 
 const SRC = 'draw-preview';
@@ -89,8 +89,8 @@ export function useSnapPreview(
         paint: {
           'line-color': MAP_PAINT['Paint/draw-preview'],
           'line-width': DRAW_LINE_WIDTH,
-          // The one dashed line in the drawing: offered, not yet drawn.
-          'line-dasharray': [2, 1.5],
+          // The one dotted line in the drawing: offered, not yet drawn.
+          'line-dasharray': [0, 2],
         },
       },
       LAYERS.drawCasing,

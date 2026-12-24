@@ -21,6 +21,7 @@
 // begun before, over a reload too, and is listed as withdrawn with no line, trail or hintos.
 import { chromium } from 'playwright';
 
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, bareStyle, harness, waitFor } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
@@ -384,6 +385,15 @@ check(
 );
 check('  nothing is written yet', writes().length === before);
 await shot('2-use-this-line');
+await page.getByRole('button', { name: 'Reverse' }).click();
+await page.waitForTimeout(300);
+const turnedHint = await hint.innerText();
+await page.getByRole('button', { name: 'Reverse' }).click();
+check(
+  '  and Reverse turns them round with the line',
+  /Start: Cubao/.test(turnedHint) && /End: SM Fairview/.test(turnedHint),
+  turnedHint.replace(/\s+/g, ' '),
+);
 // On a computer the route's form already stands beside the map; narrower, Done opens it.
 if (!(await page.getByTestId('sidebar').isVisible()))
   await page.getByRole('button', { name: /Done/ }).click();
@@ -559,8 +569,12 @@ check(
   !rideOnly.controlPoints.some(([lng]) => Math.abs(lng - 121.08) < 1e-6),
   JSON.stringify(rideOnly?.controlPoints),
 );
+check(
+  '  with B on its last point, a line laid out whole, though no place is near',
+  (await page.locator('[data-testid="drawing-end"][data-end="end"]').count()) === 1,
+);
 await shot('5-walk-and-ride');
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await waitFor(
   async () => (await page.getByRole('region', { name: 'From an upload' }).count()) === 0,
 );
@@ -607,7 +621,7 @@ const useRide = async (n) => {
   await useButtons.nth(n).click();
   await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
   const points = (await draft())?.controlPoints ?? [];
-  await page.getByTitle('Discard this route').click();
+  await discardDrawing(page);
   await waitFor(
     async () => (await page.getByRole('region', { name: 'From an upload' }).count()) === 0,
   );
@@ -657,7 +671,7 @@ check(
 const withdraw = (id) => {
   db.tables.contribution.find((c) => c.id === id).consent_withdrawn_at = iso(Date.now());
 };
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
 await open('SM Fairview to Cubao');

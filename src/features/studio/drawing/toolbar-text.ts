@@ -53,12 +53,28 @@ export const isMacKeyboard = (): boolean =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 /**
- * A shortcut with the command key, as the computer names it: `Z` reads
- * "Ctrl+Z", or "⌘Z" on a Mac; `Shift+Z` reads "Ctrl+Shift+Z", or "⇧⌘Z".
+ * A shortcut with the command key, a keycap each, as the computer names it: "Ctrl" "Shift" "Z",
+ * or "⌘" "⇧" "Z" on a Mac.
  */
-export function withCommand(keys: string, isMac: boolean = isMacKeyboard()): string {
-  if (!isMac) return `Ctrl+${keys}`;
-  return keys.startsWith('Shift+') ? `⇧⌘${keys.slice('Shift+'.length)}` : `⌘${keys}`;
+export function commandKeys(keys: readonly string[], isMac: boolean = isMacKeyboard()): string[] {
+  if (!isMac) return ['Ctrl', ...keys];
+  return ['⌘', ...keys.map((key) => (key === 'Shift' ? '⇧' : key))];
+}
+
+/** What the hint reads of a drawing: the tool picked, and whether anything is drawn. */
+interface HintedDrawing {
+  area: AreaTarget | null;
+  controlPoints: readonly unknown[];
+  moving: boolean;
+  freehand: boolean;
+}
+
+/** What the next click on the map does, said under the strip; null where the tool speaks for itself. */
+export function toolHint(draw: HintedDrawing, isFinger: boolean): string | null {
+  if (draw.area || draw.moving) return null;
+  const click = isFinger ? 'Tap' : 'Click';
+  if (draw.controlPoints.length === 0) return `${click} where the jeep leaves from.`;
+  return `${click} to add a point. It ${draw.freehand ? 'goes straight' : 'follows the streets'}.`;
 }
 
 /** The direction being extended: where it runs from and to, and whether its stored line runs the other way. */

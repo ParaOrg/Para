@@ -886,6 +886,50 @@ $$;
 
 
 --
+-- Name: grant_backup_reader(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.grant_backup_reader() RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+declare
+  t record;
+  s text;
+begin
+  for t in
+    select c.oid::regclass as tbl, c.relname
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relkind in ('r', 'p')
+      and (
+        c.relname in (
+          'contributor', 'contributor_consent', 'contribution', 'hinto', 'contribution_use',
+          'route', 'route_variant', 'stop', 'stop_entry_point', 'route_stop', 'draft', 'takedown',
+          'gps_session'
+        )
+        or c.relname = 'point_batch'
+        or c.relname like 'point\_batch\_%'
+      )
+  loop
+    execute format('grant select on %s to backup_reader', t.tbl);
+    for s in
+      select pg_get_serial_sequence(t.tbl::text, a.attname)
+      from pg_attribute a
+      where a.attrelid = t.tbl and a.attnum > 0 and not a.attisdropped and a.attidentity <> ''
+    loop
+      execute format('grant select on sequence %s to backup_reader', s);
+    end loop;
+    execute format('drop policy if exists backup_reader_read on %s', t.tbl);
+    execute format(
+      'create policy backup_reader_read on %s for select to backup_reader using (true)', t.tbl
+    );
+  end loop;
+end $$;
+
+
+--
 -- Name: hinto_cap(); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -3837,6 +3881,17 @@ ALTER TABLE public.takedown ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- Name: waitlist; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.waitlist (
+    email text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT waitlist_email_check CHECK (((email = lower(email)) AND (length(email) <= 254) AND (email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'::text)))
+);
+
+
+--
 -- Name: point_batch_2026_10; Type: TABLE ATTACH; Schema: public; Owner: -
 --
 
@@ -4414,6 +4469,14 @@ ALTER TABLE ONLY public.stop
 
 ALTER TABLE ONLY public.takedown
     ADD CONSTRAINT takedown_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: waitlist waitlist_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.waitlist
+    ADD CONSTRAINT waitlist_pkey PRIMARY KEY (email);
 
 
 --
@@ -5266,6 +5329,293 @@ ALTER TABLE private.contributor_retired_totals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.editor ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: contribution backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.contribution FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: contribution_use backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.contribution_use FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: contributor backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.contributor FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: contributor_consent backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.contributor_consent FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: draft backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.draft FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: hinto backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.hinto FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2026_10 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2026_10 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2026_11 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2026_11 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2026_12 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2026_12 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_01 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_01 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_02 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_02 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_03 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_03 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_04 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_04 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_05 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_05 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_06 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_06 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_07 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_07 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_08 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_08 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_09 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_09 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_10 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_10 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_11 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_11 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2027_12 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2027_12 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_01 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_01 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_02 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_02 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_03 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_03 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_04 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_04 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_05 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_05 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_06 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_06 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_07 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_07 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_08 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_08 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_09 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_09 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_10 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_10 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_11 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_11 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_2028_12 backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_2028_12 FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: point_batch_default backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.point_batch_default FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: route backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.route FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: route_stop backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.route_stop FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: route_variant backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.route_variant FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: stop backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.stop FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: stop_entry_point backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.stop_entry_point FOR SELECT TO backup_reader USING (true);
+
+
+--
+-- Name: takedown backup_reader_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY backup_reader_read ON public.takedown FOR SELECT TO backup_reader USING (true);
+
+
+--
 -- Name: contribution; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5768,6 +6118,12 @@ CREATE POLICY takedown_read_public ON public.takedown FOR SELECT TO anon USING (
 
 
 --
+-- Name: waitlist; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.waitlist ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: SCHEMA private; Type: ACL; Schema: -; Owner: -
 --
 
@@ -5782,6 +6138,7 @@ GRANT USAGE ON SCHEMA private TO supabase_auth_admin;
 GRANT USAGE ON SCHEMA public TO anon;
 GRANT USAGE ON SCHEMA public TO authenticated;
 GRANT USAGE ON SCHEMA public TO service_role;
+GRANT USAGE ON SCHEMA public TO backup_reader;
 
 
 --
@@ -5869,6 +6226,7 @@ REVOKE ALL ON FUNCTION private.contributor_stamp() FROM PUBLIC;
 --
 
 GRANT SELECT ON TABLE public.contributor_consent TO authenticated;
+GRANT SELECT ON TABLE public.contributor_consent TO backup_reader;
 
 
 --
@@ -5927,6 +6285,13 @@ REVOKE ALL ON FUNCTION private.entry_bound_fits(p_line text, p_bound text) FROM 
 --
 
 REVOKE ALL ON FUNCTION private.events_without_notes(events jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION grant_backup_reader(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.grant_backup_reader() FROM PUBLIC;
 
 
 --
@@ -6346,6 +6711,7 @@ GRANT ALL ON FUNCTION public.withdraw_consent(delete_rides boolean) TO service_r
 --
 
 GRANT SELECT,INSERT,DELETE ON TABLE public.contribution TO authenticated;
+GRANT SELECT ON TABLE public.contribution TO backup_reader;
 
 
 --
@@ -6367,6 +6733,14 @@ GRANT UPDATE(hidden_note) ON TABLE public.contribution TO authenticated;
 --
 
 GRANT SELECT,INSERT,DELETE ON TABLE public.contribution_use TO authenticated;
+GRANT SELECT ON TABLE public.contribution_use TO backup_reader;
+
+
+--
+-- Name: TABLE contributor; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.contributor TO backup_reader;
 
 
 --
@@ -6419,10 +6793,18 @@ GRANT SELECT(profile_updated_at) ON TABLE public.contributor TO authenticated;
 
 
 --
+-- Name: SEQUENCE contributor_consent_id_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON SEQUENCE public.contributor_consent_id_seq TO backup_reader;
+
+
+--
 -- Name: TABLE draft; Type: ACL; Schema: public; Owner: -
 --
 
 GRANT SELECT,INSERT,DELETE ON TABLE public.draft TO authenticated;
+GRANT SELECT ON TABLE public.draft TO backup_reader;
 
 
 --
@@ -6437,6 +6819,7 @@ GRANT SELECT ON TABLE public.editor_name TO authenticated;
 --
 
 GRANT SELECT,INSERT ON TABLE public.hinto TO authenticated;
+GRANT SELECT ON TABLE public.hinto TO backup_reader;
 
 
 --
@@ -6451,6 +6834,203 @@ GRANT SELECT,INSERT,DELETE ON TABLE public.osm_route_link TO authenticated;
 --
 
 GRANT SELECT,INSERT ON TABLE public.point_batch TO authenticated;
+GRANT SELECT ON TABLE public.point_batch TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2026_10; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2026_10 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2026_11; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2026_11 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2026_12; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2026_12 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_01; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_01 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_02; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_02 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_03; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_03 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_04; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_04 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_05; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_05 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_06; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_06 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_07; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_07 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_08; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_08 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_09; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_09 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_10; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_10 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_11; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_11 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2027_12; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2027_12 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_01; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_01 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_02; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_02 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_03; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_03 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_04; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_04 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_05; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_05 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_06; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_06 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_07; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_07 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_08; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_08 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_09; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_09 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_10; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_10 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_11; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_11 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_2028_12; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_2028_12 TO backup_reader;
+
+
+--
+-- Name: TABLE point_batch_default; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.point_batch_default TO backup_reader;
 
 
 --
@@ -6459,6 +7039,7 @@ GRANT SELECT,INSERT ON TABLE public.point_batch TO authenticated;
 
 GRANT SELECT ON TABLE public.route TO anon;
 GRANT SELECT ON TABLE public.route TO authenticated;
+GRANT SELECT ON TABLE public.route TO backup_reader;
 
 
 --
@@ -6467,6 +7048,7 @@ GRANT SELECT ON TABLE public.route TO authenticated;
 
 GRANT SELECT ON TABLE public.route_stop TO anon;
 GRANT SELECT ON TABLE public.route_stop TO authenticated;
+GRANT SELECT ON TABLE public.route_stop TO backup_reader;
 
 
 --
@@ -6475,6 +7057,7 @@ GRANT SELECT ON TABLE public.route_stop TO authenticated;
 
 GRANT SELECT ON TABLE public.route_variant TO anon;
 GRANT SELECT ON TABLE public.route_variant TO authenticated;
+GRANT SELECT ON TABLE public.route_variant TO backup_reader;
 
 
 --
@@ -6483,6 +7066,7 @@ GRANT SELECT ON TABLE public.route_variant TO authenticated;
 
 GRANT SELECT ON TABLE public.stop TO anon;
 GRANT SELECT ON TABLE public.stop TO authenticated;
+GRANT SELECT ON TABLE public.stop TO backup_reader;
 
 
 --
@@ -6491,6 +7075,7 @@ GRANT SELECT ON TABLE public.stop TO authenticated;
 
 GRANT SELECT ON TABLE public.stop_entry_point TO anon;
 GRANT SELECT ON TABLE public.stop_entry_point TO authenticated;
+GRANT SELECT ON TABLE public.stop_entry_point TO backup_reader;
 
 
 --
@@ -6498,6 +7083,7 @@ GRANT SELECT ON TABLE public.stop_entry_point TO authenticated;
 --
 
 GRANT SELECT ON TABLE public.takedown TO authenticated;
+GRANT SELECT ON TABLE public.takedown TO backup_reader;
 
 
 --
@@ -6526,6 +7112,13 @@ GRANT SELECT(taken_down_at) ON TABLE public.takedown TO anon;
 --
 
 GRANT SELECT(put_back_at) ON TABLE public.takedown TO anon;
+
+
+--
+-- Name: SEQUENCE takedown_id_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON SEQUENCE public.takedown_id_seq TO backup_reader;
 
 
 --

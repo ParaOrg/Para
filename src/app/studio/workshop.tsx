@@ -13,7 +13,7 @@ import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import {
   CONTRIBUTIONS,
   DRAFT_LINES_HIT,
-  DrawingMarks,
+  DrawingOnMap,
   lineOf,
   listDirections,
   loadHotspotsFromSupabase,
@@ -213,9 +213,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     else setIsSaving(true);
   };
 
-  // On a computer, a signed-in editor's sidebar stands beside the map the whole
-  // time a route or a hotspot is drawn, and its saves are Done. Not while Extend
-  // is still choosing where to leave a line: there is no line yet.
+  // On a computer, a signed-in editor's sidebar stands beside the map the whole time a route or a
+  // hotspot is drawn. Not while Extend is still choosing where to leave a line: there is none yet.
   const isBeside = isWideScreen && isPlayground && isSignedIn && draw.drawing && !draw.picking;
 
   // Nothing behind a save sheet or an account dialog can be reached, the bar's search too: the
@@ -259,7 +258,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             target={target}
             saveFlow={saveFlow}
             contribution={contribution}
-            osmStart={starts.osm}
+            starts={starts}
             draftHotspots={draftOnly.hotspots}
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
@@ -304,9 +303,9 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               />
             </div>
 
-            {/* A config or load problem is a banner, never a blank page. */}
+            {/* A config or load problem is a banner, never a blank page; under the drawing's strip and its note while they stand over the top. */}
             {(supabaseConfigError || saved.error || hotspots.error) && (
-              <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200">
+              <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200 @wide:group-has-data-draw-strip/map:top-[calc(8.25rem+var(--map-safe-top))]">
                 {supabaseConfigError ??
                   `Couldn't load saved routes: ${saved.error ?? hotspots.error}`}
               </div>
@@ -371,9 +370,10 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 isChoosing={cards.choosing}
                 isNewMenuOpen={isNewMenuOpen}
                 onNewMenuOpenChange={setIsNewMenuOpen}
-                onDone={isBeside ? undefined : onDone}
+                isBeside={isBeside}
+                onDone={onDone}
               />
-              <DrawingMarks map={map} draw={draw} starts={starts} target={target} />
+              <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target }} />
             </div>
           </div>
         </div>

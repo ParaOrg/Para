@@ -4,7 +4,8 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { bendThrough, grabAt } from './curve-handles';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
-import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
+import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER } from './draw-layers';
+import { POINT_LAYER } from './draw-point-layers';
 import { drawnGap } from './drawn-index';
 import { isKeyedPress } from './selection';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
