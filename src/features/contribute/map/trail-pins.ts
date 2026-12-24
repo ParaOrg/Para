@@ -1,7 +1,11 @@
 /*
- * The images a recording's trail stands on the map, by name: a flagged stop, the label beside it,
- * and where it began and ended. trail-pin-images.ts draws them.
+ * What a recording's trail is called on the map: its source, and its images: a flagged stop, the
+ * label beside it, and where it began and ended (trail-pin-images.ts draws them). Names only, so
+ * what lays the published routes and hotspots under the trail does not wait on its drawing, which
+ * loads apart (use-recording-trail.ts).
  */
+
+export const TRAIL_SRC = 'recording-trail';
 
 /** The pin a flagged stop is drawn as. */
 export const FLAG_IMAGE = 'recording-trail-flag';

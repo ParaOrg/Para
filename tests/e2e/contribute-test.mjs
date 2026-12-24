@@ -3966,6 +3966,45 @@ const FIRST_IDLE = () => {
   await page.context().close();
 }
 
+/** The trail's points on the map: its line's corners, its pins and its labels. */
+const trailDrawn = async (page) => {
+  const features = (await mapSource(page))?.features ?? [];
+  const lines = features.filter((f) => f.geometry.type === 'LineString');
+  return {
+    end: lines.at(-1)?.geometry.coordinates.at(-1)[0] ?? null,
+    start: features.filter((f) => f.properties.image === 'recording-trail-start').length,
+    labels: features.filter((f) => f.properties.kind === 'mark').map((f) => f.properties.label),
+  };
+};
+const isDrawnTo = (metres) => (drawn) =>
+  drawn.end !== null && Math.abs(drawn.end - eastOf(metres)[0]) * M_PER_DEG_LNG < 15;
+
+// --------------------------- the trail's drawing not to be had: the routes and the ride do not wait on it
+{
+  const { page } = await phone({
+    beforeOpen: (opening) =>
+      opening.route(/\/(draw-)?recording-trail\.ts/, (route) =>
+        route.abort('internetdisconnected'),
+      ),
+  });
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await ride(page, 0, 60);
+  const isDrawn = (layer) => page.evaluate((id) => !!window.__map?.getLayer(id), layer);
+  check(
+    'the trail’s drawing could not be fetched: the published routes and hotspots are drawn all the same',
+    (await until(() => isDrawn('published-routes-line'), Boolean, 20000)) === true &&
+      (await until(() => page.evaluate(() => !!window.__map.getSource('saved-stops')), Boolean)) ===
+        true,
+  );
+  await page.unroute(/\/(draw-)?recording-trail\.ts/);
+  check(
+    '  and the trail once it can be',
+    isDrawnTo(60)(await until(() => trailDrawn(page), isDrawnTo(60), 25000)),
+  );
+  await page.context().close();
+}
+
 // --------------------------- no signal as the page opens: the map comes once the phone is back online
 {
   const { page, errors } = await phone();

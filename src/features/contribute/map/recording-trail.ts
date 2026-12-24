@@ -16,6 +16,7 @@ import {
   type TrailMark,
 } from './trail-marks';
 import { addTrailImages } from './trail-pin-images';
+import { TRAIL_SRC } from './trail-pins';
 
 export { addTrailImage } from './trail-pin-images';
 
@@ -47,7 +48,6 @@ export const NO_TRAIL: RecordingTrail = {
   endAt: null,
 };
 
-export const TRAIL_SRC = 'recording-trail';
 const CASING = 'recording-trail-casing';
 const RIDE = 'recording-trail-line';
 const WALK = 'recording-trail-walk';
