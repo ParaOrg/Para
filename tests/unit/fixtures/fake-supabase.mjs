@@ -1,7 +1,7 @@
 // A stand-in for the Supabase client the studio writes with, for checks that
 // need to see which requests a save sends and what it does when one is
 // refused. Every query is recorded as { table, op, payload, filters, select,
-// options, upsertOptions } and answered by `answer(query)`, which returns
+// options, upsertOptions, range } and answered by `answer(query)`, which returns
 // { data, error } (plus `count` for a head count). Only the builder calls the
 // studio uses are here; anything else fails loudly. Since 2026-10-03.
 export function fakeSupabase(answer) {
@@ -74,13 +74,18 @@ export function fakeSupabase(answer) {
         q.filters.push(['not', col, op, val]);
         return builder;
       },
+      or(filters) {
+        q.filters.push(['or', filters]);
+        return builder;
+      },
       order() {
         return builder;
       },
       limit() {
         return builder;
       },
-      range() {
+      range(from, to) {
+        q.range = [from, to];
         return builder;
       },
       single() {

@@ -1,7 +1,5 @@
 import * as z from 'zod/mini';
 
-import type { LngLat } from '@/shared/utils/geo';
-
 import { marksOf, partsOf, type ContributionPart } from './contribution-events';
 import {
   AVAILABLE_COLUMNS,
@@ -10,7 +8,7 @@ import {
   WITHDRAWN_COLUMNS,
   type ContributionRow,
 } from './contribution-rows';
-import { fetchContributorNames } from './contributor-names';
+import { BATCH_COLUMNS, batchSchema, decodeTrail, lngLat, type TrailPoint } from './point-batches';
 import { requireSupabase } from './supabase';
 import { isUploadAvailable } from './upload-available';
 
@@ -21,12 +19,8 @@ export type ContributionPeriod = (typeof CONTRIBUTION_PERIODS)[number];
 /** The newest this many in a period: the map never asks for a whole table. */
 export const CONTRIBUTION_LIMIT = 500;
 
-const lngLat = (lng: number, lat: number): LngLat => [lng, lat];
-
-export interface Contribution extends ContributionRow {
-  /** The account's name, read from the contributor row; never the number or the email. */
-  contributorName: string | null;
-}
+/** One recording, as the list reads it: its phone's six characters, never a name. */
+export type Contribution = ContributionRow;
 
 export interface ContributionList {
   contributions: Contribution[];
@@ -35,7 +29,7 @@ export interface ContributionList {
 }
 
 /**
- * The uploads received in the last `days`, newest first, the hidden ones only
+ * The recordings received in the last `days`, newest first, the hidden ones only
  * when asked for. Editors only: anyone else reads none.
  *
  * Asked in two requests, so the line of a ride whose contributor withdrew their consent is never
@@ -62,34 +56,16 @@ export async function fetchContributions(
   };
   const [available, withdrawn] = await Promise.all([newest(false), newest(true)]);
   const error = available.error ?? withdrawn.error;
-  if (error) throw new Error(`Uploads could not be read: ${error.message}`);
+  if (error) throw new Error(`The recordings could not be read: ${error.message}`);
   const allRows = newestFirst(
     z.array(contributionRowSchema).parse(available.data),
     z.array(contributionRowSchema).parse(withdrawn.data),
   );
-  const rows = allRows.slice(0, CONTRIBUTION_LIMIT);
-  const ids = [...new Set(rows.flatMap((row) => (row.contributorId ? [row.contributorId] : [])))];
-  const names = await fetchContributorNames(ids);
   return {
-    contributions: rows.map((row) => ({
-      ...row,
-      contributorName: (row.contributorId && names.get(row.contributorId)) || null,
-    })),
+    contributions: allRows.slice(0, CONTRIBUTION_LIMIT),
     isCut: allRows.length > CONTRIBUTION_LIMIT,
   };
 }
-
-const batchSchema = z.object({
-  seq: z.number(),
-  first_at: z.string(),
-  first_lat: z.number(),
-  first_lng: z.number(),
-  dt_ms: z.array(z.number()),
-  dlat: z.array(z.number()),
-  dlng: z.array(z.number()),
-  accuracy_m: z.array(z.number()),
-});
-type Batch = z.infer<typeof batchSchema>;
 
 const hintoSchema = z.pipe(
   z.object({
@@ -108,34 +84,6 @@ const hintoSchema = z.pipe(
 );
 export type ContributionHinto = z.infer<typeof hintoSchema>;
 
-export interface TrailPoint {
-  time: number;
-  at: LngLat;
-  /** The phone's own estimate of the fix's error, in metres. */
-  accuracyM: number;
-}
-
-/** The points the phone sent, back in degrees and milliseconds: each batch starts absolute, the rest are steps. */
-export function decodeTrail(batches: readonly Batch[]): TrailPoint[] {
-  return [...batches]
-    .sort((a, b) => a.seq - b.seq)
-    .flatMap((batch) => {
-      let time = Date.parse(batch.first_at);
-      let lat = batch.first_lat;
-      let lng = batch.first_lng;
-      return batch.dt_ms.map((dt, i) => {
-        if (i > 0) {
-          time += dt;
-          lat += batch.dlat[i] ?? 0;
-          lng += batch.dlng[i] ?? 0;
-        }
-        // A fix with no accuracy is not trusted; the database never stores one.
-        const accuracyM = batch.accuracy_m[i] ?? Infinity;
-        return { time, at: lngLat(lng / 1e6, lat / 1e6), accuracyM };
-      });
-    });
-}
-
 export interface ContributionDetail {
   /** False once its contributor withdrew their consent, or it is deleted: then nothing of it is read. */
   isAvailable: boolean;
@@ -143,7 +91,7 @@ export interface ContributionDetail {
   hintos: ContributionHinto[];
   /** The stops flagged, oldest first, with their notes; each is placed on the trail by its time. */
   marks: ReturnType<typeof marksOf>;
-  /** Its walk and ride parts, in time order; an upload sent before Lakad and Sakay is one ride. */
+  /** Its walk and ride parts, in time order; one sent before Lakad and Sakay is one ride. */
   parts: ContributionPart[];
 }
 
@@ -154,7 +102,7 @@ const eventsRowSchema = z.object({
 });
 
 /**
- * One upload's whole trail, its hintos, its marks and its walk and ride parts. Whether it may still
+ * One recording's whole trail, its hintos, its marks and its walk and ride parts. Whether it may still
  * be drawn from is asked first, so a withdrawn ride's points are never asked for.
  */
 export async function fetchContributionDetail(id: string): Promise<ContributionDetail> {
@@ -162,11 +110,7 @@ export async function fetchContributionDetail(id: string): Promise<ContributionD
     return { isAvailable: false, trail: [], hintos: [], marks: [], parts: [] };
   const client = requireSupabase();
   const [batches, hintos, events] = await Promise.all([
-    client
-      .from('point_batch')
-      .select('seq, first_at, first_lat, first_lng, dt_ms, dlat, dlng, accuracy_m')
-      .eq('contribution_id', id)
-      .order('seq'),
+    client.from('point_batch').select(BATCH_COLUMNS).eq('contribution_id', id).order('seq'),
     client
       .from('hinto')
       .select('seq, started_at, seconds, lat, lng')

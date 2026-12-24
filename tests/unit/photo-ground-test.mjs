@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { DEFAULT_BASEMAP, styleToDraw } from '../../src/features/routes/map/basemap.ts';
+import { MONOCHROME, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { LINE_SURFACE } from '../../src/features/routes/map/livery-line.ts';
 import * as PHOTO_LOOKS from '../../src/features/routes/map/photo-looks.ts';
 import {
@@ -51,7 +51,7 @@ const POSITRON = {
   ],
 };
 const SATELLITE = {
-  ...DEFAULT_BASEMAP,
+  ...MONOCHROME,
   id: 'satellite',
   imagery: { tiles: 'https://photo.example/{z}/{x}/{y}', attribution: '', isLabelled: true },
 };
@@ -60,7 +60,7 @@ test("Satellite's style draws the photo in the layer the container is marked by"
   const photo = styleToDraw(SATELLITE, POSITRON, true);
   assert.equal(photo.layers[0].id, PHOTO_LAYER);
   assert.equal(
-    styleToDraw(DEFAULT_BASEMAP, POSITRON, true).layers.some((l) => l.id === PHOTO_LAYER),
+    styleToDraw(MONOCHROME, POSITRON, true).layers.some((l) => l.id === PHOTO_LAYER),
     false,
   );
 });
@@ -70,7 +70,7 @@ test('the container is marked while the photo is drawn, from the opening through
   followPhotoGround(map);
   assert.equal(map.attributes.has(PHOTO_GROUND), false, 'nothing drawn yet');
 
-  map.styled(styleToDraw(DEFAULT_BASEMAP, POSITRON, true));
+  map.styled(styleToDraw(MONOCHROME, POSITRON, true));
   assert.equal(map.attributes.has(PHOTO_GROUND), false, 'Monochrome is no photo');
 
   map.styled(styleToDraw(SATELLITE, POSITRON, true));
@@ -78,7 +78,7 @@ test('the container is marked while the photo is drawn, from the opening through
   map.styled(styleToDraw(SATELLITE, POSITRON, false));
   assert.equal(map.attributes.has(PHOTO_GROUND), true, 'its labels hidden, still the photo');
 
-  map.styled(styleToDraw(DEFAULT_BASEMAP, POSITRON, true));
+  map.styled(styleToDraw(MONOCHROME, POSITRON, true));
   assert.equal(map.attributes.has(PHOTO_GROUND), false, 'a drawn design takes the mark off');
 });
 

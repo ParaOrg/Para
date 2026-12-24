@@ -20,38 +20,35 @@ import { maskedStyle } from './station-mask';
 import { leaveTerrain, terrainStyle } from './terrain';
 
 /**
- * The basemap designs a commuter can choose between: Monochrome, Coloured and
- * Dark (the ids `positron`, `liberty` and `fiord`). All of them are
- * OpenFreeMap's styles (Positron, Liberty, Fiord) over the same tiles, sprite and glyphs, so a
- * switch fetches one small style file and nothing a phone has cached is wasted. They are read from
- * the configured basemap host (shared/config/env.ts): Para's own tiles server, which serves the
- * same three styles pointed at its tiles, or OpenFreeMap itself.
+ * The basemap designs a commuter can choose between: Monochrome, Coloured and Dark (the ids
+ * `positron`, `liberty` and `fiord`). All of them are OpenFreeMap's styles (Positron, Liberty,
+ * Fiord) over the same tiles, sprite and glyphs, so a switch fetches one small style file and
+ * nothing a phone has cached is wasted. They are read from the configured basemap host
+ * (shared/config/env.ts): Para's own tiles server, which serves the same three styles pointed at
+ * its tiles, or OpenFreeMap itself.
  *
- * Monochrome is the default: Positron, as detailed as its tiles allow and
- * still only grays, so the routes and hotspots painted on top carry all the
- * colour (monochrome.ts). Coloured is Liberty in Apple Maps' light palette, the
- * rest of it muted so the routes still carry the strongest colour
+ * Monochrome is the default: Positron, as detailed as its tiles allow and still only grays, so the
+ * routes and hotspots painted on top carry all the colour (monochrome.ts). Coloured is Liberty in
+ * Apple Maps' light palette, the rest of it muted so the routes still carry the strongest colour
  * (daylight.ts). Fiord, dark blue-gray, is for night.
  *
- * Satellite and Terrain are the studio's only: the studio adds them to these
- * (features/studio), so the hosts of the photo and of the elevation never reach
- * the public page.
+ * Warm, Satellite and Terrain are the studio's only: the studio adds them to these
+ * (features/studio), so Warm's palette and the photo's and elevation's hosts stay off the public page.
  */
 export interface Basemap {
   /** What the device remembers; the studio's designs bring ids of their own. */
   id: string;
   label: string;
   url: string;
-  /** What is done to the style before it is drawn (see `dressed`). */
-  dressing?: Dressing;
+  /** What is done to the style before it is drawn (see `dressed`). Pure: its input is left alone. */
+  dressing?: (style: StyleSpecification) => StyleSpecification;
   /** A photo of the ground in place of Positron's drawing (see `satelliteStyle`). */
   imagery?: Imagery;
   /** The ground's shape under the design: its slopes shaded, raised when tilted (terrain.ts). */
   elevation?: Elevation;
+  /** On a page's default design: the page's own key for the one picked, else BASEMAP_STORAGE_KEY. */
+  storageKey?: string;
 }
-
-/** Monochrome's detail on Positron, or Liberty in Apple Maps' light palette. */
-type Dressing = 'monochrome' | 'daylight';
 
 export interface Elevation {
   /** Terrarium-encoded elevation tiles, with `{z}`, `{x}` and `{y}`. */
@@ -73,17 +70,19 @@ export interface Imagery {
 
 // The id stays `positron` so a device that stored it, or nothing at all, keeps the
 // default. An id that is no longer offered falls back to the default (readBasemap).
-export const MONOCHROME: Basemap = {
+export const MONOCHROME = {
   id: 'positron',
   label: 'Monochrome',
   url: basemapStyleUrl(basemapHost, 'positron'),
-  dressing: 'monochrome',
-};
+  /** Monochrome's detail on Positron (monochrome.ts), its names in their label tiers. */
+  dressing: (style) => withLazyDressing('monochromeNames', monochromeStyle(style)),
+} satisfies Basemap;
 export const COLOUR: Basemap = {
   id: 'liberty',
   label: 'Coloured',
   url: basemapStyleUrl(basemapHost, 'liberty'),
-  dressing: 'daylight',
+  /** Liberty in Apple Maps' light palette (daylight.ts). */
+  dressing: (style) => withLazyDressing('daylight', style),
 };
 const FIORD: Basemap = {
   id: 'fiord',
@@ -91,24 +90,30 @@ const FIORD: Basemap = {
   url: basemapStyleUrl(basemapHost, 'fiord'),
 };
 
+/** The public map's designs and the contributor page's, their default first. */
 export const BASEMAPS: readonly Basemap[] = [MONOCHROME, COLOUR, FIORD];
 
-export const DEFAULT_BASEMAP = MONOCHROME;
+const keyOf = ([{ storageKey = BASEMAP_STORAGE_KEY }]: readonly Basemap[]) => storageKey;
 
-/** The remembered design among `offered`; one this page does not offer (the studio's satellite, on the public map) falls back to the default. */
+/** The remembered design among `offered`, else the page's default: the first it offers. */
 export function readBasemap(offered: readonly Basemap[]): Basemap {
+  let id: string | null | undefined;
   try {
-    const id = localStorage.getItem(BASEMAP_STORAGE_KEY);
-    return offered.find((b) => b.id === id) ?? DEFAULT_BASEMAP;
+    id = localStorage.getItem(keyOf(offered));
   } catch {
-    return DEFAULT_BASEMAP;
+    // Blocked storage: nothing is remembered.
   }
+  return offered.find((b) => b.id === id) ?? offered[0];
 }
 
-export function rememberBasemap(b: Basemap): void {
+/**
+ * Remembers `b`, picked on a page that offers `offered`. The public pages keep nothing for their
+ * default, Monochrome; the studio writes every pick down, so its key stays (startStudioBasemap).
+ */
+export function rememberBasemap(b: Basemap, offered: readonly Basemap[]): void {
   try {
-    if (b.id === DEFAULT_BASEMAP.id) localStorage.removeItem(BASEMAP_STORAGE_KEY);
-    else localStorage.setItem(BASEMAP_STORAGE_KEY, b.id);
+    if (b === offered[0] && b === MONOCHROME) localStorage.removeItem(BASEMAP_STORAGE_KEY);
+    else localStorage.setItem(keyOf(offered), b.id);
   } catch {
     // Private mode or blocked storage: the choice lasts for this page only.
   }
@@ -155,15 +160,10 @@ function satelliteStyle(style: StyleSpecification, imagery: Imagery): StyleSpeci
   };
 }
 
-const DRESSINGS: Record<Dressing, (style: StyleSpecification) => StyleSpecification> = {
-  monochrome: (style) => withLazyDressing('monochromeNames', monochromeStyle(style)),
-  daylight: (style) => withLazyDressing('daylight', style),
-};
-
-/** What a design does to the style it fetches (the photo, Monochrome's detail, Colour's palette, Terrain's hills), every name in Livvic. */
+/** A fetched style with its design's photo, dressing and hills, every name in Livvic. */
 function dressed(b: Basemap, style: StyleSpecification): StyleSpecification {
   if (b.imagery) return satelliteStyle(inMapFonts(style), b.imagery);
-  const drawn = inMapFonts(b.dressing ? DRESSINGS[b.dressing](style) : style);
+  const drawn = inMapFonts(b.dressing?.(style) ?? style);
   return b.elevation ? terrainStyle(drawn, b.elevation) : drawn;
 }
 

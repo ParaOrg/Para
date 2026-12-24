@@ -1,7 +1,9 @@
 import { FARE_PHP_MAX } from '../api/upload-fare';
 
-/** The fare field's one complaint: what it takes, in the words the field shows under itself. */
-export const FARE_ERROR = 'Enter an amount from ₱0 to ₱2,000';
+/** The fare field's one complaint, under the field: that it cannot be kept, and what can. */
+export const FARE_ERROR = 'This fare can’t be saved. Enter an amount from ₱0 to ₱2,000.';
+/** The same on the Save form's row, once the field is closed on it. */
+export const FARE_ROW_ERROR = 'This fare can’t be saved. Tap to fix it.';
 
 /** Pesos, and at most two digits of centavos: "13", "13.5", "13.50", ".5". */
 const FARE_PATTERN = /^(\d+(\.\d{0,2})?|\.\d{1,2})$/;

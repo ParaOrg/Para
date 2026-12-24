@@ -1,6 +1,7 @@
+import { nearPlaceName } from '@/features/routes/geo/near-place';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { FINDING_PLACE, stopPlaceName } from './stop-place';
+import { FINDING_PLACE } from './stop-place';
 import { useHotspotsRead } from './use-hotspots-read';
 
 /**
@@ -13,5 +14,5 @@ export function useStopPlaces(
 ): string[] {
   const hotspots = useHotspotsRead();
   if (hotspots === null || isTrailReading) return points.map(() => FINDING_PLACE);
-  return points.map((at) => stopPlaceName(at, hotspots));
+  return points.map((at) => nearPlaceName(at, hotspots));
 }

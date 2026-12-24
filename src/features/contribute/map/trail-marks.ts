@@ -1,9 +1,11 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
+import { SHAPE_ONLY } from '@/features/routes/map/round-pin';
+import { LABEL_LAYOUT, LABEL_MIN_ZOOM } from '@/features/routes/map/trail-label-image';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { addTrailImage } from './trail-pin-images';
-import { FLAG_IMAGE, LABEL_IMAGE, PIN_SHADOW_ROOM_PX } from './trail-pins';
+import { FLAG_IMAGE, LABEL_IMAGE } from './trail-pins';
 
 /** A flagged stop: a pin where the contributor marked the place they were. */
 export interface TrailMark {
@@ -14,14 +16,6 @@ export interface TrailMark {
 export type PlaceOf = (at: LngLat) => string | null;
 
 export const TRAIL_LABELS = 'recording-trail-labels';
-
-/** From a pin's middle to its label's left end, in CSS pixels (5448:8667). */
-const LABEL_FROM_PIN_PX = 22;
-/** Zoomed out further than this a ride's flags crowd together, and their places say nothing. */
-const LABEL_MIN_ZOOM = 14;
-
-/** The room round a pin or a label that other symbols keep out of: its shape's, not its shadow's. */
-export const SHAPE_ONLY = [-PIN_SHADOW_ROOM_PX];
 
 /** The flagged stops as points of the trail's source, each naming its label where its place is known. */
 export function markPoints(
@@ -44,10 +38,7 @@ export function addLabelImages(
 }
 
 /**
- * Adds the labels' layer: beside each flagged stop, the place it is at, as far as Para knows it. It
- * goes under the pins' layers, which the map places first: a label that would cover a pin, or
- * another label, is left out.
- */
+ * Adds the labels' layer: under each flagged stop, the place it is at, as far as Para knows it. */
 export function addTrailLabels(map: MapLibreMap, source: string): void {
   map.addLayer({
     id: TRAIL_LABELS,
@@ -55,12 +46,7 @@ export function addTrailLabels(map: MapLibreMap, source: string): void {
     source,
     minzoom: LABEL_MIN_ZOOM,
     filter: ['has', 'label'],
-    layout: {
-      'icon-image': ['get', 'label'],
-      'icon-anchor': 'left',
-      'icon-offset': [LABEL_FROM_PIN_PX - PIN_SHADOW_ROOM_PX, 0],
-      'icon-padding': SHAPE_ONLY,
-    },
+    layout: { 'icon-image': ['get', 'label'], ...LABEL_LAYOUT },
   });
 }
 

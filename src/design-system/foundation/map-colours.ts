@@ -28,11 +28,9 @@ export const MAP_COLOURS = {
   'Map/Pin/Hintuan/surface': '#008236', // green/700
   'Map/LocatorIndicatorOverlay/surface': '#8b7aff', // parabrand/500, at 15%
   'Map/LocatorIndicatorOverlay/border': '#4900be', // parabrand/800, at 75%
-  // Provisional: not named in Figma yet. papunta and pabalik colour the studio's Contributors map;
-  // lakad and sakay are /contribute/'s own trail as it is drawn live.
-  'Map/Trail/papunta': '#1447e6', // blue/700
-  'Map/Trail/pabalik': '#ca3500', // orange/700
-  'Map/Trail/lakad': '#1447e6', // blue/700, the contributor page's walked line: the tint's Lakad
+  // Provisional: not named in Figma yet. A recording's line, on /contribute/ and the studio's
+  // Contributors map.
+  'Map/Trail/lakad': '#1447e6', // blue/700, its walked line: the tint's Lakad
   'Map/Trail/sakay': '#008236', // green/700, its ridden line: the tint's Sakay
   'Map/Trail/mark': '#8200db', // purple/700, apart from both ways
   'Map/Trail/end': '#171717', // neutral/900: where a recording began and ended
@@ -137,5 +135,10 @@ export const MAP_PAINT = {
   'Paint/draw-handle-dot': '#e7000b', // red/600: the dot at a handle's end, what a drag holds
   'Paint/draw-uturn': '#f59e0b', // amber/500: a join that turns back
   'Paint/draw-borrow': '#c1bfff', // parabrand/300: the stretch an Extend borrows
+  'Paint/pin-shadow': '#2b2b2b', // shadow-sm's own colour, at 12%: under a recording's round pins
+  'Paint/recording-label-border': '#d4d4d4', // neutral/300: a ride's name on its line
+  'Paint/recording-ride-halo': '#c1bfff', // parabrand/300: under the ride whose row is pointed at
+  'Paint/recording-cut': '#fef3c6', // color/amber/3: where a recording may have been cut
+  'Paint/recording-cut-words': '#973c00', // color/amber/11: its words and its rim
   'Paint/draw-preview': '#155dfc', // color/blue/9: Snap's road from the last point to the resting cursor, dotted
 } as const satisfies Record<`Paint/${string}`, string>;

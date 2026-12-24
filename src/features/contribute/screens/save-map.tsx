@@ -9,8 +9,8 @@ import type { RecordingTrail } from '../map/recording-trail';
 import { trailBounds } from '../map/trail-picture-frame';
 import { useRecordingTrail } from '../map/use-recording-trail';
 
-/** Room round the trail, for the pins on it. */
-const FRAME_PADDING = { top: 24, bottom: 24, left: 32, right: 32 };
+/** Room round the trail, for the pins on it, and at the foot for a label under one. */
+const FRAME_PADDING = { top: 24, bottom: 48, left: 32, right: 32 };
 /** Closer than this a short walk's line would fill the map, with nothing round it to know it by. */
 const CLOSEST_ZOOM = 16;
 

@@ -1,9 +1,9 @@
+import { NO_NEARBY_PLACE, nearPlaceName } from '@/features/routes/geo/near-place';
+import { LABEL_FONT } from '@/features/routes/map/trail-label-image';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { readPublishedIndex } from './published-source';
-import { LABEL_FONT } from './trail-label-image';
 import type { PlaceOf } from './trail-marks';
-import { NO_NEARBY_PLACE, stopPlaceName } from '../stop-notes/stop-place';
 
 /**
  * Reads the published hotspots, and names a flagged stop by them in the words Stops notes uses; and
@@ -18,7 +18,7 @@ export async function readTrailPlaces(): Promise<PlaceOf> {
   ]);
   const named = new WeakMap<LngLat, string>();
   return (at) => {
-    const place = named.get(at) ?? stopPlaceName(at, hotspots);
+    const place = named.get(at) ?? nearPlaceName(at, hotspots);
     named.set(at, place);
     return place === NO_NEARBY_PLACE ? null : place;
   };

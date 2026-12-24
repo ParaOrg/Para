@@ -19,7 +19,6 @@ import {
 import {
   BASEMAPS,
   COLOUR,
-  DEFAULT_BASEMAP,
   MONOCHROME,
   initialStyle,
   readBasemap,
@@ -36,7 +35,7 @@ import {
 } from '../../src/features/routes/map/early-style.ts';
 import { OPENFREEMAP_GLYPHS, glyphsAddress } from '../../src/shared/config/basemap-glyphs.ts';
 
-const HOST = DEFAULT_BASEMAP.url.slice(0, DEFAULT_BASEMAP.url.indexOf('/styles/'));
+const HOST = MONOCHROME.url.slice(0, MONOCHROME.url.indexOf('/styles/'));
 const STYLE = { version: 8, sources: {}, layers: [] };
 
 /** A stand-in localStorage holding `stored` (null: nothing), or throwing as a blocked one does. */
@@ -92,7 +91,7 @@ test("the early script knows the public map's designs, the default first", () =>
     PUBLIC_BASEMAP_IDS,
     BASEMAPS.map((b) => b.id),
   );
-  assert.equal(PUBLIC_BASEMAP_IDS[0], DEFAULT_BASEMAP.id);
+  assert.equal(PUBLIC_BASEMAP_IDS[0], MONOCHROME.id);
 });
 
 test('the early script asks for the design readBasemap picks, once, as initialStyle asks', () => {
@@ -210,7 +209,7 @@ const WITH_GLYPHS = { ...STYLE, glyphs: GLYPHS };
 test("with the style in and the page loaded, the first range of each opening face is asked, as MapLibre's glyph manager names it", async () => {
   const { asked } = runWithLetters(WITH_GLYPHS, 'complete');
   await settle();
-  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[DEFAULT_BASEMAP.id]));
+  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[MONOCHROME.id]));
   assert.match(asked[1], / /, 'the face name as MapLibre puts it in, its spaces left to fetch');
 });
 
@@ -228,12 +227,12 @@ test("from OpenFreeMap, which answers no stack, each stack's last font alone, on
   const glyphs = `${OPENFREEMAP_GLYPHS}{fontstack}/{range}.pbf`;
   const { asked } = runWithLetters({ ...STYLE, glyphs }, 'complete');
   await settle();
-  const asMapAsks = OPENING_FONTS[DEFAULT_BASEMAP.id].map((f) =>
+  const asMapAsks = OPENING_FONTS[MONOCHROME.id].map((f) =>
     glyphsAddress(glyphs.replace('{fontstack}', f).replace('{range}', '0-255')),
   );
   assert.deepEqual(asked.slice(1), [...new Set(asMapAsks)]);
   assert.ok(
-    OPENING_FONTS[DEFAULT_BASEMAP.id].some((f) => f.includes(',')),
+    OPENING_FONTS[MONOCHROME.id].some((f) => f.includes(',')),
     'the default has a pair',
   );
   assert.ok(
@@ -248,7 +247,7 @@ test("the letters wait for the page's load: the app's code keeps the link until 
   assert.equal(asked.length, 1, 'the style alone');
   load();
   await settle();
-  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[DEFAULT_BASEMAP.id]));
+  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[MONOCHROME.id]));
 });
 
 test('no letters are asked for a style with no glyphs, or no style', async () => {
@@ -287,7 +286,7 @@ test('a letter that fails to come leaves no unhandled rejection', async () => {
     const { asked } = runWithLetters(WITH_GLYPHS, 'complete', { failing: true });
     await settle();
     await settle();
-    assert.equal(asked.length, 1 + OPENING_FONTS[DEFAULT_BASEMAP.id].length);
+    assert.equal(asked.length, 1 + OPENING_FONTS[MONOCHROME.id].length);
     assert.deepEqual(unhandled, []);
   } finally {
     process.off('unhandledRejection', note);

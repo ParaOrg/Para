@@ -16,6 +16,7 @@ import {
   LABEL_IMAGE,
   START_IMAGE,
 } from '../../src/features/contribute/map/trail-pins.ts';
+import { PIN_PX, PIN_SHADOW_ROOM_PX } from '../../src/features/routes/map/round-pin.ts';
 
 const OUT = [
   [121.0, 14.6],
@@ -124,6 +125,14 @@ test('a flagged stop is labelled with its place, and not at all where none is kn
   const placeOf = (at) => (at === OUT[0] ? 'Near Anonas' : null);
   assert.deepEqual(labels(placeOf), [`${LABEL_IMAGE}Near Anonas`, undefined]);
   assert.deepEqual(labels(null), [undefined, undefined], 'nor while the places are unread');
+});
+
+test('a label stands under its pin, centred on it, and clear of it', () => {
+  const label = trailLayers().find((layer) => layer.id === 'recording-trail-labels');
+  assert.equal(label.layout['icon-anchor'], 'top', 'centred across, hanging from its top');
+  const [across, down] = label.layout['icon-offset'];
+  assert.equal(across, 0);
+  assert.ok(down + PIN_SHADOW_ROOM_PX > PIN_PX / 2, 'its top is past the edge of the pin');
 });
 
 test('a label gives way to every pin and every other label, and to a map zoomed out', () => {

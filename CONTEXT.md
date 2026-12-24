@@ -451,8 +451,10 @@ of a direction).
 **Map design**:
 The map drawn under the routes: Monochrome (the default, gray), Colour
 (the Liberty style in Apple Maps' light palette, since 2026-10-16) and
-Fiord (dark blue-gray, for night). The studio adds Terrain (Colour with the
-hills) and Satellite. A commuter's pick is kept on the phone.
+Fiord (dark blue-gray, for night). The studio adds Warm
+(Monochrome's drawing in olive, its main roads yellow; the studio's default),
+Terrain (Colour with the hills) and Satellite. A commuter's pick is kept on
+the phone; the studio keeps its own, so neither changes the other.
 
 **Basemap host**:
 The one address the map designs' styles, tiles, sprite and glyphs are read
@@ -494,9 +496,9 @@ One direction's full line, read when the direction is lit or opened.
 **Contributor**:
 A person with an account on the contributor page: a name, an email, a number
 and a password. The account is the person, not the phone: it keeps its
-recordings across phones. The studio shows a contributor's name; the email and
-number are the owner's, to contact testers, and never reach the studio. A
-commuter becomes one by creating an account on that page only. Deleting the
+recordings across phones. The studio shows a phone's six characters, never who holds
+it: the name, email and number are the owner's, to contact testers, and never
+reach the studio. A commuter becomes one by creating an account on that page only. Deleting the
 account removes the person (name, email, number, password and stats); their
 contributions stay, tied to no one and without the words they typed, unless
 they choose to delete those too. A kept contribution can then be removed only
