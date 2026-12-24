@@ -255,6 +255,12 @@ const lastSavedRide = (page) =>
         };
       }),
   );
+/**
+ * Playwright's fake clock, set to the page's own time: left to the machine's, the ride would find
+ * itself months old, past the longest a recording may be.
+ */
+const installClock = async (page) =>
+  page.clock.install({ time: await page.evaluate(() => Date.now()) });
 /** The recordings and the number of fixes IndexedDB holds. */
 const stored = (page) =>
   page.evaluate(
@@ -270,8 +276,7 @@ const stored = (page) =>
             open.result.close();
             resolve({
               recordings: recordings.result.map((r) => ({
-                status: r.status,
-                description: r.description,
+                ...r,
                 failedFixWrites: r.failedFixWrites ?? 0,
               })),
               fixes: fixes.result,
@@ -2328,7 +2333,7 @@ const ON_THE_FORM_MS = 100_000;
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   await ride(page, 0, 200);
   // Installed before the form opens, so the form's own timer runs on it.
-  await page.clock.install();
+  await installClock(page);
   await finishRecording(page);
   await page.getByRole('heading', { name: 'Save recording' }).waitFor();
   // Never under something the contributor is answering: whatever is open holds the ten minutes.
@@ -2411,7 +2416,7 @@ const ON_THE_FORM_MS = 100_000;
     .click();
   await stopsNotes.waitFor({ state: 'detached' });
   await ride(page, 200, 400);
-  await page.clock.install();
+  await installClock(page);
   await finishRecording(page);
   await page.getByRole('heading', { name: 'Save recording' }).waitFor();
   const onTheForm = async () =>
@@ -2449,6 +2454,42 @@ const ON_THE_FORM_MS = 100_000;
   check('  and run out, the form saves', true);
   await page.clock.resume();
   check('  no page errors', errors.length === 0, errors.join('; '));
+  await page.context().close();
+}
+
+// ------------------------------- a reload on the Save form: the ride comes back whole, then saves
+{
+  const { page, errors } = await phone();
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await ride(page, 0, 200);
+  await flagButton(page).click();
+  await modeButton(page, 'Sakay').click();
+  await ride(page, 200, 400);
+  await finishRecording(page);
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
+  const before = await stored(page);
+  await page.reload({ waitUntil: 'load' });
+  // Paused, as Finish left it, whichever screen it was on.
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
+  const after = await stored(page);
+  const kept = ({ recordings: [r] }) =>
+    JSON.stringify([r.id, r.startedAt, r.stoppedAt, r.modes, r.marks, r.gaps]);
+  check(
+    'a reload on the Save form loses nothing: the same ride, its switch, its flag and every fix',
+    after.recordings.length === 1 &&
+      kept(after) === kept(before) &&
+      before.recordings[0].modes.length === 2 &&
+      before.recordings[0].marks.length === 1 &&
+      before.fixes > 0 &&
+      after.fixes === before.fixes,
+    JSON.stringify([kept(before), kept(after), before.fixes, after.fixes]),
+  );
+  await saveRecording(page);
+  const file = await lastSavedRide(page);
+  check('  and it saves', file.id === before.recordings[0].id && file.savedAt !== null);
+  check('no page errors', errors.length === 0, errors.join('; '));
   await page.context().close();
 }
 
