@@ -6,7 +6,7 @@ Frames, all on page `5438:8078`: recording 1b `5448:5552`, 1c `5448:5661`, 1d `5
 
 ## What changes
 
-- **Recorder panel**: the owner's `5469:32423`, four states: Lakad, Sakay, no location, Paused. The switch and Pause while recording; Pause alone with no location; Resume and Finish while paused. No ✕ on this screen.
+- **Recorder panel**: the owner's `5469:32423`, four states: Lakad, Sakay, no location, Paused. The switch and Pause while recording, with or without a location; Resume and Finish while paused. No ✕ on this screen.
 - **Folded panel** (1e): the mode and the figures stay.
 - **Prompts** (2a to 2c): Switch to Sakay?, near 6 hours, stopped at 6 hours. The rules behind them are built; only their look changes.
 - **Flag a stop**: as it is today, floating over the map, with its pill, note card and Stops notes page. It must clear the new panel, open and folded. Frames 2d and 2e are dropped.

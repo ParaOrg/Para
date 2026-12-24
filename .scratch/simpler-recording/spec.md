@@ -6,13 +6,13 @@ The owner approved the drafts and the recommended answers on 2026-12-24. Design:
 
 ## Decisions
 
-1. One blue line for the whole recording: dots mean walking, solid means riding.
+1. The line on the map is drawn as it is today: Lakad in blue, dashed with a foot along it, and Sakay solid in green, matching the switch (the owner, 2026-12-24, in place of one blue line).
 2. Para fills in the start and end names from the nearest published hotspot, within 500 m. The contributor can always change them.
 3. Discard is on the save screen only, not on the recording screen.
 4. The discard question is a small sheet, in place of the full-screen hand.
 5. Flag a stop keeps the interface it has: the button floating over the map, the Add a stop note pill, the note card and the Stops notes page (the owner, 2026-12-24). The drafted sheet with five choices (2d, 2e) is dropped, and the panel holds nothing about flagging.
 6. My recordings on the map is a switch in Account, off at first, never while recording.
-7. The recorder panel is the owner's own drawing, `5469:32423` (2026-12-24), in place of the panel in frames 1b, 1c and 1d: a compact switch with icons only, Lakad in blue and Sakay in green, the state in words above it. With no location the switch is hidden. Sakay's icon is the owner's Jeep (`4188:10954`), not the seated person.
+7. The recorder panel is the owner's own drawing, `5469:32423` (2026-12-24), in place of the panel in frames 1b, 1c and 1d: a compact switch with icons only, Lakad in blue and Sakay in green, the state in words above it. With no location the switch stays, beside Pause (the owner, 2026-12-24; `5469:32421` draws it hidden), so a boarding with no signal can still be marked. Sakay's icon is the owner's Jeep (`4188:10954`), not the seated person.
 8. A note added to a recording after it is saved is **not** built: it needs a database write path.
 
 ## Steps
