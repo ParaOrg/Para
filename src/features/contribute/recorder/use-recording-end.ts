@@ -1,14 +1,8 @@
 import { useState } from 'react';
 
 import type { Phase } from './recording-state';
-import { stoppedRecording } from './recording-transitions';
-import {
-  STOPPED_AT_LIMIT,
-  fixesWithinRideLimit,
-  isStoppedAtLimit,
-  rideLimitAt,
-  type RideLimitStage,
-} from './ride-limit';
+import { STOPPED_AT_LIMIT, isStoppedAtLimit, rideLimitAt, type RideLimitStage } from './ride-limit';
+import { stopInHand } from './stop-in-hand';
 import type { NativeFinish } from './use-native-finish';
 import type { RecordingInHand } from './use-recording-in-hand';
 import { useRideLimit } from './use-ride-limit';
@@ -48,7 +42,7 @@ export function useRecordingEnd({
   setPhase,
   announce,
 }: RecordingEndOptions): RecordingEnd {
-  const { current, fixes, currentRef, fixesRef, keep, setFixList } = inHand;
+  const { current, fixes, currentRef } = inHand;
   // The recording last refused a Resume: stopped earlier, its own Stop does not say the limit did it.
   const [refusedId, setRefusedId] = useState<string | null>(null);
 
@@ -59,12 +53,8 @@ export function useRecordingEnd({
       at,
       (logged) => takeFixes(logged, at),
       () => {
-        const recording = currentRef.current;
-        if (!recording) return;
-        const stopped = stoppedRecording(recording, at, failedFixWrites(), fixesRef.current);
-        keep(stopped);
-        // The phone keeps every one: only the ride in hand ends at its limit.
-        setFixList(fixesWithinRideLimit(stopped, fixesRef.current));
+        if (!currentRef.current) return;
+        stopInHand(inHand, at, failedFixWrites());
         setPhase(next);
       },
     );

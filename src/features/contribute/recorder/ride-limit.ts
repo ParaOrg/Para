@@ -47,15 +47,17 @@ export const isStoppedAtLimit = ({ startedAt, stoppedAt }: Recording): boolean =
 const MAX_SILENCE_MS = 5 * 60_000;
 
 /**
- * Whether the fixes show the ride ran to its limit: one after another from its start to its limit,
- * with no long silence. Its start, its switches and its flags are timed by the phone's own clock,
- * which may be hours slow and be put right in the middle of a ride: they then look past the limit
- * and are not. A clock put right leaves a hole of those hours in the fixes, or a first fix hours
- * after the start, and so does a ride the phone lost for a while: neither shows it.
+ * Whether a recording stopped at its limit is shown by its fixes to have run to it: one after
+ * another from its start to its limit, with no long silence. Its start, its switches and its flags
+ * are timed by the phone's own clock, which may be hours slow and be put right in the middle of a
+ * ride: they then look past the limit and are not. A clock put right leaves a hole of those hours
+ * in the fixes, or a first fix hours after the start. So does a ride the phone lost for a while:
+ * that is not shown either.
  */
-function isShownToReachLimit(startedAt: number, fixes: readonly Fix[]): boolean {
-  const limitAt = rideLimitAt(startedAt);
-  let last = startedAt;
+function isShownToReachLimit(recording: Recording, fixes: readonly Fix[]): boolean {
+  if (!isStoppedAtLimit(recording)) return false;
+  const limitAt = rideLimitAt(recording.startedAt);
+  let last = recording.startedAt;
   for (const { time } of fixes) {
     if (Math.abs(time - last) > MAX_SILENCE_MS) return false;
     if (time >= limitAt) return true;
@@ -70,9 +72,7 @@ function isShownToReachLimit(startedAt: number, fixes: readonly Fix[]): boolean 
  * do not show it ran that long: what only looks late stays.
  */
 export function withinRideLimit(recording: Recording, fixes: readonly Fix[]): Recording {
-  if (!isStoppedAtLimit(recording) || !isShownToReachLimit(recording.startedAt, fixes)) {
-    return recording;
-  }
+  if (!isShownToReachLimit(recording, fixes)) return recording;
   const limitAt = rideLimitAt(recording.startedAt);
   return {
     ...recording,
@@ -86,7 +86,7 @@ export function withinRideLimit(recording: Recording, fixes: readonly Fix[]): Re
 
 /** The fixes that belong to a recording: all of them, less those past the limit it was stopped at. */
 export function fixesWithinRideLimit(recording: Recording, fixes: readonly Fix[]): Fix[] {
-  const isCut = isStoppedAtLimit(recording) && isShownToReachLimit(recording.startedAt, fixes);
+  const isCut = isShownToReachLimit(recording, fixes);
   const limitAt = rideLimitAt(recording.startedAt);
   return fixes.filter(({ time }) => !isCut || time <= limitAt);
 }

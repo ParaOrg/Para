@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 
 import type { Phase } from './recording-state';
-import { stoppedRecording } from './recording-transitions';
-import { fixesWithinRideLimit, rideLimitAt } from './ride-limit';
+import { rideLimitAt } from './ride-limit';
+import { stopInHand } from './stop-in-hand';
 import type { RecordingInHand } from './use-recording-in-hand';
 
 /**
@@ -11,23 +11,19 @@ import type { RecordingInHand } from './use-recording-in-hand';
  * or it would save and could never be sent. Stable, so the page's load can call it from an effect.
  */
 export function useShowPhase(
-  { currentRef, fixesRef, keep, setFixList }: RecordingInHand,
+  inHand: RecordingInHand,
   setPhase: (phase: Phase) => void,
 ): (phase: Phase) => void {
+  const { currentRef, fixesRef, keep, setFixList } = inHand;
   return useCallback(
     (phase: Phase) => {
-      const recording = currentRef.current;
-      const stoppedAt = recording?.stoppedAt ?? null;
-      if (
-        phase === 'form' &&
-        recording &&
-        stoppedAt !== null &&
-        stoppedAt >= rideLimitAt(recording.startedAt)
-      ) {
-        const lostFixes = recording.failedFixWrites ?? 0;
-        const ended = stoppedRecording(recording, stoppedAt, lostFixes, fixesRef.current);
-        keep(ended);
-        setFixList(fixesWithinRideLimit(ended, fixesRef.current));
+      const held = phase === 'form' ? currentRef.current : null;
+      if (held?.stoppedAt && held.stoppedAt >= rideLimitAt(held.startedAt)) {
+        stopInHand(
+          { currentRef, fixesRef, keep, setFixList },
+          held.stoppedAt,
+          held.failedFixWrites ?? 0,
+        );
       }
       setPhase(phase);
     },
