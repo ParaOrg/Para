@@ -3,7 +3,7 @@ import { Suspense, useEffect, type Ref } from 'react';
 
 import { retryingImport } from '@/shared/utils/retrying-import';
 
-import { readBasemap, type Basemap } from './basemap';
+import type { Basemap } from './basemap';
 import { LazyMapStyle, loadMapStyle } from './lazy-map-style';
 import type { LabelsPlace } from './location-labels';
 import { MapStyleButton } from './map-style-button';
@@ -51,7 +51,6 @@ export function MapViewPill({
   credits,
 }: MapViewPillProps) {
   const view = useViewMode(map);
-  // The design MapView opened on: both read the one remembered.
   const {
     current,
     areLabelsShown,
@@ -64,7 +63,7 @@ export function MapViewPill({
     select,
     toggleLabels,
     letGo,
-  } = useMapStyleCard(map, () => readBasemap(basemaps), 'auto', labelsPlace);
+  } = useMapStyleCard(map, basemaps, 'auto', labelsPlace);
   // The card's code, fetched once the map is up: off the opening, here by the first press.
   useEffect(() => {
     if (isMapLoaded) void loadMapStyle();

@@ -11,7 +11,7 @@ import {
   FLAT_STYLE,
   styleWithCopies,
 } from '../../src/features/contribute/map/basemap-copies.ts';
-import { BASEMAPS } from '../../src/features/routes/map/basemap.ts';
+import { BASEMAPS, MONOCHROME } from '../../src/features/routes/map/basemap.ts';
 
 const POSITRON = {
   id: 'positron',
@@ -97,9 +97,8 @@ test('the map is made with the style fetched, kept as fetched, undressed, a plai
 });
 
 test('with no signal the map is made from the copy, dressed, and nothing is kept', async () => {
-  const monochrome = BASEMAPS.find((b) => b.dressing === 'monochrome');
   await onPhone({ builtIn: style('built-in') }, async ({ items }) => {
-    const drawn = await styleWithCopies(monochrome, false);
+    const drawn = await styleWithCopies(MONOCHROME, false);
     assert.equal(drawn.version, 8);
     assert.ok(drawn.layers.some((l) => l.id === 'built-in'));
     assert.equal(items.size, 0);
