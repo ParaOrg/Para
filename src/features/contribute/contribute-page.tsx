@@ -23,7 +23,8 @@ import {
   lazyScreens,
   makeLazyScreens,
 } from './lazy-screens';
-import { ContributeMap, type ContributeLocatorSlot } from './map/contribute-map';
+import type { ContributeLocatorSlot } from './map/contribute-map';
+import { ContributeMapArea } from './map/contribute-map-area';
 import { useRecordingTrack } from './map/use-recording-track';
 import { useRideTrail } from './map/use-ride-trail';
 import { useStartMorph } from './motion/use-start-morph';
@@ -230,10 +231,9 @@ export function ContributePage({ locator }: ContributePageProps) {
       data-dock-host
       className="contribute-page relative h-dvh bg-surface-secondary font-sn-pro"
     >
-      {/* inert while a screen or a question covers it: no map control can be tabbed to, or
-          found by a screen reader, behind it. */}
+      {/* inert while a screen or a question covers it: no map control behind it can be reached. */}
       <div inert={layout.isMapCovered} className="contents">
-        <ContributeMap
+        <ContributeMapArea
           track={track}
           ride={shownRideId && shownRideTrail ? { id: shownRideId, trail: shownRideTrail } : null}
           isRecording={layout.isRecordingShown}
