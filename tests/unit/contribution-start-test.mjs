@@ -15,6 +15,7 @@ import {
 } from '../../src/features/studio/contributors/actions/contribution-start.ts';
 import { useAvailableStart } from '../../src/features/studio/contributors/actions/use-available-start.ts';
 import { useContributionStart } from '../../src/features/studio/contributors/actions/use-contribution-start.ts';
+import { contributionKeys } from '../../src/features/studio/data/contribution-keys.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
 import { useDrawing } from '../../src/features/studio/drawing/use-drawing.ts';
 import { SaveCheckContext } from '../../src/features/studio/panels/save-check.ts';
@@ -123,8 +124,7 @@ function rideDatabase() {
   return { ride, log: fake.log };
 }
 
-async function mount(Probe) {
-  const client = createQueryClient();
+async function mount(Probe, client = createQueryClient()) {
   const root = createRoot({ ...container });
   await act(async () => root.render(h(QueryClientProvider, { client }, h(Probe))));
   return async () => {
@@ -228,6 +228,9 @@ async function playground() {
     });
     return null;
   }
+  const client = createQueryClient();
+  /** Whether a no about the ride is kept, for every list and map that would show it. */
+  seen.isRefusalKept = () => RIDE in (client.getQueryData(contributionKeys.unavailable()) ?? {});
   const unmount = await mount(function Shell() {
     seen.draw = useDrawing(null);
     seen.source = useContributionStart({
@@ -236,7 +239,7 @@ async function playground() {
       setNotice: (text) => seen.notices.push(text),
     });
     return h(SaveCheckContext, { value: seen.source.checkSource }, h(Saves));
-  });
+  }, client);
   return { seen, unmount };
 }
 const NO_LINES = [];
@@ -280,8 +283,10 @@ test('a drawing whose ride is withdrawn meanwhile is not saved, even once said n
   await act(async () => seen.source.forget());
   assert.equal(seen.source.source, null);
   await assertLetThrough(seen, log, 1, 'not withdrawn');
+  assert.equal(seen.isRefusalKept(), false);
   ride.withdrawnAt = WITHDRAWN_AT;
   await assertHeldBack(seen, log, NOT_SAVED, 'withdrawn');
+  assert.equal(seen.isRefusalKept(), true);
   // A check that was never answered is not a yes.
   Object.assign(ride, { withdrawnAt: null, error: { message: 'no signal' } });
   await assertHeldBack(seen, log, 'The recording could not be checked: no signal', 'no answer');

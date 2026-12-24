@@ -88,6 +88,10 @@ export function fakeSupabase(answer) {
         q.range = [from, to];
         return builder;
       },
+      abortSignal(signal) {
+        q.signal = signal;
+        return builder;
+      },
       single() {
         q.single = true;
         return builder;
@@ -121,9 +125,15 @@ export function fakeSupabase(answer) {
   const rpc = (fn, args) => {
     const q = { table: 'rpc', op: fn, payload: args, filters: [] };
     log.push(q);
-    return Promise.resolve()
+    const answered = Promise.resolve()
       .then(() => answer(q))
       .then((r) => ({ data: null, error: null, ...r }));
+    return Object.assign(answered, {
+      abortSignal(signal) {
+        q.signal = signal;
+        return answered;
+      },
+    });
   };
   return { client: { from, rpc, storage: { from: bucket } }, log, storage };
 }

@@ -12,7 +12,7 @@ const LOOK = {
 
 const stateOf = (c: Contribution): RecordingState => {
   if (c.isUsed) return 'used';
-  return c.consentWithdrawnAt === null ? 'waiting' : 'withdrawn';
+  return c.isAvailable ? 'waiting' : 'withdrawn';
 };
 
 interface RecordingStatePillProps {

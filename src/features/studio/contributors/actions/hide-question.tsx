@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { QuestionDialog } from './question-dialog';
-import { useHideContributionMutation } from '../../data/use-contributions-query';
+import { useHideContributionMutation } from '../../data/use-contribution-changes';
 
 interface HideQuestionProps {
   contributionId: string;

@@ -5,7 +5,7 @@ import { DeleteQuestion } from './delete-question';
 import { HideQuestion } from './hide-question';
 import { RecordingMenu, type RecordingMenuAction } from './recording-menu';
 import type { Contribution } from '../../data/contributions-read';
-import { useHideContributionMutation } from '../../data/use-contributions-query';
+import { useHideContributionMutation } from '../../data/use-contribution-changes';
 import { useBlockContributorMutation, useContributorQuery } from '../../data/use-contributor-query';
 import type { ContributorsNotice } from '../contributors-notice';
 

@@ -15,7 +15,6 @@ const at = (minute: number) => STORY_START + minute * MINUTE;
 
 /** Fourteen minutes of walking, then a jeepney with three stops flagged and three hintos. */
 export const STORY_JEEP_DETAIL: ContributionDetail = {
-  isAvailable: true,
   trail: [
     fix(STORY_START, 0, [121.052, 14.619]),
     fix(STORY_START, 14, [121.055, 14.626]),
@@ -45,7 +44,6 @@ const cutAt = (minute: number) => CUT_START + minute * MINUTE;
 
 /** A walk to a jeepney, a walk to change, a second jeepney still going at six hours. */
 export const STORY_CUT_DETAIL: ContributionDetail = {
-  isAvailable: true,
   trail: [
     fix(CUT_START, 0, [121.05, 14.73]),
     fix(CUT_START, 20, [121.052, 14.724]),
@@ -87,7 +85,7 @@ export const storyOpened = (
   detail: ContributionDetail | null = STORY_JEEP_DETAIL,
 ): Omit<OpenedRecordingState, 'opened' | 'open' | 'close' | 'closedId' | 'pins'> => ({
   detail,
-  isAvailable: true,
+  isAvailable: c.isAvailable,
   isReading: false,
   hasFailed: false,
   retry: () => undefined,

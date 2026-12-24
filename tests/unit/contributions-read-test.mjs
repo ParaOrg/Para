@@ -134,7 +134,7 @@ test('a withdrawn ride is listed with no place on the map; one of a deleted acco
     rideRow('account-gone', { contributor_id: null }),
   ]);
   setSupabase(fake.client);
-  const { contributions } = await fetchContributions(30, false, T0);
+  const { contributions } = (await fetchContributions(30, false, T0)).value;
   assert.deepEqual(
     contributions.map((c) => [c.id, c.consentWithdrawnAt]),
     [
@@ -165,7 +165,7 @@ test('a recording is used once anything was drawn from it, and says its fare and
     rideRow('waiting'),
   ]);
   setSupabase(fake.client);
-  const { contributions } = await fetchContributions(30, false, T0);
+  const { contributions } = (await fetchContributions(30, false, T0)).value;
   assert.deepEqual(
     contributions.map((c) => [c.id, c.isUsed, c.farePhp, c.phoneCode]),
     [
@@ -186,7 +186,7 @@ test('a hidden ride is listed only when hidden ones are asked for, withdrawn or 
     ]).client,
   );
   const listed = async (showHidden) =>
-    (await fetchContributions(30, showHidden, T0)).contributions.map((c) => c.id);
+    (await fetchContributions(30, showHidden, T0)).value.contributions.map((c) => c.id);
   assert.deepEqual(await listed(false), []);
   assert.deepEqual(await listed(true), ['hidden', 'hidden-withdrawn']);
 });
@@ -203,7 +203,7 @@ test('the two halves of the list are one, newest first, cut at its limit', async
         return { data: filters.some(([op]) => op === 'not') ? withdrawn : available };
       }).client,
     );
-    return fetchContributions(30, false, T0);
+    return (await fetchContributions(30, false, T0)).value;
   };
   const mixed = await listed([plain('d', 4), plain('b', 2)], [marked('c', 3), marked('a', 2)]);
   assert.deepEqual(
@@ -247,11 +247,15 @@ test('the points and hintos of a withdrawn or deleted ride are never asked for',
     rideRow('withdrawn', { events: [], consent_withdrawn_at: '2026-12-23T08:00:00+00:00' }),
   ]);
   setSupabase(fake.client);
-  assert.equal((await fetchContributionDetail('kept')).isAvailable, true);
+  const kept = await fetchContributionDetail('kept');
+  assert.ok(kept.value);
+  assert.deepEqual(kept.available, ['kept']);
   assert.ok(fake.log.some((q) => q.table === 'point_batch'));
   for (const id of ['withdrawn', 'deleted']) {
     fake.log.length = 0;
-    assert.equal((await fetchContributionDetail(id)).isAvailable, false, id);
+    const told = await fetchContributionDetail(id);
+    assert.equal(told.value, null, id);
+    assert.deepEqual([told.available, told.refused], [[], [id]]);
     assert.deepEqual(
       fake.log.map((q) => q.table),
       ['contribution'],

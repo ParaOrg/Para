@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
-import { rowsOf, tabCounts, withoutPlacesOf } from './contribution-tabs';
+import { rowsOf, tabCounts } from './contribution-tabs';
 import type { ContributorsNotice } from './contributors-notice';
 import { ContributorsPanel } from './contributors-panel';
 import type { StudioContributorsProps } from './contributors-props';
@@ -16,7 +16,7 @@ import { useOpenedRecording } from './use-opened-recording';
 import { useOwnRoutes } from './use-own-routes';
 import { useRecordingsFilters } from './use-recordings-filters';
 import type { Contribution } from '../data/contributions-read';
-import { useContributionsQuery, useRefusedIds } from '../data/use-contributions-query';
+import { useContributionsQuery } from '../data/use-contributions-query';
 import { useIsWideScreen } from '../panels/use-is-wide-screen';
 
 const NONE: readonly Contribution[] = [];
@@ -40,17 +40,15 @@ export function ContributorsView({
   const [shown, setShown] = useState(ON_THE_MAP_AT_FIRST);
   const isBeside = useIsWideScreen();
   const list = useContributionsQuery(filters.days, filters.showHidden, isSignedIn);
-  const refused = useRefusedIds();
   // What was read before stands while reading it again fails. Signed out, nothing of it does.
   const hasList = isSignedIn && !!list.data;
-  const read = hasList ? list.data.contributions : null;
-  // Memoized, both: the map draws the list again whenever its rows are not the same ones.
-  const all = useMemo(() => withoutPlacesOf(read ?? NONE, refused), [read, refused]);
+  const all = hasList ? list.data.contributions : NONE;
+  // Memoized: the map draws the list again whenever its rows are not the same ones.
   const rows = useMemo(
     () => rowsOf(all, filters.tab, filters.ride),
     [all, filters.tab, filters.ride],
   );
-  const recording = useOpenedRecording(read && all, hotspots);
+  const recording = useOpenedRecording(hasList ? all : null, hotspots);
   const { opened, open } = recording;
   const listed = useListedPins(rows, shown);
 

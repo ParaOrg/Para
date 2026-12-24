@@ -2,6 +2,7 @@ import * as z from 'zod/mini';
 
 import { marksOf, type ContributionMark } from './contribution-events';
 import { requireSupabase } from './supabase';
+import type { Told } from './unavailable-recordings';
 
 /** Recordings asked about in one request: a request line holding hundreds of ids is too long. */
 export const RECORDINGS_A_READ = 50;
@@ -35,15 +36,23 @@ export async function everyPage(
 
 const eventsSchema = z.array(z.object({ id: z.string(), events: z.unknown() }));
 
-/** The marks of those of `ids` that may still be drawn from: a withdrawn one is left out. */
+/** The marks of those of `ids` that may still be drawn from: a withdrawn one is refused. */
 export async function readAvailable(
   ids: readonly string[],
-): Promise<Map<string, ContributionMark[]>> {
+): Promise<Told<Map<string, ContributionMark[]>>> {
   const { data, error } = await requireSupabase()
     .from('contribution')
     .select('id, events')
     .in('id', [...ids])
     .is('consent_withdrawn_at', null);
   if (error) throw new Error(error.message);
-  return new Map(eventsSchema.parse(data).map((row) => [row.id, marksOf(row.events)]));
+  const value = new Map(eventsSchema.parse(data).map((row) => [row.id, marksOf(row.events)]));
+  return { value, available: [...value.keys()], refused: ids.filter((id) => !value.has(id)) };
 }
+
+/** The answers of a read made a chunk at a time, as one. */
+export const inOne = <T>(chunks: readonly Told<T[]>[]): Told<T[]> => ({
+  value: chunks.flatMap(({ value }) => value),
+  available: chunks.flatMap(({ available }) => available),
+  refused: chunks.flatMap(({ refused = [] }) => refused),
+});

@@ -8,11 +8,7 @@ import assert from 'node:assert/strict';
 
 import { alongTheWay, isCutAtLimit } from '../../src/features/studio/contributors/along-the-way.ts';
 import { duration, pesos } from '../../src/features/studio/contributors/contribution-format.ts';
-import {
-  rowsOf,
-  tabCounts,
-  withoutPlacesOf,
-} from '../../src/features/studio/contributors/contribution-tabs.ts';
+import { rowsOf, tabCounts } from '../../src/features/studio/contributors/contribution-tabs.ts';
 import {
   stretchesOf,
   timeByMode,
@@ -25,7 +21,7 @@ const row = (id, vehicle, isUsed, over = {}) => ({
   id,
   vehicle,
   isUsed,
-  consentWithdrawnAt: null,
+  isAvailable: true,
   ...over,
 });
 const rows = [
@@ -33,8 +29,8 @@ const rows = [
   row('b', 'jeep', true),
   row('c', 'bus', false),
   row('d', null, false),
-  row('e', 'jeep', false, { consentWithdrawnAt: T0, line: null }),
-  row('f', 'jeep', true, { consentWithdrawnAt: T0, line: null }),
+  row('e', 'jeep', false, { isAvailable: false, line: null }),
+  row('f', 'jeep', true, { isAvailable: false, line: null }),
 ];
 
 test('Waiting and Used part the recordings, but a withdrawn one never used is under All alone', () => {
@@ -160,17 +156,5 @@ test('one list by time: the start, each stop flagged and hinto, and the end', ()
   assert.deepEqual(
     alongTheWay(recording, early).map((p) => p.kind),
     ['start', 'flag', 'end'],
-  );
-});
-
-test('a recording refused since the list was read keeps its row, with nothing for the map', () => {
-  const placed = ['a', 'b'].map((id) => row(id, 'jeep', false, { line: [[121, 14.6]], box: [1] }));
-  assert.equal(withoutPlacesOf(placed, []), placed, 'the same rows, so nothing is drawn again');
-  assert.deepEqual(
-    withoutPlacesOf(placed, ['b', 'gone']).map(({ id, line, box }) => [id, !!line, !!box]),
-    [
-      ['a', true, true],
-      ['b', false, false],
-    ],
   );
 });

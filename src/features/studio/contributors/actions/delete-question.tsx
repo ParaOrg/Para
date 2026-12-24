@@ -1,5 +1,5 @@
 import { QuestionDialog } from './question-dialog';
-import { useDeleteContributionMutation } from '../../data/use-contributions-query';
+import { useDeleteContributionMutation } from '../../data/use-contribution-changes';
 
 interface DeleteQuestionProps {
   contributionId: string;

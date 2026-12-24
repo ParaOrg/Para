@@ -10,6 +10,7 @@ import {
 } from './contribution-rows';
 import { BATCH_COLUMNS, batchSchema, decodeTrail, lngLat, type TrailPoint } from './point-batches';
 import { requireSupabase } from './supabase';
+import type { Told } from './unavailable-recordings';
 import { isUploadAvailable } from './upload-available';
 
 /** How far back the Contributors map looks, in days. */
@@ -24,6 +25,8 @@ export type Contribution = ContributionRow;
 
 export interface ContributionList {
   contributions: Contribution[];
+  /** The earliest it holds, by when Para received it. */
+  since: number;
   /** Whether the period held more than the newest CONTRIBUTION_LIMIT. */
   isCut: boolean;
 }
@@ -39,13 +42,13 @@ export async function fetchContributions(
   days: ContributionPeriod,
   showHidden: boolean,
   now = Date.now(),
-): Promise<ContributionList> {
-  const since = new Date(now - days * 86_400_000).toISOString();
+): Promise<Told<ContributionList>> {
+  const since = now - days * 86_400_000;
   const newest = (isWithdrawn: boolean) => {
     const all = requireSupabase()
       .from('contribution')
       .select(isWithdrawn ? WITHDRAWN_COLUMNS : AVAILABLE_COLUMNS)
-      .gte('received_at', since);
+      .gte('received_at', new Date(since).toISOString());
     const half = isWithdrawn
       ? all.not('consent_withdrawn_at', 'is', null)
       : all.is('consent_withdrawn_at', null);
@@ -61,9 +64,13 @@ export async function fetchContributions(
     z.array(contributionRowSchema).parse(available.data),
     z.array(contributionRowSchema).parse(withdrawn.data),
   );
+  const contributions = allRows.slice(0, CONTRIBUTION_LIMIT);
+  const idsOf = (isAvailable: boolean) =>
+    contributions.filter((c) => c.isAvailable === isAvailable).map((c) => c.id);
   return {
-    contributions: allRows.slice(0, CONTRIBUTION_LIMIT),
-    isCut: allRows.length > CONTRIBUTION_LIMIT,
+    value: { contributions, since, isCut: allRows.length > CONTRIBUTION_LIMIT },
+    available: idsOf(true),
+    withdrawn: idsOf(false),
   };
 }
 
@@ -85,8 +92,6 @@ const hintoSchema = z.pipe(
 export type ContributionHinto = z.infer<typeof hintoSchema>;
 
 export interface ContributionDetail {
-  /** False once its contributor withdrew their consent, or it is deleted: then nothing of it is read. */
-  isAvailable: boolean;
   trail: TrailPoint[];
   hintos: ContributionHinto[];
   /** The stops flagged, oldest first, with their notes; each is placed on the trail by its time. */
@@ -103,11 +108,13 @@ const eventsRowSchema = z.object({
 
 /**
  * One recording's whole trail, its hintos, its marks and its walk and ride parts. Whether it may still
- * be drawn from is asked first, so a withdrawn ride's points are never asked for.
+ * be drawn from is asked first, so a withdrawn ride's points are never asked for: null.
  */
-export async function fetchContributionDetail(id: string): Promise<ContributionDetail> {
-  if (!(await isUploadAvailable(id)))
-    return { isAvailable: false, trail: [], hintos: [], marks: [], parts: [] };
+export async function fetchContributionDetail(
+  id: string,
+): Promise<Told<ContributionDetail | null>> {
+  const asked = await isUploadAvailable(id);
+  if (!asked.value) return { ...asked, value: null };
   const client = requireSupabase();
   const [batches, hintos, events] = await Promise.all([
     client.from('point_batch').select(BATCH_COLUMNS).eq('contribution_id', id).order('seq'),
@@ -122,11 +129,11 @@ export async function fetchContributionDetail(id: string): Promise<ContributionD
   if (hintos.error) throw new Error(`The hintos could not be read: ${hintos.error.message}`);
   if (events.error) throw new Error(`The marks could not be read: ${events.error.message}`);
   const row = z.array(eventsRowSchema).parse(events.data)[0];
-  return {
-    isAvailable: true,
+  const detail = {
     trail: decodeTrail(z.array(batchSchema).parse(batches.data)),
     hintos: z.array(hintoSchema).parse(hintos.data),
     marks: marksOf(row?.events),
     parts: row ? partsOf(row.events, Date.parse(row.started_at), Date.parse(row.ended_at)) : [],
   };
+  return { ...asked, value: detail };
 }

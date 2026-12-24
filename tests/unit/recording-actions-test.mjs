@@ -2,13 +2,19 @@
 // the hintos and flagged stops read for the map, a withdrawn recording's never.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/recording-actions-test.mjs
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { emptyWords } from '../../src/features/studio/contributors/empty-words.ts';
 import { lineOffer } from '../../src/features/studio/contributors/line-offer.ts';
 import { flagPins } from '../../src/features/studio/contributors/opened-data.ts';
 import { phoneItem } from '../../src/features/studio/contributors/phone-words.ts';
+import { ANSWER_LIMIT_MS, NoAnswerError } from '../../src/features/studio/data/answer-limit.ts';
+import {
+  blockContributor,
+  deleteContribution,
+  hideContribution,
+} from '../../src/features/studio/data/contributions-write.ts';
 import {
   batchesFlagged,
   fetchListedFlags,
@@ -134,7 +140,8 @@ function listed() {
   const marked = [{ kind: 'mark', at: iso(T0 + 15 * MIN) }];
   const { client, log } = fakeSupabase((q) => {
     if (q.table === 'contribution') return { data: [{ id: 'open', events: marked }] };
-    if (q.table === 'hinto') return { data: [{ lat: 14.6, lng: 121.05, seconds: 90 }] };
+    if (q.table === 'hinto')
+      return { data: [{ contribution_id: 'open', lat: 14.6, lng: 121.05, seconds: 90 }] };
     if (!q.select.includes('dt_ms')) return { data: [head(0, 0, 121), head(1, 10, 121.1)] };
     return {
       data: [
@@ -154,9 +161,11 @@ function listed() {
 
 test("the map's hintos are the available recordings', a withdrawn one never asked for", async () => {
   const log = listed();
-  assert.deepEqual(await fetchListedHintos(['open', 'gone']), [
-    { at: [121.05, 14.6], seconds: 90 },
-  ]);
+  assert.deepEqual(await fetchListedHintos(['open', 'gone']), {
+    value: [{ contributionId: 'open', at: [121.05, 14.6], seconds: 90 }],
+    available: ['open'],
+    refused: ['gone'],
+  });
   const available = log.find((q) => q.table === 'contribution');
   assert.deepEqual(available.filters.at(-1), ['is', 'consent_withdrawn_at', null]);
   assert.deepEqual(log.find((q) => q.table === 'hinto').filters, [
@@ -166,7 +175,10 @@ test("the map's hintos are the available recordings', a withdrawn one never aske
 
 test('and its flagged stops are placed from the one batch each fell in', async () => {
   const log = listed();
-  const [flags] = await fetchListedFlags(['open', 'gone']);
+  const told = await fetchListedFlags(['open', 'gone']);
+  assert.deepEqual([told.available, told.refused], [['open'], ['gone']]);
+  const [flags] = told.value;
+  assert.equal(flags.contributionId, 'open');
   assert.equal(flags.marks.length, 1);
   assert.equal(flagPins(flags).length, 1);
   const batches = log.filter((q) => q.table === 'point_batch');
@@ -185,11 +197,17 @@ test('the listed recordings are asked about 50 at a time, and every row past the
     const [from, to] = q.range;
     const count = Math.max(0, Math.min(to + 1, held(asked)) - from);
     return {
-      data: Array.from({ length: count }, (_, i) => ({ lat: 14.6, lng: 121, seconds: from + i })),
+      data: Array.from({ length: count }, (_, i) => ({
+        contribution_id: asked[0],
+        lat: 14.6,
+        lng: 121,
+        seconds: from + i,
+      })),
     };
   });
   setSupabase(client);
-  const hintos = await fetchListedHintos(ids);
+  const { value: hintos, available } = await fetchListedHintos(ids);
+  assert.deepEqual(available, ids);
   assert.equal(hintos.length, 2_006);
   assert.equal(new Set(hintos.map((h) => h.seconds)).size, 2_000);
   const askedOf = (table) =>
@@ -205,4 +223,24 @@ test('the listed recordings are asked about 50 at a time, and every row past the
       [2_000, 2_999],
     ],
   );
+});
+
+test('a change never answered is given up on, saying it may still have been made', async () => {
+  const { client, log } = fakeSupabase(() => new Promise(() => {}));
+  setSupabase(client);
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const changes = [
+    [() => deleteContribution('a'), /may still have been deleted/],
+    [() => hideContribution('a', ''), /may still have been hidden/],
+    [() => blockContributor('p', ''), /may still have been blocked/],
+  ];
+  for (const [change, said] of changes) {
+    const ended = change().catch((error) => error);
+    mock.timers.tick(ANSWER_LIMIT_MS);
+    const error = await ended;
+    assert.ok(error instanceof NoAnswerError);
+    assert.match(error.message, said);
+    assert.equal(log.at(-1).signal.aborted, true, 'nor is it still on its way');
+  }
+  mock.timers.reset();
 });
