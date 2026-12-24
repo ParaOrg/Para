@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { PromptCard } from './prompt-card';
 
@@ -29,7 +29,9 @@ type Story = StoryObj<typeof meta>;
 export const Sakay: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('group', { name: 'Switch to Sakay?' })).toBeVisible();
+    const card = canvas.getByRole('group', { name: 'Switch to Sakay?' });
+    // It fades in.
+    await waitFor(() => expect(card).toBeVisible());
     await userEvent.click(canvas.getByRole('button', { name: 'Stay on Lakad' }));
     await expect(args.stay.onPick).toHaveBeenCalledOnce();
     await expect(args.go.onPick).not.toHaveBeenCalled();
