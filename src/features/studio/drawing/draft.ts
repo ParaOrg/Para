@@ -5,6 +5,7 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { waitingRuns } from './drawing-edits';
 import type { AreaTarget, Borrow, DrawnUpload, Target } from './drawing-types';
+import type { StationEntryPoints } from './station-entry-points';
 import {
   fromStored,
   storedDraftSchema,
@@ -55,6 +56,7 @@ export function restoredState(d: Draft): {
   borrow: Borrow | null;
   join: LngLat | null;
   upload: DrawnUpload | null;
+  station: StationEntryPoints | null;
   pendingRuns: [number, number][];
 } {
   const area = d.area ?? null;
@@ -75,6 +77,7 @@ export function restoredState(d: Draft): {
     borrow: d.borrow ?? null,
     join: typeof d.join === 'number' ? (d.controlPoints[d.join] ?? null) : null,
     upload: d.upload ?? null,
+    station: d.station ?? null,
     pendingRuns: area ? [] : waitingRuns(saved, (s) => !!s.pending),
   };
 }
@@ -102,11 +105,12 @@ export function useDraftSaving(
     area: AreaTarget | null;
     borrow: Borrow | null;
     upload: DrawnUpload | null;
+    station: StationEntryPoints | null;
   },
   joinRef: RefObject<LngLat | null>,
   isStandIn: (s: Segment) => boolean,
 ): void {
-  const { drawing, controlPoints, segments, target, area, borrow, upload } = state;
+  const { drawing, controlPoints, segments, target, area, borrow, upload, station } = state;
   useEffect(() => {
     // Not drawing, or every point undone: nothing to keep, nor for a reload to bring back.
     if (!drawing || controlPoints.length === 0) {
@@ -119,10 +123,10 @@ export function useDraftSaving(
     const joinAt = joinRef.current ? controlPoints.indexOf(joinRef.current) : -1;
     const join = joinAt === -1 ? null : joinAt;
     try {
-      const kept = { controlPoints, segments: marked, target, area, borrow, join, upload };
+      const kept = { controlPoints, segments: marked, target, area, borrow, join, upload, station };
       localStorage.setItem(DRAFT_KEY, JSON.stringify(toStored(kept)));
     } catch {
       /* storage unavailable: drafts simply do not persist */
     }
-  }, [drawing, controlPoints, segments, target, area, borrow, upload, joinRef, isStandIn]);
+  }, [drawing, controlPoints, segments, target, area, borrow, upload, station, joinRef, isStandIn]);
 }
