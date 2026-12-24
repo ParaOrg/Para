@@ -37,7 +37,12 @@ type Story = StoryObj<typeof meta>;
 /** Opens on its reason, which may be left empty. */
 export const Hide: Story = {
   render: ({ onCancel }) => (
-    <HideQuestion contributionId={STORY_JEEP.id} onCancel={onCancel} onHidden={fn()} />
+    <HideQuestion
+      contributionId={STORY_JEEP.id}
+      onCancel={onCancel}
+      onHidden={fn()}
+      onFailed={fn()}
+    />
   ),
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -54,7 +59,12 @@ export const Hide: Story = {
 /** Opens on Keep it, the answer that loses nothing. */
 export const Delete: Story = {
   render: ({ onCancel }) => (
-    <DeleteQuestion contributionId={STORY_JEEP.id} onCancel={onCancel} onDeleted={fn()} />
+    <DeleteQuestion
+      contributionId={STORY_JEEP.id}
+      onCancel={onCancel}
+      onDeleted={fn()}
+      onFailed={fn()}
+    />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -1,6 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
+import { onceStyled } from './on-style';
 import { hideOwnRoutes, showOwnRoutes, type HiddenLayers } from './own-routes';
 
 /**
@@ -16,7 +17,7 @@ export function useOwnRoutes(map: MapLibreMap | null, isShown: boolean) {
     map.on('styledata', hide);
     return () => {
       map.off('styledata', hide);
-      showOwnRoutes(map, hidden);
+      onceStyled(map, () => showOwnRoutes(map, hidden));
     };
   }, [map, isShown]);
 }

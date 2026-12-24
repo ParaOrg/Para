@@ -14,6 +14,7 @@ import {
   showUploads,
 } from './contribution-layers';
 import { fitRoom } from './fit-room';
+import { drawOnEachStyle, onceStyled } from './on-style';
 import type { RecordingPin } from './opened-data';
 import { addOpened, removeOpened, setOpened, setRideHighlight } from './opened-layers';
 import { imagesOf } from './pin-images';
@@ -61,53 +62,62 @@ export function useContributionLayers(
     onOpen,
   }: ContributionLayers,
 ) {
+  // First, so that on each style what the effects under it set is set on layers added afresh.
   useEffect(() => {
     if (!map) return;
-    // Under the basemap's names, as Para's own lines are; a basemap switch carries them across.
-    const before = firstLayerOfType(map, 'symbol');
-    addUploads(map, before);
-    addOpened(map, before);
-    addPins(map);
-    return () => {
+    const remove = () => {
       removePins(map);
       removeOpened(map);
       removeUploads(map);
     };
+    const stop = drawOnEachStyle(map, () => {
+      remove();
+      // Under the basemap's names, as Para's own lines are.
+      const before = firstLayerOfType(map, 'symbol');
+      addUploads(map, before);
+      addOpened(map, before);
+      addPins(map);
+    });
+    return () => {
+      stop();
+      onceStyled(map, remove);
+    };
   }, [map]);
 
   useEffect(() => {
-    if (map) setUploads(map, contributions);
+    if (map) return drawOnEachStyle(map, () => setUploads(map, contributions));
   }, [map, contributions]);
 
   useEffect(() => {
-    if (map) showUploads(map, areUploadsShown);
+    if (map) return drawOnEachStyle(map, () => showUploads(map, areUploadsShown));
   }, [map, areUploadsShown]);
 
   const openedId = opened?.id ?? null;
   const drawnId = detail ? openedId : null;
   useEffect(() => {
-    if (map) setUploadsLook(map, { strongId: openedId ?? pointedId, drawnId });
+    if (!map) return;
+    const look = { strongId: openedId ?? pointedId, drawnId };
+    return drawOnEachStyle(map, () => setUploadsLook(map, look));
   }, [map, openedId, pointedId, drawnId]);
 
   useEffect(() => {
-    if (map) setOpened(map, detail);
+    if (map) return drawOnEachStyle(map, () => setOpened(map, detail));
   }, [map, detail]);
 
   useEffect(() => {
     if (!map) return;
-    const addImages = () => addRecordingImages(map, [...FIXED_IMAGES, ...imagesOf(pins)]);
-    addImages();
-    setPins(map, pins);
-    map.on('style.load', addImages);
-    return () => {
-      map.off('style.load', addImages);
-    };
+    return drawOnEachStyle(map, () => {
+      addRecordingImages(map, [...FIXED_IMAGES, ...imagesOf(pins)]);
+      setPins(map, pins);
+    });
   }, [map, pins]);
 
   useEffect(() => {
     if (!map) return;
-    setRideHighlight(map, highlightedPiece);
-    setRideNameLit(map, highlightedPiece);
+    return drawOnEachStyle(map, () => {
+      setRideHighlight(map, highlightedPiece);
+      setRideNameLit(map, highlightedPiece);
+    });
   }, [map, highlightedPiece]);
 
   const box = opened?.box ?? null;

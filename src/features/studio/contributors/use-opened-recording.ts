@@ -9,7 +9,7 @@ import { recordingPins } from './recording-pins';
 import { stretchesOf, type Stretch } from './recording-stretches';
 import { endName, type PlaceOf } from './way-words';
 import type { Contribution } from '../data/contributions-read';
-import { useContributionDetailQuery, useRefusedIds } from '../data/use-contributions-query';
+import { useContributionDetailQuery } from '../data/use-contributions-query';
 
 const NO_STRETCHES: readonly Stretch[] = [];
 const NO_WAY: readonly WayPoint[] = [];
@@ -35,17 +35,13 @@ export function useOpenedRecording(
     closedId: null,
   });
   const [highlightedPiece, setHighlightedPiece] = useState<number | null>(null);
-  const refused = useRefusedIds();
   const opened = contributions?.find((c) => c.id === openedId) ?? null;
   // Set as it renders, so no list read later brings it back opened.
   if (openedId !== null && contributions && !opened)
     setOpening({ openedId: null, closedId: openedId });
-  const isWithdrawn = !!opened && opened.consentWithdrawnAt !== null;
-  const read = useContributionDetailQuery(opened && !isWithdrawn ? opened.id : null);
-  // The list may be older than this read, and this read than the last check: any no is a no.
-  const isAvailable =
-    !isWithdrawn && read.data?.isAvailable !== false && !(opened && refused.includes(opened.id));
-  const detail = opened && isAvailable ? (read.data ?? null) : null;
+  const isAvailable = !!opened?.isAvailable;
+  const read = useContributionDetailQuery(isAvailable ? openedId : null);
+  const detail = read.data ?? null;
 
   // Memoized: the map draws the pins again whenever they are not the same ones.
   const { stretches, way, pins, placeOf } = useMemo(() => {

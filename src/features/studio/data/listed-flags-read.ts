@@ -4,12 +4,14 @@ import type { ContributionMark } from './contribution-events';
 import { everyPage, inChunks, readAvailable, RECORDINGS_A_READ } from './listed-reads';
 import { BATCH_COLUMNS, batchSchema, decodeTrail, lngLat, type TrailPoint } from './point-batches';
 import { requireSupabase } from './supabase';
+import type { Tell } from './unavailable-recordings';
 
 /** Batches of points asked for in one request: each holds up to 600 points. */
 const BATCHES_A_READ = 20;
 
 /** The stops flagged in one batch's time, with the points to place them on. */
 export interface ListedFlags {
+  contributionId: string;
   trail: TrailPoint[];
   marks: ContributionMark[];
 }
@@ -74,7 +76,9 @@ async function readFlagged(batches: readonly FlaggedBatch[]): Promise<ListedFlag
           },
         ]
       : [];
-    return [{ trail: [...decodeTrail([batch]), ...after], marks }];
+    return [
+      { contributionId: head.contribution_id, trail: [...decodeTrail([batch]), ...after], marks },
+    ];
   });
 }
 
@@ -82,12 +86,11 @@ async function readFlagged(batches: readonly FlaggedBatch[]): Promise<ListedFlag
  * The stops flagged in the recordings listed, never a withdrawn one's. A stop is kept as its time
  * alone, so the points of the batch it fell in are read to place it, and no others.
  */
-export async function fetchListedFlags(ids: readonly string[]): Promise<ListedFlags[]> {
-  const flagged = await Promise.all(
+export async function fetchListedFlags(ids: readonly string[], tell: Tell): Promise<ListedFlags[]> {
+  const chunks = await Promise.all(
     inChunks(ids, RECORDINGS_A_READ).map(async (chunk) => {
-      const marked = new Map(
-        [...(await readAvailable(chunk))].filter(([, marks]) => marks.length > 0),
-      );
+      const marksOfEach = await readAvailable(chunk, tell);
+      const marked = new Map([...marksOfEach].filter(([, marks]) => marks.length > 0));
       if (marked.size === 0) return [];
       const heads = headsSchema.parse(
         await everyPage((from, to) =>
@@ -108,6 +111,6 @@ export async function fetchListedFlags(ids: readonly string[]): Promise<ListedFl
       );
     }),
   );
-  const reads = await Promise.all(inChunks(flagged.flat(), BATCHES_A_READ).map(readFlagged));
+  const reads = await Promise.all(inChunks(chunks.flat(), BATCHES_A_READ).map(readFlagged));
   return reads.flat();
 }

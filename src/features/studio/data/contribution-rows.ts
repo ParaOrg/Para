@@ -82,6 +82,8 @@ export const contributionRowSchema = z.pipe(
     /** When an editor hid it; hidden is not deleted, and Show again undoes it. */
     hiddenAt: row.hidden_at === null ? null : Date.parse(row.hidden_at),
     hiddenNote: row.hidden_note ?? '',
+    /** Whether anything new may be drawn from it: without that it has no place on the map. */
+    isAvailable: row.consent_withdrawn_at === null,
     /** When its contributor withdrew their consent: nothing new is drawn from it, for good. */
     consentWithdrawnAt:
       row.consent_withdrawn_at === null ? null : Date.parse(row.consent_withdrawn_at),

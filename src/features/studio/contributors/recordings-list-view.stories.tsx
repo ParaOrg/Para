@@ -118,6 +118,15 @@ export const NothingWaiting: Story = {
   args: { contributions: STORY_CONTRIBUTIONS.filter((c) => c.isUsed) },
 };
 
+/** Past the newest 500, nothing waiting is said of those alone. */
+export const NothingWaitingOfTheNewest: Story = {
+  args: { contributions: STORY_CONTRIBUTIONS.filter((c) => c.isUsed), isCut: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Nothing waiting in the newest 500')).toBeVisible();
+  },
+};
+
 /** Nothing in the period: a longer one is offered. */
 export const Empty: Story = {
   args: { contributions: [] },

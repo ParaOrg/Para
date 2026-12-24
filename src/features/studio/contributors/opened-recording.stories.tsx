@@ -114,7 +114,7 @@ export const Failed: Story = {
 export const Withdrawn: Story = {
   args: {
     contribution: STORY_WITHDRAWN,
-    recording: { ...storyOpened(STORY_WITHDRAWN, null), isAvailable: false },
+    recording: storyOpened(STORY_WITHDRAWN, null),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -134,7 +134,6 @@ export const NothingSaid: Story = {
   args: {
     contribution: STORY_UNNAMED,
     recording: storyOpened(STORY_UNNAMED, {
-      isAvailable: true,
       trail: [],
       hintos: [],
       marks: [],

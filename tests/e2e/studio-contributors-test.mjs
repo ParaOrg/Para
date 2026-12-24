@@ -23,7 +23,10 @@
 // it leaves the map the moment any read says so, though the list then fails to be read;
 // a read failing behind an opened recording leaves it open with a small Try again; one gone from
 // the list closes for good; Use this line closed before its answer begins nothing; a delete under
-// way is neither left nor sent twice; and an opened recording is fitted clear of the panel.
+// way is neither left nor sent twice;
+// any no is remembered, from a list, a check at a save, or a press, whatever is read after it and
+// though the map loses its WebGL context meanwhile, which leaves the page standing; Hide and Block
+// wait for no list to be read, and one never answered can be left; and an opened recording is fitted clear of the panel.
 import { chromium } from 'playwright';
 
 import { discardDrawing } from './lib/discard-drawing.mjs';
@@ -389,6 +392,17 @@ check(
       (await pins('flag')) === 2 && (await pins('start')) === 1 && (await pins('end')) === 1,
   ),
 );
+const placeLabels = () =>
+  page.evaluate(() =>
+    window.__map
+      .queryRenderedFeatures({ layers: ['studio-contribution-places'] })
+      .map((f) => f.properties.words),
+  );
+check(
+  '  each flagged stop with its place under it',
+  await waitFor(async () => (await placeLabels()).includes('Near Cubao Terminal')),
+  JSON.stringify(await placeLabels()),
+);
 await shot('marks-pins');
 await page.getByRole('button', { name: 'More', exact: true }).click();
 check(
@@ -623,6 +637,15 @@ check(
     walkLook.hasFoot,
   JSON.stringify(walkLook),
 );
+/** The images a recording is drawn with. */
+const recordingImages = () =>
+  page.evaluate(() =>
+    window.__map
+      .listImages()
+      .filter((id) => id.startsWith('studio-recording-') || id === 'walk-foot')
+      .sort()
+      .join(', '),
+  );
 // Counted from now: the check below waits for the new style, not the old one still showing.
 await page.evaluate(() => {
   window.__styleLoads = 0;
@@ -651,6 +674,24 @@ check(
       return now.hasFoot && now.feetUnderPins;
     })),
   JSON.stringify({ switched, ...(await afterSwitch()) }),
+);
+// The stand-in's basemaps differ too little for MapLibre to build the style anew, which is what
+// drops its images: built anew here.
+await page.evaluate(async () => {
+  const styled = new Promise((resolve) => window.__map.once('style.load', resolve));
+  window.__map.setStyle(window.__map.getStyle(), { diff: false });
+  await styled;
+});
+const ITS_IMAGES = [
+  ...['arrow', 'cut', 'end', 'flag', 'hinto:1 min', 'hinto:2 min', 'start'].map(
+    (name) => `studio-recording-${name}`,
+  ),
+  'walk-foot',
+].join(', ');
+check(
+  '  and every image the recording is drawn with, on a style that brings none',
+  await waitFor(async () => (await recordingImages()) === ITS_IMAGES),
+  await recordingImages(),
 );
 check(
   '  with no error of an image or layer added twice',
@@ -1069,6 +1110,382 @@ if (await page.getByTestId('draw-toolbar').count()) {
   await page.getByText('Contributors', { exact: true }).click();
   await open('Fairview to Cubao');
 }
+
+// ------------------------------- a no remembered, whoever said it and whatever is read after
+/** Every recording as it was sent, and the page opened afresh on All. */
+const startAgain = async () => {
+  db.fault = null;
+  for (const r of db.tables.contribution)
+    Object.assign(r, { consent_withdrawn_at: null, hidden_at: null, hidden_note: null });
+  await page.reload({ waitUntil: 'load' });
+  await list.waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: /^All \d/ }).click();
+  await waitFor(async () => (await uploadsOnMap()).includes(C1));
+};
+const waitingCount = async () =>
+  (await page.getByRole('button', { name: /^Waiting \d/ }).innerText()).replace(/\D/g, '');
+/** Whether the row says it is withdrawn. */
+const saysWithdrawn = (name) =>
+  list
+    .getByRole('button', { name: new RegExp(`^${name}`) })
+    .first()
+    .getByText('Withdrawn', { exact: true })
+    .isVisible();
+/** Whether `id` stays off the map for a second, with what is on it. */
+const staysOff = async (id) => {
+  for (let i = 0; i < 10; i += 1) {
+    if ((await uploadsOnMap()).includes(id)) return false;
+    await page.waitForTimeout(100);
+  }
+  return true;
+};
+await startAgain();
+await page.getByRole('button', { name: 'Hintos' }).click();
+await waitFor(async () => (await pins('hinto')) === 5);
+const period = page.getByLabel('Received in', { exact: true });
+await period.selectOption('Last 7 days');
+await waitFor(async () => (await uploadsOnMap()).includes(C4));
+const waitingBefore = Number(await waitingCount());
+withdraw(C4);
+await readAgain();
+await waitFor(async () => !(await uploadsOnMap()).includes(C4));
+mendList = failListReads();
+await period.selectOption('Last 30 days');
+await waitFor(isStale);
+check(
+  'a withdrawal one list reported is kept in another read before it, which cannot be read again',
+  (await staysOff(C4)) && (await uploadsOnMap()).includes(C1),
+  JSON.stringify(await uploadsOnMap()),
+);
+check(
+  '  its hintos with it, and it waits for nothing: Withdrawn, and out of the count',
+  (await pins('hinto')) === 3 &&
+    (await saysWithdrawn('Bahay to Opisina')) &&
+    Number(await waitingCount()) === waitingBefore - 1,
+  `${await pins('hinto')} hintos, ${await waitingCount()} waiting of ${waitingBefore}`,
+);
+
+mendList();
+
+// Said by the first half of a read, whose second half then fails.
+await startAgain();
+const waitingAll = Number(await waitingCount());
+withdraw(C4);
+mendList = failListReads();
+const hintosUrl = /\/rest\/v1\/hinto\?/;
+await page.route(hintosUrl, (route) => route.abort());
+await page.getByRole('button', { name: 'Hintos' }).click();
+check(
+  'a no from a read that then failed takes the line off and out of Waiting, the list unread',
+  (await waitFor(async () => !(await uploadsOnMap()).includes(C4))) &&
+    (await staysOff(C4)) &&
+    (await uploadsOnMap()).includes(C1) &&
+    (await saysWithdrawn('Bahay to Opisina')) &&
+    Number(await waitingCount()) === waitingAll - 1,
+  `${JSON.stringify(await uploadsOnMap())} ${await waitingCount()} waiting of ${waitingAll}`,
+);
+await page.unroute(hintosUrl);
+mendList();
+
+// Said to a save.
+await startAgain();
+await open('Bahay to Opisina');
+await page.getByRole('button', { name: /^Draw a hintuan here/ }).click();
+await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
+withdraw(C4);
+mendList = failListReads();
+const isHeldBack = await isSaveRefused();
+await page.getByText('Contributors', { exact: true }).click();
+await list.waitFor();
+await waitFor(isStale);
+await page.getByRole('button', { name: /^All \d/ }).click();
+check(
+  'a no said to a save takes the recording off the map and out of Waiting, the list unread',
+  isHeldBack && (await staysOff(C4)) && (await saysWithdrawn('Bahay to Opisina')),
+  JSON.stringify(await uploadsOnMap()),
+);
+mendList();
+await page.getByText('Playground', { exact: true }).click();
+await discardDrawing(page);
+await page.getByText('Contributors', { exact: true }).click();
+
+// ------------------------------------------------ the map's WebGL context lost, and given back
+const loseContext = () =>
+  page.evaluate(async () => {
+    const canvas = window.__map.getCanvas();
+    window.__lose ??= canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+    const lost = new Promise((resolve) => window.__map.once('webglcontextlost', resolve));
+    window.__lose.loseContext();
+    await lost;
+  });
+const giveContextBack = () =>
+  page.evaluate(async () => {
+    const styled = new Promise((resolve) => window.__map.once('style.load', resolve));
+    window.__lose.restoreContext();
+    await styled;
+  });
+await startAgain();
+await loseContext();
+withdraw(C4);
+await readAgain();
+await waitFor(() => saysWithdrawn('Bahay to Opisina'));
+await giveContextBack();
+check(
+  "a recording withdrawn while the map's context was lost does not come back with it",
+  (await staysOff(C4)) && (await waitFor(async () => (await uploadsOnMap()).includes(C1))),
+  JSON.stringify(await uploadsOnMap()),
+);
+await loseContext();
+await page.getByRole('button', { name: 'Hintos' }).click();
+await open('Palengke to Eskwela').catch(() => {});
+check(
+  'with the context lost, a recording and the hintos are opened, and the page stands',
+  await page.getByRole('heading', { name: 'Palengke to Eskwela' }).isVisible(),
+);
+await giveContextBack();
+check(
+  '  drawn once it is back: the line, its pins and their images',
+  (await waitFor(
+    async () => JSON.stringify(await trailModes()) === '["walk","ride","walk","ride"]',
+  )) &&
+    (await pins('start')) === 1 &&
+    (await recordingImages()).includes('studio-recording-ride:Ride 1'),
+  `${JSON.stringify(await trailModes())} ${await recordingImages()}`,
+);
+await loseContext();
+withdraw(C5);
+await useButtons.first().click();
+check(
+  '  Use this line on a withdrawn one says so, the page standing',
+  await waitFor(async () => (await body()).includes('This recording is no longer available')),
+);
+await giveContextBack();
+await page.waitForTimeout(500);
+check(
+  '  and its line and pins do not come back',
+  (await staysOff(C5)) && (await trailModes()).length === 0 && (await pins('start')) === 0,
+);
+await loseContext();
+await page.getByText('Playground', { exact: true }).click();
+await giveContextBack();
+await page.waitForTimeout(500);
+const leftBehind = await page.evaluate(() =>
+  window.__map
+    .getStyle()
+    .layers.map((l) => l.id)
+    .filter((id) => id.startsWith('studio-contribution')),
+);
+check(
+  '  and leaving the Contributors map with it lost leaves nothing of it, and Para’s routes back',
+  leftBehind.length === 0 && (await ownRoutes()).length > 0,
+  leftBehind.join(', '),
+);
+
+// ------------------------------- changes end with their answer, not with the lists read again
+await page.getByText('Contributors', { exact: true }).click();
+await startAgain();
+await open('Palengke to Eskwela');
+const question = page.getByRole('dialog');
+let reading = await hold(
+  (method, url) => method === 'GET' && url.pathname.endsWith('/contributor'),
+);
+await menu(/^Block phone/);
+/** Two presses in the one task, before the first can have drawn the button again. */
+const pressTwice = (name) =>
+  page.getByRole('button', { name, exact: true }).evaluate((button) => {
+    button.click();
+    button.click();
+  });
+const calls = (table) => writes().filter((r) => r.table === table).length;
+const blocksBefore = calls('block_contributor');
+await pressTwice('Block phone');
+check(
+  'Block ends with its answer, the phone still being read again',
+  await waitFor(
+    async () => (await body()).includes('blocked. Its next') && (await question.count()) === 0,
+  ),
+);
+check(
+  '  and a double press blocks once',
+  calls('block_contributor') === blocksBefore + 1,
+  `${calls('block_contributor') - blocksBefore}`,
+);
+await page.getByRole('button', { name: 'More', exact: true }).click();
+check(
+  '  the menu offering Unblock already',
+  (await page.getByRole('menuitem', { name: /^Unblock phone/ }).count()) === 1,
+);
+await page.keyboard.press('Escape');
+reading.release();
+reading = await hold(
+  (method, url) =>
+    method === 'GET' && url.pathname.endsWith('/contribution') && /received_at/.test(url.search),
+);
+await menu('Hide');
+await page.getByRole('button', { name: 'Hide recording' }).click();
+check(
+  'Hide ends with its answer, the list still being read again: it closes, and leaves the list',
+  await waitFor(
+    async () =>
+      (await body()).includes('Recording hidden.') &&
+      (await question.count()) === 0 &&
+      (await list.getByRole('button', { name: /^Palengke/ }).count()) === 0,
+  ),
+);
+reading.release();
+
+// Closed before its answer.
+await page.getByRole('switch', { name: 'Hidden' }).click();
+await list.getByRole('button', { name: /^Palengke to Eskwela.* · hidden/ }).click();
+const showing = await hold((method) => method === 'PATCH');
+await menu('Show again');
+await showing.isMade;
+await back();
+showing.release();
+check(
+  'Show again on a recording then closed still says how it ended',
+  await waitFor(async () => (await body()).includes('Recording shown again.')),
+);
+await page.getByRole('switch', { name: 'Hidden' }).click();
+
+// Never answered.
+await open('Palengke to Eskwela');
+const hanging = await hold((method) => method === 'PATCH');
+await menu('Hide');
+await page.getByRole('button', { name: 'Hide recording' }).click();
+await hanging.isMade;
+const saidUnsure = await waitFor(
+  async () => (await body()).includes('the recording may still have been hidden'),
+  18_000,
+);
+await shot('hide-3-no-answer');
+await page.keyboard.press('Escape');
+check(
+  'a Hide never answered is given up on, saying it may have happened, and can be left',
+  saidUnsure && (await question.count()) === 0,
+);
+hanging.release();
+
+// Made, and its answer lost: the list read again closes the recording and the question with it.
+const toast = page.getByTestId('toast');
+const dismissToast = () =>
+  toast
+    .getByRole('button', { name: 'Dismiss' })
+    .click({ timeout: 2000 })
+    .catch(() => {});
+const toastText = () => toast.innerText({ timeout: 2000 }).catch(() => '');
+const { contribution } = db.tables;
+const c5AsSent = row(C5);
+for (const [item, confirm, method, words, make] of [
+  [
+    'Hide',
+    'Hide recording',
+    'PATCH',
+    'the recording may still have been hidden',
+    () => Object.assign(c5AsSent, { hidden_at: iso(Date.now()) }),
+  ],
+  [
+    'Delete from Para',
+    'Delete recording',
+    'DELETE',
+    'the recording may still have been deleted',
+    () => contribution.splice(contribution.indexOf(c5AsSent), 1),
+  ],
+]) {
+  await dismissToast();
+  const withoutAnswer = (route) => {
+    if (route.request().method() !== method) return route.fallback();
+    make();
+  };
+  await page.route(/\/rest\/v1\/contribution\?/, withoutAnswer);
+  await menu(item);
+  await page.getByRole('button', { name: confirm }).click();
+  const isClosed = await waitFor(async () => (await heading.count()) === 1, 18_000);
+  await page.waitForTimeout(500);
+  check(
+    `${item} made without an answer closes the recording, and what is not known is still said`,
+    isClosed && (await question.count()) === 0 && (await toastText()).includes(words),
+  );
+  await shot(`no-answer-${method.toLowerCase()}`);
+  await page.unroute(/\/rest\/v1\/contribution\?/, withoutAnswer);
+  c5AsSent.hidden_at = null;
+  if (!contribution.includes(c5AsSent)) contribution.push(c5AsSent);
+  await readAgain();
+  await open('Palengke to Eskwela');
+}
+await dismissToast();
+
+// With no signal, as the browser itself says: refused, never kept waiting for it. The client asks
+// a read again for 7 seconds first, and a change only once.
+const noSignal = (route) => route.abort('internetdisconnected');
+await page.route(/\/rest\/v1\//, noSignal);
+await page.context().setOffline(true);
+const refusals = {
+  'Use this line': [() => useButtons.first().click(), 'The recording could not be checked'],
+  Unblock: [() => menu(/^Unblock phone/), 'The phone was not unblocked'],
+  Hide: [
+    async () => {
+      await menu('Hide');
+      await page.getByRole('button', { name: 'Hide recording' }).click();
+    },
+    'The recording was not hidden',
+  ],
+  Delete: [
+    async () => {
+      await menu('Delete from Para');
+      await page.getByRole('button', { name: 'Delete recording' }).click();
+    },
+    'The recording was not deleted',
+  ],
+};
+for (const [name, [press, words]] of Object.entries(refusals)) {
+  await press();
+  check(
+    `with no signal, ${name} ends, saying it could not be done`,
+    await waitFor(async () => (await body()).includes(words), 10_000),
+  );
+  await page.keyboard.press('Escape');
+}
+await dismissToast();
+await page.context().setOffline(false);
+await page.unroute(/\/rest\/v1\//, noSignal);
+await readAgain();
+await waitFor(async () => !(await isStale()));
+
+// Another recording opened straight from the map, before the first has its answer.
+const answering = await hold(
+  (method, url) =>
+    method === 'GET' &&
+    /consent_withdrawn_at/.test(url.search) &&
+    /id=eq/.test(url.search) &&
+    !/received_at/.test(url.search),
+);
+await useButtons.first().click();
+await answering.isMade;
+await page.evaluate(() => {
+  window.__map.jumpTo({ center: [121.07, 14.706], zoom: 13 });
+});
+await page.waitForTimeout(800);
+const onC4 = await page.evaluate((at) => {
+  const { left, top } = window.__map.getContainer().getBoundingClientRect();
+  const { x, y } = window.__map.project(at);
+  return [x + left, y + top];
+}, C4_TRAIL[1]);
+await page.mouse.click(...onC4);
+await page.getByRole('heading', { name: 'Bahay to Opisina' }).waitFor({ timeout: 5000 });
+answering.release();
+await page.waitForTimeout(1200);
+check(
+  'Use this line begins nothing over another recording opened since from the map',
+  (await page.getByTestId('draw-toolbar').count()) === 0 &&
+    (await page.getByRole('heading', { name: 'Bahay to Opisina' }).count()) === 1,
+);
+if (await page.getByTestId('draw-toolbar').count()) {
+  await discardDrawing(page);
+  await page.getByText('Contributors', { exact: true }).click();
+}
+await back().catch(() => {});
+await open('Fairview to Cubao');
 
 // A delete under way.
 await menu('Delete from Para');

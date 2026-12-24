@@ -2,11 +2,13 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useState } from 'react';
 
 import { bboxOf, type LngLat } from '@/shared/utils/geo';
+import { noop } from '@/shared/utils/noop';
 
 import type { ContributionSource, ContributionStart, UploadNames } from './contribution-start';
 import { recordContributionUses } from '../../data/contributions-write';
 import { fetchContributionsWithHintoIn } from '../../data/hintos-read';
-import { DRAWN_FROM_UNAVAILABLE, isUploadAvailable } from '../../data/upload-available';
+import { DRAWN_FROM_UNAVAILABLE } from '../../data/upload-available';
+import { useUploadCheck } from '../../data/use-contributions-query';
 import type { Drawing } from '../../drawing/use-drawing';
 
 /** The part of a drawing the start needs; the Playground's own state. */
@@ -30,6 +32,7 @@ interface UseContributionStartOptions {
  */
 export function useContributionStart({ map, draw, setNotice }: UseContributionStartOptions) {
   const { upload } = draw;
+  const askUpload = useUploadCheck();
   const [names, setNames] = useState<UploadNames | null>(null);
   // The drawing ended, or another one took its place: so did its upload's names.
   if (!upload && names) setNames(null);
@@ -70,7 +73,7 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
    * database refuses only the record of its use (`contribution_use`), which is written after.
    */
   const checkSource = async () => {
-    if (upload && !(await isUploadAvailable(upload.id))) throw new Error(DRAWN_FROM_UNAVAILABLE);
+    if (upload && !(await askUpload(upload.id))) throw new Error(DRAWN_FROM_UNAVAILABLE);
   };
 
   /** After a save: records the uploads the saved direction or hintuan came from; a failure is said. */
@@ -86,6 +89,9 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
       setNotice(
         `Saved, but ${err instanceof Error ? err.message : 'the recordings it came from were not recorded.'}`,
       );
+      // Perhaps withdrawn since the save asked: a no is kept, so it leaves the map. Unanswered, the
+      // notice above has said what matters.
+      askUpload(upload.id).catch(noop);
     }
   };
 

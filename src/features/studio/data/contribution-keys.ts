@@ -12,7 +12,7 @@ export const contributionKeys = {
   /** The hintos, or the flagged stops, of the recordings listed. */
   marks: (kind: 'hintos' | 'flags', ids: readonly string[]) =>
     [...contributionKeys.all, 'marks', kind, ids] as const,
-  /** The recordings the database has said are no longer available. */
-  refused: () => [...contributionKeys.all, 'refused'] as const,
+  /** The recordings the database has said are withdrawn or gone. */
+  unavailable: () => [...contributionKeys.all, 'unavailable'] as const,
   detail: (id: string) => [...contributionKeys.all, 'detail', id] as const,
 };

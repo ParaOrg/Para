@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 
 import { requireSupabase } from './supabase';
+import type { Tell } from './unavailable-recordings';
 
 /** What the studio says of an upload that is gone, or whose contributor withdrew their consent. */
 export const UPLOAD_UNAVAILABLE =
@@ -15,12 +16,14 @@ export const DRAWN_FROM_UNAVAILABLE =
  * contributor may have withdrawn their consent, or deleted it, since this tab read it. The mark is
  * on the ride itself, and agreeing again never clears it.
  */
-export async function isUploadAvailable(id: string): Promise<boolean> {
+export async function isUploadAvailable(id: string, tell: Tell): Promise<boolean> {
   const { data, error } = await requireSupabase()
     .from('contribution')
     .select('id')
     .eq('id', id)
     .is('consent_withdrawn_at', null);
   if (error) throw new Error(`The recording could not be checked: ${error.message}`);
-  return z.array(z.object({ id: z.string() })).parse(data).length > 0;
+  const isAvailable = z.array(z.object({ id: z.string() })).parse(data).length > 0;
+  tell(isAvailable ? { available: [id] } : { refused: [id] });
+  return isAvailable;
 }
