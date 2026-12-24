@@ -120,11 +120,14 @@ create policy signboard_stop_delete on public.signboard_stop
   using ((select private.is_editor()));
 
 -- A signboard's name and its hotspots, saved together or not at all: a new one with p_file_name and
--- p_fingerprint, or the one p_id names. It runs as the editor, under the rules above. A hotspot
--- deleted meanwhile is left out, as its row would have gone with it. Answers the signboard's id.
+-- p_fingerprint, or the one p_id names. What an editor changed, not what the page then held: a name
+-- left out stays as it is, and the hotspots come as those added and those removed, so two editors on
+-- one signboard keep each other's. It runs as the editor, under the rules above. A hotspot deleted
+-- meanwhile is left out, as its row would have gone with it. Answers the signboard's id.
 create function public.save_signboard(
-  p_name text,
-  p_stop_ids uuid[],
+  p_name text default null,
+  p_added uuid[] default '{}',
+  p_removed uuid[] default '{}',
   p_id uuid default null,
   p_file_name text default null,
   p_fingerprint text default null
@@ -140,19 +143,20 @@ begin
     values (btrim(p_name), p_file_name, p_fingerprint)
     returning id into saved;
   else
-    update public.signboard set name = btrim(p_name) where id = p_id returning id into saved;
+    update public.signboard set name = coalesce(btrim(p_name), name) where id = p_id
+    returning id into saved;
     if saved is null then
       raise exception 'no such signboard' using errcode = 'no_data_found';
     end if;
   end if;
   delete from public.signboard_stop l
-  where l.signboard_id = saved and l.stop_id <> all (coalesce(p_stop_ids, '{}'));
+  where l.signboard_id = saved and l.stop_id = any (p_removed);
   insert into public.signboard_stop (signboard_id, stop_id)
-  select saved, s.id from public.stop s where s.id = any (coalesce(p_stop_ids, '{}'))
+  select saved, s.id from public.stop s where s.id = any (p_added)
   on conflict do nothing;
   return saved;
 end $$;
 
-revoke all on function public.save_signboard(text, uuid[], uuid, text, text)
+revoke all on function public.save_signboard(text, uuid[], uuid[], uuid, text, text)
   from public, anon, authenticated, service_role;
-grant execute on function public.save_signboard(text, uuid[], uuid, text, text) to authenticated;
+grant execute on function public.save_signboard(text, uuid[], uuid[], uuid, text, text) to authenticated;

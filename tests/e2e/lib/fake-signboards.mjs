@@ -23,10 +23,15 @@ const refused = (status, code, message) => ({
   body: { code, message, details: null, hint: null },
 });
 
-/** save_signboard: a signboard's name and hotspots together, a new one with its file. */
+/** save_signboard: a signboard's name, and the hotspots added and removed, together; a new one with its file. */
 export function saveSignboard(tables, body, { newId, now }) {
-  const { p_id: id = null, p_name: name, p_stop_ids: stopIds } = body;
-  if (!name?.trim())
+  const {
+    p_id: id = null,
+    p_name: name = null,
+    p_added: added = [],
+    p_removed: removed = [],
+  } = body;
+  if (name === null ? !id : !name.trim())
     return refused(400, '23514', 'new row for relation "signboard" violates check constraint');
   let row = tables.signboard.find((s) => s.id === id);
   if (id && !row) return refused(400, 'P0002', 'no such signboard');
@@ -44,9 +49,11 @@ export function saveSignboard(tables, body, { newId, now }) {
     };
     tables.signboard.push(row);
   }
-  row.name = name.trim();
+  row.name = name?.trim() ?? row.name;
   tables.signboard_stop = tables.signboard_stop
-    .filter((link) => link.signboard_id !== row.id)
-    .concat(stopIds.map((stop_id) => ({ signboard_id: row.id, stop_id })));
+    .filter(
+      (link) => link.signboard_id !== row.id || ![...added, ...removed].includes(link.stop_id),
+    )
+    .concat(added.map((stop_id) => ({ signboard_id: row.id, stop_id })));
   return { status: 200, body: row.id };
 }

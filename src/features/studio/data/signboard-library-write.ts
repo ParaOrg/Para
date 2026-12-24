@@ -14,6 +14,8 @@ export interface SignboardToSave {
   picture: NewSignboardPicture | null;
   name: string;
   hotspotIds: readonly string[];
+  /** Its name and hotspots as the form was opened with them; what differs is the editor's change. */
+  opened: { name: string; hotspotIds: readonly string[] };
 }
 
 const INSUFFICIENT_PRIVILEGE = '42501';
@@ -34,18 +36,21 @@ function refusal(error: { code: string; message: string }): Error {
 
 /**
  * A signboard's name and hotspots saved together, with a new one's file sent first, so the library
- * never names a file that is not there. The signboard's id.
+ * never names a file that is not there. Only what the editor changed is sent, so what another
+ * editor changed since the form was opened stays. The signboard's id.
  */
 export async function saveSignboard({
   id,
   picture,
   name,
   hotspotIds,
+  opened,
 }: SignboardToSave): Promise<string> {
   if (picture) await uploadSignboard(picture.fileName, picture.svg);
   const { data, error } = await requireSupabase().rpc('save_signboard', {
-    p_name: name,
-    p_stop_ids: [...hotspotIds],
+    ...(name !== opened.name && { p_name: name }),
+    p_added: hotspotIds.filter((hotspotId) => !opened.hotspotIds.includes(hotspotId)),
+    p_removed: opened.hotspotIds.filter((hotspotId) => !hotspotIds.includes(hotspotId)),
     ...(id && { p_id: id }),
     ...(picture && { p_file_name: picture.fileName, p_fingerprint: picture.fingerprint }),
   });

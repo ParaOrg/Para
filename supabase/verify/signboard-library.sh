@@ -91,7 +91,7 @@ bad=$($PSQL -d "$DB" -qAt < anon-functions.sql)
 save() {
   $PSQL -d "$DB" -v ON_ERROR_STOP=1 -qAt -c begin -c 'set local role authenticated' \
     -c "set local request.jwt.claim.sub = '$EDITOR_1'" \
-    -c "select 'saved' where public.save_signboard('Race', '{}', null, '$1', repeat('a', 64)) is not null" \
+    -c "select 'saved' where public.save_signboard('Race', '{}', '{}', null, '$1', repeat('a', 64)) is not null" \
     -c "select pg_sleep($2)" -c commit 2>&1 || true
 }
 save 7e7e7ea2-0000-0000-0000-0000000000b1.svg 2 > /tmp/signboard-race-1 &

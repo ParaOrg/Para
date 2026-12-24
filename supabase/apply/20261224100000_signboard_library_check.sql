@@ -8,6 +8,7 @@
 --     it, changes its hotspots, takes it out and puts it back;
 --   - the same picture is refused a second time, and so is a file name another signboard holds,
 --     among its other files too;
+--   - two editors on one signboard keep each other's name and hotspots;
 --   - a hotspot that is gone is left out of a save, and one deleted takes its rows with it;
 --   - an editor cannot change a picture or its file names, or delete a signboard;
 --   - an account that is no editor reads nothing and writes nothing, and so does anon.
@@ -51,18 +52,18 @@ begin
   -- e1 adds one, with its hotspots; one that is gone is left out.
   perform set_config('request.jwt.claim.sub', e1::text, true);
   set local role authenticated;
-  board := public.save_signboard('  Verify board ', array[one, gone], null, file, picture);
+  board := public.save_signboard('  Verify board ', array[one, gone], '{}', null, file, picture);
   perform pg_temp.check((select name = 'Verify board' and made_by = e1 and taken_out_at is null
                          from public.signboard where id = board), 'an editor adds a signboard, stamped as theirs');
   perform pg_temp.check((select array_agg(stop_id) from public.signboard_stop where signboard_id = board) = array[one],
                         'its hotspots are saved with it, one that is gone left out');
   begin
-    perform public.save_signboard('Verify board again', '{}', null, other, picture);
+    perform public.save_signboard('Verify board again', '{}', '{}', null, other, picture);
     raise exception 'FAILED: the same picture was kept twice';
   exception when unique_violation then null;
   end;
   begin
-    perform public.save_signboard('Verify board again', '{}', null, file, picture_2);
+    perform public.save_signboard('Verify board again', '{}', '{}', null, file, picture_2);
     raise exception 'FAILED: two signboards hold one file name';
   exception when unique_violation then null;
   end;
@@ -87,7 +88,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.save_signboard('Verify', '{}', gone);
+    perform public.save_signboard('Verify', '{}', '{}', gone);
     raise exception 'FAILED: a signboard that is not there was saved';
   exception when no_data_found then null;
   end;
@@ -98,16 +99,24 @@ begin
   perform set_config('request.jwt.claim.sub', e2::text, true);
   set local role authenticated;
   begin
-    perform public.save_signboard('Verify board again', '{}', null, copy, picture_2);
+    perform public.save_signboard('Verify board again', '{}', '{}', null, copy, picture_2);
     raise exception 'FAILED: a file name among another signboard''s other files was taken';
   exception when unique_violation then null;
   end;
 
   -- e2 renames e1's, changes its hotspots, takes it out and puts it back.
-  perform public.save_signboard('Verify board two', array[two], board);
+  perform public.save_signboard('Verify board two', array[two], array[one], board);
   perform pg_temp.check((select name from public.signboard where id = board) = 'Verify board two'
                         and (select array_agg(stop_id) from public.signboard_stop where signboard_id = board) = array[two],
                         'another editor renames it and changes its hotspots');
+  -- A save by an editor whose page was opened before that: what e2 changed is kept.
+  perform public.save_signboard(p_added => array[one], p_id => board);
+  perform pg_temp.check((select name from public.signboard where id = board) = 'Verify board two'
+                        and (select array_agg(stop_id order by stop_id) from public.signboard_stop where signboard_id = board) = array[one, two],
+                        'a save that adds a hotspot keeps the name and the hotspot another editor gave it');
+  perform public.save_signboard(p_removed => array[one], p_id => board);
+  perform pg_temp.check((select array_agg(stop_id) from public.signboard_stop where signboard_id = board) = array[two],
+                        'a save that removes a hotspot removes that one alone');
   update public.signboard set taken_out_at = now() where id = board;
   perform pg_temp.check((select taken_out_at from public.signboard where id = board) is not null, 'an editor takes it out');
   update public.signboard set taken_out_at = null where id = board;
@@ -120,12 +129,12 @@ begin
   perform pg_temp.check(not exists (select 1 from public.signboard) and not exists (select 1 from public.signboard_stop),
                         'an account that is no editor reads no signboard');
   begin
-    perform public.save_signboard('Verify', '{}', null, other, picture_2);
+    perform public.save_signboard('Verify', '{}', '{}', null, other, picture_2);
     raise exception 'FAILED: an account that is no editor added a signboard';
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.save_signboard('Verify', array[one], board);
+    perform public.save_signboard('Verify', array[one], '{}', board);
     raise exception 'FAILED: an account that is no editor changed a signboard';
   exception when no_data_found then null;
   end;
@@ -156,7 +165,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.save_signboard('Verify', '{}', null, other, picture_2);
+    perform public.save_signboard('Verify', '{}', '{}', null, other, picture_2);
     raise exception 'FAILED: anon saved a signboard';
   exception when insufficient_privilege then null;
   end;
@@ -204,10 +213,10 @@ select 5, 'nobody but the owner deletes a signboard',
        not has_table_privilege('authenticated', 'public.signboard', 'delete')
 union all
 select 6, 'save_signboard is for signed-in accounts, under the rules above',
-       has_function_privilege('authenticated', 'public.save_signboard(text, uuid[], uuid, text, text)', 'execute')
-       and not has_function_privilege('anon', 'public.save_signboard(text, uuid[], uuid, text, text)', 'execute')
+       has_function_privilege('authenticated', 'public.save_signboard(text, uuid[], uuid[], uuid, text, text)', 'execute')
+       and not has_function_privilege('anon', 'public.save_signboard(text, uuid[], uuid[], uuid, text, text)', 'execute')
        and not (select prosecdef from pg_proc
-                where oid = 'public.save_signboard(text, uuid[], uuid, text, text)'::regprocedure)
+                where oid = 'public.save_signboard(text, uuid[], uuid[], uuid, text, text)'::regprocedure)
 union all
 select 7, 'the ledger has signboard_library once',
        (select count(*) from supabase_migrations.schema_migrations where name = 'signboard_library') = 1

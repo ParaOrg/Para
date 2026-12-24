@@ -68,16 +68,18 @@ test('a database without its tables has no library; any other refusal is an erro
   await assert.rejects(fetchSignboardLibrary());
 });
 
+const NOTHING = { name: '', hotspotIds: [] };
 const PICTURE = { fileName: 'new.svg', svg: '<svg/>', fingerprint: 'f' };
 
 test("a new signboard's file goes first, then its name and hotspots together", async () => {
   const { log, storage } = answering({ save_signboard: { data: 'id' } });
-  const saved = { id: null, picture: PICTURE, name: 'Tala', hotspotIds: ['h1'] };
+  const saved = { id: null, picture: PICTURE, name: 'Tala', hotspotIds: ['h1'], opened: NOTHING };
   assert.equal(await saveSignboard(saved), 'id');
   assert.equal(storage.calls[0].path, 'new.svg');
   assert.deepEqual(log[0].payload, {
     p_name: 'Tala',
-    p_stop_ids: ['h1'],
+    p_added: ['h1'],
+    p_removed: [],
     p_file_name: 'new.svg',
     p_fingerprint: 'f',
   });
@@ -95,13 +97,21 @@ test("a change sends no file, and a refusal is in the editor's words", async () 
     signboard: { data: [] },
   });
   await assert.rejects(
-    saveSignboard({ id: 'a', picture: null, name: 'Tala', hotspotIds: [] }),
+    saveSignboard({ id: 'a', picture: null, name: 'Tala', hotspotIds: [], opened: NOTHING }),
     /^Error: This account may not change the signboards\.$/,
   );
-  assert.deepEqual(log[0].payload, { p_name: 'Tala', p_stop_ids: [], p_id: 'a' });
+  assert.deepEqual(log[0].payload, { p_name: 'Tala', p_added: [], p_removed: [], p_id: 'a' });
   assert.equal(storage.calls.length, 0);
   // Row security answers a change it refuses with no row.
   await assert.rejects(setSignboardTakenOut('a', true), /no longer in the library/);
+});
+
+test('only what the editor changed is sent, so what another editor changed stays', async () => {
+  const { log } = answering({ save_signboard: { data: 'a' } });
+  const opened = { name: 'Tala', hotspotIds: ['h1', 'h2'] };
+  const signboard = { id: 'a', picture: null, name: 'Tala', opened };
+  await saveSignboard({ ...signboard, hotspotIds: ['h2', 'h3'] });
+  assert.deepEqual(log[0].payload, { p_added: ['h3'], p_removed: ['h1'], p_id: 'a' });
 });
 
 test('the same drawing has the same fingerprint, as the database keeps it', async () => {

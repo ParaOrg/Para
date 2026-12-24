@@ -22,7 +22,7 @@ begin
   end if;
 end $$;
 
-drop function if exists public.save_signboard(text, uuid[], uuid, text, text);
+drop function if exists public.save_signboard(text, uuid[], uuid[], uuid, text, text);
 drop table if exists public.signboard_stop;
 drop table if exists public.signboard;
 drop function if exists private.signboard_file_once();

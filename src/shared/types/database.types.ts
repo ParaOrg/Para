@@ -2283,11 +2283,12 @@ export type Database = {
       }
       save_signboard: {
         Args: {
+          p_added?: string[]
           p_file_name?: string
           p_fingerprint?: string
           p_id?: string
-          p_name: string
-          p_stop_ids: string[]
+          p_name?: string
+          p_removed?: string[]
         }
         Returns: string
       }

@@ -15,6 +15,8 @@ import { groupPlaces, placeOfBox } from '../panels/places';
 export interface SignboardFacts {
   name: string;
   hotspotIds: string[];
+  /** The name and hotspots the form opened with. */
+  opened: { name: string; hotspotIds: readonly string[] };
 }
 
 interface SignboardFormProps {
@@ -47,8 +49,10 @@ export function SignboardForm({
   onCancel,
 }: SignboardFormProps) {
   const formId = useId();
-  const [name, setName] = useState(initial.name);
-  const [hotspotIds, setHotspotIds] = useState<string[]>([...initial.hotspotIds]);
+  // Held as it was: the library read again under the form may have another editor's changes.
+  const [opened] = useState({ name: initial.name, hotspotIds: initial.hotspotIds });
+  const [name, setName] = useState(opened.name);
+  const [hotspotIds, setHotspotIds] = useState<string[]>([...opened.hotspotIds]);
   const [isNameMissing, setIsNameMissing] = useState(false);
   useHotspotPicking(map, (hotspotId) => {
     const place = placeOfBox(groupPlaces(hotspots), hotspotId);
@@ -58,7 +62,7 @@ export function SignboardForm({
     event.preventDefault();
     if (isSaving) return;
     setIsNameMissing(name.trim() === '');
-    if (name.trim() !== '') onSave({ name: name.trim(), hotspotIds });
+    if (name.trim() !== '') onSave({ name: name.trim(), hotspotIds, opened });
   };
   return (
     <>
