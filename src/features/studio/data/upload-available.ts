@@ -4,11 +4,11 @@ import { requireSupabase } from './supabase';
 
 /** What the studio says of an upload that is gone, or whose contributor withdrew their consent. */
 export const UPLOAD_UNAVAILABLE =
-  'This upload is no longer available, so nothing new can be drawn from it.';
+  'This recording is no longer available, so nothing new can be drawn from it.';
 
 /** Why a drawing begun from such an upload is not saved. */
 export const DRAWN_FROM_UNAVAILABLE =
-  'The upload this drawing began from is no longer available, so it can’t be saved. Discard it, then draw it by hand.';
+  'The recording this drawing began from is no longer available, so it can’t be saved. Discard it, then draw it by hand.';
 
 /**
  * Whether something new may still be drawn from an upload, asked of the database each time: its
@@ -21,6 +21,6 @@ export async function isUploadAvailable(id: string): Promise<boolean> {
     .select('id')
     .eq('id', id)
     .is('consent_withdrawn_at', null);
-  if (error) throw new Error(`The upload could not be checked: ${error.message}`);
+  if (error) throw new Error(`The recording could not be checked: ${error.message}`);
   return z.array(z.object({ id: z.string() })).parse(data).length > 0;
 }

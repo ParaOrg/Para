@@ -5,7 +5,7 @@ import { requireSupabase } from './supabase';
 /**
  * Deletes an upload from Para, with its points and hintos. The contributor's
  * phone keeps its own copy. Throws when nothing was deleted: the upload was
- * already gone, or this account may not delete uploads.
+ * already gone, or this account may not delete recordings.
  */
 export async function deleteContribution(id: string): Promise<void> {
   const { data, error } = await requireSupabase()
@@ -13,10 +13,10 @@ export async function deleteContribution(id: string): Promise<void> {
     .delete()
     .eq('id', id)
     .select('id');
-  if (error) throw new Error(`The upload was not deleted: ${error.message}`);
+  if (error) throw new Error(`The recording was not deleted: ${error.message}`);
   if (z.array(z.object({ id: z.string() })).parse(data).length === 0) {
     throw new Error(
-      'Nothing was deleted: it is already gone, or this account may not delete uploads.',
+      'Nothing was deleted: it is already gone, or this account may not delete recordings.',
     );
   }
 }
@@ -33,9 +33,9 @@ export async function hideContribution(id: string, note: string): Promise<void> 
     .update({ hidden_at: new Date().toISOString(), hidden_note: note.trim().slice(0, 500) || null })
     .eq('id', id)
     .select('id');
-  if (error) throw new Error(`The upload was not hidden: ${error.message}`);
+  if (error) throw new Error(`The recording was not hidden: ${error.message}`);
   if (changedSchema.parse(data).length === 0) {
-    throw new Error('Nothing was hidden: it is gone, or this account may not hide uploads.');
+    throw new Error('Nothing was hidden: it is gone, or this account may not hide recordings.');
   }
 }
 
@@ -46,9 +46,9 @@ export async function showContribution(id: string): Promise<void> {
     .update({ hidden_at: null })
     .eq('id', id)
     .select('id');
-  if (error) throw new Error(`The upload was not shown again: ${error.message}`);
+  if (error) throw new Error(`The recording was not shown again: ${error.message}`);
   if (changedSchema.parse(data).length === 0) {
-    throw new Error('Nothing changed: it is gone, or this account may not show uploads again.');
+    throw new Error('Nothing changed: it is gone, or this account may not show recordings again.');
   }
 }
 
@@ -78,8 +78,8 @@ export async function recordContributionUses(uses: readonly ContributionUse[]): 
   // Its contributor withdrew their consent, or it was deleted (a foreign key with no row), after
   // the save asked and before this.
   if (error?.message.startsWith('ride_withdrawn') || error?.code === '23503')
-    throw new Error('the upload it came from is no longer available, so that was not recorded.');
-  if (error) throw new Error(`The uploads it came from were not recorded: ${error.message}`);
+    throw new Error('the recording it came from is no longer available, so that was not recorded.');
+  if (error) throw new Error(`The recordings it came from were not recorded: ${error.message}`);
 }
 
 /** Blocks a phone, with an optional note: the database refuses its next uploads. */

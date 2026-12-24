@@ -9,12 +9,12 @@ import assert from 'node:assert/strict';
 import { packRecording } from '../../src/features/contribute/uploads/packing/pack-recording.ts';
 import {
   CONTRIBUTION_LIMIT,
-  decodeTrail,
   fetchContributionDetail,
   fetchContributions,
 } from '../../src/features/studio/data/contributions-read.ts';
+import { decodeTrail } from '../../src/features/studio/data/point-batches.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
-import { uploadsData } from '../../src/features/studio/contributors/contribution-layers.ts';
+import { uploadsData } from '../../src/features/studio/contributors/uploads-data.ts';
 
 import { T0, rideFixes, rideRecording } from './fixtures/contribution-ride.mjs';
 import { fakeSupabase } from './fixtures/fake-supabase.mjs';
@@ -234,7 +234,7 @@ test('either half of the list unread is an error, never a shorter list', async (
           : { data: [] },
       ).client,
     );
-    await assert.rejects(fetchContributions(30, false, T0), /Uploads could not be read: no signal/);
+    await assert.rejects(fetchContributions(30, false, T0), /The recordings could not be read: no signal/);
   }
 });
 

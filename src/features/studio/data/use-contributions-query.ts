@@ -7,6 +7,8 @@ import {
   type ContributionPeriod,
 } from './contributions-read';
 import { deleteContribution, hideContribution, showContribution } from './contributions-write';
+import { fetchListedFlags } from './listed-flags-read';
+import { fetchListedHintos } from './listed-hintos-read';
 import { isUploadAvailable } from './upload-available';
 
 /** Asked only when signed in: row security answers no one else, and an empty list would mislead. */
@@ -34,6 +36,24 @@ export function useContributionDetailQuery(id: string | null) {
       return detail;
     },
     enabled: id !== null,
+  });
+}
+
+/** The hintos of the recordings listed, read once they are asked for on the map. */
+export function useListedHintosQuery(ids: readonly string[], isAsked: boolean) {
+  return useQuery({
+    queryKey: contributionKeys.marks('hintos', ids),
+    queryFn: () => fetchListedHintos(ids),
+    enabled: isAsked,
+  });
+}
+
+/** The stops flagged in the recordings listed, read once they are asked for on the map. */
+export function useListedFlagsQuery(ids: readonly string[], isAsked: boolean) {
+  return useQuery({
+    queryKey: contributionKeys.marks('flags', ids),
+    queryFn: () => fetchListedFlags(ids),
+    enabled: isAsked,
   });
 }
 

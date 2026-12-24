@@ -4,10 +4,12 @@ import { contributionKeys } from './contribution-keys';
 import { blockContributor, unblockContributor } from './contributions-write';
 import { fetchContributor } from './contributor-read';
 
-export function useContributorQuery(contributorId: string) {
+/** The phone a recording came from; nothing is read for one no longer linked to its phone. */
+export function useContributorQuery(contributorId: string | null) {
   return useQuery({
-    queryKey: contributionKeys.phone(contributorId),
-    queryFn: () => fetchContributor(contributorId),
+    queryKey: contributionKeys.phone(contributorId ?? ''),
+    queryFn: () => fetchContributor(contributorId ?? ''),
+    enabled: contributorId !== null,
   });
 }
 

@@ -74,6 +74,10 @@ export function fakeSupabase(answer) {
         q.filters.push(['not', col, op, val]);
         return builder;
       },
+      or(filters) {
+        q.filters.push(['or', filters]);
+        return builder;
+      },
       order() {
         return builder;
       },
