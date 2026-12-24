@@ -24,9 +24,9 @@ Each step is usable alone, and is tried on `staging` before the next one starts.
 | --- | --- | --- | --- |
 | 1 | The drawing screen | 1a, 1b, 1c, 1e, 1f, 1g | `issues/01-drawing-screen.md` |
 | 2 | The route check strip | 1d | when it starts |
-| 3 | Contributors: the list, one recording, the strip, taking a part | 6a to 6e, 6g, 6h | when it starts |
+| 3 | Contributors: the list, one recording, the strip, taking a part. **Comes before step 2** (the owner, 2026-12-24) | 6a to 6e, 6g, 6h | `issues/02-contributors-list.md`, `issues/03-contributors-strip.md`, `issues/04-start-from-recording.md` |
 | 4 | Route details, the list's states, the phone view | 3a to 3e, 4a to 4f | when it starts |
-| 5 | The warm map, in the studio | 5b, 5c | when it starts |
+| 5 | The warm map, in the studio. Built beside step 3 (the owner, 2026-12-24) | 5b, 5c | `issues/05-warm-map.md` |
 | 6 | Attach a terminal | 2a to 2c | `../attach/spec.md` |
 | 7 | Compare a recording with a route | 6f | after "the same streets" has a measure |
 

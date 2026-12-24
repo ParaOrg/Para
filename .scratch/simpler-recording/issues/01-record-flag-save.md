@@ -6,10 +6,11 @@ Frames, all on page `5438:8078`: recording 1b `5448:5552`, 1c `5448:5661`, 1d `5
 
 ## What changes
 
-- **Recording card**: Time, the mode, Distance; a two-part Lakad / Sakay switch with the mode you are on filled in; under it Pause and Flag a stop. Paused: Resume and Finish take those two places. The switch never moves. No ✕ on this screen.
-- **Folded card** (1e): the mode, the figures and Flag a stop stay.
+- **Recorder panel**: the owner's `5469:32423`, four states: Lakad, Sakay, no location, Paused. The switch and Pause while recording, with or without a location; Resume and Finish while paused. No ✕ on this screen.
+- **Folded panel** (1e): the mode and the figures stay.
 - **Prompts** (2a to 2c): Switch to Sakay?, near 6 hours, stopped at 6 hours. The rules behind them are built; only their look changes.
-- **Flag a stop** (2d): the flag is placed first, then one sheet with the five choices and an optional note. Closing it keeps the flag. Remove takes it off. A tap on a flag opens it again (2e). It replaces the pill, the note card and the Stops notes page while recording.
+- **Flag a stop**: as it is today, floating over the map, with its pill, note card and Stops notes page. It must clear the new panel, open and folded. Frame 2d is dropped, and 2e is kept for its pins only.
+- **The map's flags and pins**: as frame 2e (`5448:8667`) draws them, on the line there is today, everywhere the contributor sees a recording: recording, Save, a flagged stop's map and history. See the spec's 1.
 - **Save** (3a): a summary first, with the map, time, distance, stops, the Lakad / Sakay bar, then rows for names, ride, fare, flagged stops and description. Each opens a small sheet. Saving with nothing filled in is one tap.
 - **Saved** (3d), **upload failed** (3e), **discard question** (3f).
 

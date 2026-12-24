@@ -4,8 +4,9 @@ These helpers are development tools, never imported by the application. They use
 public sample map data and a disposable Postgres/PostgREST API. They do not accept
 a live database URL. The demo signing key authenticates disposable fixtures only.
 
-1. Start Postgres 17 as `para-review-db` on a private Docker network, without an
-   exposed database port. Run `supabase/verify/run.sh` with an explicit local
+1. Start Postgres 17 as `para-review-db` on a private Docker network, its port
+   published on this machine's loopback address alone (`-p 127.0.0.1:4192:5432`),
+   where the publisher signs in as `publish_reader`. Run `supabase/verify/run.sh` with an explicit local
    `PSQL="docker exec -i para-review-db psql -U postgres"`.
 2. Create `para_preview` from the verified 0022 database and apply the new
    `20261018112757_reviewed_draft_approval.sql` there. Use the fixture bootstrap's
@@ -23,7 +24,9 @@ a live database URL. The demo signing key authenticates disposable fixtures only
    Start `node scripts/preview/review-server.mjs`.
 6. Run `tests/e2e/review-test.mjs` with Playwright and
    `tests/e2e/review-publication-test.mjs` with the repository's TypeScript hook.
-   They refuse remote database URLs and mutate only disposable data. The local
+   They refuse remote database URLs and mutate only disposable data. The second also
+   undoes and re-applies `close_map_reads` there, to compare the files the publisher
+   writes as `publish_reader` and with the publishable key. The local
    Publish sample action runs the actual publisher in its isolated copy.
 
 `.github/workflows/database.yml` runs these six steps in CI (job `review`), nightly

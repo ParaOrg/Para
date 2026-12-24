@@ -2,203 +2,143 @@ import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '@/design-system/primitives/button';
-import { TextAreaField } from '@/design-system/primitives/text-area-field';
-import { TextField } from '@/design-system/primitives/text-field';
+import type { Fix } from '@/features/routes/model/ride-recording';
+import { useFocusHeading } from '@/shared/hooks/use-focus-heading';
 
-import { DiscardRecordingButton } from './discard-recording-button';
-import { fareFromText } from './fare-text';
-import { RideField } from './ride-field';
-import { RideSheet } from './ride-sheet';
 import { RoomProblem } from './room-problem';
-import { SaveFormHeader } from './save-form-header';
-import { StopRecordingScreen } from './stop-recording-screen';
+import { SaveRows } from './save-rows';
+import { SaveSheets, type SaveSheet } from './save-sheets';
+import { SaveSummary } from './save-summary';
 import { useSaveCountdown } from './use-save-countdown';
+import { useSaveDetails } from './use-save-details';
 import type { RecordingFigures } from '../recorder/recording-figures';
 import type { RecordingDetails } from '../recorder/recording-state';
-import { StopNotesSection } from '../stop-notes/stop-notes-section';
+import type { RideLimitStage } from '../recorder/ride-limit';
 import type { StopNotesData } from '../stop-notes/stop-notes-view';
-import type { RideKind } from '../storage/recording-schema';
+import type { Recording } from '../storage/recording-schema';
 
 interface SaveFormProps {
-  /** The recording's time and distance, for Discard's question. */
+  /** The recording as it stopped. */
+  recording: Recording;
+  /** Its fixes that count. */
+  fixes: readonly Fix[];
   figures: RecordingFigures;
-  /** Fixes the phone could not keep; above zero, the recording is missing part of its trail. */
-  failedFixWrites: number;
+  /** Its flagged stops, and its trail: notes are written there, and stops deleted. */
+  stopNotes: StopNotesData;
+  /** Past the longest a ride may be it cannot go on; the form says so when that is what ended it. */
+  limitStage: RideLimitStage;
   /** Resume: back to recording, for a stop that was a mistake. */
   onKeepRecording: () => void;
   /** Save recording, and the form's ten minutes running out: saves with what was said. */
   onSave: (details: RecordingDetails) => void;
-  /** Discard's question answered Stop without saving: the recording is thrown away. */
+  /** Discard's question answered: the recording is thrown away. */
   onDiscard: () => void;
-  /** The ride's flagged stops, on the form's own timeline: notes written there, stops deleted. */
-  stopNotes: StopNotesData;
 }
 
 /**
- * Figma's Save Recording (4725:29196): the title, then Recording Information — Start point name,
- * End point name, Fare, What did you ride? (a sheet, 4525:15313) and Description — the ride's
- * Stops notes, and Discard recordings, over a bottom bar with Save recordings and Resume.
+ * Save recording (3a, 5449:7739): the ride as it was recorded, then a row for each thing that may
+ * be said of it, each opening a sheet over the form. Nothing is asked for, so a save is one tap.
  *
- * Every field is optional. Left alone for ten minutes it saves with what was typed, so a phone
- * put away after a ride does not keep a recording open; a fare it cannot read is left out then,
- * and Save recordings asks for it to be put right first. Discard asks over the whole screen, as ✕
- * does while recording, and never throws a recording away in one tap.
+ * Left alone for ten minutes it saves with what was said, so a phone put away after a ride does
+ * not keep a recording open; never while something is open over it.
  */
 export function SaveForm({
+  recording,
+  fixes,
   figures,
-  failedFixWrites,
+  stopNotes,
+  limitStage,
   onKeepRecording,
   onSave,
   onDiscard,
-  stopNotes,
 }: SaveFormProps) {
   const ids = useId();
-  const fareRef = useRef<HTMLInputElement>(null);
-  const discardRef = useRef<HTMLButtonElement>(null);
-  const rideFieldRef = useRef<HTMLButtonElement>(null);
-  const [startPointName, setStartPointName] = useState('');
-  const [endPointName, setEndPointName] = useState('');
-  const [fareText, setFareText] = useState('');
-  const [isFareChecked, setIsFareChecked] = useState(false);
-  const [rideKind, setRideKind] = useState<RideKind | null>(null);
-  const [description, setDescription] = useState('');
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const [isDiscardAsked, setIsDiscardAsked] = useState(false);
-  // A stop's map or its Delete question is open over the form: it holds the countdown, so the form
-  // never saves itself under something the contributor is answering.
-  const [isStopHeld, setIsStopHeld] = useState(false);
-
-  const fare = fareFromText(fareText);
-  const fareError = isFareChecked ? fare.error : undefined;
-  // What is said, the fare only when it reads: a bad one is never kept, nor sent.
-  const details: RecordingDetails = {
-    startPointName,
-    endPointName,
-    description,
-    rideKind,
-    ...(fare.farePhp === undefined ? {} : { farePhp: fare.farePhp }),
-  };
-  const { touch } = useSaveCountdown(
-    () => onSave(details),
-    isSheetOpen || isDiscardAsked || isStopHeld,
+  const headingRef = useFocusHeading();
+  const openerRef = useRef<HTMLElement | null>(null);
+  const [openSheet, setOpenSheet] = useState<SaveSheet | null>(null);
+  const { trail } = stopNotes;
+  const saveDetails = useSaveDetails(
+    trail?.startAt ?? null,
+    trail?.endAt ?? null,
+    openSheet === 'names',
   );
+  const save = () => onSave(saveDetails.details);
+  const touch = useSaveCountdown(save, openSheet !== null);
+  const failedFixWrites = recording.failedFixWrites ?? 0;
+  const canResume = limitStage !== 'over' && limitStage !== 'ended';
 
-  // Focus back on the field, by hand: the form went inert as the sheet opened, so the field had
-  // already lost focus and the sheet has nothing to give back.
-  const closeSheet = () => {
-    flushSync(() => setIsSheetOpen(false));
+  // Focus back on what opened it, by hand: the form went inert as the sheet opened, so its button
+  // had already lost focus and the sheet has nothing to give back. The last stop deleted, the
+  // stops' row is no button any more: focus goes to the heading.
+  const handleClose = () => {
+    flushSync(() => setOpenSheet(null));
     touch();
-    rideFieldRef.current?.focus();
-  };
-  const keepIt = () => {
-    flushSync(() => setIsDiscardAsked(false));
-    touch();
-    discardRef.current?.focus();
+    const opener = openerRef.current;
+    (opener?.isConnected ? opener : headingRef.current)?.focus();
   };
 
   return (
     <>
-      <form
+      <section
         aria-labelledby={`${ids}-heading`}
-        inert={isSheetOpen || isDiscardAsked}
-        noValidate
+        inert={openSheet !== null}
         onPointerDownCapture={touch}
         onKeyDownCapture={touch}
-        onChangeCapture={touch}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (fare.error) {
-            setIsFareChecked(true);
-            fareRef.current?.focus();
-            return;
-          }
-          onSave(details);
+        // The button pressed, not the one with focus: Safari gives a tapped button none.
+        onClickCapture={({ target }) => {
+          openerRef.current = target instanceof Element ? target.closest('button') : null;
         }}
         className="absolute inset-0 z-20 flex flex-col bg-surface font-sn-pro text-content-primary"
       >
-        <SaveFormHeader headingId={`${ids}-heading`} />
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
-          <div className="flex flex-col gap-5">
-            <h2 className="text-2xl/8 font-bold">Recording Information</h2>
-            {failedFixWrites > 0 && <RoomProblem id={`${ids}-room`} />}
-            <TextField
-              id={`${ids}-start`}
-              label="Start point name"
-              maxLength={80}
-              value={startPointName}
-              onChange={(event) => setStartPointName(event.target.value)}
-              onClear={() => setStartPointName('')}
-            />
-            <TextField
-              id={`${ids}-end`}
-              label="End point name"
-              maxLength={80}
-              value={endPointName}
-              onChange={(event) => setEndPointName(event.target.value)}
-              onClear={() => setEndPointName('')}
-            />
-            <TextField
-              ref={fareRef}
-              id={`${ids}-fare`}
-              label="Fare"
-              inputMode="decimal"
-              autoComplete="off"
-              maxLength={9}
-              value={fareText}
-              error={fareError}
-              onChange={(event) => setFareText(event.target.value)}
-              onBlur={() => setIsFareChecked(true)}
-              onClear={() => {
-                setFareText('');
-                setIsFareChecked(false);
-              }}
-            />
-            <RideField
-              ref={rideFieldRef}
-              rideKind={rideKind}
-              isSheetOpen={isSheetOpen}
-              onOpen={() => setIsSheetOpen(true)}
-            />
-            <TextAreaField
-              id={`${ids}-description`}
-              label="Description"
-              placeholder="Signboard, landmarks, anything that helps"
-              maxLength={1000}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-            <StopNotesSection
-              stopNotes={stopNotes}
-              fallbackFocusRef={discardRef}
-              onHoldChange={setIsStopHeld}
-            />
-            <DiscardRecordingButton
-              buttonRef={discardRef}
-              onClick={() => setIsDiscardAsked(true)}
+        <header className="shrink-0 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-3">
+          <h1
+            id={`${ids}-heading`}
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-3xl/9 font-bold focus:outline-none"
+          >
+            Save recording
+          </h1>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pb-4 *:shrink-0">
+          {failedFixWrites > 0 && <RoomProblem id={`${ids}-room`} />}
+          <SaveSummary
+            recording={recording}
+            fixes={fixes}
+            figures={figures}
+            trail={trail}
+            isEndedByLimit={limitStage === 'ended'}
+          />
+          <SaveRows
+            saveDetails={saveDetails}
+            stopCount={stopNotes.marks.length}
+            onOpen={setOpenSheet}
+          />
+        </div>
+        <div className="flex shrink-0 flex-col gap-1 bg-surface px-4 pt-3 pb-[max(2.125rem,env(safe-area-inset-bottom))]">
+          <Button variant="primary" size="large" label="Save recording" onClick={save} />
+          <div className="flex gap-2 *:flex-1">
+            {canResume && (
+              <Button variant="plain" size="small" label="Resume" onClick={onKeepRecording} />
+            )}
+            <Button
+              variant="plain"
+              size="small"
+              tone="error"
+              label="Discard"
+              onClick={() => setOpenSheet('discard')}
             />
           </div>
         </div>
-        <div className="flex shrink-0 flex-col gap-1 rounded-t-4xl bg-surface px-5 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] shadow-bottom-sheet-top-shadow">
-          <Button variant="primary" type="submit" label="Save recordings" />
-          <Button variant="plain" label="Resume" onClick={onKeepRecording} />
-        </div>
-      </form>
-      {isSheetOpen && (
-        <RideSheet
-          rideKind={rideKind}
-          onPick={(picked) => {
-            setRideKind(picked);
-            closeSheet();
-          }}
-          onClose={closeSheet}
-        />
-      )}
-      {isDiscardAsked && (
-        <StopRecordingScreen
+      </section>
+      {openSheet && (
+        <SaveSheets
+          open={openSheet}
+          saveDetails={saveDetails}
+          stopNotes={stopNotes}
           figures={figures}
-          keepLabel="Keep it"
-          onKeep={keepIt}
-          onStop={onDiscard}
+          onClose={handleClose}
+          onDiscard={onDiscard}
         />
       )}
     </>

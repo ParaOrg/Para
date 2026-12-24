@@ -4,7 +4,10 @@ export interface Figure {
   unit: string;
 }
 
-/** Time recorded, as the recording card says it: whole seconds under a minute, then whole minutes. */
+/** A figure as one text: `421 m`. */
+export const figureText = ({ value, unit }: Figure): string => `${value} ${unit}`;
+
+/** Time recorded, as the ride's notification counts it: whole seconds under a minute, then whole minutes. */
 export function timeFigure(seconds: number): Figure {
   const whole = Math.max(0, Math.floor(seconds));
   return whole < 60
@@ -51,6 +54,10 @@ export function hoursMinutesText(seconds: number): string {
   const minutes = Math.max(0, Math.floor(seconds / 60));
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
+
+/** Time recorded, as the recording card and the Save form say it: `42 sec`, `26 min`, then `5h 30m`. */
+export const rideTimeText = (seconds: number): string =>
+  seconds < 3600 ? figureText(timeFigure(seconds)) : hoursMinutesText(seconds);
 
 /** A ride's distance as History's card says it: `850 m`, `4.2 km`, then whole kilometres from 10. */
 export function cardDistanceText(metres: number): string {

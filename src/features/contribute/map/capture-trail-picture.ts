@@ -3,6 +3,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { whenMap } from './map-event-wait';
 import { PUBLISHED_LAYERS } from './published-routes-layers';
 import type { RecordingTrail } from './recording-trail';
+import { TRAIL_LABELS } from './trail-marks';
 import { TRAIL_PICTURE, trailFit, type PictureBox } from './trail-picture-frame';
 
 /** How long the tiles for the trail's view may take to arrive before the picture is given up. */
@@ -106,18 +107,18 @@ export async function captureTrailPicture(
   const steps: string[] = [];
   const step = (name: string) =>
     steps.push(`${name} ${Math.round(performance.now() - startedAt)} ms`);
-  // The picture is the rider's own trail on the basemap: the faint published routes, there or
-  // not yet by the time the form opens, are left out of every one alike.
+  // The picture is the rider's own trail on the basemap, without the faint published routes, there
+  // or not yet by the time the form opens, or the flags' labels, unreadable on a card this small.
   // Hidden as the capture starts, and again before the cut for routes that arrived meanwhile.
-  const hiddenRoutes = new Set<string>();
-  const hideRoutes = () => {
-    for (const id of PUBLISHED_LAYERS) {
+  const hiddenLayers = new Set<string>();
+  const hideLayers = () => {
+    for (const id of [...PUBLISHED_LAYERS, TRAIL_LABELS]) {
       if (!map.getLayer(id) || map.getLayoutProperty(id, 'visibility') === 'none') continue;
       map.setLayoutProperty(id, 'visibility', 'none');
-      hiddenRoutes.add(id);
+      hiddenLayers.add(id);
     }
   };
-  hideRoutes();
+  hideLayers();
   map.fitBounds(fit.bounds, {
     padding: fit.padding,
     bearing: 0,
@@ -139,12 +140,12 @@ export async function captureTrailPicture(
       );
       return null;
     }
-    hideRoutes();
+    hideLayers();
     picture = await cutInNextRender(map, fit.box, isStillFramed, signal, step);
     return picture;
   } finally {
     map.off('error', handleError);
-    for (const id of hiddenRoutes) {
+    for (const id of hiddenLayers) {
       if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible');
     }
     if (isStillFramed()) map.jumpTo(camera);

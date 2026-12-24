@@ -4,8 +4,10 @@ import type { PageProblem } from '../notices/page-problem';
 import { OTHER_TAB_PROBLEM, STORAGE_PROBLEM } from '../notices/recorder-problems';
 
 export interface RecorderProblems {
-  /** What the contributor should know went wrong: storage first, then location. */
+  /** The recording could not be kept, or another tab holds the recorder. */
   problem: PageProblem | null;
+  /** The position is not coming in while a recording runs. */
+  locationProblem: PageProblem | null;
   /** Says the phone could not keep the recording. */
   reportStore: (error: unknown) => void;
   /** Says another tab holds the recorder, and keeps saying so on every Start. */
@@ -24,8 +26,7 @@ export interface RecorderProblems {
  * The recorder's two slots for what went wrong, so a location error never hides a storage
  * failure: storage stays until a new recording starts, location clears when the next fix arrives.
  * Location is the recorder's to say only while it records (`isRecording`): a ride stopped with no
- * fix since leaves it behind, and it would hold the one location toast against the locate
- * button's own note (PageToasts), stale, or closed and so silent.
+ * fix since leaves it behind, stale.
  */
 export function useRecorderProblems(isRecording: boolean): RecorderProblems {
   const [storageProblem, setStorageProblem] = useState<PageProblem | null>(null);
@@ -55,7 +56,8 @@ export function useRecorderProblems(isRecording: boolean): RecorderProblems {
   }
 
   return {
-    problem: storageProblem ?? (isRecording ? locationProblem : null),
+    problem: storageProblem,
+    locationProblem: isRecording ? locationProblem : null,
     reportStore,
     showOtherTab,
     clearOtherTab,

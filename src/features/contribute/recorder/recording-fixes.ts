@@ -1,7 +1,8 @@
 import type { Fix } from '@/features/routes/model/ride-recording';
 
+import { fixesWithinRideLimit } from './ride-limit';
 import type { WatchedFix } from '../native-bridge/native-contract';
-import type { FixRow } from '../storage/recording-schema';
+import type { FixRow, Recording } from '../storage/recording-schema';
 
 /**
  * The fixes that come after the last one stored. A fix at or before that time is already in the
@@ -38,6 +39,10 @@ export const fixOfRow = (row: FixRow): Fix => ({
   at: [row.lng, row.lat],
   accuracyM: row.accuracyM,
 });
+
+/** A saved recording's fixes from the rows the phone keeps for it, up to the limit it was stopped at. */
+export const fixesOfRide = (recording: Recording, rows: readonly FixRow[]): Fix[] =>
+  fixesWithinRideLimit(recording, rows.map(fixOfRow));
 
 export const fixOfWatched = (fix: WatchedFix): Fix => ({
   time: fix.timestamp,

@@ -769,9 +769,8 @@ run), and so do `takedown`'s, which the nightly publish reads through.
 reapply. `public.waitlist` holds the emails people left on `/app/` and Coming soon to be told when the app is
 out. Nothing in the app reads it. The form on `/app/` and the `waitlist` Edge Function's code are removed from the
 repo; Coming soon goes with the site Worker's switch (#1439). The deployed function, its secrets and the table's
-end are the owner's steps in "Ending the waitlist" (#1440). The schema snapshot does not list the table yet
-(`verify/schema-snapshot.sh`): adding it needs a `--write` on Postgres 17, a change of its own. Its three files
-stay as the record of how it was made:
+end are the owner's steps in "Ending the waitlist" (#1440). Its three files stay as the record of how
+it was made:
 
 | File | What it does |
 | --- | --- |
@@ -1071,7 +1070,7 @@ and 3).
 
 # Ending the waitlist on the live project
 
-**Not applied live.** Para is live, so the waitlist's form (on `/app/` and Coming soon) and the `waitlist` Edge
+**The first is applied live** (ledger `20261224030921`, seen on 2026-12-24); **the second is not.** Para is live, so the waitlist's form (on `/app/` and Coming soon) and the `waitlist` Edge
 Function are removed from the code, in the same release as the first migration below (#1439 and #1441). Two
 migrations end the list itself, in two steps, weeks apart:
 
@@ -1127,8 +1126,8 @@ editor. Sending it with every address in Bcc keeps the people on the list from s
 4. Record the ledger version in `migrations/README.md`, and regenerate `src/shared/types/database.types.ts`: the
    `waitlist` type goes.
 
-The schema snapshot (`verify/schema-snapshot.sh`, `schema/snapshot.sql`) does not list `waitlist` yet, though it
-was applied live in November; adding it, then these two, needs a `--write` on Postgres 17, a change of its own.
+The schema snapshot has the list as `stop_waitlist_writes` left it. Once `drop_waitlist` is applied, add it to `APPLIED`
+in `verify/ledger.sh` and rewrite the snapshot (`--write`, on Postgres 17).
 
 ## Recovery
 
@@ -1250,3 +1249,53 @@ other way round: apply them in either order.
 - Apply failed: nothing changed. The message names what it found.
 - Applied, and it must be withdrawn: run `20261223100000_box_bound_and_entry_points_revert.sql`. Once bounds or entry points are in
   use it refuses; clear them in the studio first. Withdraw the code that reads them before it.
+
+# Applying publish_reader to the live project
+
+**Not applied live.** The first of two; `.scratch/close-database-reads/spec.md` has the owner's steps for both, in order.
+It gives the nightly publish a login that can read the published map's columns and nothing else. Nothing changes for
+anyone else, and the publish uses it only once its secret is set.
+
+| File | What it does |
+| --- | --- |
+| `20261224090000_publish_reader_apply.sql` | One transaction. Checks this has not run and that the six map tables are there with row level security on. Applies `migrations/20261224090000_publish_reader.sql` (carried unchanged; `verify/close-map-reads.sh` checks the copy). Checks the login has no power beyond reading exactly those columns. Writes the ledger row `publish_reader`. Any failed check raises and nothing is changed. A second run stops at the first check. |
+| `20261224090000_publish_reader_check.sql` | Part one adds a test editor, routes and hotspots, approved and taken down, reads them as `publish_reader`, tries every read and write it must not have, and rolls all of it back. Part two is read-only: 5 rows, all `ok` should be `t`. |
+| `20261224090000_publish_reader_revert.sql` | One transaction: the policies, the grants, the login and the ledger row go. Refuses, changing nothing, while `close_map_reads` is applied. Safe to run twice. |
+
+## Steps
+
+1. Run `20261224090000_publish_reader_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261224090000_publish_reader_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 5 rows, all
+   `ok = t`.
+3. Set the password, in a query that is not saved: `alter role publish_reader with password '…';`. It goes in the secret
+   `PUBLISH_DATABASE_URL` of the `publish` environment and nowhere else.
+4. Record the ledger version (`select version from supabase_migrations.schema_migrations where name = 'publish_reader';`) in
+   `migrations/README.md`, add `20261224090000_publish_reader` to `APPLIED` in `verify/ledger.sh` and rewrite the snapshot.
+
+# Applying close_map_reads to the live project
+
+**Not applied live.** The second of two. It stops the publishable key, and anyone signed in who is no editor, reading
+`route`, `route_variant`, `stop`, `route_stop`, `stop_entry_point` and `takedown`. **Apply it only after a Publish map run
+on `main` has said "Read as publish_reader"**: sooner, the nightly publish stops.
+
+| File | What it does |
+| --- | --- |
+| `20261224090100_close_map_reads_apply.sql` | One transaction. Refuses, changing nothing, unless `publish_reader` is applied, the owner has changed `'no'` to `'yes'` on its `set_config` line, the policies it drops are the ones the undo puts back, and `publish_reader` reads exactly the rows the publishable key does, and not none. Applies `migrations/20261224090100_close_map_reads.sql` (carried unchanged). Checks the tables are closed and that `publish_reader` still reads the same rows. Writes the ledger row `close_map_reads`. A second run stops at the first check. |
+| `20261224090100_close_map_reads_check.sql` | Part one adds test users, routes and hotspots; the publishable key must be refused on all six tables, someone signed in and a phone's anonymous sign-in must read no row, an editor every row, `publish_reader` the published ones; an editor unpublishes and publishes a route. All of it is rolled back. Part two is read-only: 6 rows, all `ok` should be `t`. |
+| `20261224090100_close_map_reads_revert.sql` | One transaction: the grants and the six policies come back as they were, and the ledger row goes. Safe to run twice. |
+
+## Steps
+
+1. Paste `20261224090100_close_map_reads_apply.sql`, change `'no'` to `'yes'` in the editor, never in the repo's copy, and
+   run it. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261224090100_close_map_reads_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 6 rows, all
+   `ok = t`.
+3. Run Publish map once more on `main`: green, "Read as publish_reader".
+4. Record the ledger version, add `20261224090100_close_map_reads` to `APPLIED` and rewrite the snapshot, as above. Remove
+   the read with the publishable key from `scripts/publish/read-database.mjs`.
+
+## Recovery
+
+- Apply failed: nothing changed. The message names what it found.
+- The publish cannot sign in: run `20261224090100_close_map_reads_revert.sql`, delete the secret `PUBLISH_DATABASE_URL`, and
+  run Publish map: it reads with the publishable key again.

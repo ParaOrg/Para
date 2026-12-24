@@ -69,7 +69,7 @@
   --dock-foot: var(--stack-room, 0px);
   /* Figma's Start (4485:24815) stands the map-type and locator column 16px over the tabs and
      16px in from the edge, where the public map keeps 12px. A screen that stands it elsewhere says
-     so in --screen-dock-gap and --screen-dock-right (ready-screen.tsx, recording-screen.tsx). */
+     so in --screen-dock-gap and --screen-dock-right (ready-screen.tsx). */
   --dock-gap: var(--screen-dock-gap, 1rem);
   --dock-right: var(--screen-dock-right, 1rem);
 }

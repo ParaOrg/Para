@@ -6,9 +6,9 @@ import { cssDurationMs } from '@/shared/utils/css-duration';
 
 import { START_MORPH_ATTR, morphStartIntoCard } from './start-morph';
 import { RECORDING_CARD_ATTR, START_BUTTON_ATTR } from '../common/data-attributes';
+import { ModeSwitch } from '../screens/mode-switch';
 import { RecordingCard } from '../screens/recording-card';
 import { StartBar } from '../screens/start-bar';
-import { TrackingButton } from '../screens/tracking-button';
 
 /** Start tracking, and once tapped the recording card in its place, as the page swaps them. */
 function MorphDemo() {
@@ -21,10 +21,13 @@ function MorphDemo() {
   return (
     <div className="relative flex h-[852px] w-[393px] flex-col justify-end bg-surface-quaternary pb-8">
       {isRecording ? (
-        <div {...{ [RECORDING_CARD_ATTR]: true }} className="px-5 pb-1.5">
-          <RecordingCard elapsedSeconds={0} distanceM={0} state="lakad">
-            <TrackingButton variant="pause" corner="bottom-left" onClick={() => undefined} />
-            <TrackingButton variant="sakay" corner="bottom-right" onClick={() => undefined} />
+        <div {...{ [RECORDING_CARD_ATTR]: true }} className="px-4 pb-1.5">
+          <RecordingCard
+            figures={{ elapsedSeconds: 0, distanceM: 0 }}
+            mode="walk"
+            status="recording"
+          >
+            <ModeSwitch mode="walk" onSwitch={() => undefined} />
           </RecordingCard>
         </div>
       ) : (

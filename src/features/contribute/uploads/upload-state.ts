@@ -14,6 +14,10 @@ export type UploadStatus =
   | { state: 'held' }
   | { state: 'unavailable' };
 
+/** A failure the page does not try again by itself: only the contributor can do something about it. */
+export const needsContributor = (status: UploadStatus): boolean =>
+  status.state === 'failed' && !status.willRetry;
+
 /** What lets a recording go: an account that agreed, and for earlier recordings the person's answer. */
 export interface UploadGate {
   /** An account is signed in, and the session check has said so. */

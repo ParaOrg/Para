@@ -35,7 +35,8 @@ export const MAP_COLOURS = {
   'Map/Trail/lakad': '#1447e6', // blue/700, the contributor page's walked line: the tint's Lakad
   'Map/Trail/sakay': '#008236', // green/700, its ridden line: the tint's Sakay
   'Map/Trail/mark': '#8200db', // purple/700, apart from both ways
-  'Map/Trail/flag': '#9f0712', // red/800, Card/red/surface: the contributor page's flagged stop
+  'Map/Trail/end': '#171717', // neutral/900: where a recording began and ended
+  'Map/Trail/flag': '#171717', // neutral/900: a recording's flagged stop, and its label's words
   'Map/Rail/LightRailWayOne/surface': '#1d7739', // light-rail-way-one/600
   'Map/Rail/LightRailWayOne/surface-pale': '#b7f5ca', // light-rail-way-one/200
   'Map/Rail/LightRailWayOne/border-primary': '#12612a', // light-rail-way-one/700

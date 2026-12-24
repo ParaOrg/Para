@@ -99,9 +99,10 @@ run's artifact. Details in `tests/e2e/README.md`.
 
 The map is published from `main`, every night at 04:00 Manila and on "Run
 workflow" (`.github/workflows/publish-map.yml`). `scripts/publish/publish-map.mjs`
-reads the public tables, keeps each line within half a metre of what was
-drawn and rounds to 6 decimals — the app's own rules, imported from `src/`
-— refuses a map that suddenly shrank, and writes the same bytes for the
+reads the published rows, signed in as a login that can read nothing else
+(with the publishable key until that login's secret is set), keeps each line
+within half a metre of what was drawn and rounds to 6 decimals — the app's
+own rules, imported from `src/` — refuses a map that suddenly shrank, and writes the same bytes for the
 same data, so a quiet night commits nothing.
 `scripts/checks/check-map-data.mjs` then reads it back against the app's own
 rules: a link to a hotspot that is not there stops the publish; a line that
