@@ -6,7 +6,8 @@ import { useLayerReady } from '@/features/routes/map/layers';
 import type { Segment } from '@/shared/utils/geo';
 
 import type { DrawRefs } from './draw-context';
-import { HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
+import { HANDLE_DOT_LAYER, HIT_LAYER, isGeoJSON } from './draw-layers';
+import { POINT_LAYER } from './draw-point-layers';
 import { drawnGap } from './drawn-index';
 import { GHOST_SRC as SRC, addGhostLayer, ghostSpot, isGhostShown } from './ghost-dot';
 import { hoverSource } from './hover-source';
@@ -58,8 +59,8 @@ export function useGhostDot(
   const mouseRef = useRef<Mouse | null>(null);
 
   useEffect(() => {
-    if (map && isPointReady) addGhostLayer(map);
-  }, [map, isPointReady]);
+    if (map && isPointReady) addGhostLayer(map, refs.area.current !== null);
+  }, [map, isPointReady, refs]);
 
   useEffect(() => {
     const src = map?.getSource(SRC);

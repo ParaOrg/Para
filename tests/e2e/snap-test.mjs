@@ -638,7 +638,7 @@ const previewDash = await page.evaluate(() =>
   window.__map.getPaintProperty('draw-preview-line', 'line-dasharray'),
 );
 check(
-  'preview: dashed, the one dashed line in the drawing',
+  'preview: dotted, the one dotted line in the drawing',
   Array.isArray(previewDash),
   JSON.stringify(previewDash),
 );

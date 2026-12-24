@@ -5,14 +5,8 @@ import type { LngLat } from '@/shared/utils/geo';
 import { mirror, penStretch } from './curves';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { handleLines, lineFeatures } from './draw-features';
-import {
-  HANDLE_DOT_LAYER,
-  HANDLE_SRC,
-  HIT_LAYER,
-  LINE_SRC,
-  POINT_LAYER,
-  isGeoJSON,
-} from './draw-layers';
+import { HANDLE_DOT_LAYER, HANDLE_SRC, HIT_LAYER, LINE_SRC, isGeoJSON } from './draw-layers';
+import { POINT_LAYER } from './draw-point-layers';
 import { isModifiedPress } from './selection';
 import { isTyping } from './toolbar-text';
 import { isNearClose, closeTargetOf } from './use-connect-hint';

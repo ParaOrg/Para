@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { LAYERS } from '@/features/routes/map/layers';
 
+import { POINT_SRC, addPointLayers } from './draw-point-layers';
 import { DIAMOND_IMAGE, HANDLE_FILTERS, HANDLE_HELD_LAYER, diamondImage } from './handle-diamond';
 
 /**
@@ -16,7 +17,6 @@ import { DIAMOND_IMAGE, HANDLE_FILTERS, HANDLE_HELD_LAYER, diamondImage } from '
 export const EMPTY = { type: 'FeatureCollection', features: [] } as const;
 
 export const LINE_SRC = 'draw-line';
-export const POINT_SRC = 'draw-points';
 export const AREA_SRC = 'draw-area';
 export const UTURN_SRC = 'draw-uturns';
 export const BORROW_SRC = 'draw-borrow';
@@ -24,11 +24,8 @@ export const BORROW_SRC = 'draw-borrow';
 export const HANDLE_SRC = 'draw-handles';
 /** A handle's dot: what a drag takes hold of (draw-handle-drag.ts). */
 export const HANDLE_DOT_LAYER = 'draw-handle-dots';
-/** The drawing's points, and the wide invisible line a click finds: the events' layers. */
-export const POINT_LAYER = 'draw-point-dots';
+/** The wide invisible line a click finds: one of the events' layers. */
 export const HIT_LAYER = 'draw-line-hit';
-/** The ring round each selected point, tapped or clicked, or added with Shift or Ctrl/⌘. */
-export const SELECTED_LAYER = 'draw-point-selected';
 export const AREA_FILL_LAYER = 'draw-area-fill';
 
 export const ROUTE_COLOUR = MAP_PAINT['Paint/draw-line'];
@@ -64,7 +61,7 @@ export function useDrawLayers(map: MapLibreMap | null): void {
       id: AREA_FILL_LAYER,
       type: 'fill',
       source: AREA_SRC,
-      paint: { 'fill-color': ROUTE_COLOUR, 'fill-opacity': 0.18 },
+      paint: { 'fill-color': MAP_PAINT['Paint/draw-outline'], 'fill-opacity': 0.18 },
     });
     // The direction being extended, while its spot is picked: wide, in the
     // brand's pale shade, so the tap has something to land on, with the spot
@@ -186,28 +183,6 @@ export function useDrawLayers(map: MapLibreMap | null): void {
         'icon-ignore-placement': true,
       },
     });
-    map.addLayer({
-      id: POINT_LAYER,
-      type: 'circle',
-      source: POINT_SRC,
-      paint: {
-        'circle-radius': 6,
-        'circle-color': MAP_PAINT['Paint/casing'],
-        'circle-stroke-color': ROUTE_COLOUR,
-        'circle-stroke-width': 2.5,
-      },
-    });
-    map.addLayer({
-      id: SELECTED_LAYER,
-      type: 'circle',
-      source: POINT_SRC,
-      filter: ['==', ['get', 'selected'], true],
-      paint: {
-        'circle-radius': 12,
-        'circle-opacity': 0,
-        'circle-stroke-color': ROUTE_COLOUR,
-        'circle-stroke-width': 3,
-      },
-    });
+    addPointLayers(map);
   }, [map]);
 }
