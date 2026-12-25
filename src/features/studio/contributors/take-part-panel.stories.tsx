@@ -28,7 +28,7 @@ interface TakePartOfProps extends TakePartStoryProps {
 }
 
 function TakePartOf({ ride, ...panel }: TakePartOfProps) {
-  const taken = useTakenPart(ride, way, STORY_JEEP_DETAIL);
+  const taken = useTakenPart(ride, way, STORY_JEEP_DETAIL, panel.isStarting);
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
       <div className="flex h-160 w-96 shrink-0 flex-col bg-bg-surface font-sn-pro">
@@ -107,4 +107,15 @@ export const TypedWrong: Story = {
   },
 };
 
-export const Starting: Story = { args: { isStarting: true } };
+export const Starting: Story = {
+  args: { isStarting: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('textbox', { name: 'From (km)' })).toBeDisabled();
+    const start = canvas.getByRole('slider', { name: /^Start of the part/ });
+    await expect(start).toHaveAttribute('aria-disabled', 'true');
+    start.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(start).toHaveAttribute('aria-valuenow', '0');
+  },
+};

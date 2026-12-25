@@ -10,6 +10,7 @@ const ENDS = ['from', 'to'] as const satisfies readonly PartEnd[];
 export function PartFields({
   textOf,
   wrongEnd,
+  isLocked,
   moved,
   settle,
   handleChange,
@@ -25,6 +26,7 @@ export function PartFields({
               inputMode="decimal"
               autoComplete="off"
               value={textOf(end)}
+              disabled={isLocked}
               error={wrongEnd === end ? 'Type a distance, like 2.6' : undefined}
               onChange={(event) => handleChange(end, event.target.value)}
               onBlur={settle}

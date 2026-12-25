@@ -49,7 +49,7 @@ export function OpenedView({
   ...panel
 }: OpenedViewProps) {
   const { detail, stretches, way, placeOf, isTakingPart, takePart } = recording;
-  const { startFrom, isStarting } = useAvailableStart({
+  const { startFrom, isStarting, letGo } = useAvailableStart({
     onStart,
     onRefused: (text) => panel.onNotice({ kind: 'problem', text }),
   });
@@ -73,7 +73,10 @@ export function OpenedView({
         {...{ map, beside, isStripAtFoot, notice, contribution, detail, offer, recording }}
         isStarting={isStarting}
         onStart={startFrom}
-        onCancel={() => takePart(false)}
+        onCancel={() => {
+          letGo();
+          takePart(false);
+        }}
       />
     );
   }

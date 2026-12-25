@@ -25,6 +25,8 @@ interface PartStripProps {
   marks: readonly PlainMark[];
   wordsOf: (metres: number) => string;
   onMove: (end: PartEnd, metres: number) => void;
+  /** The part is being used: neither end moves. */
+  isLocked: boolean;
 }
 
 /** A line with a part taken of it (5459:8983): what is left out pale, a handle on either end. */
@@ -37,6 +39,7 @@ export function PartStrip({
   marks,
   wordsOf,
   onMove,
+  isLocked,
 }: PartStripProps) {
   const { ref, widthPx } = useWidth<HTMLDivElement>();
   const linePx = Math.max(0, widthPx - 2 * EDGE_PX);
@@ -89,7 +92,7 @@ export function PartStrip({
         {ENDS.map((end) => (
           <div
             key={end}
-            {...endSlider({ part, end, totalM, wordsOf, where: 'on the strip' })}
+            {...endSlider({ part, end, totalM, wordsOf, where: 'on the strip', isLocked })}
             className="absolute top-13.5 z-1 -translate-1/2 cursor-ew-resize touch-none rounded-full"
             style={{ left: end === 'from' ? from : to }}
             {...dragOf(end)}

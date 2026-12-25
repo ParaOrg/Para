@@ -15,11 +15,15 @@ type OfferedLine = Extract<LineOffer, { kind: 'line' }>;
 export const partOffer = (offer: LineOffer): OfferedLine | null =>
   offer.kind === 'line' && offer.ride !== null && canTakePart(offer.metres) ? offer : null;
 
-/** The part being taken of a ride, whole at first, with what of the ride is in it. */
+/**
+ * The part being taken of a ride, whole at first, with what of the ride is in it. While `isLocked`
+ * neither end moves, wherever it is held: the drawing being begun has the part as it was pressed.
+ */
 export function useTakenPart(
   { line, metres: totalM, ride }: OfferedLine,
   way: readonly WayPoint[],
   detail: ContributionDetail,
+  isLocked: boolean,
 ) {
   const [part, setPart] = useState<PartRange>({ fromM: 0, toM: totalM });
   // Memoized: the whole trail is walked for them, and an end moves many times a second.
@@ -28,13 +32,16 @@ export function useTakenPart(
     [way, line, totalM, ride, detail],
   );
   const move = useCallback(
-    (end: PartEnd, metres: number) => setPart((was) => withEnd(was, end, metres, totalM)),
-    [totalM],
+    (end: PartEnd, metres: number) => {
+      if (!isLocked) setPart((was) => withEnd(was, end, metres, totalM));
+    },
+    [totalM, isLocked],
   );
   const inside = marks.filter(({ metres }) => isInPart(metres, part));
   return {
     part,
     move,
+    isLocked,
     totalM,
     line,
     marks,

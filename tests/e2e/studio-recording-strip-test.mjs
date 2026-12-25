@@ -11,7 +11,7 @@
 // and opens its card at Enter; Draw a hintuan here is on a stop flagged while riding and not on one
 // flagged on foot, and asks the database first; a part's two ends move on the strip, on the map and
 // in the fields, never under 200 m apart, and what is in it is counted; the map never pans under a
-// handle; Use this part begins a direction with no names; what is lit or taken is drawn as it is by
+// handle; Use this part holds both ends while it asks, and begins a direction with no names; what is lit or taken is drawn as it is by
 // then once the map has its WebGL context back; and a withdrawn recording takes its strip, its card
 // and a part being taken with it.
 import { chromium } from 'playwright';
@@ -496,7 +496,49 @@ await from.fill('2');
 await from.press('Enter');
 await to.fill('6');
 await to.press('Enter');
-await page.getByRole('button', { name: 'Use this part · 4 km' }).click();
+/** Keeps the question whether the recording may still be drawn from unanswered, until let go. */
+const holdAnswer = async () => {
+  const held = Promise.withResolvers();
+  const isAsked = Promise.withResolvers();
+  const pattern = /\/rest\/v1\/contribution\?.*consent_withdrawn_at/;
+  await page.route(pattern, async (route) => {
+    isAsked.resolve();
+    await held.promise;
+    await route.fallback();
+  });
+  await page.getByRole('button', { name: 'Use this part · 4 km' }).click();
+  await isAsked.promise;
+  return async () => {
+    held.resolve();
+    await page.unroute(pattern);
+  };
+};
+const letGoOfCancelled = await holdAnswer();
+await page.getByRole('button', { name: 'Cancel' }).click();
+await letGoOfCancelled();
+await page.waitForTimeout(600);
+check(
+  'Use this part cancelled before it is answered begins nothing',
+  (await page.getByTestId('draw-toolbar').count()) === 0 && (await strip.count()) === 1,
+);
+await page.getByRole('button', { name: 'Take a part' }).click();
+await from.fill('2');
+await from.press('Enter');
+await to.fill('6');
+await to.press('Enter');
+const letGo = await holdAnswer();
+await drag(handle('Start', 'strip'), kmPx);
+await drag(handle('End', 'map'), 0, 60);
+for (const where of ['strip', 'map']) {
+  await handle('Start', where).focus();
+  await page.keyboard.press('ArrowRight');
+}
+check(
+  'while it asks, neither end moves, on the strip, on the map or in the fields',
+  `${await ends()}` === '2,6' && (await from.isDisabled()) && (await to.isDisabled()),
+  `${await ends()}`,
+);
+await letGo();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const taken = await draftOf(page);
 const [first, last] = [taken.controlPoints[0][1], taken.controlPoints.at(-1)[1]];

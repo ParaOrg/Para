@@ -13,7 +13,9 @@ interface TakenPartStripProps {
 }
 
 /** The ride a part is taken of, by how far along it (5459:8983). */
-export function TakenPartStrip({ taken: { part, move, totalM, marks } }: TakenPartStripProps) {
+export function TakenPartStrip({
+  taken: { part, move, totalM, marks, isLocked },
+}: TakenPartStripProps) {
   return (
     <PartStrip
       title="Take a part of the line"
@@ -24,6 +26,7 @@ export function TakenPartStrip({ taken: { part, move, totalM, marks } }: TakenPa
       marks={partStripMarks(marks, totalM)}
       wordsOf={exactKilometres}
       onMove={move}
+      isLocked={isLocked}
     />
   );
 }

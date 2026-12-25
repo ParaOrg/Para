@@ -22,7 +22,7 @@ interface Typed {
  * A part's two ends as they are typed, in kilometres along the ride. What is typed counts once the
  * field is left, or at Enter; the up and down arrows move the end as they do on its handle.
  */
-export function usePartFields({ part, totalM, move }: TakenPart) {
+export function usePartFields({ part, totalM, move, isLocked }: TakenPart) {
   const [kept, setKept] = useState<Typed | null>(null);
   const [moved, setMoved] = useState('');
   const metresOf = (end: PartEnd) => (end === 'from' ? part.fromM : part.toM);
@@ -54,6 +54,7 @@ export function usePartFields({ part, totalM, move }: TakenPart) {
     textOf: (end: PartEnd) => (typed?.end === end ? typed.text : exactKm(metresOf(end))),
     /** The end whose text is no distance, once it was left; null when both are one. */
     wrongEnd: typed?.isWrong ? typed.end : null,
+    isLocked,
     /** Said when what was typed was brought within the ride. */
     moved,
     /** Whether something typed is not counted yet. */

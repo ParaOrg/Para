@@ -61,7 +61,7 @@ interface EndOnMapProps extends PartOnMapProps {
 }
 
 function EndOnMap({ map, taken, end, at, isLabelBelow }: EndOnMapProps) {
-  const { line, part, totalM, move } = taken;
+  const { line, part, totalM, move, isLocked } = taken;
   const el = useMarkerElement('part-end');
   const metres = end === 'from' ? part.fromM : part.toM;
   useMapHandle(map, el, at, {
@@ -77,7 +77,7 @@ function EndOnMap({ map, taken, end, at, isLabelBelow }: EndOnMapProps) {
   });
   return createPortal(
     <div
-      {...endSlider({ part, end, totalM, wordsOf: exactKilometres, where: 'on the map' })}
+      {...endSlider({ part, end, totalM, wordsOf: exactKilometres, where: 'on the map', isLocked })}
       className="relative cursor-grab touch-none rounded-full active:cursor-grabbing"
     >
       <PartHandle />

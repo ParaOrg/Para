@@ -43,7 +43,7 @@ export function TakingPart({
   onStart,
   onCancel,
 }: TakingPartProps) {
-  const taken = useTakenPart(offer, way, detail);
+  const taken = useTakenPart(offer, way, detail, isStarting);
   const strip = <TakenPartStrip taken={taken} />;
   // A part's ends are not the recording's own, so it starts unnamed.
   const handleUse = () =>
