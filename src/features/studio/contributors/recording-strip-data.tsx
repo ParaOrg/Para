@@ -49,6 +49,16 @@ export function stripStretches(
   ];
 }
 
+/** The most of a stop's note said with its name: its card has the whole of it. */
+const NOTE_SAID = 60;
+
+const noteSaid = (note: string | null): string | null => {
+  const characters = Array.from(note ?? '');
+  return characters.length > NOTE_SAID
+    ? `${characters.slice(0, NOTE_SAID).join('').trimEnd()}…`
+    : note;
+};
+
 /** Everything along the recording, by its time. */
 export const stripMarks = (
   c: Contribution,
@@ -57,7 +67,7 @@ export const stripMarks = (
 ): StripMark[] =>
   way.map((place) => {
     const { key, kind, time, seconds } = place;
-    const { title, detail } = wayWords(c, place, placeOf);
+    const { title, detail } = wayWords(c, { ...place, note: noteSaid(place.note) }, placeOf);
     const isHinto = kind === 'hinto';
     return {
       key,

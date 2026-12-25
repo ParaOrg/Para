@@ -697,8 +697,22 @@ check(
 
 // Again with a part being taken, in a page that remembers nothing.
 ride.consent_withdrawn_at = null;
+const LONG_NOTE = 'Dito bumababa ang marami, sa tapat ng malaking puno. '.repeat(60).trim();
+ride.events[3].note = LONG_NOTE;
 await page.reload({ waitUntil: 'load' });
 await openRide(page);
+const longMark = markOf(page, /^Philcoa/);
+const longName = await longMark.getAttribute('aria-label');
+await longMark.click();
+await cardOf(page).waitFor({ timeout: 4000 });
+check(
+  'a long note is cut in its mark’s name on the strip, and whole on its card',
+  /“Dito bumababa .*…”$/.test(longName) &&
+    longName.length < 100 &&
+    (await textOf(cardOf(page))).includes(LONG_NOTE),
+  longName,
+);
+await cardOf(page).getByRole('button', { name: 'Close' }).click();
 await page.getByRole('button', { name: 'Take a part' }).click();
 await partPanel.waitFor({ timeout: 5000 });
 ride.consent_withdrawn_at = iso(Date.now());
