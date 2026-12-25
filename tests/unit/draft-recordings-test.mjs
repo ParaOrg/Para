@@ -93,7 +93,7 @@ test('a direction drawn from a withdrawn ride holds its route back, named as its
   assert.deepEqual([result.code, isAsked], ['refused', false]);
   assert.equal(
     reviewMessage(result),
-    `SM Fairview → Tala ${withdrew} route can’t be published. Draw that direction another way, or discard the draft.`,
+    `SM Fairview → Tala ${withdrew} route can’t be published. Draw all of that direction again before saving, keeping none of its points, or discard the draft.`,
   );
   assert.deepEqual(told, [{ refused: [RIDE] }]);
 
@@ -119,7 +119,7 @@ test('another editor is not told to draw or discard a draft that is not theirs t
   const route = await publish(routeDraft({ backLine: null }), [used('out')], 'you');
   assert.match(
     reviewMessage(route.result),
-    /published\. Its editor can draw that direction another way, or discard the draft\.$/,
+    /published\. Its editor can draw all of that direction again before saving, keeping none of its points, or discard the draft\.$/,
   );
   const box = await publish(hintuanDraft, [used('box')], 'you');
   assert.match(reviewMessage(box.result), /Its editor can discard the draft, then draw it/);

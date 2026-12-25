@@ -58,7 +58,8 @@ async function namesOf(draft: DraftRow, ids: readonly string[]): Promise<string[
 /**
  * Said when a draft is not published because of the recordings it was drawn from: which of its
  * directions, that their contributor withdrew, and what can be done. Another editor's draft is
- * theirs to draw again or to discard (discard_draft), so nobody else is told to.
+ * theirs to draw again or to discard (discard_draft), so nobody else is told to. Drawn again in
+ * two saves it is still the recording's (isDrawnAnew), so the words ask for it in one.
  */
 export async function withdrawnWords(draft: DraftRow, ids: readonly string[]): Promise<string> {
   const own = !(await isHeldByAnother(draft));
@@ -67,6 +68,6 @@ export async function withdrawnWords(draft: DraftRow, ids: readonly string[]): P
   const names = await namesOf(draft, ids);
   const next = own ? 'Draw' : 'Its editor can draw';
   if (ids.length === 1)
-    return `${names[0] ?? 'One of its directions'} was drawn from a recording whose contributor withdrew their consent, so this route can’t be published. ${next} that direction another way, or discard the draft.`;
-  return `${names.join(' and ') || 'Its directions'} were drawn from recordings whose contributors withdrew their consent, so this route can’t be published. ${next} them another way, or discard the draft.`;
+    return `${names[0] ?? 'One of its directions'} was drawn from a recording whose contributor withdrew their consent, so this route can’t be published. ${next} all of that direction again before saving, keeping none of its points, or discard the draft.`;
+  return `${names.join(' and ') || 'Its directions'} were drawn from recordings whose contributors withdrew their consent, so this route can’t be published. ${next} all of each again before saving, keeping none of its points, or discard the draft.`;
 }

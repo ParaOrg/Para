@@ -168,7 +168,7 @@ const drawing = () => page.getByTestId('draw-toolbar').waitFor({ timeout: 10_000
 const KINDS = {
   route: {
     refusal:
-      'Fairview Terminal → Cubao Terminal was drawn from a recording whose contributor withdrew their consent, so this route can’t be published. Draw that direction another way, or discard the draft.',
+      'Fairview Terminal → Cubao Terminal was drawn from a recording whose contributor withdrew their consent, so this route can’t be published. Draw all of that direction again before saving, keeping none of its points, or discard the draft.',
     /** The drawing begun from the ride, its form filled in. */
     begin: async () => {
       await page.getByRole('button', { name: /^Use this line/ }).click();
@@ -288,7 +288,7 @@ for (const [name, kind] of Object.entries(KINDS)) {
       other,
       before,
       kind.refusal
-        .replace('Draw that', 'Its editor can draw that')
+        .replace('Draw all', 'Its editor can draw all')
         .replace('Discard the', 'Its editor can discard the'),
     ),
     state(kind),
