@@ -7,7 +7,8 @@ import { endsRefusal } from './hotspot-in-use';
 import { assertNotAnothersDraft } from '../data/draft-guard';
 import { deleteDirectionDraft, draftRefusal, DRAFTED } from '../data/draft-save';
 import { draftOf, takeDown } from '../data/drafts';
-import { reviewMessage, runReviewCommand } from '../data/review-commands';
+import { reviewMessage } from '../data/review-commands';
+import { useReviewCommand } from '../data/use-review-query';
 
 interface DeleteActionsOptions {
   signedIn: boolean;
@@ -36,6 +37,7 @@ export function useDeleteActions({
   hotspots,
   setNotice,
 }: DeleteActionsOptions) {
+  const runReviewCommand = useReviewCommand();
   const onDeleteHotspot = async (s: HotspotRow) => {
     // As Done does: signed out, the take-down would go out on the publishable
     // key and be refused. Asking for sign-in first lets it go through.

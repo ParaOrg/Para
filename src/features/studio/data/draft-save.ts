@@ -4,24 +4,22 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 import { directionRows } from './direction-rows';
 import { routeDraftState, stateForNewLine } from './draft-reads';
 import { claimDraft, saveDraft, type DraftKind, type ReviewResult } from './drafts';
+import { drawnOver, forgetLineBefore } from './drawn-anew';
 import { hintuanLinksFor } from './hintuan-links';
 import { hotspotDraftBase } from './hotspot-draft-base';
 import { hotspotPayloadOf, isOverOthersEntryPoints, NOTHING_KEPT } from './hotspot-draft-state';
 import type { SaveHotspotInput } from './hotspot-save-input';
 import { withDirectionEmptied, withDirectionSaved, withSignboards } from './route-draft-edits';
 import { routePayloadOf, servedRouteOf, type DraftBase } from './route-draft-state';
-import { savedAgain, type RouteSaveIds } from './route-save-again';
+import { savedAgain, type LastRouteSave, type RouteSaveIds } from './route-save-again';
 import type { SaveInput } from './route-save-input';
 import { routeTravelEnds } from './route-travel-ends';
 
-// The studio's saves as drafts (0022): each builds the subject's whole state —
-// a route with every direction and each direction's complete link set, or a
-// hotspot with all its links — and stores it in `draft`. Nothing here writes
-// route, route_variant, stop or route_stop: only approve_draft does, in one
-// transaction, after checking nobody changed the approved rows since
-// `base_revision` was read. The state is read in draft-reads.ts and
-// hotspot-draft-base.ts, and built by the pure functions in
-// route-draft-state.ts, route-draft-edits.ts and hotspot-draft-state.ts.
+// The studio's saves as drafts (0022): each builds the subject's whole state (a route with every
+// direction and its links, or a hotspot with its own) and stores it in `draft`. Nothing here writes
+// the published rows: only publish_draft does. The state is read in draft-reads.ts and
+// hotspot-draft-base.ts, and built by the pure functions in route-draft-state.ts,
+// route-draft-edits.ts and hotspot-draft-state.ts.
 
 /**
  * The draft stored: a first one claimed with its base, a kept one replaced if
@@ -53,7 +51,7 @@ export async function saveRouteDraft(
   /** A new route's id, kept by the form across retries. */
   newRouteId: string = crypto.randomUUID(),
   /** What the form's last save was to write, kept by the form across retries too. */
-  last: { current: RouteSaveIds | null } = { current: null },
+  last: { current: LastRouteSave | null } = { current: null },
 ): Promise<RouteSaveIds & { result: ReviewResult }> {
   const kept = asked.routeId
     ? await routeDraftState(asked.routeId)
@@ -65,10 +63,12 @@ export async function saveRouteDraft(
   const ends = loop ? undefined : routeTravelEnds(state, input, hotspots);
   const links = hintuanLinksFor(shape.coordinates, hotspots, route, ends);
   const next = withDirectionSaved(state, input, links, makeId);
-  // Before it is stored: its answer may be all that is lost.
-  last.current = { routeId: state.subjectId, directionId: next.directionId };
+  const ids = { routeId: state.subjectId, directionId: next.directionId };
+  const saving = { ...ids, drawnOver: drawnOver(state, ids.directionId, last.current) };
+  last.current = saving; // Before it is stored: its answer may be all that is lost.
   const result = await storeDraft('route', next.state, routePayloadOf(next.state));
-  return { result, ...last.current };
+  await forgetLineBefore(result, next.state, saving);
+  return { result, ...ids };
 }
 
 /** A direction's delete, as a draft of its route with that direction emptied. */

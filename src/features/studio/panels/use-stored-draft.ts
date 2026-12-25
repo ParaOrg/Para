@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useStudioSession } from '../auth/use-studio-session';
 import { otherDiscardOf } from '../data/draft-discard';
+import { RecordingsUnreadError } from '../data/draft-recordings';
 import { draftOf } from '../data/drafts';
 import { reviewMessage, type ReviewAction } from '../data/review-commands';
 import { reviewKeys } from '../data/review-keys';
@@ -105,10 +106,11 @@ export function useStoredDraft({
   };
   const keptAnswer = keeping.data;
   return {
-    /** Keep my draft beside a conflict on the editor's own draft, and what it did (DraftAlert). */
+    /** Beside the error (DraftAlert): Keep my draft on a conflict and what it did, or Try again. */
     keeping: {
       onKeep: conflictRevision !== undefined ? keep : undefined,
       isKeeping: keeping.isPending,
+      onRetry: mutation.error instanceof RecordingsUnreadError ? approve : undefined,
       keepNotice: keeping.error
         ? keeping.error.message
         : keptAnswer

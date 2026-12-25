@@ -405,9 +405,16 @@ function wholeDatabase() {
     hinto: () => ({ data: [{ contribution_id: RIDE, lng: LINE[0][0], lat: LINE[0][1] }] }),
     route: () => ({ data: null }),
   };
-  const STEPS = ['claim_draft', 'save_draft', 'contribution_use', 'publish_draft'];
+  const STEPS = [
+    'claim_draft',
+    'save_draft',
+    'contribution_use',
+    'read contribution_use',
+    'publish_draft',
+  ];
   const fake = fakeSupabase((q) => {
-    const step = q.table === 'rpc' ? q.op : q.table;
+    const isRead = q.table === 'contribution_use' && q.op === 'select';
+    const step = q.table === 'rpc' ? q.op : `${isRead ? 'read ' : ''}${q.table}`;
     if (STEPS.includes(step)) kept.steps.push(step);
     return (kept.refuse[step] ?? answers[step] ?? (() => ({ data: [], count: 0 })))(q);
   });
@@ -460,7 +467,11 @@ test('a publish records the ride its drawing came from once the draft is stored,
   await eachSource(async ({ kind, db, press, form }) => {
     await press('publish');
     assert.equal(form().error, null, kind);
-    assert.deepEqual(db.steps, ['claim_draft', 'contribution_use', 'publish_draft'], kind);
+    assert.deepEqual(
+      db.steps,
+      ['claim_draft', 'contribution_use', 'read contribution_use', 'publish_draft'],
+      kind,
+    );
     assert.deepEqual([...db.uses], [`${RIDE} ${kind} ${db.subject()}`]);
   });
 });

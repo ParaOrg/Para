@@ -1,0 +1,451 @@
+// A draft drawn from a recording whose contributor withdrew their consent since is not published
+// (ADR 0004), signed in as an editor, against the stand-in for the database (lib/fake-studio-db.mjs);
+// no router, no tiles, no account, nothing reaches the live project.
+//
+//   VITE_CONTRIBUTIONS=1 npm run dev     (in another terminal)
+//   node tests/e2e/studio-recording-drafts-test.mjs     against http://localhost:5173
+//
+// What it checks, for a route begun with Use this line and a hintuan begun with Draw a hintuan here:
+// the publish fails once the draft is stored, the contributor withdraws, and then Publish pressed
+// again in the same form (a), the draft opened from the map and approved (b), opened and approved
+// after a reload (c), or by another editor (d), and an ordinary Save as draft approved after the
+// withdrawal (e) each publish nothing and say why, a route naming the direction; what was withdrawn
+// leaves the list. With nothing withdrawn the same drafts publish. While the recordings cannot be
+// read nothing is published, and Try again does it once they can. A direction drawn another way
+// publishes; one on the map already, drawn from the recording, is still edited and published.
+import { chromium } from 'playwright';
+
+import { discardDrawing } from './lib/discard-drawing.mjs';
+import { BASE, bareStyle, harness, waitFor, waitForMapSettled } from './lib/harness.mjs';
+import { fakeStudioDb } from './lib/fake-studio-db.mjs';
+import { signInAsEditor } from './lib/studio-session.mjs';
+
+const { check, tally } = harness();
+
+const PHONE = 'aaaaaa01-0000-4000-8000-000000000001';
+const RIDE = 'c0000000-0000-4000-8000-000000000001';
+const OTHER_EDITOR = 'bbbbbbbb-0000-4000-8000-00000000000b';
+const START = [121.05, 14.7];
+const END = [121.05, 14.71];
+const LINE = [START, [121.0505, 14.7035], [121.049, 14.707], END];
+/** Off the line, so a tap on one is never a tap on the other. */
+const HINTO = [121.0522, 14.7035];
+const MINUTE = 60_000;
+const STARTED = Date.now() - 180 * MINUTE;
+const iso = (ms) => new Date(ms).toISOString();
+const terminal = (id, name, [x, y]) => ({
+  id,
+  name,
+  informal: name,
+  aliases: [],
+  note: null,
+  created_at: '2026-10-01T00:00:00+00:00',
+  kind: 'terminal',
+  point: { type: 'Point', coordinates: [x, y] },
+  area: {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [x - 0.0004, y - 0.0004],
+        [x + 0.0004, y - 0.0004],
+        [x + 0.0004, y + 0.0004],
+        [x - 0.0004, y + 0.0004],
+        [x - 0.0004, y - 0.0004],
+      ],
+    ],
+  },
+  owner_id: 'owner',
+  status: 'approved',
+  revision: 1,
+  line: null,
+});
+const SEED = {
+  contributor: [{ id: PHONE, name: null, blocked_at: null, block_note: null }],
+  contribution: [
+    {
+      ...{ id: RIDE, contributor_id: PHONE, vehicle: 'jeep' },
+      ...{ start_name: 'SM Fairview', end_name: 'Cubao', description: null },
+      ...{ started_at: iso(STARTED), ended_at: iso(STARTED + 60 * MINUTE) },
+      ...{ received_at: iso(STARTED + 90 * MINUTE), fare_php: 13, point_count: 4 },
+      ...{ distance_m: 1100, moving_s: 900, standing_s: 240, lost_s: 0, events: [] },
+      ...{ west: 121.049, south: 14.7, east: 121.0505, north: 14.71 },
+      ...{ hidden_at: null, hidden_note: null, consent_withdrawn_at: null },
+      line: { type: 'LineString', coordinates: LINE },
+    },
+  ],
+  point_batch: [
+    {
+      ...{ contribution_id: RIDE, seq: 0, first_at: iso(STARTED) },
+      ...{ first_lat: 14_700_000, first_lng: 121_050_000 },
+      ...{ dt_ms: [0, MINUTE, MINUTE, MINUTE], accuracy_m: [6, 6, 6, 6] },
+      ...{ dlat: [0, 3500, 3500, 3000], dlng: [0, 500, -1500, 1000] },
+    },
+  ],
+  hinto: [
+    {
+      ...{ contribution_id: RIDE, seq: 0, started_at: iso(STARTED + MINUTE), seconds: 240 },
+      ...{ lat: HINTO[1], lng: HINTO[0] },
+    },
+  ],
+  stop: [
+    terminal('55555555-0000-4000-8000-000000000001', 'Fairview Terminal', START),
+    terminal('55555555-0000-4000-8000-000000000002', 'Cubao Terminal', END),
+  ],
+};
+
+const b = await chromium.launch();
+const errors = [];
+let db = null;
+/** An editor's page on the same database as the others. */
+async function editorPage(who) {
+  const context = await b.newContext({
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  // Between two cases the page is a blank one, where nothing may be stored.
+  page.on('pageerror', (e) => page.url() !== 'about:blank' && errors.push(String(e)));
+  page.on('dialog', (dialog) => void dialog.accept());
+  await bareStyle(page);
+  await signInAsEditor(page, who);
+  db = await fakeStudioDb(page, SEED, db);
+  await page.route(/router\.project-osrm\.org/, (route) =>
+    route.fulfill({ json: { code: 'NoRoute', routes: [] } }),
+  );
+  return page;
+}
+const page = await editorPage();
+page.setDefaultTimeout(15_000);
+
+const ride = db.tables.contribution[0];
+const withdraw = () => (ride.consent_withdrawn_at = iso(Date.now()));
+const sidebar = (on = page) => on.getByTestId('sidebar');
+const button = (name, on = page) => on.getByRole('button', { name, exact: true });
+const text = async (on = page) => (await on.locator('body').innerText()).replace(/\s+/g, ' ');
+const says = (words, on = page) => waitFor(async () => (await text(on)).includes(words));
+const publishes = () => db.log.filter((r) => r.table === 'publish_draft').length;
+const visit = async (on, search) => {
+  await on.goto(`${BASE}/studio/?e2e=1${search}`, { waitUntil: 'load' });
+  await on.waitForFunction(() => window.__map?.isStyleLoaded(), null, { timeout: 30_000 });
+};
+/** Nothing drawn, nothing withdrawn, and the Contributors list open. */
+const startOver = async () => {
+  for (const table of ['draft', 'route', 'route_variant', 'route_stop', 'contribution_use'])
+    db.tables[table] = [];
+  db.tables.stop = [...SEED.stop];
+  Object.assign(db, { fault: null, meanwhile: null });
+  ride.consent_withdrawn_at = null;
+  await page.evaluate(() => localStorage.removeItem('para.draft.v1')).catch(() => {});
+  await page.goto('about:blank');
+  await visit(page, '&map=contributors');
+};
+
+/** Opens what the map draws at a point, and its form where it has a card first. */
+const openAt = async (at, on) => {
+  const edit = on.getByRole('button', { name: /^Edit / });
+  const opened = button('Approve', on).or(edit).first();
+  // Pressed again until it is drawn there.
+  const isOpen = await waitFor(async () => {
+    const [x, y] = await on.evaluate((point) => {
+      window.__map.jumpTo({ center: point, zoom: 15 });
+      const { left, top } = window.__map.getContainer().getBoundingClientRect();
+      const { x: across, y: down } = window.__map.project(point);
+      return [across + left, down + top];
+    }, at);
+    await on.waitForTimeout(700);
+    await on.mouse.click(x, y);
+    await on.waitForTimeout(700);
+    return opened.isVisible();
+  }, 15_000);
+  if (!isOpen) throw new Error(`nothing opened at ${at}: ${await text(on)}`);
+  if (!(await button('Approve', on).count())) await edit.click();
+};
+const drawing = () => page.getByTestId('draw-toolbar').waitFor({ timeout: 10_000 });
+
+const KINDS = {
+  route: {
+    refusal:
+      'Fairview Terminal → Cubao Terminal was drawn from a recording whose contributor withdrew their consent, so this route can’t be published. Draw that direction another way, or discard the draft.',
+    /** The drawing begun from the ride, its form filled in. */
+    begin: async () => {
+      await page.getByRole('button', { name: /^Use this line/ }).click();
+      await drawing();
+      await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
+      await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
+    },
+    open: (on) => openAt(LINE[1], on),
+    published: () => db.tables.route_variant.filter((v) => v.shape).length,
+  },
+  hintuan: {
+    refusal:
+      'This hintuan was drawn from a recording whose contributor withdrew their consent, so it can’t be published. Discard the draft, then draw it another way.',
+    begin: async () => {
+      await page
+        .getByRole('region', { name: 'From start to end' })
+        .getByRole('button', { name: /^Hinto, 4 min/ })
+        .click();
+      await page
+        .getByTestId('place-card')
+        .getByRole('button', { name: /^Draw a hintuan/ })
+        .click();
+      await drawing();
+      await page.getByPlaceholder('SM Fairview Ilalim').fill('Mid-route Hintuan');
+    },
+    open: (on) => openAt(HINTO, on),
+    published: () => db.tables.stop.length - SEED.stop.length,
+  },
+};
+const begin = async (kind) => {
+  await startOver();
+  const list = page.getByRole('list', { name: 'Recordings' });
+  await list.getByRole('button', { name: /^SM Fairview to Cubao/ }).click();
+  await page.getByRole('list', { name: 'Along the way' }).waitFor({ timeout: 15_000 });
+  await kind.begin();
+};
+/** Publish pressed: the draft is stored, its recording kept, and the last step fails. */
+const publishFails = async (kind) => {
+  await begin(kind);
+  db.fault = (_method, table) => table === 'publish_draft';
+  await button('Publish', sidebar()).click();
+  await waitFor(() => db.fault === null);
+  await sidebar().getByRole('alert').first().waitFor();
+};
+const approve = async (on = page) => {
+  await waitFor(() => button('Approve', on).first().isEnabled());
+  await button('Approve', on).first().click();
+};
+const isHeldBack = async (kind, on, before, refusal = kind.refusal) =>
+  (await says(refusal, on)) &&
+  kind.published() === 0 &&
+  db.tables.draft.length === 1 &&
+  publishes() === before;
+const state = (kind) =>
+  `${kind.published()} published, ${db.tables.draft.length} drafts, ${db.tables.contribution_use.length} uses`;
+
+for (const [name, kind] of Object.entries(KINDS)) {
+  // (a)
+  await publishFails(kind);
+  check(
+    `a ${name}: a publish that failed leaves its draft, with the recording it came from`,
+    db.tables.draft.length === 1 && db.tables.contribution_use.length === 1,
+    state(kind),
+  );
+  withdraw();
+  let before = publishes();
+  await sidebar()
+    .getByRole('button', { name: /^(Publish|Approve)$/ })
+    .click();
+  check(
+    '  (a) pressed again in the same form once it is withdrawn, nothing is published, and it says why',
+    (await waitFor(async () =>
+      /recording this drawing began from is no longer available|contributor withdrew/.test(
+        await text(),
+      ),
+    )) &&
+      kind.published() === 0 &&
+      publishes() === before,
+    state(kind),
+  );
+  // (b)
+  await discardDrawing(page);
+  await kind.open(page);
+  before = publishes();
+  await approve();
+  check(
+    '  (b) closed, opened from the map and approved: refused, and says what can be done',
+    await isHeldBack(kind, page, before),
+    state(kind),
+  );
+  // (c)
+  await publishFails(kind);
+  withdraw();
+  await page.reload({ waitUntil: 'load' });
+  await drawing();
+  await discardDrawing(page);
+  await kind.open(page);
+  before = publishes();
+  await approve();
+  check(
+    '  (c) reloaded, the draft opened and approved: refused',
+    await isHeldBack(kind, page, before),
+    state(kind),
+  );
+  // (d)
+  await publishFails(kind);
+  withdraw();
+  const other = await editorPage({ id: OTHER_EDITOR, email: 'b@example.com' });
+  await visit(other, '');
+  await kind.open(other);
+  before = publishes();
+  await approve(other);
+  check(
+    '  (d) another editor approves it: refused, and not told to discard what only its editor can',
+    await isHeldBack(
+      kind,
+      other,
+      before,
+      kind.refusal
+        .replace('Draw that', 'Its editor can draw that')
+        .replace('Discard the', 'Its editor can discard the'),
+    ),
+    state(kind),
+  );
+  await other.context().close();
+  // (e)
+  await begin(kind);
+  await button('Save as draft', sidebar()).click();
+  await waitFor(() => db.tables.contribution_use.length === 1);
+  withdraw();
+  await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+  await kind.open(page);
+  before = publishes();
+  await approve();
+  check(
+    '  (e) saved as a draft, withdrawn, then approved: refused',
+    await isHeldBack(kind, page, before),
+    state(kind),
+  );
+  await discardDrawing(page);
+  const listReads = /\/rest\/v1\/contribution\?.*received_at/;
+  await page.route(listReads, (route) => route.abort());
+  await page.getByText('Contributors', { exact: true }).click();
+  await page.getByRole('button', { name: /^All \d/ }).click();
+  check(
+    '  what the refusal learned is kept: the recording is withdrawn, the list not to be read',
+    await waitFor(() =>
+      page
+        .getByRole('list', { name: 'Recordings' })
+        .getByRole('button', { name: /^SM Fairview/ })
+        .getByText('Withdrawn', { exact: true })
+        .isVisible(),
+    ),
+  );
+  if (process.env.PARA_SHOTS)
+    await page.screenshot({ path: `${process.env.PARA_SHOTS}/withdrawn-${name}.png` });
+  await page.unroute(listReads);
+
+  // Nothing withdrawn.
+  await begin(kind);
+  await button('Save as draft', sidebar()).click();
+  await waitFor(() => db.tables.contribution_use.length === 1);
+  await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+  await kind.open(page);
+  const readsUses = (method, table) => method === 'GET' && table === 'contribution_use';
+  await page.route(/\/rest\/v1\/contribution_use\?/, (route) => route.abort());
+  before = publishes();
+  await approve();
+  check(
+    '  with its recordings not to be read, nothing is published, and it offers Try again',
+    (await waitFor(() => button('Try again').isVisible(), 20_000)) &&
+      (await says('Para could not check the recordings this was drawn from')) &&
+      publishes() === before,
+    state(kind),
+  );
+  await page.unroute(/\/rest\/v1\/contribution_use\?/);
+  const asked = db.log.length;
+  await button('Try again').click();
+  check(
+    '  Try again publishes it once they can, none being withdrawn, for one read more',
+    (await waitFor(() => kind.published() === 1 && db.tables.draft.length === 0)) &&
+      db.log.slice(asked).filter((r) => readsUses(r.method, r.table)).length === 1,
+    state(kind),
+  );
+}
+
+// ------------------------------------------------ drawn another way, and drawn already
+const route = KINDS.route;
+const pressMap = async (at) => {
+  const [x, y] = await page.evaluate((point) => {
+    const { left, top } = window.__map.getContainer().getBoundingClientRect();
+    const { x: across, y: down } = window.__map.project(point);
+    return [across + left, down + top];
+  }, at);
+  await page.mouse.click(x, y);
+};
+/** The line's points on the map, and whether each is the selected one. */
+const points = () =>
+  page.evaluate(async () =>
+    ((await window.__src('draw-points'))?.features ?? []).map((f) => ({
+      at: f.geometry.coordinates,
+      isSelected: f.properties.selected === true,
+    })),
+  );
+const isAt = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-5;
+const publishForm = () =>
+  sidebar()
+    .getByRole('button', { name: /^(Publish|Approve)$/ })
+    .click();
+/** What the form says, if it still stands. */
+const said = async () =>
+  (await sidebar().count())
+    ? (await sidebar().getByRole('alert').allInnerTexts()).join(' ')
+    : 'closed';
+await publishFails(route);
+withdraw();
+await discardDrawing(page);
+await route.open(page);
+await drawing();
+await waitForMapSettled(page);
+await page.evaluate((center) => {
+  window.__map.jumpTo({ center, zoom: 14.5 });
+}, LINE[1]);
+await waitForMapSettled(page);
+const old = await points();
+const FRESH = [
+  [121.0535, 14.7005],
+  [121.0535, 14.7065],
+];
+const tool = (name) => page.getByTestId('draw-toolbar').getByRole('button', { name }).click();
+await tool('Draw');
+for (const at of FRESH) {
+  const { length } = await points();
+  await pressMap(at);
+  await waitFor(async () => (await points()).length === length + 1);
+}
+await tool('Move');
+for (const { at } of old) {
+  // Pressed again if the press before is still being answered.
+  await waitFor(async () => {
+    await pressMap(at);
+    await page.waitForTimeout(400);
+    if ((await points()).some((p) => p.isSelected && isAt(p.at, at)))
+      await page.keyboard.press('Delete');
+    await page.waitForTimeout(200);
+    return !(await points()).some((p) => isAt(p.at, at));
+  });
+}
+const isRedrawn =
+  (await points()).length === 2 &&
+  !(await points()).some((p) => old.some(({ at }) => isAt(p.at, at)));
+await publishForm();
+check(
+  'the direction drawn another way in that draft is published, nothing of the recording kept with it',
+  isRedrawn &&
+    (await waitFor(() => route.published() === 1 && db.tables.draft.length === 0)) &&
+    db.tables.contribution_use.length === 0,
+  `${old.length} points before, redrawn ${isRedrawn}, ${JSON.stringify((await points()).map((p) => p.at))} ${state(route)}, ${await said()}`,
+);
+
+await begin(route);
+await button('Publish', sidebar()).click();
+await waitFor(() => route.published() === 1 && db.tables.draft.length === 0);
+await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+withdraw();
+await route.open(page);
+await drawing();
+await page.getByLabel('Via (if applicable)').fill('Quirino');
+await publishForm();
+check(
+  'a route already on the map, drawn from the recording, is still edited and published',
+  await waitFor(
+    () =>
+      db.tables.route[0].via === 'Quirino' &&
+      db.tables.draft.length === 0 &&
+      db.tables.contribution_use.length === 1,
+  ),
+  `${state(route)}, ${await said()}`,
+);
+
+check('no page error', errors.length === 0, errors.join(' | '));
+await b.close();
+tally();

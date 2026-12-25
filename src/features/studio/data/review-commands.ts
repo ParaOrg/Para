@@ -1,7 +1,10 @@
 import { OTHER_EDITOR_DISCARD_DAYS, discardWaitMessage } from './draft-discard';
+import { drawnFromWithdrawn } from './draft-recordings';
 import { discardDraft, publishDraft } from './drafts';
 import { publishHotspotDraft } from './place-publish';
 import type { DraftRow, ReviewResult } from './review-schema';
+import type { Tell } from './unavailable-recordings';
+import { withdrawnWords } from './withdrawn-words';
 
 export type ReviewAction = 'discard' | 'publish';
 
@@ -13,10 +16,17 @@ export interface ReviewCommand {
 /**
  * Every operation carries the draft revision the editor actually read, so
  * Publish publishes the draft on screen and nothing saved since. A hotspot's
- * publish looks at its place's links too (place-publish.ts).
+ * publish looks at its place's links too (place-publish.ts). A draft drawn from a
+ * recording withdrawn since is refused here, before the database is asked to publish it.
  */
-export async function runReviewCommand({ action, draft }: ReviewCommand): Promise<ReviewResult> {
+export async function runReviewCommand(
+  { action, draft }: ReviewCommand,
+  tell: Tell,
+): Promise<ReviewResult> {
   if (action === 'discard') return discardDraft(draft.id, draft.revision);
+  const withdrawn = await drawnFromWithdrawn(draft, tell);
+  if (withdrawn.length > 0)
+    return { code: 'refused', withdrawn: await withdrawnWords(draft, withdrawn) };
   if (draft.kind === 'hotspot') return publishHotspotDraft(draft);
   return publishDraft(draft.id, draft.revision);
 }
@@ -70,7 +80,7 @@ export function reviewMessage(result: ReviewResult): string {
     case 'not_taken_down':
       return 'This is not taken down any more, so there is nothing to put back. Refresh to check its current state.';
     case 'refused':
-      return 'Nothing was changed. Refresh and try again.';
+      return result.withdrawn ?? 'Nothing was changed. Refresh and try again.';
   }
 }
 

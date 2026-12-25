@@ -8,6 +8,11 @@ export interface RouteSaveIds {
   directionId: string;
 }
 
+/** What a form's last save was to write, and the points the next one draws over (drawn-anew.ts). */
+export interface LastRouteSave extends RouteSaveIds {
+  drawnOver: readonly unknown[];
+}
+
 /**
  * The same form's save pressed again, after one that stored its draft and stopped, or whose answer
  * was lost: it writes the direction that save did. On a route that exists, the direction is in the

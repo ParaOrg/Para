@@ -1,11 +1,11 @@
 import { useContext, useRef, useState } from 'react';
 
 import { hotspotRefusal, type HotspotCheck } from './hotspot-checks';
+import { notPublished } from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { SaveSourceContext } from './save-source';
 import { draftRefusal, saveHotspotDraft } from '../data/draft-save';
 import type { SaveHotspotInput } from '../data/hotspot-save-input';
-import { reviewMessage } from '../data/review-commands';
 import { useReviewMutation } from '../data/use-review-query';
 
 interface UseHotspotSaveOptions {
@@ -68,8 +68,7 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
       if (intent === 'publish') {
         if (!result.draft) throw new Error(NOT_PUBLISHED);
         const published = await review.mutateAsync({ action: 'publish', draft: result.draft });
-        if (published.code !== 'approved')
-          throw new Error(`${NOT_PUBLISHED} ${reviewMessage(published)}`);
+        if (published.code !== 'approved') throw new Error(notPublished(published));
         if (onPublished) onPublished(hotspotId);
         else setBusy(null);
         return;

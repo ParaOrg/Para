@@ -643,8 +643,13 @@ test('a new line is matched only against approved routes', async () => {
 
 /** One route draft as the database keeps it, claimed then replaced; the route is `approved`'s. */
 function draftTable(approved) {
-  const kept = { row: null };
+  const kept = { row: null, forgotten: [] };
   fake({
+    contribution_use: (q) => {
+      if (kept.isForgetRefused) return { error: { message: 'no signal' } };
+      kept.forgotten.push(q.filters[0][2]);
+      return {};
+    },
     draft: () => ({ data: kept.row }),
     route: (q) => ({ data: approved?.route ?? (q.maybeSingle ? null : []) }),
     route_variant: () => ({ data: approved?.directions ?? [] }),
@@ -865,4 +870,25 @@ test('a new ikot whose via differs is not the taken one: it is a route of its ow
   );
   assert.equal(saved.routeId, 'own-ikot');
   assert.equal(f.log.find((q) => q.table === 'rpc').payload.p_is_new, true);
+});
+
+test('a direction drawn another way in a draft lets go of the rides its line came from, once it is stored', async () => {
+  const points = [
+    [121.5, 14.5],
+    [121.6, 14.6],
+  ];
+  const { kept } = draftTable(null);
+  const last = { current: null };
+  const save = (over) => saveRouteDraft({ ...input, ...over }, [], 'new-r', last);
+  await save();
+  await save();
+  assert.deepEqual(kept.forgotten, [], 'the same line again');
+  kept.isForgetRefused = true;
+  await assert.rejects(save({ controlPoints: points }), /^Error: Saved as a draft.*Save it again/);
+  assert.deepEqual(kept.row.payload.directions[0].control_points, points, 'it is stored');
+  kept.isForgetRefused = false;
+  const { directionId } = await save({ controlPoints: points });
+  assert.deepEqual(kept.forgotten, [directionId], 'pressed again, it is done');
+  await save({ controlPoints: points });
+  assert.equal(kept.forgotten.length, 1, 'and only once');
 });

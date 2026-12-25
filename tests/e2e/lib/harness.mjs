@@ -14,7 +14,7 @@
 // waitForMapSettled, the map loaded while chevrons flow: extend, regression-gestures and
 // studio-osm-start.
 // waitFor: save-studio, save, save-ikot, save-edit, save-drafts,
-// studio-contributors and studio-recording-strip.
+// studio-contributors, studio-recording-strip and studio-recording-drafts.
 
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';

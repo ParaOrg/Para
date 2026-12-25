@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { DraftLockNotice } from './draft-lock-notice';
+import { RecordingsUnreadError } from '../data/draft-recordings';
 
 const meta = {
   title: 'Features/Studio/DraftLockNotice',
@@ -38,6 +39,19 @@ export const ApproveRefused: Story = {
   args: {
     onApprove: fn(),
     error: 'Someone changed this draft. Refresh it before acting again.',
+  },
+};
+
+/** The recordings their draft came from could not be read: nothing is published, and Try again. */
+export const ApproveUnread: Story = {
+  args: {
+    onApprove: fn(),
+    error: new RecordingsUnreadError('no signal').message,
+    onRetryApprove: fn(),
+  },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Try again' }));
+    await expect(args.onRetryApprove).toHaveBeenCalledOnce();
   },
 };
 

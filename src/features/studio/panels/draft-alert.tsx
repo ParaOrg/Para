@@ -6,18 +6,22 @@ interface DraftAlertProps {
   /** Keep my draft, offered when an approval of the editor's own draft was refused as stale. */
   onKeep?: () => void;
   isKeeping?: boolean;
+  /** Try again, offered when what an approval depends on could not be read. */
+  onRetry?: () => void;
   /** What Keep my draft did: kept, or why not. */
   keepNotice?: string | null;
 }
 
 /**
  * The sidebar's alert under its form: why a save, an approval or a discard did nothing, and on a
- * stale draft Keep my draft beside it. Keep my draft is a look for now, until the owner designs it.
+ * stale draft Keep my draft beside it. Keep my draft and Try again are a look for now, until the
+ * owner designs them.
  */
 export function DraftAlert({
   error,
   onKeep,
   isKeeping = false,
+  onRetry,
   keepNotice = null,
 }: DraftAlertProps) {
   // The status region stays mounted, empty or not, so a screen reader hears the kept notice arrive;
@@ -43,6 +47,9 @@ export function DraftAlert({
           onClick={onKeep}
           disabled={isKeeping}
         />
+      )}
+      {error && onRetry && (
+        <Button variant="secondary" size="small" label="Try again" onClick={onRetry} />
       )}
       {status}
     </div>
