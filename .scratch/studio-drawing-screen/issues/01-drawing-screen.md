@@ -1,6 +1,6 @@
 # 01: The drawing screen
 
-Status: ready-for-agent
+Status: resolved (2026-12-25, #1677)
 
 Frames: 1a `5448:3118`, 1b `5448:3365`, 1c `5448:3641`, 1e `5448:7252`, 1f `5448:7511`, tools table 1g `5448:8819`. Decisions 1 to 4 of `../spec.md`.
 

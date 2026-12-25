@@ -1,6 +1,6 @@
 # 02: Contributors, the list and one recording
 
-Status: built on the branch `worktree-agent-af28893a78903d9df`, 2026-12-24, and reviewed; waits for its pull request
+Status: resolved (2026-12-25, #1677)
 Blocked by: 01 (it reuses the drawing screen's panel parts)
 
 File `MGPQFPjemLbzjNqAI5Ny4D`, page `5438:8077`. Frames: 6a `5455:8343`, 6b `5455:8547` and `5457:8661`, 6g `5460:9372` and `5460:9652`, 6h `5460:9738`, `5460:9859`, `5460:10006`. Decisions 7 and 9 of `../spec.md`. Each frame's caption says what is there today and what is new.
