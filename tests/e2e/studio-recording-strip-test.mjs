@@ -11,8 +11,9 @@
 // and opens its card at Enter; Draw a hintuan here is on a stop flagged while riding and not on one
 // flagged on foot, and asks the database first; a part's two ends move on the strip, on the map and
 // in the fields, never under 200 m apart, and what is in it is counted; the map never pans under a
-// handle; Use this part begins a direction with no names; and a withdrawn recording takes its strip
-// and its card with it.
+// handle; Use this part begins a direction with no names; what is lit or taken is drawn as it is by
+// then once the map has its WebGL context back; and a withdrawn recording takes its strip, its card
+// and a part being taken with it.
 import { chromium } from 'playwright';
 
 import { discardDrawing } from './lib/discard-drawing.mjs';
@@ -497,12 +498,77 @@ check(
 );
 await discardDrawing(page);
 
-// ------------------------------------------------------ consent withdrawn
+// ------------------------------------------------ the map's WebGL context lost, and given back
 await page.getByText('Contributors', { exact: true }).click();
 await openRide(page);
+const loseContext = () =>
+  page.evaluate(async () => {
+    const canvas = window.__map.getCanvas();
+    window.__lose ??= canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+    const lost = new Promise((resolve) => window.__map.once('webglcontextlost', resolve));
+    window.__lose.loseContext();
+    await lost;
+  });
+const giveContextBack = () =>
+  page.evaluate(async () => {
+    const styled = new Promise((resolve) => window.__map.once('style.load', resolve));
+    window.__lose.restoreContext();
+    await styled;
+  });
+/** The part on the map, from which latitude to which, and how strong the line under it is. */
+const partOnMap = () =>
+  page.evaluate(async () => {
+    const data = await window.__src('studio-contribution-part');
+    const line = (data?.features?.[0] ?? data)?.geometry?.coordinates ?? [];
+    const under = window.__map.getPaintProperty('studio-contribution-line', 'line-opacity');
+    return { from: line[0]?.[1] ?? null, to: line.at(-1)?.[1] ?? null, under: under ?? 1 };
+  });
+await markOf(page, /^Philcoa/).click();
+await loseContext();
+await markOf(page, /No note$/).click();
+const saysNoNote = async () => /No note/.test(await textOf(cardOf(page)));
+check(
+  "with the map's context lost, a place's card still opens from the strip",
+  await waitFor(saysNoNote),
+);
+await giveContextBack();
+check('  and its place is the one lit once it is back', await isLitAt(page, 40));
+await loseContext();
+await page.getByRole('button', { name: 'Take a part' }).click();
+await from.fill('2');
+await from.press('Enter');
+await to.fill('6');
+await to.press('Enter');
+await giveContextBack();
+check(
+  '  a part taken meanwhile is drawn as it is by then, over the line left pale, and nothing is lit',
+  (await waitFor(async () => {
+    const part = await partOnMap();
+    return (
+      Math.abs(part.from - latAt(20)) < 1e-4 &&
+      Math.abs(part.to - latAt(40)) < 1e-4 &&
+      part.under < 1
+    );
+  })) && (await litLat(page)) === null,
+  JSON.stringify(await partOnMap()),
+);
+await loseContext();
+await page.getByRole('button', { name: 'Cancel' }).click();
+await giveContextBack();
+check(
+  '  and one left meanwhile does not come back with it',
+  await waitFor(async () => {
+    const part = await partOnMap();
+    return part.from === null && part.under === 1;
+  }),
+  JSON.stringify(await partOnMap()),
+);
+
+// ------------------------------------------------------ consent withdrawn
+const ride = db.tables.contribution.find((c) => c.id === RIDE);
 await markOf(page, /^Philcoa/).click();
 await cardOf(page).waitFor({ timeout: 4000 });
-db.tables.contribution.find((c) => c.id === RIDE).consent_withdrawn_at = iso(Date.now());
+ride.consent_withdrawn_at = iso(Date.now());
 await cardOf(page).getByRole('button', { name: 'Draw a hintuan here' }).click();
 check(
   'a hintuan from a recording withdrawn meanwhile begins nothing, and its strip and card go',
@@ -514,6 +580,31 @@ check(
   )) &&
     (await page.getByTestId('draw-toolbar').count()) === 0 &&
     /no longer available/.test(await textOf(page.locator('body'))),
+);
+
+// Again with a part being taken, in a page that remembers nothing.
+ride.consent_withdrawn_at = null;
+await page.reload({ waitUntil: 'load' });
+await openRide(page);
+await page.getByRole('button', { name: 'Take a part' }).click();
+await partPanel.waitFor({ timeout: 5000 });
+ride.consent_withdrawn_at = iso(Date.now());
+await page.getByRole('button', { name: /^Use this part/ }).click();
+check(
+  '  nor does a part of it: the handles, the part and the strip go, and nothing is drawn',
+  (await waitFor(
+    async () => (await partPanel.count()) === 0 && (await page.getByRole('slider').count()) === 0,
+  )) &&
+    (await strip.count()) === 0 &&
+    (await partOnMap()).from === null &&
+    (await page.getByTestId('draw-toolbar').count()) === 0 &&
+    (await page.getByRole('heading', { name: 'Bahay to Terminal' }).isVisible()),
+);
+const other = await onPage(page, [LNG + 0.012, latAt(35)]);
+await page.mouse.click(other.x, other.y);
+check(
+  '  and another recording is opened by a press on its line',
+  await waitFor(() => page.getByRole('heading', { name: 'Kaliwa to Kanan' }).isVisible()),
 );
 
 // ---------------------------------------------------------- on a phone
