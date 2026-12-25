@@ -8,10 +8,6 @@ import { test } from 'node:test';
 import { reportChannelOf } from '../../src/shared/config/report-channel.ts';
 
 const CHANNELS = {
-  'para.ph': 'production',
-  'PARA.PH': 'production',
-  'para.ph.': 'production',
-  'para.para-ph-info.workers.dev': 'production',
   'staging-para.para-ph-info.workers.dev': 'staging',
   'Staging-Para.para-ph-info.workers.dev.': 'staging',
   'claude-error-reports-02-worker-para.para-ph-info.workers.dev': 'preview',
@@ -40,4 +36,10 @@ test("each of Para's hosts has its channel, in any case and with a trailing dot"
 
 test('the old address, a local server and a look-alike have none', () => {
   for (const host of NONE) assert.equal(reportChannelOf(host), null, host);
+});
+
+// Off until the privacy policy names error reports (ADR 0020), and never taken for a preview.
+test('production has none while its reports are off', () => {
+  for (const host of ['para.ph', 'PARA.PH', 'para.ph.', 'para.para-ph-info.workers.dev'])
+    assert.equal(reportChannelOf(host), null, host);
 });

@@ -160,7 +160,10 @@ async function sentFor(fail) {
 test('of what is thrown that is no Error, only its type is sent', async () => {
   const thrown = [
     { id: 7, name: 'Quiapo', message: 'Quiapo Church' },
-    { name: 'juan.delacruz', stack: 'at juan (https://para.ph/assets/a.js:1:2)' },
+    {
+      name: 'juan.delacruz',
+      stack: 'at juan (https://staging-para.para-ph-info.workers.dev/assets/a.js:1:2)',
+    },
     { name: 'eyJhbGciOi.abc.def' },
     'Quiapo Church',
     '',

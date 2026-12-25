@@ -11,7 +11,8 @@ import { errorReportBatchSchema } from '../../src/shared/lib/error-report-schema
 import { startSending } from '../../src/shared/lib/error-report-sender.ts';
 import { settled, standInPage } from './error-page-stand-in.mjs';
 
-const OWN_FRAME = 'at draw (https://para.ph/assets/shared-Ab12Cd34.js:3:4567)';
+const OWN_FRAME =
+  'at draw (https://staging-para.para-ph-info.workers.dev/assets/shared-Ab12Cd34.js:3:4567)';
 
 const failure = (message, more = {}) => ({
   kind: 'error',
@@ -82,7 +83,7 @@ test('nothing of where, what was typed, the address or storage is ever in what i
     'no route from 14.5995, 120.9842 to 14.65,121.03',
     'bounds {"lat":14.5995124,"lng":120.9842195}',
     'row 3f2b8c1e-9d4a-4b6f-8a7e-0c1d2e3f4a5b is missing',
-    'GET https://para.ph/?q=Quiapo+Church#access_token=eyJsecret.part.x failed',
+    'GET https://staging-para.para-ph-info.workers.dev/?q=Quiapo+Church#access_token=eyJsecret.part.x failed',
     'fetch /data/search/streets/quiapo.json?near=14.5995 failed',
     'no match for "Quiapo Church" near \u201cEspa\u00f1a\u201d',
     'signed in as juan.delacruz@example.com, 0917 123 4567',
@@ -91,7 +92,7 @@ test('nothing of where, what was typed, the address or storage is ever in what i
     report(
       failure(message, {
         kind: ['error', 'rejection', 'boundary', 'preload'][at % 4],
-        stack: `TypeError: ${message}\n    at find (https://para.ph/?q=Quiapo+Church:1:2)\n    ${OWN_FRAME}`,
+        stack: `TypeError: ${message}\n    at find (https://staging-para.para-ph-info.workers.dev/?q=Quiapo+Church:1:2)\n    ${OWN_FRAME}`,
       }),
     ),
   );
@@ -167,7 +168,7 @@ test('five of the longest notes in another script are split across sends', () =>
   const frames = Array.from(
     { length: 12 },
     (_, at) =>
-      `at ${'f'.repeat(59)}${at % 10} (https://para.ph/assets/${'a'.repeat(80)}.js:1:${at})`,
+      `at ${'f'.repeat(59)}${at % 10} (https://staging-para.para-ph-info.workers.dev/assets/${'a'.repeat(80)}.js:1:${at})`,
   ).join('\n');
   const long = [...'ᜀᜁᜂᜃᜄ'].map((letter) => failure(`${letter} ᜉᜇ `.repeat(80), { stack: frames }));
   startSending('public-map', long);

@@ -1,9 +1,11 @@
 import { Suspense } from 'react';
 
 import { retryingLazy } from '@/shared/lib/retrying-lazy';
+import { cn } from '@/shared/utils/cn';
 import { retryingImport } from '@/shared/utils/retrying-import';
 
 import { shortDate } from './status';
+import type { AgeNote } from './use-age-note';
 import { openWhatsNewFromLink, WHATS_NEW_HREF } from './whats-new-address';
 
 // Only once a version is waiting: the card, its notes' reader and their schema stay off the
@@ -15,7 +17,10 @@ const WaitingUpdate = retryingLazy(() =>
 
 interface NoticesProps {
   offline: boolean;
-  age: { publishedAt: string | null; stale: boolean };
+  /** When the map on screen was published. */
+  publishedAt: string | null;
+  /** Whether the note about its age is up (useAgeNote). */
+  ageNote: AgeNote;
   /** A new version waiting, and not put off with Later. */
   needRefresh: boolean;
   /** The new version's Update: it takes over and the page reloads. */
@@ -25,11 +30,19 @@ interface NoticesProps {
 }
 
 /**
- * What the public map shows about itself, over the map, for as long as it is
- * so: how old the map is when it came from the phone's store, and a new
- * version waiting. A load that failed is a toast (loadProblemToast).
+ * What the public map shows about itself, over the map: how old the map is
+ * when it came from the phone's store (for as long as there is no signal, or
+ * a few seconds when the network was only slow), and a new version waiting.
+ * A load that failed is a toast (loadProblemToast).
  */
-export function Notices({ offline, age, needRefresh, onUpdate, onLater }: NoticesProps) {
+export function Notices({
+  offline,
+  publishedAt,
+  ageNote,
+  needRefresh,
+  onUpdate,
+  onLater,
+}: NoticesProps) {
   return (
     <>
       {/*
@@ -38,13 +51,16 @@ export function Notices({ offline, age, needRefresh, onUpdate, onLater }: Notice
         the file itself, so it is exact. It sits bottom left on a
         phone, top left on a wide map.
       */}
-      {(offline || age.stale) && (
+      {ageNote !== 'none' && (
         <div
           data-testid="offline"
-          className="absolute bottom-[calc(3.5rem+var(--map-safe-bottom,env(safe-area-inset-bottom)))] left-[calc(1rem+env(safe-area-inset-left))] z-10 rounded-full bg-neutral-800/90 px-3 py-1.5 text-xs text-content-inverse shadow backdrop-blur @wide:top-[calc(1rem+env(safe-area-inset-top))] @wide:bottom-auto"
+          className={cn(
+            'absolute bottom-[calc(3.5rem+var(--map-safe-bottom,env(safe-area-inset-bottom)))] left-[calc(1rem+env(safe-area-inset-left))] z-10 rounded-full bg-neutral-800/90 px-3 py-1.5 text-xs text-content-inverse shadow backdrop-blur transition-opacity duration-gentle ease-exit motion-reduce:transition-none @wide:top-[calc(1rem+env(safe-area-inset-top))] @wide:bottom-auto',
+            ageNote === 'fading' && 'opacity-0',
+          )}
         >
           {offline ? 'Offline' : 'Not refreshed'}
-          {age.publishedAt && <> · map as of {shortDate(age.publishedAt)}</>}
+          {publishedAt && <> · map as of {shortDate(publishedAt)}</>}
         </div>
       )}
 
