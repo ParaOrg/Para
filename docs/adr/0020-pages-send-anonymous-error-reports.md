@@ -64,7 +64,9 @@ On 2026-12-22 the owner also answered the plan's three open questions, each as r
 - **The public map will send something by itself** once its reporter ships (ticket 03 of the plan): this one
   thing, and only when something fails. The route report is apart from it: a commuter writes and sends it on
   purpose, and its page side isn't built yet either. An error report never carries a coordinate or an identity, and the map still never calls the database.
-- **The privacy policy must say so** before a page that sends reports reaches production.
+- **The privacy policy must say so** before a page that sends reports reaches production. The code can be
+  released before that: production has no channel until `PRODUCTION_CHANNEL` in
+  `src/shared/config/report-channel.ts` is set, so its pages send nothing and the Worker keeps nothing.
 - **The cost stays inside the Workers Paid plan.** At 100,000 visits a month with an error on every one,
   reports would be about 3% of its included requests. Analytics Engine isn't billed yet.
 - **Anyone can send a report.** Nothing proves one came from Para's page, so the plan limits what a forged

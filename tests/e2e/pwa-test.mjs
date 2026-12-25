@@ -569,6 +569,10 @@ try {
     slowMap && slowText === `Not refreshed · map as of ${expectedDate}`,
     slowText,
   );
+  check(
+    'slow network: the notice goes by itself, the map still there',
+    (await until(offlineNotices, (n) => n === 0, 10000)) === 0 && (await arrived.count()) > 0,
+  );
   await ctx.unroute('**/data/index.v6.json', slow);
   await page.reload({ waitUntil: 'load' });
   check('fast again: no notice', (await until(offlineNotices, (n) => n === 0, 20000)) === 0);

@@ -45,7 +45,10 @@ function bindings(overrides = {}) {
   return { env, seen };
 }
 
-function request(body, { host = 'para.ph', method = 'POST', headers = {} } = {}) {
+function request(
+  body,
+  { host = 'staging-para.para-ph-info.workers.dev', method = 'POST', headers = {} } = {},
+) {
   return new Request(`https://${host}/api/errors`, {
     method,
     headers: {
@@ -73,7 +76,7 @@ test('a report is written once a note, and answered 204 with no body', async () 
   const [{ indexes, blobs, doubles }] = seen.points;
   assert.match(indexes[0], /^[0-9a-f]{32}$/);
   assert.deepEqual(blobs, [
-    'production',
+    'staging',
     'public-map',
     'error',
     'TypeError',
@@ -145,7 +148,7 @@ test('the Worker scrubs again, never trusting the page, and drops an error not P
   const raw = {
     ...NOTE,
     message: 'No place "Quiapo" at 14.59951',
-    stack: 'Error: Quiapo\n    at f (https://para.ph/?q=Quiapo:1:2)',
+    stack: 'Error: Quiapo\n    at f (https://staging-para.para-ph-info.workers.dev/?q=Quiapo:1:2)',
   };
   await send(request(batch(raw, { ...NOTE, message: 'Script error.', stack: undefined })), env);
   assert.equal(seen.points.length, 1);
@@ -161,9 +164,10 @@ test('only a POST is taken', async () => {
   assert.deepEqual(seen.senders, []);
 });
 
-test('the old address, an unknown host and a bot are answered 204, and nothing is kept', async () => {
+test('production for now, the old address, an unknown host and a bot are answered 204, and nothing is kept', async () => {
   const { env, seen } = bindings();
   const asked = [
+    { host: 'para.ph' },
     { host: 'www.para-commute.org' },
     { host: 'localhost' },
     { host: 'para.ph.example.com' },
@@ -223,7 +227,7 @@ test('a body with no declared size is read no further than the limit', async () 
       isCancelled = true;
     },
   });
-  const made = new Request('https://para.ph/api/errors', {
+  const made = new Request('https://staging-para.para-ph-info.workers.dev/api/errors', {
     method: 'POST',
     headers: { 'content-type': 'text/plain', 'user-agent': USER_AGENT },
     body,
@@ -302,7 +306,7 @@ test('a write or a limiter that throws is still 204, and the log is one line wit
     throw new Error(`failed on x is null from ${ADDRESS}`);
   };
   const deps = {
-    channelOf: () => 'production',
+    channelOf: () => 'staging',
     isAllowed: async () => true,
     isAllAllowed: async () => true,
     write: () => {},

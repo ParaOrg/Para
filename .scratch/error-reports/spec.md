@@ -26,7 +26,7 @@ Error reports are a launch need: tickets 01 to 05 and 07 are all done before Com
 
 01 and 02 run side by side; 05 can start once 02 is merged, beside 03. 04 and 07 can run side by side once 03 is merged. 05 changes `.github/` and so merges alone (`docs/agents/how-we-work.md`).
 
-**Reaching `main`.** 02 and 05 can reach `main` in any release: the Worker keeps nothing until a page sends, and 05 only reads. 03, 04 and 07 make the pages send, so they reach `main` only once the privacy text that names error reports is agreed, and before the lift (the owner, 2026-12-22). Until the lift, `para.ph` shows Coming soon, so on production only the studio would send; the public map's reports start with the lift itself.
+**Reaching `main`.** 02 and 05 can reach `main` in any release: the Worker keeps nothing until a page sends, and 05 only reads. 03, 04 and 07 make the pages send, so they reach `main` only once the privacy text that names error reports is agreed, and before the lift (the owner, 2026-12-22). On 2026-12-25 the owner chose to release them switched off instead: production has no channel until `PRODUCTION_CHANNEL` (`src/shared/config/report-channel.ts`) is set, which is done together with the published policy. Until the lift, `para.ph` shows Coming soon, so on production only the studio would send; the public map's reports start with the lift itself.
 
 ## The promise
 

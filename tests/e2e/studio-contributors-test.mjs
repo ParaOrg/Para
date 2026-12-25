@@ -1013,6 +1013,13 @@ const holdUploadCheck = () =>
   );
 /** As a tab come back to: whatever is on screen is read again. */
 const readAgain = () => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+/** Read again until `holds`: one asked for while a read is still out starts none. */
+const readUntil = (holds) =>
+  waitFor(async () => {
+    if (await holds()) return true;
+    await readAgain();
+    return false;
+  });
 const isStale = async () => (await body()).includes('Reading this again failed');
 const hasFocus = (locator) => locator.evaluate((el) => el === document.activeElement);
 const heading = page.getByRole('heading', { name: 'Recordings' });
@@ -1081,8 +1088,7 @@ await menu('Hide');
 const reason = page.getByLabel('Why hide it? (optional)');
 await reason.fill('Half a note');
 mendList = failListReads();
-await readAgain();
-const sawStale = await waitFor(isStale);
+const sawStale = await readUntil(isStale);
 check(
   'a read failing behind an opened recording leaves it open, with the note being typed',
   sawStale && (await reason.inputValue({ timeout: 2000 }).catch(() => null)) === 'Half a note',
@@ -1099,15 +1105,13 @@ check(
 
 // Left by a list read afresh: another editor hid it.
 row(C5).hidden_at = iso(Date.now());
-await readAgain();
-const hasLeft = await waitFor(async () => (await heading.count()) === 1);
+const hasLeft = await readUntil(async () => (await heading.count()) === 1);
 check(
   'a recording gone from the list closes, the focus going to the heading',
   hasLeft && (await hasFocus(heading)),
 );
 row(C5).hidden_at = null;
-await readAgain();
-await waitFor(async () => (await list.getByRole('button', { name: /^Palengke/ }).count()) === 1);
+await readUntil(async () => (await list.getByRole('button', { name: /^Palengke/ }).count()) === 1);
 check(
   '  for good: back in the list, it is not opened again',
   (await heading.count()) === 1 &&
@@ -1171,8 +1175,7 @@ await period.selectOption('Last 7 days');
 await waitFor(async () => (await uploadsOnMap()).includes(C4));
 const waitingBefore = Number(await waitingCount());
 withdraw(C4);
-await readAgain();
-await waitFor(async () => !(await uploadsOnMap()).includes(C4));
+await readUntil(async () => !(await uploadsOnMap()).includes(C4));
 mendList = failListReads();
 await period.selectOption('Last 30 days');
 await waitFor(isStale);
@@ -1251,8 +1254,7 @@ const giveContextBack = () =>
 await startAgain();
 await loseContext();
 withdraw(C4);
-await readAgain();
-await waitFor(() => saysWithdrawn('Bahay to Opisina'));
+await readUntil(() => saysWithdrawn('Bahay to Opisina'));
 await giveContextBack();
 check(
   "a recording withdrawn while the map's context was lost does not come back with it",
@@ -1434,7 +1436,9 @@ for (const [item, confirm, method, words, make] of [
   await page.unroute(/\/rest\/v1\/contribution\?/, withoutAnswer);
   c5AsSent.hidden_at = null;
   if (!contribution.includes(c5AsSent)) contribution.push(c5AsSent);
-  await readAgain();
+  await readUntil(
+    async () => (await list.getByRole('button', { name: /^Palengke/ }).count()) === 1,
+  );
   await open('Palengke to Eskwela');
 }
 await dismissToast();
@@ -1485,8 +1489,7 @@ const cameraNow = () =>
 const cameraMoved = await cameraNow();
 const C6 = 'c0000000-0000-4000-8000-000000000006';
 contribution.push(upload(C6, PHONE_B, { received_at: iso(Date.now()) }));
-await readAgain();
-const isC6Drawn = await waitFor(async () => (await uploadsOnMap()).includes(C6));
+const isC6Drawn = await readUntil(async () => (await uploadsOnMap()).includes(C6));
 await page.waitForTimeout(300);
 check(
   'a new recording read while one is opened leaves the map where the editor moved it',
@@ -1494,8 +1497,7 @@ check(
   `${cameraMoved} → ${await cameraNow()}`,
 );
 contribution.splice(contribution.indexOf(row(C6)), 1);
-await readAgain();
-await waitFor(async () => !(await uploadsOnMap()).includes(C6));
+await readUntil(async () => !(await uploadsOnMap()).includes(C6));
 
 // Another recording opened straight from the map, before the first has its answer.
 const answering = await holdUploadCheck();

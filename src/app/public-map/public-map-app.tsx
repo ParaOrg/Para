@@ -8,6 +8,7 @@ import {
   loadProblems,
   reloadForNewerApp,
   reloadToUpdate,
+  useAgeNote,
   useFirstScreenDrawn,
   useInstallPrompt,
   useIsWhatsNewOpen,
@@ -140,7 +141,8 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   const isFirstScreenDrawn = useFirstScreenDrawn(map); // Streets and routes (after-first-screen.ts).
   useStreetDetail(map, hotspots.hotspots, saved.selected); // Footbridges, stations' entrances.
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
-  const isUnderOfflinePill = offline || age.stale; // One pill says either (Notices).
+  const ageNote = useAgeNote(offline, age.stale);
+  const isUnderOfflinePill = ageNote !== 'none'; // One pill says either (Notices).
   const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
 
   // The map's credits' sheet and the What's new page: the map and its cards out of reach.
@@ -251,7 +253,8 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               {/* How old the map is, and a new version waiting. */}
               <Notices
                 offline={offline}
-                age={age}
+                publishedAt={age.publishedAt}
+                ageNote={ageNote}
                 needRefresh={update.isShown}
                 onUpdate={reloadToUpdate}
                 onLater={update.putOff}

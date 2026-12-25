@@ -12,7 +12,7 @@ export const settled = () => new Promise((resolve) => setImmediate(resolve));
  * recorded in `sent` with the body they were given.
  */
 export function standInPage({
-  host = 'para.ph',
+  host = 'staging-para.para-ph-info.workers.dev',
   address = '/',
   hasIdle = true,
   beacon = () => true,

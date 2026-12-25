@@ -150,7 +150,7 @@ checked in this order:
 
    | Host | Channel |
    | --- | --- |
-   | `para.ph`, `para.para-ph-info.workers.dev` | `production` |
+   | `para.ph`, `para.para-ph-info.workers.dev` | none for now; `production` once the privacy policy names error reports (`PRODUCTION_CHANNEL`) |
    | `staging-para.para-ph-info.workers.dev` | `staging` |
    | any other `<name>-para.para-ph-info.workers.dev` | `preview` |
    | the old address, a local server, any other name | none |
