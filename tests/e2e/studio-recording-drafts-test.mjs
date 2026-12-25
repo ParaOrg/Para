@@ -298,8 +298,9 @@ for (const [name, kind] of Object.entries(KINDS)) {
   await begin(kind);
   await button('Save as draft', sidebar()).click();
   await waitFor(() => db.tables.contribution_use.length === 1);
-  withdraw();
+  // The save has ended: withdrawn before that, a hintuan's own form refuses it.
   await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+  withdraw();
   await kind.open(page);
   before = publishes();
   await approve();
