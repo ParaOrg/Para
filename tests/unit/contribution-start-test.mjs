@@ -603,7 +603,7 @@ test('a publish that is never answered says the draft is saved, and what to pres
     await press('publish');
     assert.match(
       form().error,
-      /^Saved as a draft\. Para could not say whether it was published \(.*no signal.*\)\. Press Publish again\.$/,
+      /^Saved as a draft\. Para could not say whether it was published \(.*no signal.*\)\. Check the map before you press Publish again: it may be there already\.$/,
       kind,
     );
     db.refuse = { 'read contribution_use': () => ({ error: { message: 'no signal' } }) };
@@ -614,6 +614,36 @@ test('a publish that is never answered says the draft is saved, and what to pres
       kind,
     );
     assert.equal(db.published, null, kind);
+  });
+});
+
+test('a hintuan that was published, its answer lost, is not stored a second time', async () => {
+  await eachSource(async ({ kind, db, press, form }) => {
+    if (kind !== 'hintuan') return;
+    db.refuse.publish_draft = (q) => {
+      db.answers.publish_draft(q);
+      return { error: { message: 'no signal' } };
+    };
+    await press('publish');
+    const { published } = db;
+    db.draft = null;
+    db.steps.length = 0;
+    db.refuse = { stop: () => ({ error: { message: 'no signal' } }) };
+    await press('publish');
+    assert.match(form().error, /could not check whether it is on the map: no signal/);
+    db.refuse = {
+      stop: (q) => ({ data: q.filters.some((f) => f[2] === published.subject_id) ? [{}] : [] }),
+    };
+    await press('publish');
+    assert.match(
+      form().error,
+      /^This is on the map already.* open it from the map to change it\.$/,
+    );
+    assert.deepEqual([db.steps, db.draft], [[], null], 'no second draft, and no use');
+    // It was not published after all: the same draft goes on.
+    db.refuse = {};
+    await press('publish');
+    assert.equal(form().error, null);
   });
 });
 

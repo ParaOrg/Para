@@ -1,11 +1,17 @@
 import { useContext, useRef, useState } from 'react';
 
 import { hotspotRefusal, type HotspotCheck } from './hotspot-checks';
-import { notPublished, publishFailed } from './not-published';
+import {
+  notPublished,
+  PUBLISHED_ALREADY,
+  publishFailed,
+  PublishUnansweredError,
+} from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { SaveSourceContext } from './save-source';
 import type { ContributionUse } from '../data/contributions-write';
 import { draftRefusal, saveHotspotDraft } from '../data/draft-save';
+import { isHotspotSaved } from '../data/hotspot-draft-base';
 import type { SaveHotspotInput } from '../data/hotspot-save-input';
 import { useReviewMutation } from '../data/use-review-query';
 
@@ -28,6 +34,9 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
   const [error, setError] = useState<string | null>(null);
   // A new hotspot's id for its draft, the same on every retry (useRouteSave's newRouteId).
   const newHotspotId = useRef<string | null>(null);
+  // Its last publish had no answer, so it may be on the map: a second draft of a new one could
+  // then never be approved.
+  const mayBePublished = useRef(false);
   const recorded = useRef<readonly ContributionUse[]>([]);
   const review = useReviewMutation();
   const source = useContext(SaveSourceContext);
@@ -52,6 +61,10 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
     try {
       await source?.check();
       newHotspotId.current ??= crypto.randomUUID();
+      if (!check.hotspotId && mayBePublished.current) {
+        if (await isHotspotSaved(newHotspotId.current)) throw new Error(PUBLISHED_ALREADY);
+        mayBePublished.current = false;
+      }
       const { result, hotspotId } = await saveHotspotDraft(
         { hotspotId: check.hotspotId, hotspots: check.hotspots, ...input },
         newHotspotId.current,
@@ -73,7 +86,9 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
         const published = await review
           .mutateAsync({ action: 'publish', draft })
           .catch((err: unknown) => {
-            throw publishFailed(err);
+            const failed = publishFailed(err);
+            mayBePublished.current = failed instanceof PublishUnansweredError;
+            throw failed;
           });
         if (published.code !== 'approved') throw new Error(notPublished(published));
         if (onPublished) onPublished(hotspotId);

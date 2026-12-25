@@ -11,12 +11,19 @@ export const notPublished = (refused: ReviewResult): string =>
     : `${NOT_PUBLISHED} ${reviewMessage(refused)}`;
 
 /** The draft is stored, and the publish itself had no answer: it may have been made, or not. */
+export class PublishUnansweredError extends Error {}
+
+/** Said when a form's Publish stored its draft and the publish then failed. */
 export const publishFailed = (err: unknown): Error => {
   const why = err instanceof Error ? err.message : String(err);
-  return new Error(
-    err instanceof RecordingsUnreadError
-      ? `Saved as a draft. ${why}`
-      : `Saved as a draft. Para could not say whether it was published (${why}). Press Publish again.`,
+  if (err instanceof RecordingsUnreadError)
+    return new Error(`Saved as a draft. ${why}`, { cause: err });
+  return new PublishUnansweredError(
+    `Saved as a draft. Para could not say whether it was published (${why}). Check the map before you press Publish again: it may be there already.`,
     { cause: err },
   );
 };
+
+/** Said when a new hintuan or terminal's Publish was made after all, its answer lost. */
+export const PUBLISHED_ALREADY =
+  'This is on the map already: the last Publish went through. Nothing was saved now. Exit, then open it from the map to change it.';
