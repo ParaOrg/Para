@@ -16,7 +16,8 @@
 // publishes; one on the map already, drawn from the recording, is still edited and published. A
 // drawing whose ends are changed onto another route after a publish that failed leaves two drafts,
 // both refused; so is the one left behind by a request that failed, once the other is published. A
-// line turned round whose save failed is in its draft one way, with that way's use.
+// line turned round whose save failed is in its draft one way, with that way's use. A publish that
+// was made and never answered has the map read again.
 import { chromium } from 'playwright';
 
 import { discardDrawing } from './lib/discard-drawing.mjs';
@@ -632,6 +633,27 @@ check(
   `${drawnWays()}` === out && `${usedWays()}` === out,
   `${drawnWays()} drawn, ${usedWays()} used, ${await said()}`,
 );
+
+// ------------------------------------------------ published, and the answer lost
+await begin(route);
+let publishedAt = Infinity;
+await page.route(/\/rpc\/publish_draft/, async (request) => {
+  db.approve(db.tables.draft[0].id);
+  publishedAt = db.log.length;
+  await request.abort();
+});
+await publishForm();
+await says('Check the map before you press Publish again');
+check(
+  'a publish that was made and never answered: the map reads its routes and hotspots again',
+  await waitFor(() =>
+    ['route_variant', 'stop'].every((table) =>
+      db.log.slice(publishedAt).some((r) => r.method === 'GET' && r.table === table),
+    ),
+  ),
+  `${state(route)}, ${await said()}`,
+);
+await page.unroute(/\/rpc\/publish_draft/);
 
 check('no page error', errors.length === 0, errors.join(' | '));
 await b.close();

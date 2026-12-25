@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { SaveToast } from './save-toasts';
 import { DRAFTED } from '../data/draft-save';
 import { reviewMessage } from '../data/review-commands';
+import { subscribePublishUnanswered } from '../data/review-events';
 
 /** What the toast says once a route is unpublished. */
 const UNPUBLISHED = 'Unpublished. It leaves the public map at the next publish.';
@@ -44,6 +45,16 @@ export function useSaveFlow({
     recoveryError ? { text: `Reset link problem: ${recoveryError}` } : null,
   );
   const setNotice = (text: string | null) => setToast(text === null ? null : { text });
+
+  // A publish with no answer, from a form or a card, leaves it open and may have changed the map.
+  useEffect(
+    () =>
+      subscribePublishUnanswered(() => {
+        void reloadRoutes();
+        void reloadHotspots();
+      }),
+    [reloadRoutes, reloadHotspots],
+  );
 
   // A save is a draft, so nothing on the map is read again.
   const onDrafted = () => {

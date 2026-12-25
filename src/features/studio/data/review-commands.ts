@@ -2,6 +2,7 @@ import { OTHER_EDITOR_DISCARD_DAYS, discardWaitMessage } from './draft-discard';
 import { drawnFromWithdrawn, forgetDiscarded } from './draft-recordings';
 import { discardDraft, publishDraft } from './drafts';
 import { publishHotspotDraft } from './place-publish';
+import { notifyPublishUnanswered } from './review-events';
 import type { DraftRow, ReviewResult } from './review-schema';
 import type { Tell } from './unavailable-recordings';
 import { withdrawnWords } from './withdrawn-words';
@@ -29,7 +30,8 @@ async function discard(draft: DraftRow): Promise<ReviewResult> {
  * Every operation carries the draft revision the editor actually read, so
  * Publish publishes the draft on screen and nothing saved since. A hotspot's
  * publish looks at its place's links too (place-publish.ts). A draft drawn from a
- * recording withdrawn since is refused here, before the database is asked to publish it.
+ * recording withdrawn since is refused here, before the database is asked to publish it. A publish
+ * with no answer may have been made: the map is read again (useSaveFlow), as its words say to check.
  */
 export async function runReviewCommand(
   { action, draft }: ReviewCommand,
@@ -39,8 +41,14 @@ export async function runReviewCommand(
   const withdrawn = await drawnFromWithdrawn(draft, tell);
   if (withdrawn.length > 0)
     return { code: 'refused', withdrawn: await withdrawnWords(draft, withdrawn) };
-  if (draft.kind === 'hotspot') return publishHotspotDraft(draft);
-  return publishDraft(draft.id, draft.revision);
+  try {
+    return draft.kind === 'hotspot'
+      ? await publishHotspotDraft(draft)
+      : await publishDraft(draft.id, draft.revision);
+  } catch (err) {
+    notifyPublishUnanswered();
+    throw err;
+  }
 }
 
 /** A missing draft is ambiguous after a lost answer, so it is never called approved. */
