@@ -1,6 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { splitCurve } from './curves';
@@ -126,8 +127,8 @@ export function addGhostLayer(map: MapLibreMap, isOutline: boolean): void {
   map.addSource(GHOST_SRC, { type: 'geojson', data: EMPTY });
   const pixelRatio = Math.max(1, Math.round(window.devicePixelRatio || 1));
   const pictures = [
-    [GHOST_IMAGE, MAP_PAINT['Paint/draw-line']],
-    [OUTLINE_GHOST_IMAGE, MAP_PAINT['Paint/draw-outline']],
+    [GHOST_IMAGE, STUDIO_PAINT['Paint/draw-line']],
+    [OUTLINE_GHOST_IMAGE, STUDIO_PAINT['Paint/draw-outline']],
   ] as const;
   for (const [name, ink] of pictures) {
     const picture = ghostImage(ink, MAP_PAINT['Paint/casing'], pixelRatio);

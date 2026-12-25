@@ -1,6 +1,7 @@
 import type { ExpressionSpecification, GeoJSONSource, MapLibreMap } from 'maplibre-gl';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import { CASING_EXTRA, litWidth } from '@/features/routes/map/line-style';
 import { FEET_LAYOUT, WALK_DASH } from '@/features/routes/map/walk-foot';
 
@@ -54,7 +55,7 @@ export function addOpened(map: MapLibreMap, before: string | undefined): void {
       before,
     );
   line(HALO, isPiece(null), {
-    'line-color': MAP_PAINT['Paint/recording-ride-halo'],
+    'line-color': STUDIO_PAINT['Paint/recording-ride-halo'],
     'line-width': litWidth(HALO_EXTRA),
   });
   line(CASING, undefined, {

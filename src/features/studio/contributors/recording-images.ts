@@ -1,6 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
 import { MAP_COLOURS, MAP_PAINT, TEXT_COLOURS } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import { endImage, startImage } from '@/features/routes/map/trail-end-image';
 import { flagImage } from '@/features/routes/map/trail-flag-image';
 import { labelImage } from '@/features/routes/map/trail-label-image';
@@ -49,7 +50,7 @@ const rideImage = (words: string, isLit: boolean) =>
     height: 24,
     side: 10,
     colour: isLit ? BRAND : TEXT_COLOURS['text/secondary'],
-    border: { colour: isLit ? BRAND : MAP_PAINT['Paint/recording-label-border'], width: 1 },
+    border: { colour: isLit ? BRAND : STUDIO_PAINT['Paint/recording-label-border'], width: 1 },
   });
 
 const cutImage = () =>
@@ -59,9 +60,9 @@ const cutImage = () =>
     side: 9,
     gap: 5,
     icon: { paths: CUT_PATHS, size: 16 },
-    fill: MAP_PAINT['Paint/recording-cut'],
-    colour: MAP_PAINT['Paint/recording-cut-words'],
-    border: { colour: MAP_PAINT['Paint/recording-cut-words'], width: 1 },
+    fill: STUDIO_PAINT['Paint/recording-cut'],
+    colour: STUDIO_PAINT['Paint/recording-cut-words'],
+    border: { colour: STUDIO_PAINT['Paint/recording-cut-words'], width: 1 },
   });
 
 /** The arrow's square, in CSS pixels, and its corners. */

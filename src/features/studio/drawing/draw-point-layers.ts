@@ -1,6 +1,7 @@
 import type { DataDrivenPropertyValueSpecification, MapLibreMap } from 'maplibre-gl';
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 
 /**
  * The drawing's points: a white dot rimmed in the line's colour, and, for each one selected, a
@@ -33,7 +34,7 @@ export function addPointLayers(map: MapLibreMap): void {
     source: POINT_SRC,
     paint: {
       'circle-radius': 12,
-      'circle-color': MAP_PAINT['Paint/draw-line-halo'],
+      'circle-color': STUDIO_PAINT['Paint/draw-line-halo'],
       'circle-opacity': ['case', ['boolean', ['feature-state', 'lit'], false], 0.6, 0],
     },
   });
@@ -44,7 +45,7 @@ export function addPointLayers(map: MapLibreMap): void {
     filter: ['==', ['get', 'selected'], true],
     paint: {
       'circle-radius': 16,
-      'circle-color': MAP_PAINT['Paint/draw-line-halo'],
+      'circle-color': STUDIO_PAINT['Paint/draw-line-halo'],
       'circle-opacity': 0.6,
     },
   });
@@ -55,7 +56,7 @@ export function addPointLayers(map: MapLibreMap): void {
     paint: {
       'circle-radius': bySelected(6, 4.5),
       'circle-stroke-width': bySelected(3, 2.5),
-      ...pointPaint(MAP_PAINT['Paint/draw-line']),
+      ...pointPaint(STUDIO_PAINT['Paint/draw-line']),
     },
   });
 }
