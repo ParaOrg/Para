@@ -1,6 +1,6 @@
 # 05: The warm map, in the studio
 
-Status: claimed
+Status: resolved (2026-12-25, #1677)
 Type: task
 Blocked by: none
 
