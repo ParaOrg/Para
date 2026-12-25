@@ -6,8 +6,10 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { HotspotPanel } from './hotspot-panel';
+import { KeptSaveSheet } from './kept-save-sheet';
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
+import type { OtherStart } from './start-choices';
 import type { SaveTarget } from './use-save-target';
 import { useStudioSession } from '../auth/use-studio-session';
 import { isAnothersDraft } from '../data/draft-lock';
@@ -33,6 +35,10 @@ interface StudioSaveSheetsProps {
   saved: Pick<Saved, 'directions'>;
   hotspots: Pick<Hotspots, 'hotspots' | 'linkedDirectionIds' | 'reload'>;
   target: Pick<SaveTarget, 'editing' | 'parentRoute' | 'slotReversed'>;
+  /** The line was laid out whole (useRouteStarts): its last point is where it ends. */
+  isWhole?: boolean;
+  /** Starts the route from another line instead (SavePanel). */
+  onStartFrom?: (start: OtherStart) => void;
   /** Hotspots that are drafts only (useDraftOnly): an outline drawn for one opens on its draft. */
   draftHotspots?: readonly HotspotRow[];
   /** Hears what a save stored as a draft; a route's save names its route too. */
@@ -58,6 +64,8 @@ export function StudioSaveSheets({
   saved,
   hotspots,
   target,
+  isWhole,
+  onStartFrom,
   onDrafted,
   onPublished,
   onUnpublished,
@@ -118,6 +126,8 @@ export function StudioSaveSheets({
     existing: target.editing && draftedRoute ? { ...target.editing, route: draftedRoute } : null,
     route: target.parentRoute ? draftedRoute : null,
     slotReversed: target.slotReversed,
+    isWhole,
+    onStartFrom,
     hotspots: hotspots.hotspots,
     directions: saved.directions,
     onDrafted: handleDrafted,
@@ -188,15 +198,15 @@ export function StudioSaveSheets({
         </SaveBesideFrame>
       )}
 
-      {!isBeside && isSaving && draw.drawing && !draw.area && (
-        <SaveSheetFrame>
+      {!isBeside && draw.drawing && !draw.area && (
+        <KeptSaveSheet isOpen={isSaving}>
           <SavePanel
             key={isRouteRead ? 'read' : 'reading'}
             {...routeForm}
             saveBlocked={draftNotRead}
             onCancel={onCancel}
           />
-        </SaveSheetFrame>
+        </KeptSaveSheet>
       )}
     </>
   );

@@ -12,7 +12,7 @@ import type { HotspotKind } from '@/features/routes/model/hotspots';
 
 import { PUBLISHED_CASING, layerToGoUnder } from './published-routes-layers';
 import { readPublishedIndex } from './published-source';
-import { TRAIL_SRC } from './recording-trail';
+import { TRAIL_SRC } from './trail-pins';
 
 /*
  * The published hotspots behind a recording: every box on the published map and its name (its

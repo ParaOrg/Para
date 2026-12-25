@@ -11,10 +11,10 @@ import {
   HANDLE_ARM_WIDTH,
   HANDLE_DOT_LAYER,
   HIT_LAYER,
-  POINT_LAYER,
   ROUTE_COLOUR,
   isGeoJSON,
 } from './draw-layers';
+import { POINT_LAYER } from './draw-point-layers';
 import type { AreaTarget, PendingOut, Picking } from './drawing-types';
 import { hoverSource } from './hover-source';
 import { closeTargetOf, isNearClose } from './use-connect-hint';

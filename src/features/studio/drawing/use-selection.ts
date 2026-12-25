@@ -58,6 +58,7 @@ export function useSelection() {
     selectedRef,
     handlesAt,
     showHandlesAt,
+    writeSelection,
     select,
     toggleSelect,
     selectAlso,

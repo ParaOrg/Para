@@ -41,8 +41,10 @@ interface PlaygroundToolsProps {
   isChoosing: boolean;
   isNewMenuOpen: boolean;
   onNewMenuOpenChange: (isOpen: boolean) => void;
-  /** Done on the toolbar; absent while the route's form stands beside the map, whose Save is Done. */
-  onDone?: () => void;
+  /** The drawing's form stands beside the map. */
+  isBeside: boolean;
+  /** Done on the strip, where there is no form beside the map yet: it opens the form. */
+  onDone: () => void;
 }
 
 /**
@@ -64,6 +66,7 @@ export function PlaygroundTools({
   isChoosing,
   isNewMenuOpen,
   onNewMenuOpenChange,
+  isBeside,
   onDone,
   onOpenDraft,
 }: PlaygroundToolsProps) {
@@ -72,10 +75,15 @@ export function PlaygroundTools({
   const { osm: osmStart, oldPara: oldParaStart } = starts;
   // A page over the map (the OSM routes page) takes the keys: the drawing under it must not.
   const isCovered = useStudioView() !== 'map';
+  // Nothing stays selected under the form, as nothing does beside it (useFinish).
+  const handleDoneOverMap = () => {
+    draw.select(null);
+    onDone();
+  };
 
   return (
     <>
-      {isSignedIn && !draw.drawing && !isSaving && !isAccountDialogOpen && (
+      {isPlayground && isSignedIn && !draw.drawing && !isSaving && !isAccountDialogOpen && (
         <StudioDrafts
           key={session?.user.id}
           map={map}
@@ -101,7 +109,8 @@ export function PlaygroundTools({
       {draw.drawing ? (
         <DrawToolbar
           draw={draw}
-          onDone={onDone}
+          onDone={isBeside ? (draw.area ? undefined : draw.finish) : handleDoneOverMap}
+          isBeside={isBeside}
           keys={
             isPlayground &&
             !isCovered &&

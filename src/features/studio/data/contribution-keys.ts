@@ -9,5 +9,10 @@ export const contributionKeys = {
   /** Every phone read: an upload deleted changes its phone's count. */
   phones: () => [...contributionKeys.all, 'phone'] as const,
   phone: (contributorId: string) => [...contributionKeys.all, 'phone', contributorId] as const,
+  /** The hintos, or the flagged stops, of the recordings listed. */
+  marks: (kind: 'hintos' | 'flags', ids: readonly string[]) =>
+    [...contributionKeys.all, 'marks', kind, ids] as const,
+  /** The recordings the database has said are withdrawn or gone. */
+  unavailable: () => [...contributionKeys.all, 'unavailable'] as const,
   detail: (id: string) => [...contributionKeys.all, 'detail', id] as const,
 };

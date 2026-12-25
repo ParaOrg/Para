@@ -492,3 +492,19 @@ runs twice, last first, and leaves the schema as before; re-applying passes the 
 
 That the REST API and the publisher's SQL give byte-identical files is `tests/e2e/review-publication-test.mjs`'s to show,
 on the review preview.
+
+## signboard-library.sh
+
+`migrations/20261224100000_signboard_library.sql` and the paste file that brings the old signboards in
+(`apply/20261224110000_old_signboards_apply.sql`) on databases of their own, run by `run.sh` or alone, on a
+fresh server too:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/signboard-library.sh
+
+It builds the database as live has it, with the hotspots the old signboards name but one, and a route that lists one of
+their files. The apply runs twice (the second run must stop), `…_check.sql` must pass (7 rows) and leave nothing behind,
+anon may run nothing new, and of two editors sending one picture at the same moment the second is refused. The old
+signboards then come in: 23 with 39 files, the hotspot that is gone left out, no route touched, and a second run changing
+nothing; run again over an editor's changes, it keeps them, and its check is true with a picture an editor added first. `publish_reader` reads neither table and `backup_reader`
+both. On a second database each undo refuses while it would lose an editor's work, then runs twice; the schema equals one
+the migration never touched, and re-applying passes the check.

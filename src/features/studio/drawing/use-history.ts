@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import type { DrawRefs } from './draw-context';
 import { NO_HISTORY, recorded, redone, undone, type History, type Snapshot } from './history';
+import { useHolding } from './use-holding';
 import { useSnapshot, type SnapshotActions, type SnapshotRefs } from './use-snapshot';
 
 /**
@@ -24,8 +25,7 @@ export function useHistory(
   const { snapshot, restore } = useSnapshot(refs, actions);
   const historyRef = useRef<History>(NO_HISTORY);
   const [history, setHistory] = useState<History>(NO_HISTORY);
-  /** holdingRef as state, for the toolbar's Undo and Redo to rest while a press holds. */
-  const [isHolding, setIsHolding] = useState(false);
+  const { isHolding, hold } = useHolding(holdingRef);
 
   const write = useCallback((next: History) => {
     historyRef.current = next;
@@ -43,18 +43,6 @@ export function useHistory(
       return before;
     },
     [snapshot, write],
-  );
-
-  /**
-   * A press holds the drawing, or lets it go (draw-context.ts, grab): while it holds, a drag or a
-   * box keeps indices into the drawing as it is, so Undo and Redo do nothing.
-   */
-  const hold = useCallback(
-    (isHeld: boolean) => {
-      holdingRef.current = isHeld;
-      setIsHolding(isHeld);
-    },
-    [holdingRef],
   );
 
   /** Takes back the last edit; whether it did (none while held, or with nothing to take). */
@@ -89,6 +77,8 @@ export function useHistory(
     clear,
     latest,
     hold,
+    /** A press holds the drawing: a drag, or a box. */
+    isHolding,
     canUndo: history.past.length > 0 && !isHolding,
     canRedo: history.future.length > 0 && !isHolding,
     /** The entry the next Undo takes, as of this render. */

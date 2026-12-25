@@ -29,7 +29,7 @@ const recording: Recording = {
 };
 
 const UPLOADED: CardStatus = { tone: 'uploaded', words: 'Uploaded' };
-const RETRY: CardStatus = { tone: 'retry', words: 'Tap retry upload' };
+const RETRY: CardStatus = { tone: 'retry', words: 'Not uploaded. Try again' };
 
 const ride: RideDetail = {
   recording,
@@ -173,7 +173,7 @@ export const RetryUpload: Story = {
   play: async ({ args, canvasElement }) => {
     await openSheet(canvasElement);
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: /^Tap retry upload/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /^Not uploaded\. Try again/ }));
     await expect(args.ride?.onRetry).toHaveBeenCalledTimes(1);
   },
 };

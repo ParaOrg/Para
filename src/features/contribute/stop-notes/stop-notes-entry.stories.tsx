@@ -19,7 +19,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** One stop flagged: the save form's and History's way into Stops notes. Figma draws no entry. */
+/** One stop flagged: History's way into Stops notes. Figma draws no entry. */
 export const OneStop: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /Stops notes/ }));

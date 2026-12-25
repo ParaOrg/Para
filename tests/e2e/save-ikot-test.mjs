@@ -17,6 +17,7 @@
 // delete in words (15); undo to no points leaving no drawing (12); a save
 // whose draft is refused, said in words, and Save again storing one draft
 // under the same new route (13); no React warnings.
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { waitFor } from './lib/harness.mjs';
 import {
   pressDelete,
@@ -403,7 +404,7 @@ check(
   'undo down to no points leaves no draft to come back on reload (12)',
   isStored && (await page.evaluate(() => localStorage.getItem('para.draft.v1'))) === null,
 );
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await page.waitForTimeout(300);
 
 // ---- 9. A save whose draft is refused, and the retry

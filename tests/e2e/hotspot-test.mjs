@@ -22,6 +22,7 @@
 // a reload, which Approve publishes as it is on screen, as it does a name typed back after a
 // Publish that failed.
 import { chromium } from 'playwright';
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import {
   BASE,
@@ -251,7 +252,7 @@ check(
 );
 
 await page.screenshot({ path: 'hotspot-trace.png' });
-await page.getByRole('button', { name: /^Discard this/ }).click();
+await discardDrawing(page);
 
 // ---- Regression: a 2-point route still snaps to roads
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
@@ -348,7 +349,7 @@ check(
 );
 check('route: geometry is road-following (>2 coords)', route.coords > 2, `${route.coords} coords`);
 check('route: no polygon fill in route mode', route.polygons === 0);
-check('route: brand colour', route.lineColor === '#4900be', route.lineColor);
+check("route: the drawn line's blue", route.lineColor === '#155dfc', route.lineColor);
 check(
   'route: freehand toggle + distance readout back',
   route.freehandVisible && route.distanceShown,
@@ -968,8 +969,7 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
     .getByText('This changed on the map since you opened it. Close this and open it again.')
     .waitFor({ timeout: 10000 });
   await isReadAgain;
-  editor.once('dialog', (dialog) => void dialog.accept());
-  await station.getByRole('button', { name: 'Exit' }).click();
+  await discardDrawing(editor);
   await station.waitFor({ state: 'detached', timeout: 10000 });
   await editBox(editor, BONI);
   const theirs = await rowsIn(station).count();
@@ -995,6 +995,20 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
   const fifth = [ZABARTE[0] - HALF * 2, ZABARTE[1]];
   await clickAt(editor, fifth);
   await heldOnce(editor, ({ corners }) => corners.length === 5);
+
+  // The corner selected, and Exit asked: no key reaches the outline behind the question.
+  await clickAt(editor, fifth);
+  const card = editor.getByTestId('point-bar');
+  await card.waitFor({ timeout: 5000 });
+  await panel.getByRole('button', { name: 'Exit' }).click();
+  await editor.getByTestId('leave-dialog').waitFor({ timeout: 5000 });
+  for (const key of ['Delete', 'Control+z', 'Escape']) await editor.keyboard.press(key);
+  await editor.getByTestId('leave-dialog').waitFor({ state: 'detached', timeout: 5000 });
+  await editor.waitForTimeout(400);
+  check(
+    'behind the question on leaving, no key edits the outline or lets its corner go',
+    (await heldIn(editor)).corners.length === 5 && (await card.isVisible()),
+  );
   await editor.reload({ waitUntil: 'load' });
   await panel.waitFor({ timeout: 30000 });
   await editor.getByText('Reading the lines near it…').waitFor({ state: 'detached' });

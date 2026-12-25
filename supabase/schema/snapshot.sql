@@ -907,7 +907,7 @@ begin
         c.relname in (
           'contributor', 'contributor_consent', 'contribution', 'hinto', 'contribution_use',
           'route', 'route_variant', 'stop', 'stop_entry_point', 'route_stop', 'draft', 'takedown',
-          'gps_session'
+          'gps_session', 'signboard', 'signboard_stop'
         )
         or c.relname = 'point_batch'
         or c.relname like 'point\_batch\_%'

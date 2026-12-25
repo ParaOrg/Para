@@ -18,13 +18,15 @@ interface PlaygroundDraftTripProps {
   map: MapLibreMap | null;
   /** The route that is a draft only, open from its draft (useDraftTrip). */
   trip: DraftTrip;
-  /** The approved map, reloaded when a draft is approved from the detail. */
-  saved: Pick<ReturnType<typeof useSavedRoutes<DirectionRow>>, 'reload'>;
+  /** The approved map: its routes, reloaded when a draft is approved from the detail. */
+  saved: Pick<ReturnType<typeof useSavedRoutes<DirectionRow>>, 'directions' | 'reload'>;
   hotspots: ReturnType<typeof useSavedHotspots<HotspotRow>>;
   draw: ReturnType<typeof useDrawing>;
   canEdit: boolean;
   /** Where the detail goes: the left panel area's host, hidden on the studio's other maps. */
   leftPanel: HTMLElement;
+  /** The Playground is the map on show, not another over it. */
+  isPlayground: boolean;
   opening: ReturnType<typeof useFollow>['opening'];
 }
 
@@ -41,27 +43,42 @@ export function PlaygroundDraftTrip({
   draw,
   canEdit,
   leftPanel,
+  isPlayground,
   opening,
 }: PlaygroundDraftTripProps) {
   const { direction, directions, show, close } = trip;
   const timeline = useTripTimeline(direction, hotspots);
   if (!timeline) return null;
   return (
-    <LeftPanelDetail leftPanel={leftPanel} onLeave={close}>
-      <StudioRouteLineDetail
-        key={direction.routeId}
-        map={map}
-        direction={direction}
-        saved={{ directions, selected: direction, reload: saved.reload }}
-        hotspots={hotspots}
-        draw={draw}
-        timeline={timeline}
-        canEdit={canEdit}
-        isDraftOnly
-        opening={opening}
-        onShow={show}
-        onClose={close}
-      />
+    <LeftPanelDetail
+      key={direction.routeId}
+      leftPanel={leftPanel}
+      isPlayground={isPlayground}
+      onLeave={close}
+      map={map}
+      direction={direction}
+      directions={[
+        ...saved.directions,
+        ...directions.filter((way) => way.routeId === direction.routeId),
+      ]}
+      hotspots={hotspots}
+    >
+      {(signboardLibrary) => (
+        <StudioRouteLineDetail
+          map={map}
+          direction={direction}
+          saved={{ directions, selected: direction, reload: saved.reload }}
+          hotspots={hotspots}
+          draw={draw}
+          timeline={timeline}
+          canEdit={canEdit}
+          isDraftOnly
+          opening={opening}
+          signboardLibrary={signboardLibrary}
+          onShow={show}
+          onClose={close}
+        />
+      )}
     </LeftPanelDetail>
   );
 }

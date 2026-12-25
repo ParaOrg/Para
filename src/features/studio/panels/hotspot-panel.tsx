@@ -1,4 +1,4 @@
-import { useId, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 
 import { BoxBoundField } from './box-bound-field';
 import { DraftAlert } from './draft-alert';
@@ -13,6 +13,8 @@ import { TerminalChecklist } from './terminal-checklist';
 import { useHotspotForm } from './use-hotspot-form';
 import { useLineStamps } from './use-line-stamps';
 import { useUnpublish } from './use-unpublish';
+import { LeaveDialog } from '../drawing/leave-dialog';
+import { leaveWords } from '../drawing/leave-words';
 
 interface HotspotPanelProps extends HotspotFormOptions {
   /** Back to the map, when the form covers it. Absent beside the map, where Exit ends the drawing. */
@@ -58,9 +60,11 @@ export function HotspotPanel({
     e.preventDefault();
     form.save('draft');
   };
-  const handleExit = () => {
-    if (form.isChanged && !window.confirm('Discard your changes?')) return;
-    draw.cancel();
+  const [isLeaving, setIsLeaving] = useState(false);
+  const handleExit = () => (form.isChanged ? setIsLeaving(true) : draw.cancel());
+  const handleSaveInstead = () => {
+    setIsLeaving(false);
+    form.save('draft');
   };
   // The lines the outline reaches are read before a save can say what it links.
   const blocked = saveBlocked ?? (form.areLinesRead ? null : 'Reading the lines near it…');
@@ -112,6 +116,15 @@ export function HotspotPanel({
         onCancel={onCancel}
         {...stored.footer}
       />
+
+      {isLeaving && (
+        <LeaveDialog
+          words={leaveWords(draw)}
+          onSave={blocked === null ? handleSaveInstead : undefined}
+          onKeep={() => setIsLeaving(false)}
+          onDiscard={draw.cancel}
+        />
+      )}
     </form>
   );
 }

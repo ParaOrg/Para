@@ -1,5 +1,6 @@
 import { isAnothersDraft, editorNameOf, lockRefusal } from './draft-lock';
 import { fetchEditorNames } from './editor-names';
+import { EditorRefusal } from './editor-refusal';
 import type { DraftRow } from './review-schema';
 import { requireSupabase } from './supabase';
 
@@ -22,5 +23,5 @@ export async function assertNotAnothersDraft(draft: DraftRow | null): Promise<vo
   if (!draft || !(await isHeldByAnother(draft))) return;
   // A name that cannot be read must not turn the refusal into a second error.
   const names = await fetchEditorNames().catch(() => new Map<string, string>());
-  throw new Error(lockRefusal(editorNameOf(names, draft.editor_id)));
+  throw new EditorRefusal(lockRefusal(editorNameOf(names, draft.editor_id)));
 }

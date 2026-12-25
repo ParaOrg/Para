@@ -11,8 +11,7 @@ import type { HotspotKind } from '../model/hotspots';
 /*
  * The pins' images (MapPins, 4570:16579) and their layer: a chunk of their
  * own, fetched once the boxes are drawn (vite.config.ts keeps it out of
- * `shared`). Drawn on a canvas as the contributor's flagstop is
- * (contribute/map/trail-flag.ts): the head and the stem in the kind's colour,
+ * `shared`). Drawn on a canvas: the head and the stem in the kind's colour,
  * the kind's icon (Figma's own SVG, as downloaded) over the head in the map's
  * white.
  */

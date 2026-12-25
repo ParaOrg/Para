@@ -1,26 +1,35 @@
 // The Contributors map's actions, signed in as an editor, against a stand-in
 // for the database: Use this line, Draw a hintuan here, Hide and Show again,
-// Block and Unblock, and the opened upload's marks. The reader and the writer are the stand-in's
+// Block and Unblock, and the opened recording's marks. The reader and the writer are the stand-in's
 // (lib/fake-studio-db.mjs); no router, no tiles, no account, nothing reaches
 // the live project.
 //
 //   VITE_CONTRIBUTIONS=1 npm run dev     (in another terminal)
 //   node tests/e2e/studio-contributors-test.mjs     against http://localhost:5173
 //
-// What it checks: an upload's phone says how many uploads it has sent; Block
-// and Unblock call the two functions with the note and show the state; Hide
-// keeps its note; Use this line begins a direction in the Playground from the
-// upload's line, shows the two names as hints, and a save records
-// `contribution_use` (direction) against the direction it wrote; Draw a
-// hintuan here begins a box, and a save records one `contribution_use`
-// (hintuan) for each upload with a hinto inside the box, none for one outside;
-// an upload of two rides offers each on its own, its row highlighting it on
-// the map and its Use this line copying its own line;
+// What it checks: the list opens on what is waiting, its counts match its rows under a ride filter,
+// a row pointed at is drawn strong, and On the map shows hintos, flagged stops and Para's routes;
+// a recording says its fare and its phone's six characters, never a name; Block and Unblock call
+// the two functions with the note and show the state; Hide keeps its note; Use this line begins a
+// direction in the Playground from the recording's line, shows the two names as hints, and a save
+// records `contribution_use` (direction) against the direction it wrote, which moves the recording
+// from Waiting to Used; Draw a hintuan here begins a box, and a save records one
+// `contribution_use` (hintuan) for each recording with a hinto inside the box, none for one outside;
+// a recording of two rides offers each on its own, its row highlighting it on
+// the map and its Use copying its own line;
 // a drawing in progress is never replaced;
-// an upload whose contributor withdrew their consent begins no drawing, holds back the save of one
-// begun before, over a reload too, and is listed as withdrawn with no line, trail or hintos.
+// a recording whose contributor withdrew their consent begins no drawing, holds back the save of
+// one begun before, over a reload too, and is listed as withdrawn with no line, trail or hintos;
+// it leaves the map the moment any read says so, though the list then fails to be read;
+// a read failing behind an opened recording leaves it open with a small Try again; one gone from
+// the list closes for good; Use this line closed before its answer begins nothing; a delete under
+// way is neither left nor sent twice;
+// any no is remembered, from a list, a check at a save, or a press, whatever is read after it and
+// though the map loses its WebGL context meanwhile, which leaves the page standing; Hide and Block
+// wait for no list to be read, and one never answered can be left; and an opened recording is fitted clear of the panel.
 import { chromium } from 'playwright';
 
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, bareStyle, harness, waitFor } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
@@ -62,6 +71,8 @@ const upload = (id, phone, over) => ({
   hidden_at: null,
   hidden_note: null,
   consent_withdrawn_at: null,
+  fare_php: null,
+  events: [],
   ...over,
 });
 /** C1's trail, one fix a minute along its line, as the phone packs it (degrees × 1e6). */
@@ -176,8 +187,9 @@ const db = await fakeStudioDb(page, {
       start_name: 'SM Fairview',
       end_name: 'Cubao',
       started_at: iso(RIDE_START),
+      fare_php: 13,
       events: [
-        { kind: 'mark', at: iso(RIDE_START + 30_000) },
+        { kind: 'mark', at: iso(RIDE_START + 30_000), note: 'Dito ang pila' },
         { kind: 'switch', at: iso(RIDE_START + 90_000), to: 'return' },
         { kind: 'mark', at: iso(RIDE_START + 150_000) },
       ],
@@ -187,7 +199,11 @@ const db = await fakeStudioDb(page, {
       end_name: 'Cubao',
       received_at: iso(Date.now() - 2 * HOUR),
     }),
-    upload(C3, PHONE_A, { description: 'Far away', received_at: iso(Date.now() - 3 * HOUR) }),
+    upload(C3, PHONE_A, {
+      vehicle: 'bus',
+      description: 'Far away',
+      received_at: iso(Date.now() - 3 * HOUR),
+    }),
     upload(C4, PHONE_B, {
       start_name: 'Bahay',
       end_name: 'Opisina',
@@ -250,16 +266,28 @@ await page.route(/router\.project-osrm\.org/, (route) =>
 );
 
 await page.goto(`${BASE}/studio/?map=contributors`, { waitUntil: 'load' });
-const list = page.getByRole('list', { name: 'Uploads' });
+const list = page.getByRole('list', { name: 'Recordings' });
 await list.waitFor({ timeout: 30000 });
 const body = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+/** Opens a recording from All: a used one is not waiting. */
 const open = async (name) => {
-  await page
-    .getByRole('button', { name: new RegExp(name) })
+  await page.getByRole('button', { name: /^All \d/ }).click();
+  await list
+    .getByRole('button', { name: new RegExp(`^${name}`) })
     .first()
     .click();
-  await page.getByText(/On the map: the whole trail/).waitFor({ timeout: 15000 });
+  await page.getByRole('list', { name: 'Along the way' }).waitFor({ timeout: 15000 });
 };
+const menu = async (item) => {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+};
+const back = () => page.getByRole('button', { name: 'Back to the recordings' }).click();
+const pins = (kind) =>
+  page.evaluate(async (wanted) => {
+    const data = await window.__src('studio-contribution-pins');
+    return (data?.features ?? []).filter((f) => f.properties.kind === wanted).length;
+  }, kind);
 const shot = (name) =>
   process.env.PARA_SHOTS
     ? page.screenshot({ path: `${process.env.PARA_SHOTS}/${name}.png` })
@@ -268,47 +296,136 @@ const shot = (name) =>
 const writes = () =>
   db.log.filter((r) => r.method !== 'GET' && r.method !== 'HEAD' && r.table !== 'am_i_editor');
 
+// -------------------------------------------------------------- the list
+const rowCount = () => list.getByRole('listitem').count();
+check(
+  'the list opens on what is waiting, and the counts match the rows',
+  (await page.getByRole('button', { name: 'Waiting 5', pressed: true }).count()) === 1 &&
+    (await page.getByRole('button', { name: 'Used 0' }).count()) === 1 &&
+    (await rowCount()) === 5 &&
+    (await body()).includes('5 recordings, newest first'),
+);
+await page.getByLabel('Ride', { exact: true }).selectOption('Bus');
+check(
+  '  under a ride filter too',
+  (await page.getByRole('button', { name: 'Waiting 1' }).count()) === 1 &&
+    (await page.getByRole('button', { name: 'All 1' }).count()) === 1 &&
+    (await rowCount()) === 1,
+);
+await page.getByLabel('Ride', { exact: true }).selectOption('Ferry');
+await page.getByRole('button', { name: 'Show any ride' }).click();
+check('  and one that leaves none says so, and clears itself', (await rowCount()) === 5);
+const strong = () =>
+  page.evaluate(() => JSON.stringify(window.__map.getFilter('studio-contributions-pointed')));
+await list.getByRole('button', { name: /^SM Fairview to Cubao/ }).hover();
+check(
+  'pointing at a row draws its line strong on the map',
+  await waitFor(async () => (await strong()).includes(C1)),
+  await strong(),
+);
+await shot('list-pointed');
+await page.getByRole('heading', { name: 'Recordings' }).hover();
+check('  and leaving it, no line is', await waitFor(async () => !(await strong()).includes(C1)));
+const ownRoutes = () =>
+  page.evaluate(() =>
+    window.__map
+      .getStyle()
+      .layers.filter((l) => l.id.startsWith('saved-') && l.layout?.visibility !== 'none')
+      .map((l) => l.id),
+  );
+check(
+  "Para's own routes and hotspots are off the map until asked for",
+  await waitFor(async () => (await ownRoutes()).length === 0),
+  JSON.stringify(await ownRoutes()),
+);
+await page.getByRole('button', { name: 'Routes on the map' }).click();
+check('  and on it when they are', await waitFor(async () => (await ownRoutes()).length > 0));
+await page.getByRole('button', { name: 'Routes on the map' }).click();
+await page.getByRole('button', { name: 'Hintos' }).click();
+await page.getByRole('button', { name: 'Flagged stops' }).click();
+check(
+  'On the map shows every hinto and flagged stop of the recordings listed',
+  await waitFor(async () => (await pins('hinto')) === 5 && (await pins('flag')) === 2),
+  `${await pins('hinto')} hintos, ${await pins('flag')} flags`,
+);
+await shot('list-pins');
+await page.getByRole('button', { name: 'Hintos' }).click();
+await page.getByRole('button', { name: 'Flagged stops' }).click();
+check('  and takes them off again', await waitFor(async () => (await pins('hinto')) === 0));
+
 // -------------------------------------------------------- Block, Unblock
 await open('SM Fairview to Cubao');
 check(
-  'an upload says how many uploads its phone has sent',
-  await waitFor(async () => (await body()).includes('Phone aaaaaa has sent 2 uploads.')),
-  (await body()).match(/Phone aaaaaa[^.]*\./)?.[0],
+  'a recording says its ride, its fare and its phone',
+  (await body()).includes('Jeep · ₱13 · ') && (await body()).includes('Phone aaaaaa · 40 points'),
 );
 check(
-  "  and shows the contributor's name, never their number",
-  (await body()).includes('Maria Santos') &&
+  "  and never its contributor's name or number, which are not asked for",
+  !(await body()).includes('Maria Santos') &&
     !(await body()).includes('09171234567') &&
     !(await body()).includes('639171234567') &&
-    db.log.every((r) => r.table !== 'contributor' || !/phone|email/.test(r.query)),
+    db.log.every((r) => r.table !== 'contributor' || !/phone|email|name/.test(r.query)),
+);
+const way = page.getByRole('list', { name: 'Along the way' });
+const wayText = async () => (await way.innerText()).replace(/\s+/g, ' ');
+check(
+  '  and lists its start, its stops flagged, its hinto and its end in order, the way switch left out',
+  (await way.getByRole('listitem').count()) === 5 &&
+    /^SM Fairview .*“Dito ang pila” .*No note .*Hinto, 4 min .*Cubao /.test(await wayText()),
+  await wayText(),
 );
 check(
-  '  and lists its hintos as text, each with Draw a hintuan here',
-  (await body()).includes('Hinto 1: 4 min') &&
-    (await page.getByRole('button', { name: 'Draw a hintuan here' }).count()) === 1,
+  '  a stop inside a hotspot by its name, one beside it Near it',
+  /Fairview Terminal [^·]*· “Dito ang pila” Near Cubao Terminal [^·]*· No note/.test(
+    await wayText(),
+  ),
+  await wayText(),
 );
 check(
-  '  and lists its two marks as text, the way switch left out',
-  (await body()).includes('2 marks. Marked at'),
-  (await body()).match(/.{20}Marked at.{40}/)?.[0],
+  '  its hinto with Draw a hintuan here',
+  (await page.getByRole('button', { name: /^Draw a hintuan here/ }).count()) === 1,
 );
-const pinCount = () =>
-  page.evaluate(async () => {
-    const data = await window.__src('studio-contribution-opened');
-    return data?.features.filter((f) => f.properties.kind === 'mark').length ?? 0;
-  });
-check('  and draws two pins on its ride', await waitFor(async () => (await pinCount()) === 2));
+check(
+  '  and draws them on its ride, with its two ends',
+  await waitFor(
+    async () =>
+      (await pins('flag')) === 2 && (await pins('start')) === 1 && (await pins('end')) === 1,
+  ),
+);
+const placeLabels = () =>
+  page.evaluate(() =>
+    window.__map
+      .queryRenderedFeatures({ layers: ['studio-contribution-places'] })
+      .map((f) => f.properties.words),
+  );
+check(
+  '  each flagged stop with its place under it',
+  await waitFor(async () => (await placeLabels()).includes('Near Cubao Terminal')),
+  JSON.stringify(await placeLabels()),
+);
 await shot('marks-pins');
-await page.getByRole('button', { name: 'Block phone' }).click();
+await page.getByRole('button', { name: 'More', exact: true }).click();
+check(
+  '  its menu says how many recordings its phone has sent',
+  await waitFor(
+    async () =>
+      (await page
+        .getByRole('menuitem', { name: 'Block phone aaaaaa It has sent 2 recordings' })
+        .count()) === 1,
+  ),
+);
+await page.getByRole('menuitem', { name: /^Block phone/ }).click();
 check(
   'Block asks why, the note focused and optional',
   await page.getByLabel('Why block it? (optional)').evaluate((el) => el === document.activeElement),
 );
 await page.getByLabel('Why block it? (optional)').fill('Sends rides that are walks');
-await page.getByRole('button', { name: 'Block phone' }).scrollIntoViewIfNeeded();
 await shot('block-1-asking');
 await page.getByRole('button', { name: 'Block phone' }).click();
-await page.getByRole('button', { name: 'Unblock phone' }).waitFor({ timeout: 8000 });
+await page
+  .getByText('Phone aaaaaa blocked. Its next recordings are refused.')
+  .waitFor({ timeout: 8000 });
+await page.getByRole('button', { name: 'More', exact: true }).click();
 await shot('block-2-blocked');
 const blockCall = writes().find((r) => r.table === 'block_contributor');
 check(
@@ -318,43 +435,54 @@ check(
 );
 check(
   '  and the phone shows Blocked, with the note',
-  /Blocked .*: Sends rides that are walks\. Its next uploads are refused\./.test(await body()),
+  /Unblock phone aaaaaa Blocked .*: Sends rides that are walks/.test(await body()),
 );
-await page.getByRole('button', { name: 'Unblock phone' }).click();
-await page.getByRole('button', { name: 'Block phone', exact: true }).waitFor({ timeout: 8000 });
+await page.getByRole('menuitem', { name: /^Unblock phone/ }).click();
+await page.getByText('Phone aaaaaa unblocked.').waitFor({ timeout: 8000 });
 check(
   'Unblock calls unblock_contributor, and the phone is as before',
   writes().some((r) => r.table === 'unblock_contributor' && r.body.target === PHONE_A) &&
-    !/Blocked /.test(await body()),
-  (await body()).match(/.{30}Blocked .{30}/)?.[0],
+    db.tables.contributor.find((c) => c.id === PHONE_A).blocked_at === null,
 );
 
 // ------------------------------------------------------------ Hide, Show
-await page.getByRole('button', { name: 'Hide', exact: true }).click();
+await menu('Hide');
 await page.getByLabel('Why hide it? (optional)').fill('Test ride');
 await shot('hide-1-asking');
-await page.getByRole('button', { name: 'Hide upload' }).click();
-await page.getByText('Upload hidden. Show hidden lists it again.').waitFor({ timeout: 8000 });
+await page.getByRole('button', { name: 'Hide recording' }).click();
+await page
+  .getByText('Recording hidden. Turn on Hidden to see it again.')
+  .waitFor({ timeout: 8000 });
 const hidePatch = writes().find((r) => r.method === 'PATCH' && r.table === 'contribution');
 check(
-  'Hide records its note, and the upload leaves the list',
+  'Hide records its note, and the recording leaves the list, the focus going to its heading',
   hidePatch?.body.hidden_note === 'Test ride' &&
-    (await page.getByRole('button', { name: /SM Fairview to Cubao/ }).count()) === 0,
+    (await page.getByRole('button', { name: /^SM Fairview to Cubao/ }).count()) === 0 &&
+    (await page
+      .getByRole('heading', { name: 'Recordings' })
+      .evaluate((el) => el === document.activeElement)),
 );
-await page.getByLabel('Show hidden').check();
-await page.getByRole('button', { name: /Hidden · SM Fairview to Cubao/ }).click();
+await page.getByRole('switch', { name: 'Hidden' }).click();
+await list.getByRole('button', { name: /^SM Fairview to Cubao.* · hidden/ }).click();
+check('  which Hidden brings back, saying why', /Hidden .*: Test ride/.test(await body()));
 await shot('hide-2-hidden');
-await page.getByRole('button', { name: 'Show again' }).click();
-await page.getByText('Upload shown again.').waitFor({ timeout: 8000 });
+await menu('Show again');
+await page.getByText('Recording shown again.').waitFor({ timeout: 8000 });
 check('Show again clears it', db.tables.contribution.find((c) => c.id === C1).hidden_at === null);
-await page.getByLabel('Show hidden').uncheck();
-await page.getByRole('button', { name: 'Close' }).click();
+await back();
+check(
+  'back from a recording, its row has the focus',
+  await list
+    .getByRole('button', { name: /^SM Fairview to Cubao/ })
+    .evaluate((el) => el === document.activeElement),
+);
+await page.getByRole('switch', { name: 'Hidden' }).click();
 
 // --------------------------------------------------------- Use this line
 await open('SM Fairview to Cubao');
 await shot('1-contributors-opened');
 const before = writes().length;
-await page.getByRole('button', { name: 'Use this line' }).click();
+await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const draft = async () =>
   page.evaluate(() => JSON.parse(localStorage.getItem('para.draft.v1') ?? 'null'));
@@ -376,7 +504,7 @@ check(
   Math.abs(drawn.controlPoints[0][0] - START[0]) < 1e-6 &&
     Math.abs(drawn.controlPoints.at(-1)[1] - END[1]) < 1e-6,
 );
-const hint = page.getByRole('region', { name: 'From an upload' });
+const hint = page.getByRole('region', { name: 'From a recording' });
 check(
   "  the contributor's start and end names show as hints",
   /Start: SM Fairview/.test(await hint.innerText()) && /End: Cubao/.test(await hint.innerText()),
@@ -384,6 +512,15 @@ check(
 );
 check('  nothing is written yet', writes().length === before);
 await shot('2-use-this-line');
+await page.getByRole('button', { name: 'Reverse' }).click();
+await page.waitForTimeout(300);
+const turnedHint = await hint.innerText();
+await page.getByRole('button', { name: 'Reverse' }).click();
+check(
+  '  and Reverse turns them round with the line',
+  /Start: Cubao/.test(turnedHint) && /End: SM Fairview/.test(turnedHint),
+  turnedHint.replace(/\s+/g, ' '),
+);
 // On a computer the route's form already stands beside the map; narrower, Done opens it.
 if (!(await page.getByTestId('sidebar').isVisible()))
   await page.getByRole('button', { name: /Done/ }).click();
@@ -406,18 +543,25 @@ check(
   JSON.stringify(db.tables.contribution_use),
 );
 await waitFor(
-  async () => (await page.getByRole('region', { name: 'From an upload' }).count()) === 0,
+  async () => (await page.getByRole('region', { name: 'From a recording' }).count()) === 0,
 );
 check(
   '  and the hint goes with the drawing',
-  (await page.getByRole('region', { name: 'From an upload' }).count()) === 0,
+  (await page.getByRole('region', { name: 'From a recording' }).count()) === 0,
 );
 
 // ------------------------------------------------- Draw a hintuan here
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
+await page.getByRole('button', { name: 'Used 1' }).click();
+check(
+  'the recording drawn from is now Used, not Waiting, with no reload of the page',
+  (await rowCount()) === 1 &&
+    (await list.getByRole('button', { name: /^SM Fairview to Cubao/ }).count()) === 1 &&
+    (await page.getByRole('button', { name: 'Waiting 4' }).count()) === 1,
+);
 await open('SM Fairview to Cubao');
-await page.getByRole('button', { name: 'Draw a hintuan here' }).click();
+await page.getByRole('button', { name: /^Draw a hintuan here/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const box = await draft();
 check(
@@ -427,7 +571,7 @@ check(
 );
 check(
   '  and the hint says what it is for',
-  /Shape the box/.test(await page.getByRole('region', { name: 'From an upload' }).innerText()),
+  /Shape the box/.test(await page.getByRole('region', { name: 'From a recording' }).innerText()),
 );
 await shot('4-draw-a-hintuan');
 // On a computer the hotspot's sidebar already stands beside the map; narrower, Done opens it.
@@ -458,9 +602,7 @@ check(
 const trailModes = () =>
   page.evaluate(async () => {
     const data = await window.__src('studio-contribution-opened');
-    return (data?.features ?? [])
-      .filter((f) => f.properties.kind === 'trail')
-      .map((f) => f.properties.mode);
+    return (data?.features ?? []).map((f) => f.properties.mode);
   });
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
@@ -471,7 +613,7 @@ check(
   JSON.stringify(await trailModes()),
 );
 check('  and no note of walking left out', !(await body()).includes('Walking is left out'));
-await page.getByRole('button', { name: 'Close' }).click();
+await back();
 await open('Bahay to Opisina');
 check(
   'an upload of walk and ride parts draws each part, walk, ride, walk',
@@ -484,17 +626,26 @@ const walkLook = await page.evaluate(() => {
     dashes: m.getPaintProperty('studio-contribution-walk', 'line-dasharray'),
     placement: m.getLayoutProperty('studio-contribution-walk-feet', 'symbol-placement'),
     icon: m.getLayoutProperty('studio-contribution-walk-feet', 'icon-image'),
-    hasFoot: m.hasImage('studio-walk-foot'),
+    hasFoot: m.hasImage('walk-foot'),
   };
 });
 check(
   '  the walking dashed, with a foot repeated along it',
   Array.isArray(walkLook.dashes) &&
     walkLook.placement === 'line' &&
-    walkLook.icon === 'studio-walk-foot' &&
+    walkLook.icon === 'walk-foot' &&
     walkLook.hasFoot,
   JSON.stringify(walkLook),
 );
+/** The images a recording is drawn with. */
+const recordingImages = () =>
+  page.evaluate(() =>
+    window.__map
+      .listImages()
+      .filter((id) => id.startsWith('studio-recording-') || id === 'walk-foot')
+      .sort()
+      .join(', '),
+  );
 // Counted from now: the check below waits for the new style, not the old one still showing.
 await page.evaluate(() => {
   window.__styleLoads = 0;
@@ -508,7 +659,7 @@ const afterSwitch = async () =>
     const m = window.__map;
     const order = m.getStyle().layers.map((l) => l.id);
     return {
-      hasFoot: m.hasImage('studio-walk-foot'),
+      hasFoot: m.hasImage('walk-foot'),
       feetUnderPins:
         order.indexOf('studio-contribution-walk-feet') <
           order.indexOf('studio-contribution-hintos') &&
@@ -524,28 +675,43 @@ check(
     })),
   JSON.stringify({ switched, ...(await afterSwitch()) }),
 );
+// The stand-in's basemaps differ too little for MapLibre to build the style anew, which is what
+// drops its images: built anew here.
+await page.evaluate(async () => {
+  const styled = new Promise((resolve) => window.__map.once('style.load', resolve));
+  window.__map.setStyle(window.__map.getStyle(), { diff: false });
+  await styled;
+});
+const ITS_IMAGES = [
+  ...['arrow', 'cut', 'end', 'flag', 'hinto:1 min', 'hinto:2 min', 'start'].map(
+    (name) => `studio-recording-${name}`,
+  ),
+  'walk-foot',
+].join(', ');
+check(
+  '  and every image the recording is drawn with, on a style that brings none',
+  await waitFor(async () => (await recordingImages()) === ITS_IMAGES),
+  await recordingImages(),
+);
 check(
   '  with no error of an image or layer added twice',
   ![...errors, ...warnings].some((e) => /already exists/.test(e)),
   [...errors, ...warnings].filter((e) => /already exists/.test(e)).join(' | '),
 );
 check(
-  '  and says its parts in text',
-  /In 1 ride and 2 walks: [\d.]+ km riding, [\d.]+ km walking, the walking dashed\./.test(
-    await body(),
-  ),
-  (await body()).match(/In \d.{60}/)?.[0],
+  '  and says its parts in text, the walks left out',
+  /Lakad 3 min Sakay 3 min/.test(await body()) &&
+    /Walk [\d.]+ km · 2 min Left out Ride 1 [\d.]+ km · 3 min Walk [\d.]+ km · 1 min Left out/.test(
+      await body(),
+    ),
+  (await body()).match(/Lakad.{160}/)?.[0],
 );
 check(
   '  its walking hinto offers no hintuan, its riding one does',
-  (await body()).includes('While walking: not a hintuan.') &&
-    (await page.getByRole('button', { name: 'Draw a hintuan here' }).count()) === 1,
+  (await page.getByText(/^Hinto, /).count()) === 2 &&
+    (await page.getByRole('button', { name: /^Draw a hintuan here/ }).count()) === 1,
 );
-check(
-  '  and Use this line says the walking is left out',
-  (await body()).includes('Walking is left out: Use this line takes the ride only.'),
-);
-await page.getByRole('button', { name: 'Use this line' }).click();
+await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const rideOnly = await draft();
 check(
@@ -559,29 +725,36 @@ check(
   !rideOnly.controlPoints.some(([lng]) => Math.abs(lng - 121.08) < 1e-6),
   JSON.stringify(rideOnly?.controlPoints),
 );
+check(
+  '  with B on its last point, a line laid out whole, though no place is near',
+  (await page.locator('[data-testid="drawing-end"][data-end="end"]').count()) === 1,
+);
 await shot('5-walk-and-ride');
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await waitFor(
-  async () => (await page.getByRole('region', { name: 'From an upload' }).count()) === 0,
+  async () => (await page.getByRole('region', { name: 'From a recording' }).count()) === 0,
 );
 
 // ------------------------------------------------ two rides, each on its own
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
 await open('Palengke to Eskwela');
-const useButtons = page.getByRole('button', { name: /^Use this line: Ride \d$/ });
+const useButtons = page.getByRole('button', { name: /^Use Ride \d$/ });
 await waitFor(async () => (await useButtons.count()) === 2);
 check(
-  'an upload of two rides offers each on its own: two Use this line, named Ride 1 and Ride 2',
+  'an upload of two rides offers each on its own: two Use, named Ride 1 and Ride 2',
   (await useButtons.count()) === 2 &&
     (await body()).includes('Walking is left out: each ride can be used on its own.') &&
-    /Ride 1 · [\d.]+ km/.test(await body()) &&
-    /Ride 2 · [\d.]+ km/.test(await body()),
+    /Ride 1 [\d.]+ km/.test(await body()) &&
+    /Ride 2 [\d.]+ km/.test(await body()),
   (await body()).match(/Walking is left out.{0,120}/)?.[0],
 );
 const highlighted = () =>
   page.evaluate(() => JSON.stringify(window.__map.getFilter('studio-contribution-ride-highlight')));
-await page.getByRole('list', { name: 'Rides' }).getByRole('listitem').nth(1).hover();
+await page
+  .getByRole('listitem')
+  .filter({ hasText: /^Ride 2/ })
+  .hover();
 const pointedAt = await highlighted();
 check(
   "  pointing at a ride's row highlights that ride on the map (trail part 3, the second ride)",
@@ -590,9 +763,9 @@ check(
 );
 // Focused, then closed without the focus moving (a script's click): the row goes
 // with no blur, so only closing can clear what it highlighted.
-await page.getByRole('button', { name: 'Use this line: Ride 2', exact: true }).focus();
+await page.getByRole('button', { name: 'Use Ride 2', exact: true }).focus();
 await page.evaluate(() =>
-  [...document.querySelectorAll('button')].find((b) => b.textContent === 'Close')?.click(),
+  document.querySelector('button[aria-label="Back to the recordings"]')?.click(),
 );
 await open('Palengke to Eskwela');
 await waitFor(async () => (await useButtons.count()) === 2);
@@ -607,9 +780,9 @@ const useRide = async (n) => {
   await useButtons.nth(n).click();
   await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
   const points = (await draft())?.controlPoints ?? [];
-  await page.getByTitle('Discard this route').click();
+  await discardDrawing(page);
   await waitFor(
-    async () => (await page.getByRole('region', { name: 'From an upload' }).count()) === 0,
+    async () => (await page.getByRole('region', { name: 'From a recording' }).count()) === 0,
   );
   return points;
 };
@@ -617,8 +790,8 @@ const startsAt = (points, n) => Math.abs((points[0]?.[1] ?? 0) - C5_TRAIL[n][1])
 const endsAt = (points, n) => Math.abs((points.at(-1)?.[1] ?? 0) - C5_TRAIL[n][1]) < 1e-6;
 check(
   '  each button says its ride to a screen reader',
-  (await page.getByRole('button', { name: 'Use this line: Ride 1', exact: true }).count()) === 1 &&
-    (await page.getByRole('button', { name: 'Use this line: Ride 2', exact: true }).count()) === 1,
+  (await page.getByRole('button', { name: 'Use Ride 1', exact: true }).count()) === 1 &&
+    (await page.getByRole('button', { name: 'Use Ride 2', exact: true }).count()) === 1,
 );
 const secondRide = await useRide(1);
 check(
@@ -641,12 +814,12 @@ check(
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
 await open('SM Fairview to Cubao');
-await page.getByRole('button', { name: 'Use this line' }).click();
+await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const first = await draft();
 await page.getByText('Contributors', { exact: true }).click();
 await open('Fairview to Cubao');
-await page.getByRole('button', { name: 'Use this line' }).click();
+await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByText('Finish or cancel the drawing in progress first').waitFor({ timeout: 8000 });
 check(
   'Use this line never replaces a drawing in progress: it says so, and the drawing is as it was',
@@ -657,11 +830,11 @@ check(
 const withdraw = (id) => {
   db.tables.contribution.find((c) => c.id === id).consent_withdrawn_at = iso(Date.now());
 };
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
 await open('SM Fairview to Cubao');
-await page.getByRole('button', { name: 'Draw a hintuan here' }).click();
+await page.getByRole('button', { name: /^Draw a hintuan here/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 /** Names the hintuan drawn and saves it: whether the page says its upload is no longer available. */
 const isSaveRefused = async () => {
@@ -670,7 +843,7 @@ const isSaveRefused = async () => {
   await page.getByPlaceholder('SM Fairview Ilalim').fill('Withdrawn Hintuan');
   await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
   return waitFor(async () =>
-    (await body()).includes('The upload this drawing began from is no longer available'),
+    (await body()).includes('The recording this drawing began from is no longer available'),
   );
 };
 withdraw(C1);
@@ -695,20 +868,32 @@ await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
 await open('Bahay to Opisina');
 withdraw(C4);
-await page.getByRole('button', { name: 'Use this line' }).click();
+await page.getByRole('button', { name: /^Use this line/ }).click();
 check(
   'Use this line on an upload withdrawn since it was opened begins nothing, and says why',
-  (await waitFor(async () => (await body()).includes('This upload is no longer available'))) &&
+  (await waitFor(async () => (await body()).includes('This recording is no longer available'))) &&
     (await page.getByRole('radio', { name: /Contributors/ }).isChecked()),
 );
 check(
-  '  and the upload says when, offers nothing to draw from, and can still be deleted',
+  '  and the recording says when, and offers nothing to draw from',
   await waitFor(
     async () =>
       (await body()).includes('Consent withdrawn') &&
-      (await page.getByRole('button', { name: /^(Use this|Draw a hintuan)/ }).count()) === 0 &&
-      (await page.getByRole('button', { name: 'Delete upload' }).count()) === 1,
+      (await page.getByRole('button', { name: /^(Use |Take a part|Draw a hintuan)/ }).count()) ===
+        0,
   ),
+);
+await menu('Delete from Para');
+check(
+  '  asked first, with Keep it focused',
+  await page
+    .getByRole('button', { name: 'Keep it' })
+    .evaluate((el) => el === document.activeElement),
+);
+await page.keyboard.press('Escape');
+check(
+  '  and Escape deletes nothing',
+  (await page.getByRole('dialog').count()) === 0 && !writes().some((r) => r.method === 'DELETE'),
 );
 const uploadsOnMap = () =>
   page.evaluate(async () => {
@@ -728,12 +913,663 @@ check(
   }),
   JSON.stringify(await uploadsOnMap()),
 );
-await page.getByRole('button', { name: 'Close' }).click();
+await back();
 await list.waitFor();
 check(
   '  and the list says which are withdrawn',
-  (await page.getByRole('button', { name: /^Withdrawn · / }).count()) === 2,
+  (await list.getByText('Withdrawn', { exact: true }).count()) === 1 &&
+    (await list.getByText('Used', { exact: true }).count()) === 2,
 );
+const c4AsSent = {
+  ...db.tables.contribution.find((c) => c.id === C4),
+  consent_withdrawn_at: null,
+};
+await list.getByRole('button', { name: /^Bahay to Opisina/ }).click();
+await menu('Delete from Para');
+await page.getByRole('button', { name: 'Delete recording' }).click();
+await page.getByText('Recording deleted from Para.').waitFor({ timeout: 8000 });
+check(
+  '  and a withdrawn one can still be deleted',
+  !db.tables.contribution.some((c) => c.id === C4) &&
+    (await list.getByRole('button', { name: /^Bahay to Opisina/ }).count()) === 0,
+);
+
+// ------------------------------ what changes, or fails to be read, while it is open
+const row = (id) => db.tables.contribution.find((c) => c.id === id);
+// The drawing refused above goes first: while one is kept, no other begins.
+await page.getByText('Playground', { exact: true }).click();
+await discardDrawing(page);
+await page.getByText('Contributors', { exact: true }).click();
+row(C1).consent_withdrawn_at = null;
+db.tables.contribution.push(c4AsSent);
+await page.reload({ waitUntil: 'load' });
+await list.waitFor({ timeout: 30000 });
+const isListRead = (method, table, url) =>
+  method === 'GET' && table === 'contribution' && /received_at/.test(url.search);
+/** Every read of the list fails until the function given back is called. */
+const failListReads = () => {
+  let isFailing = true;
+  // The stand-in clears a fault once it has refused with it.
+  const arm = () => {
+    db.fault = (...asked) => {
+      const isRefused = isFailing && isListRead(...asked);
+      if (isRefused) queueMicrotask(() => isFailing && arm());
+      return isRefused;
+    };
+  };
+  arm();
+  return () => {
+    isFailing = false;
+    db.fault = null;
+  };
+};
+/** The next request that matches waits for the function given back, once it has been made. */
+const hold = async (isHeld) => {
+  let release;
+  let made;
+  const isMade = new Promise((resolve) => (made = resolve));
+  const isReleased = new Promise((resolve) => (release = resolve));
+  let isTaken = false;
+  await page.route(/\/rest\/v1\//, async (route) => {
+    const request = route.request();
+    if (!isTaken && isHeld(request.method(), new URL(request.url()))) {
+      isTaken = true;
+      made();
+      await isReleased;
+    }
+    await route.fallback();
+  });
+  return { isMade, release };
+};
+/** As a tab come back to: whatever is on screen is read again. */
+const readAgain = () => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+const isStale = async () => (await body()).includes('Reading this again failed');
+const hasFocus = (locator) => locator.evaluate((el) => el === document.activeElement);
+const heading = page.getByRole('heading', { name: 'Recordings' });
+
+// Withdrawn between the list and the opening, with the list then failing to be read.
+await page.getByRole('button', { name: /^All \d/ }).click();
+await page.getByRole('button', { name: 'Hintos' }).click();
+await waitFor(async () => (await pins('hinto')) === 5);
+const hadLine = (await uploadsOnMap()).includes(C1);
+withdraw(C1);
+let mendList = failListReads();
+await list.getByRole('button', { name: /^SM Fairview to Cubao/ }).click();
+check(
+  'a recording whose own read says it is withdrawn leaves the map at once, the list unread',
+  hadLine &&
+    (await waitFor(
+      async () =>
+        (await body()).includes('This recording is no longer available') &&
+        !(await uploadsOnMap()).includes(C1) &&
+        (await trailModes()).length === 0,
+    )),
+  JSON.stringify(await uploadsOnMap()),
+);
+await waitFor(isStale);
+await page
+  .getByRole('button', { name: 'Back to the recordings' })
+  .click({ timeout: 3000 })
+  .catch(() => {});
+check(
+  '  its hintos with it, the others kept, and so does the list, which says it may be out of date',
+  (await waitFor(async () => (await pins('hinto')) === 4)) &&
+    (await isStale()) &&
+    (await rowCount().catch(() => 0)) === 5,
+  `${await pins('hinto')} hintos`,
+);
+mendList();
+const tryAgain = page.getByRole('button', { name: 'Try again' });
+await tryAgain.click({ timeout: 3000 }).catch(() => {});
+check(
+  '  and Try again reads it, the focus going to the heading',
+  (await waitFor(async () => !(await isStale()))) && (await hasFocus(heading)),
+);
+await page.getByRole('button', { name: 'Hintos' }).click();
+
+// The same no, from Use this line, with the recording read whole before it.
+const opisina = () => open('Bahay to Opisina');
+await opisina();
+await waitFor(async () => (await trailModes()).length === 3);
+withdraw(C4);
+mendList = failListReads();
+await page.getByRole('button', { name: /^Use this line/ }).click();
+check(
+  'a no to Use this line takes the line, the pins and the trail off too, the list unread',
+  (await waitFor(async () => !(await uploadsOnMap()).includes(C4))) &&
+    (await trailModes()).length === 0 &&
+    (await pins('start')) === 0,
+  JSON.stringify(await uploadsOnMap()),
+);
+mendList();
+await page.reload({ waitUntil: 'load' });
+await list.waitFor({ timeout: 30000 });
+
+// A read failing behind an opened recording.
+await open('Palengke to Eskwela');
+await menu('Hide');
+const reason = page.getByLabel('Why hide it? (optional)');
+await reason.fill('Half a note');
+mendList = failListReads();
+await readAgain();
+const sawStale = await waitFor(isStale);
+check(
+  'a read failing behind an opened recording leaves it open, with the note being typed',
+  sawStale && (await reason.inputValue({ timeout: 2000 }).catch(() => null)) === 'Half a note',
+);
+await page.keyboard.press('Escape');
+await shot('stale-opened');
+mendList();
+await tryAgain.click({ timeout: 3000 }).catch(() => {});
+check(
+  '  and a small Try again reads it, the recording still open',
+  (await waitFor(async () => !(await isStale()))) &&
+    (await page.getByRole('heading', { name: 'Palengke to Eskwela' }).count()) === 1,
+);
+
+// Left by a list read afresh: another editor hid it.
+row(C5).hidden_at = iso(Date.now());
+await readAgain();
+const hasLeft = await waitFor(async () => (await heading.count()) === 1);
+check(
+  'a recording gone from the list closes, the focus going to the heading',
+  hasLeft && (await hasFocus(heading)),
+);
+row(C5).hidden_at = null;
+await readAgain();
+await waitFor(async () => (await list.getByRole('button', { name: /^Palengke/ }).count()) === 1);
+check(
+  '  for good: back in the list, it is not opened again',
+  (await heading.count()) === 1 &&
+    (await page.getByRole('heading', { name: 'Palengke to Eskwela' }).count()) === 0,
+);
+
+// Use this line, then away before the database has answered.
+await open('Palengke to Eskwela');
+await waitFor(async () => (await useButtons.count()) === 2);
+const asked = await hold(
+  (method, url) =>
+    method === 'GET' &&
+    /consent_withdrawn_at/.test(url.search) &&
+    /id=eq/.test(url.search) &&
+    !/received_at/.test(url.search),
+);
+await useButtons.first().click();
+await asked.isMade;
+await back();
+await list.getByRole('button', { name: /^Fairview to Cubao/ }).click();
+asked.release();
+await page.waitForTimeout(1200);
+check(
+  'Use this line on a recording then closed begins nothing over the one opened since',
+  (await page.getByTestId('draw-toolbar').count()) === 0 &&
+    (await page.getByRole('heading', { name: 'Fairview to Cubao' }).count()) === 1,
+);
+if (await page.getByTestId('draw-toolbar').count()) {
+  await discardDrawing(page);
+  await page.getByText('Contributors', { exact: true }).click();
+  await open('Fairview to Cubao');
+}
+
+// ------------------------------- a no remembered, whoever said it and whatever is read after
+/** Every recording as it was sent, and the page opened afresh on All. */
+const startAgain = async () => {
+  db.fault = null;
+  for (const r of db.tables.contribution)
+    Object.assign(r, { consent_withdrawn_at: null, hidden_at: null, hidden_note: null });
+  await page.reload({ waitUntil: 'load' });
+  await list.waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: /^All \d/ }).click();
+  await waitFor(async () => (await uploadsOnMap()).includes(C1));
+};
+const waitingCount = async () =>
+  (await page.getByRole('button', { name: /^Waiting \d/ }).innerText()).replace(/\D/g, '');
+/** Whether the row says it is withdrawn. */
+const saysWithdrawn = (name) =>
+  list
+    .getByRole('button', { name: new RegExp(`^${name}`) })
+    .first()
+    .getByText('Withdrawn', { exact: true })
+    .isVisible();
+/** Whether `id` stays off the map for a second, with what is on it. */
+const staysOff = async (id) => {
+  for (let i = 0; i < 10; i += 1) {
+    if ((await uploadsOnMap()).includes(id)) return false;
+    await page.waitForTimeout(100);
+  }
+  return true;
+};
+await startAgain();
+await page.getByRole('button', { name: 'Hintos' }).click();
+await waitFor(async () => (await pins('hinto')) === 5);
+const period = page.getByLabel('Received in', { exact: true });
+await period.selectOption('Last 7 days');
+await waitFor(async () => (await uploadsOnMap()).includes(C4));
+const waitingBefore = Number(await waitingCount());
+withdraw(C4);
+await readAgain();
+await waitFor(async () => !(await uploadsOnMap()).includes(C4));
+mendList = failListReads();
+await period.selectOption('Last 30 days');
+await waitFor(isStale);
+check(
+  'a withdrawal one list reported is kept in another read before it, which cannot be read again',
+  (await staysOff(C4)) && (await uploadsOnMap()).includes(C1),
+  JSON.stringify(await uploadsOnMap()),
+);
+check(
+  '  its hintos with it, and it waits for nothing: Withdrawn, and out of the count',
+  (await pins('hinto')) === 3 &&
+    (await saysWithdrawn('Bahay to Opisina')) &&
+    Number(await waitingCount()) === waitingBefore - 1,
+  `${await pins('hinto')} hintos, ${await waitingCount()} waiting of ${waitingBefore}`,
+);
+
+mendList();
+
+// Said by the first half of a read, whose second half then fails.
+await startAgain();
+const waitingAll = Number(await waitingCount());
+withdraw(C4);
+mendList = failListReads();
+const hintosUrl = /\/rest\/v1\/hinto\?/;
+await page.route(hintosUrl, (route) => route.abort());
+await page.getByRole('button', { name: 'Hintos' }).click();
+check(
+  'a no from a read that then failed takes the line off and out of Waiting, the list unread',
+  (await waitFor(async () => !(await uploadsOnMap()).includes(C4))) &&
+    (await staysOff(C4)) &&
+    (await uploadsOnMap()).includes(C1) &&
+    (await saysWithdrawn('Bahay to Opisina')) &&
+    Number(await waitingCount()) === waitingAll - 1,
+  `${JSON.stringify(await uploadsOnMap())} ${await waitingCount()} waiting of ${waitingAll}`,
+);
+await page.unroute(hintosUrl);
+mendList();
+
+// Said to a save.
+await startAgain();
+await open('Bahay to Opisina');
+await page.getByRole('button', { name: /^Draw a hintuan here/ }).click();
+await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
+withdraw(C4);
+mendList = failListReads();
+const isHeldBack = await isSaveRefused();
+await page.getByText('Contributors', { exact: true }).click();
+await list.waitFor();
+await waitFor(isStale);
+await page.getByRole('button', { name: /^All \d/ }).click();
+check(
+  'a no said to a save takes the recording off the map and out of Waiting, the list unread',
+  isHeldBack && (await staysOff(C4)) && (await saysWithdrawn('Bahay to Opisina')),
+  JSON.stringify(await uploadsOnMap()),
+);
+mendList();
+await page.getByText('Playground', { exact: true }).click();
+await discardDrawing(page);
+await page.getByText('Contributors', { exact: true }).click();
+
+// ------------------------------------------------ the map's WebGL context lost, and given back
+const loseContext = () =>
+  page.evaluate(async () => {
+    const canvas = window.__map.getCanvas();
+    window.__lose ??= canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+    const lost = new Promise((resolve) => window.__map.once('webglcontextlost', resolve));
+    window.__lose.loseContext();
+    await lost;
+  });
+const giveContextBack = () =>
+  page.evaluate(async () => {
+    const styled = new Promise((resolve) => window.__map.once('style.load', resolve));
+    window.__lose.restoreContext();
+    await styled;
+  });
+await startAgain();
+await loseContext();
+withdraw(C4);
+await readAgain();
+await waitFor(() => saysWithdrawn('Bahay to Opisina'));
+await giveContextBack();
+check(
+  "a recording withdrawn while the map's context was lost does not come back with it",
+  (await staysOff(C4)) && (await waitFor(async () => (await uploadsOnMap()).includes(C1))),
+  JSON.stringify(await uploadsOnMap()),
+);
+await loseContext();
+await page.getByRole('button', { name: 'Hintos' }).click();
+await open('Palengke to Eskwela').catch(() => {});
+check(
+  'with the context lost, a recording and the hintos are opened, and the page stands',
+  await page.getByRole('heading', { name: 'Palengke to Eskwela' }).isVisible(),
+);
+await giveContextBack();
+check(
+  '  drawn once it is back: the line, its pins and their images',
+  (await waitFor(
+    async () => JSON.stringify(await trailModes()) === '["walk","ride","walk","ride"]',
+  )) &&
+    (await pins('start')) === 1 &&
+    (await recordingImages()).includes('studio-recording-ride:Ride 1'),
+  `${JSON.stringify(await trailModes())} ${await recordingImages()}`,
+);
+await loseContext();
+withdraw(C5);
+await useButtons.first().click();
+check(
+  '  Use this line on a withdrawn one says so, the page standing',
+  await waitFor(async () => (await body()).includes('This recording is no longer available')),
+);
+await giveContextBack();
+await page.waitForTimeout(500);
+check(
+  '  and its line and pins do not come back',
+  (await staysOff(C5)) && (await trailModes()).length === 0 && (await pins('start')) === 0,
+);
+await loseContext();
+await page.getByText('Playground', { exact: true }).click();
+await giveContextBack();
+await page.waitForTimeout(500);
+const leftBehind = await page.evaluate(() =>
+  window.__map
+    .getStyle()
+    .layers.map((l) => l.id)
+    .filter((id) => id.startsWith('studio-contribution')),
+);
+check(
+  '  and leaving the Contributors map with it lost leaves nothing of it, and Para’s routes back',
+  leftBehind.length === 0 && (await ownRoutes()).length > 0,
+  leftBehind.join(', '),
+);
+
+// ------------------------------- changes end with their answer, not with the lists read again
+await page.getByText('Contributors', { exact: true }).click();
+await startAgain();
+await open('Palengke to Eskwela');
+const question = page.getByRole('dialog');
+let reading = await hold(
+  (method, url) => method === 'GET' && url.pathname.endsWith('/contributor'),
+);
+await menu(/^Block phone/);
+/** Two presses in the one task, before the first can have drawn the button again. */
+const pressTwice = (name) =>
+  page.getByRole('button', { name, exact: true }).evaluate((button) => {
+    button.click();
+    button.click();
+  });
+const calls = (table) => writes().filter((r) => r.table === table).length;
+const blocksBefore = calls('block_contributor');
+await pressTwice('Block phone');
+check(
+  'Block ends with its answer, the phone still being read again',
+  await waitFor(
+    async () => (await body()).includes('blocked. Its next') && (await question.count()) === 0,
+  ),
+);
+check(
+  '  and a double press blocks once',
+  calls('block_contributor') === blocksBefore + 1,
+  `${calls('block_contributor') - blocksBefore}`,
+);
+await page.getByRole('button', { name: 'More', exact: true }).click();
+check(
+  '  the menu offering Unblock already',
+  (await page.getByRole('menuitem', { name: /^Unblock phone/ }).count()) === 1,
+);
+await page.keyboard.press('Escape');
+reading.release();
+reading = await hold(
+  (method, url) =>
+    method === 'GET' && url.pathname.endsWith('/contribution') && /received_at/.test(url.search),
+);
+await menu('Hide');
+await page.getByRole('button', { name: 'Hide recording' }).click();
+check(
+  'Hide ends with its answer, the list still being read again: it closes, and leaves the list',
+  await waitFor(
+    async () =>
+      (await body()).includes('Recording hidden.') &&
+      (await question.count()) === 0 &&
+      (await list.getByRole('button', { name: /^Palengke/ }).count()) === 0,
+  ),
+);
+reading.release();
+
+// Closed before its answer.
+await page.getByRole('switch', { name: 'Hidden' }).click();
+await list.getByRole('button', { name: /^Palengke to Eskwela.* · hidden/ }).click();
+const showing = await hold((method) => method === 'PATCH');
+await menu('Show again');
+await showing.isMade;
+await back();
+showing.release();
+check(
+  'Show again on a recording then closed still says how it ended',
+  await waitFor(async () => (await body()).includes('Recording shown again.')),
+);
+await page.getByRole('switch', { name: 'Hidden' }).click();
+
+// Never answered.
+await open('Palengke to Eskwela');
+const hanging = await hold((method) => method === 'PATCH');
+await menu('Hide');
+await page.getByRole('button', { name: 'Hide recording' }).click();
+await hanging.isMade;
+const saidUnsure = await waitFor(
+  async () => (await body()).includes('the recording may still have been hidden'),
+  18_000,
+);
+await shot('hide-3-no-answer');
+await page.keyboard.press('Escape');
+check(
+  'a Hide never answered is given up on, saying it may have happened, and can be left',
+  saidUnsure && (await question.count()) === 0,
+);
+hanging.release();
+
+// Made, and its answer lost: the list read again closes the recording and the question with it.
+const toast = page.getByTestId('toast');
+const dismissToast = () =>
+  toast
+    .getByRole('button', { name: 'Dismiss' })
+    .click({ timeout: 2000 })
+    .catch(() => {});
+const toastText = () => toast.innerText({ timeout: 2000 }).catch(() => '');
+const { contribution } = db.tables;
+const c5AsSent = row(C5);
+for (const [item, confirm, method, words, make] of [
+  [
+    'Hide',
+    'Hide recording',
+    'PATCH',
+    'the recording may still have been hidden',
+    () => Object.assign(c5AsSent, { hidden_at: iso(Date.now()) }),
+  ],
+  [
+    'Delete from Para',
+    'Delete recording',
+    'DELETE',
+    'the recording may still have been deleted',
+    () => contribution.splice(contribution.indexOf(c5AsSent), 1),
+  ],
+]) {
+  await dismissToast();
+  const withoutAnswer = (route) => {
+    if (route.request().method() !== method) return route.fallback();
+    make();
+  };
+  await page.route(/\/rest\/v1\/contribution\?/, withoutAnswer);
+  await menu(item);
+  await page.getByRole('button', { name: confirm }).click();
+  const isClosed = await waitFor(async () => (await heading.count()) === 1, 18_000);
+  await page.waitForTimeout(500);
+  check(
+    `${item} made without an answer closes the recording, and what is not known is still said`,
+    isClosed && (await question.count()) === 0 && (await toastText()).includes(words),
+  );
+  await shot(`no-answer-${method.toLowerCase()}`);
+  await page.unroute(/\/rest\/v1\/contribution\?/, withoutAnswer);
+  c5AsSent.hidden_at = null;
+  if (!contribution.includes(c5AsSent)) contribution.push(c5AsSent);
+  await readAgain();
+  await open('Palengke to Eskwela');
+}
+await dismissToast();
+
+// With no signal, as the browser itself says: refused, never kept waiting for it. The client asks
+// a read again for 7 seconds first, and a change only once.
+const noSignal = (route) => route.abort('internetdisconnected');
+await page.route(/\/rest\/v1\//, noSignal);
+await page.context().setOffline(true);
+const refusals = {
+  'Use this line': [() => useButtons.first().click(), 'The recording could not be checked'],
+  Unblock: [() => menu(/^Unblock phone/), 'The phone was not unblocked'],
+  Hide: [
+    async () => {
+      await menu('Hide');
+      await page.getByRole('button', { name: 'Hide recording' }).click();
+    },
+    'The recording was not hidden',
+  ],
+  Delete: [
+    async () => {
+      await menu('Delete from Para');
+      await page.getByRole('button', { name: 'Delete recording' }).click();
+    },
+    'The recording was not deleted',
+  ],
+};
+for (const [name, [press, words]] of Object.entries(refusals)) {
+  await press();
+  check(
+    `with no signal, ${name} ends, saying it could not be done`,
+    await waitFor(async () => (await body()).includes(words), 10_000),
+  );
+  await page.keyboard.press('Escape');
+}
+await dismissToast();
+await page.context().setOffline(false);
+await page.unroute(/\/rest\/v1\//, noSignal);
+await readAgain();
+await waitFor(async () => !(await isStale()));
+
+// Another recording opened straight from the map, before the first has its answer.
+const answering = await hold(
+  (method, url) =>
+    method === 'GET' &&
+    /consent_withdrawn_at/.test(url.search) &&
+    /id=eq/.test(url.search) &&
+    !/received_at/.test(url.search),
+);
+await useButtons.first().click();
+await answering.isMade;
+await page.evaluate(() => {
+  window.__map.jumpTo({ center: [121.07, 14.706], zoom: 13 });
+});
+// Pressed once its line is drawn there: a slow page draws it well after the map has moved.
+check(
+  'another recording’s line is drawn where it is pressed',
+  await waitFor(() =>
+    page.evaluate(
+      (at) =>
+        window.__map.queryRenderedFeatures(window.__map.project(at), {
+          layers: ['studio-contributions-line'],
+        }).length > 0,
+      C4_TRAIL[1],
+    ),
+  ),
+);
+const onC4 = await page.evaluate((at) => {
+  const { left, top } = window.__map.getContainer().getBoundingClientRect();
+  const { x, y } = window.__map.project(at);
+  return [x + left, y + top];
+}, C4_TRAIL[1]);
+await page.mouse.click(...onC4);
+await page.getByRole('heading', { name: 'Bahay to Opisina' }).waitFor({ timeout: 5000 });
+answering.release();
+await page.waitForTimeout(1200);
+check(
+  'Use this line begins nothing over another recording opened since from the map',
+  (await page.getByTestId('draw-toolbar').count()) === 0 &&
+    (await page.getByRole('heading', { name: 'Bahay to Opisina' }).count()) === 1,
+);
+if (await page.getByTestId('draw-toolbar').count()) {
+  await discardDrawing(page);
+  await page.getByText('Contributors', { exact: true }).click();
+}
+await back().catch(() => {});
+await open('Fairview to Cubao');
+
+// A delete under way.
+await menu('Delete from Para');
+const dialog = page.getByRole('dialog');
+const deleting = await hold((method) => method === 'DELETE');
+const deletes = () => writes().filter((r) => r.method === 'DELETE').length;
+const deletedBefore = deletes();
+await page.getByRole('button', { name: 'Delete recording' }).dblclick();
+await deleting.isMade;
+await page.keyboard.press('Escape');
+await page.keyboard.press('Escape');
+await page
+  .getByRole('button', { name: 'Keep it' })
+  .click({ timeout: 1500, force: true })
+  .catch(() => {});
+await page.waitForTimeout(300);
+check(
+  'a delete under way is not left: Keep it and Escape, twice, do nothing',
+  (await dialog.count()) === 1 &&
+    (await page.getByRole('button', { name: 'Keep it' }).isDisabled()) &&
+    (await page.getByRole('button', { name: 'Deleting…' }).isDisabled()),
+);
+await shot('delete-running');
+mendList = failListReads();
+deleting.release();
+check(
+  '  its end is said, a double press deletes once, and it leaves the list and the map, the list unread',
+  (await waitFor(async () => (await body()).includes('Recording deleted from Para.'))) &&
+    deletes() === deletedBefore + 1 &&
+    (await dialog.count()) === 0 &&
+    (await list.getByRole('button', { name: /^Fairview to Cubao/ }).count()) === 0 &&
+    (await waitFor(async () => !(await uploadsOnMap()).includes(C2))),
+);
+mendList();
+
+// Fitted in the part of the map the panel leaves clear.
+/** The opened line's box on the page, and the panel's, in pixels. */
+const fitted = async () => ({
+  line: await page.evaluate((line) => {
+    const { left, top } = window.__map.getContainer().getBoundingClientRect();
+    const at = line.map((point) => window.__map.project(point));
+    const xs = at.map(({ x }) => x + left);
+    const ys = at.map(({ y }) => y + top);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(Math.round);
+  }, C5_TRAIL),
+  panel: await page.getByRole('complementary', { name: 'Contributors' }).boundingBox(),
+});
+for (const [name, width, height] of [
+  ['a computer', 1280, 800],
+  ['a tablet', 800, 900],
+  ['a phone', 390, 844],
+]) {
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(500);
+  if ((await heading.count()) === 0) await back();
+  await page.evaluate(() => {
+    window.__map.jumpTo({ center: [120.9, 14.5], zoom: 9 });
+  });
+  await open('Palengke to Eskwela');
+  await page.waitForTimeout(500);
+  const { line, panel } = await fitted();
+  const [west, north, east, south] = line;
+  const isClear = width < 640 ? south < panel.y : west > panel.x + panel.width;
+  // As tall as it can be there: the phone's panel leaves under half, the others the whole height.
+  const room = (width < 640 ? panel.y : height) - 2 * 64;
+  check(
+    `opening one on ${name} fits its line in the map the panel leaves clear`,
+    isClear && north > 0 && east < width && south < height && south - north > 0.8 * room,
+    JSON.stringify({ line, panel }),
+  );
+  await shot(`fit-${width}`);
+}
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await b.close();

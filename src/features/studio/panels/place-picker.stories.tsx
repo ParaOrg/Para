@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ComponentProps } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
@@ -19,11 +20,10 @@ const places = [place('SM Fairview'), place('Tala'), place('Lagro')];
 const meta = {
   title: 'Features/Studio/PlacePicker',
   component: PlacePicker,
-  // Half the save panel's card, where the two ends sit side by side. The
-  // `phone` parameter puts it at a handset's width, as the panel stacks them.
+  // In the room an end's row leaves it: the row is EndRow.
   decorators: [
-    (Story, ctx) => (
-      <div className={ctx.parameters.phone ? 'w-[390px] bg-surface p-6' : 'w-56 bg-surface p-6'}>
+    (Story) => (
+      <div className="relative flex h-10 w-64 items-center bg-surface">
         <Story />
       </div>
     ),
@@ -31,18 +31,20 @@ const meta = {
   parameters: { layout: 'padded' },
   args: {
     label: 'Origin',
+    placeholder: 'Pick where it starts',
     places,
     value: '',
+    isSettled: true,
     isDisabled: false,
     onChange: fn(),
     testId: 'save-head',
   },
-} satisfies Meta<typeof PlacePicker>;
+} satisfies Meta<ComponentProps<typeof PlacePicker>>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Nothing guessed: "Pick a place…", and picking one hands back its key. */
+/** Nothing guessed: what to do stands in its place, and picking one hands back its key. */
 export const Empty: Story = {
   play: async ({ args, canvasElement }) => {
     const select = within(canvasElement).getByTestId('save-head');
@@ -86,14 +88,9 @@ export const ManyPlaces: Story = {
   },
 };
 
-/**
- * At phone width, where the two ends stack and the field reads 16 px: both
- * follow the viewport, not this box — hence the phone viewport as well.
- */
-export const Phone: Story = {
-  args: ManyPlaces.args,
-  parameters: { phone: true },
-  globals: { viewport: { value: 'mobile1', isRotated: false } },
+/** Only guessed, from far off: in the quiet colour, until it is picked or the line gets there. */
+export const Guessed: Story = {
+  args: { label: 'Destination', value: 'tala', isSettled: false, testId: 'save-tail' },
 };
 
 /** A terminal at Cubao, as the studio saves one: sample data, no area needed. */

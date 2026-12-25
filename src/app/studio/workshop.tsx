@@ -13,7 +13,7 @@ import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import {
   CONTRIBUTIONS,
   DRAFT_LINES_HIT,
-  DrawingMarks,
+  DrawingOnMap,
   lineOf,
   listDirections,
   loadHotspotsFromSupabase,
@@ -35,7 +35,9 @@ import {
   useSaveFlow,
   useSaveTarget,
   useIsWideScreen,
+  useLibraryBack,
   useStudioMap,
+  useWarmTrainEdge,
   useWheelNavigation,
   useContributionStart,
   useDeleteActions,
@@ -44,6 +46,7 @@ import { isRidePickingOn } from '@/shared/config/env';
 import { useTurn } from '@/shared/hooks/commit-turn';
 
 import { AccountDialogs } from './account-dialogs';
+import { MapProblemBanner } from './map-problem-banner';
 import { MemoizedMapCreditsDock, MemoizedMapView } from './memoized-parts';
 import { OtherMaps } from './other-maps';
 import { PlaygroundCards } from './playground-cards';
@@ -62,18 +65,17 @@ interface WorkshopProps {
 }
 
 /**
- * The map and every editing tool, for a signed-in editor or a test session.
- * The composition root: the state and the hooks' results passed down. What
- * it decides lives in the studio's panels: the return-trip offer
- * (return-trip.ts), a route's end refusing a delete (hotspot-in-use.ts), the
- * deletes themselves (use-delete-actions.ts), the saved toasts
- * (save-toasts.tsx) and what the trip card adds for an editor
- * (trip-card-extras.tsx).
+ * The map and every editing tool, for a signed-in editor or a test session. The composition root:
+ * the state and the hooks' results passed down. What it decides lives in the studio's panels: the
+ * return-trip offer (return-trip.ts), a route's end refusing a delete (hotspot-in-use.ts), the
+ * deletes themselves (use-delete-actions.ts), the saved toasts (save-toasts.tsx) and what the trip
+ * card adds for an editor (trip-card-extras.tsx).
  */
 export function Workshop({ session, recovery }: WorkshopProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
   const [leftPanel, setLeftPanel] = useState<HTMLDivElement | null>(null);
+  const [contributorsPanel, setContributorsPanel] = useState<HTMLDivElement | null>(null);
   const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null);
   // Which of the three maps is shown. Only the Playground has tools: the others
   // stay behind the one map and its state, so a switch keeps the camera, the
@@ -101,6 +103,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     hiddenDirectionId: draw.target.directionId,
     loadLine: lineOf,
   });
+  useWarmTrainEdge(map, draw.target.directionId);
   const hotspots = useSavedHotspots(map, loadHotspotsFromSupabase, {
     drawing: draw.drawing,
     hiddenHotspotId: draw.area?.hotspotId ?? null,
@@ -141,13 +144,13 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     isWideScreen,
   });
   const { hush, hushedAt } = useGazeHush();
-  // The public map's route cards (useRouteCards), out of play while a line is drawn and on the
-  // other maps. The studio has no commuter's position to start a loop's trip from.
+  // The public map's route cards, out of play while a line is drawn and on the other maps. The
+  // studio has no commuter's position to start a loop from; Back leaves the signboard library first.
   const routeCards = useRouteCards(map, saved, hotspots, {
     hush,
     isRidePickingOn,
     isActive: isPlayground && !draw.drawing && !isCovered,
-    ownCard: draftTrip.trip,
+    ownCard: useLibraryBack() ?? draftTrip.trip,
     ownLayers: DRAFT_TAP_LAYERS,
     hiddenDirectionId: draw.target.directionId,
     isBesideCredits: true,
@@ -155,7 +158,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   });
   const { cards, camera } = routeCards;
   const { root } = camera;
-
   // The pill's camera moves at this page's turn, after the cards' camera (commit-turn.ts).
   const locatorTurn = useTurn();
   // Its 'load' in and not failed: the map-style button waits for it.
@@ -213,9 +215,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     else setIsSaving(true);
   };
 
-  // On a computer, a signed-in editor's sidebar stands beside the map the whole
-  // time a route or a hotspot is drawn, and its saves are Done. Not while Extend
-  // is still choosing where to leave a line: there is no line yet.
+  // On a computer, a signed-in editor's sidebar stands beside the map the whole time a route or a
+  // hotspot is drawn. Not while Extend is still choosing where to leave a line: there is none yet.
   const isBeside = isWideScreen && isPlayground && isSignedIn && draw.drawing && !draw.picking;
 
   // Nothing behind a save sheet or an account dialog can be reached, the bar's search too: the
@@ -259,10 +260,11 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             target={target}
             saveFlow={saveFlow}
             contribution={contribution}
-            osmStart={starts.osm}
+            starts={starts}
             draftHotspots={draftOnly.hotspots}
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
+          <div ref={setContributorsPanel} className="contents" />
           {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet); the New + says what it stands in the corner. */}
           <div
             ref={root}
@@ -304,18 +306,14 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               />
             </div>
 
-            {/* A config or load problem is a banner, never a blank page. */}
-            {(supabaseConfigError || saved.error || hotspots.error) && (
-              <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200">
-                {supabaseConfigError ??
-                  `Couldn't load saved routes: ${saved.error ?? hotspots.error}`}
-              </div>
-            )}
+            <MapProblemBanner config={supabaseConfigError} load={saved.error ?? hotspots.error} />
 
             <OtherMaps
               studioMap={studioMap}
               isContributors={isContributors}
               map={map}
+              hotspots={hotspots.hotspots}
+              leftPanel={contributorsPanel}
               userId={session?.user.id}
               isSignedIn={isSignedIn}
               hasLine={draw.drawing}
@@ -350,6 +348,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 canEdit={canEdit}
                 isWideScreen={isWideScreen}
                 leftPanel={leftPanel}
+                isPlayground={isPlayground}
                 draftTrip={draftTrip.trip}
                 opening={opening}
                 deletes={deletes}
@@ -371,9 +370,10 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 isChoosing={cards.choosing}
                 isNewMenuOpen={isNewMenuOpen}
                 onNewMenuOpenChange={setIsNewMenuOpen}
-                onDone={isBeside ? undefined : onDone}
+                isBeside={isBeside}
+                onDone={onDone}
               />
-              <DrawingMarks map={map} draw={draw} starts={starts} target={target} />
+              <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target }} />
             </div>
           </div>
         </div>

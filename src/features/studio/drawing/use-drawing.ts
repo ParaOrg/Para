@@ -2,13 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { DirectionDrawing } from '@/features/routes/model/routes';
-import {
-  joinSegments,
-  lineLength,
-  type LngLat,
-  type Segment,
-  type SnapMode,
-} from '@/shared/utils/geo';
+import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 
 import { curveSegment, keptFirstHandle, mirror, outHandle } from './curves';
 import { clearDraft, readDraft, restoredState, useDraftSaving } from './draft';
@@ -28,20 +22,25 @@ import type {
 } from './drawing-types';
 import { removePoints } from './remove-points';
 import type { ReadHotspots } from './tap-point';
+import { useByHandMarks } from './use-by-hand-marks';
 import { useCursorLine } from './use-cursor-line';
 import { useDrawEvents } from './use-draw-events';
 import { useDrawRendering } from './use-draw-rendering';
 import { useEntryPoints } from './use-entry-points';
+import { useFinish } from './use-finish';
 import { useGapResolver } from './use-gap-resolver';
 import { useGhostDot } from './use-ghost-dot';
 import { useHistory } from './use-history';
 import { useLineBorrowing } from './use-line-borrowing';
+import { useLineReads } from './use-line-reads';
+import { useLineTurns } from './use-line-turns';
+import { useLitPoint } from './use-lit-point';
+import { usePickedEnds } from './use-picked-ends';
 import { usePointBar } from './use-point-bar';
 import { useRestCursor } from './use-rest-cursor';
 import { useSelection } from './use-selection';
 import { useSnapPreview } from './use-snap-preview';
 import { useStation } from './use-station';
-import { findUTurns } from './uturns';
 
 /**
  * The drawing tool: a route's control points and the road between them, or a
@@ -86,6 +85,8 @@ export function useDrawing(
   const [upload, setUpload] = useState<DrawnUpload | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
+  /** Show on route: the stretches drawn by hand are marked on the map. */
+  const [isByHandShown, setIsByHandShown] = useState(false);
 
   // Map event handlers are registered once and must always see current state,
   // so every mutator updates these refs synchronously.
@@ -108,6 +109,8 @@ export function useDrawing(
   const pendingOutRef = useRef<PendingOut | null>(null);
   /** Whether a press holds the drawing: Undo and Redo wait (draw-context.ts, grab). */
   const holdingRef = useRef(false);
+  /** Whether the line is turned round from how it began (reverse). */
+  const turnedRef = useRef(false);
   const borrowRef = useRef<Borrow | null>(null);
   const followRef = useRef(opts.onFollow);
   const hotspotsRef = useRef(opts.hotspots);
@@ -146,6 +149,7 @@ export function useDrawing(
       station: stationRef,
       entryPoint: entryPointRef,
       holding: holdingRef,
+      turned: turnedRef,
     }),
     [selectedRef, entryPointRef, stationRef],
   );
@@ -153,6 +157,8 @@ export function useDrawing(
   // The segments and the router's answers for them.
   const gaps = useGapResolver(drawRefs, setSegments);
   const { writeSegments, resolveGaps, isStandIn, markStandIn, settled, resumeWaiting } = gaps;
+
+  const { setIsTurned, clearEnds, ...ends } = usePickedEnds(turnedRef);
 
   /** Snap (false) or Draw (true) for the stretches to come; either leaves Move. */
   const setFreehand = useCallback((isStraight: boolean) => {
@@ -163,8 +169,7 @@ export function useDrawing(
   /** Move, where clicks select and drag but never add a point; or back to Snap | Draw. */
   const setMoving = useCallback((isMoving: boolean) => setMovingState(isMoving), []);
 
-  // A point added or taken away moves every index after it, so a selection
-  // lasts only while the drawing keeps its number of points.
+  // A point added or taken away moves every index after it, so it ends the selection.
   const writePoints = useCallback(
     (pts: LngLat[]) => {
       if (pts.length !== cpRef.current.length) {
@@ -189,6 +194,7 @@ export function useDrawing(
     writeStation,
     settled,
     resumeWaiting,
+    setIsTurned,
   });
   const { record, clear: clearHistory } = history;
 
@@ -303,19 +309,15 @@ export function useDrawing(
     [record, resolveGaps, writePoints, writeSegments],
   );
 
-  /**
-   * Flip one segment between routed and straight. This is the escape hatch for
-   * a stretch the router refuses, and the retry for one where it failed. None while held.
-   */
-  const toggleSegment = useCallback(
-    async (gap: number) => {
-      if (holdingRef.current) return;
-      const current: SnapMode = segRef.current[gap]?.snap ?? 'snapped';
-      record();
-      await resolveGaps(gap, [current === 'snapped' ? 'freehand' : 'snapped']);
-    },
-    [record, resolveGaps],
-  );
+  // The stretches turned straight or back to the streets, and the whole line turned round.
+  const { setStretches, toggleSegment, reverse } = useLineTurns(drawRefs, {
+    ...gaps,
+    record,
+    writePoints,
+    writeSelection: selection.writeSelection,
+    showHandlesAt,
+    setIsTurned,
+  });
 
   // The point bar's Delete, Put back and the follow offer. Called here so its Put
   // back timer keeps its place among the effects.
@@ -333,22 +335,6 @@ export function useDrawing(
     ring: controlPoints,
   });
 
-  /** The drawing's line as it is now, without its last point when that is `drop`. */
-  const lineNow = useCallback((drop?: LngLat) => {
-    const last = cpRef.current[cpRef.current.length - 1];
-    return joinSegments(drop && last === drop ? segRef.current.slice(0, -1) : segRef.current);
-  }, []);
-
-  /**
-   * Whether new points go in ahead of a kept borrowed end (Extend's keep of
-   * the end): the drawing ends on another line, so it is never a loop. Every
-   * change to the join comes with new points, so a render asking this sees it.
-   */
-  const hasJoin = useCallback(
-    () => joinRef.current !== null && cpRef.current.includes(joinRef.current),
-    [],
-  );
-
   const reset = useCallback(() => {
     writePoints([]);
     writeSegments([]);
@@ -358,9 +344,11 @@ export function useDrawing(
     setPicking(null);
     pickingRef.current = null;
     joinRef.current = null;
+    clearEnds();
+    setIsByHandShown(false);
     writeStation(null);
     clearHistory();
-  }, [writePoints, writeSegments, writeStation, clearPointBar, clearHistory]);
+  }, [writePoints, writeSegments, writeStation, clearPointBar, clearEnds, clearHistory]);
 
   /**
    * Every way a drawing begins: the last one cleared, snapping on, then what
@@ -583,19 +571,7 @@ export function useDrawing(
 
   // -------------------------------------------------------------- rendering
 
-  const line = useMemo(() => joinSegments(segments), [segments]);
-
-  /** Control points where the route turns back on itself. Shown, never changed. */
-  const uTurns = useMemo(
-    () => (area ? [] : findUTurns(segments, isStandIn)),
-    [segments, area, isStandIn],
-  );
-
-  /** A stand-in is still on the line: not road geometry yet, so not ready to save. */
-  const unresolved = useMemo(
-    () => segments.some((s) => !!s && isStandIn(s)),
-    [segments, isStandIn],
-  );
+  const { uTurns, ...lineReads } = useLineReads(drawRefs, { segments, area, isStandIn });
 
   useRestCursor(map, drawing, moving);
   useDrawRendering(map, {
@@ -611,6 +587,7 @@ export function useDrawing(
     pendingOut: pendingOutRef,
   });
   useDrawArrows(map, segments, area, isStandIn);
+  useByHandMarks(map, isByHandShown);
   useCursorLine(
     map,
     drawing,
@@ -619,28 +596,25 @@ export function useDrawing(
     freehand && !moving,
     drawRefs,
   );
-  useSnapPreview(
-    map,
-    drawing,
-    controlPoints,
-    // Draw or Move: no Snap preview.
-    freehand || moving,
-    drawRefs,
-  );
+  useSnapPreview(map, drawing, controlPoints, freehand || moving, drawRefs);
+
+  const { finish, finishedCount } = useFinish({ select, showHandlesAt, setMovingState });
+  const lit = useLitPoint(map, drawing, controlPoints.length);
 
   return {
     drawing,
+    /** Gives the focus to the map, whose keys are the drawing's. */
+    focusMap: () => map?.getCanvas().focus({ preventScroll: true }),
     controlPoints,
     segments,
-    line,
     snapping: gaps.snapping,
-    /** True while a stand-in is still on the line (use-gap-resolver.ts). */
-    unresolved,
     freehand,
     setFreehand,
-    /** Move: clicks select and drag, never add a point (V). Snap | Draw leave it. */
+    /** Move: clicks never add a point (V). */
     moving,
     setMoving,
+    finish,
+    finishedCount,
     target,
     /** Non-null while tracing a hotspot; null while drawing a route. */
     area,
@@ -654,12 +628,10 @@ export function useDrawing(
     keep,
     joinGate,
     connect,
-    lineNow,
-    hasJoin,
-    /** Control points where the route turns back on itself (see findUTurns). */
+    /** What the line is, read off it (use-line-reads.ts). */
+    ...lineReads,
     uTurns,
     load,
-    metres: useMemo(() => lineLength(line), [line]),
     start,
     startWithPoints,
     startArea,
@@ -672,13 +644,24 @@ export function useDrawing(
     /** Puts back what the last Undo took, until another edit is made. */
     redo: history.redo,
     canRedo: history.canRedo,
+    isHolding: history.isHolding,
     addPoint,
     insertPoint,
     deletePoint,
     toggleSegment,
-    /** The points selected, ascending; their bar is point-bar.tsx. */
+    /** Several stretches made to follow the streets, or to go straight, in one edit. */
+    setStretches,
+    /** The line turned round, its ends' places with it (use-line-turns.ts). */
+    reverse,
+    /** What is picked by hand of the line's ends, and picking it (use-picked-ends.ts). */
+    ...ends,
+    lit,
+    isByHandShown,
+    setIsByHandShown,
+    /** The points selected, ascending; their card is selection-card.tsx. */
     selected,
     select,
+    toggleSelect: selection.toggleSelect,
     /** A station's entry points, while its box is open (use-entry-points.ts). */
     entryPoints,
     /** Hides the selected point's handles: Escape, with select(null) (use-draw-keys.ts). */

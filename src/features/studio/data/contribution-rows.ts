@@ -23,7 +23,11 @@ const FACTS = {
   point_count: z.number(),
   hidden_at: z.nullable(z.string()),
   hidden_note: z.nullable(z.string()),
+  /** The fare its contributor said they paid, in pesos, or null when they said none. */
+  fare_php: z.nullable(z.number()),
 };
+/** The routes and hintuans drawn from it: only whether there is one is read. */
+const USES = { contribution_use: z.array(z.object({ id: z.string() })) };
 /** Where a ride is, asked for only while something may be drawn from it. */
 const PLACE = {
   line: z.nullable(lineSchema),
@@ -32,13 +36,17 @@ const PLACE = {
   east: z.nullable(z.number()),
   north: z.nullable(z.number()),
 };
-export const WITHDRAWN_COLUMNS = [...Object.keys(FACTS), 'consent_withdrawn_at'].join(', ');
+export const WITHDRAWN_COLUMNS = [
+  ...Object.keys(FACTS),
+  'consent_withdrawn_at',
+  'contribution_use(id)',
+].join(', ');
 export const AVAILABLE_COLUMNS = [WITHDRAWN_COLUMNS, ...Object.keys(PLACE)].join(', ');
 
 export const contributionRowSchema = z.pipe(
   z.union([
-    z.object({ ...FACTS, ...PLACE, consent_withdrawn_at: z.null() }),
-    z.object({ ...FACTS, consent_withdrawn_at: z.string() }),
+    z.object({ ...FACTS, ...USES, ...PLACE, consent_withdrawn_at: z.null() }),
+    z.object({ ...FACTS, ...USES, consent_withdrawn_at: z.string() }),
   ]),
   z.transform((row) => ({
     id: row.id,
@@ -58,6 +66,9 @@ export const contributionRowSchema = z.pipe(
     standingSeconds: row.standing_s,
     lostSeconds: row.lost_s,
     pointCount: row.point_count,
+    farePhp: row.fare_php,
+    /** Whether a route or a hintuan was drawn from it and saved. */
+    isUsed: row.contribution_use.length > 0,
     // A withdrawn ride has no place on the map: nothing new may be traced from it.
     line: row.consent_withdrawn_at === null ? (row.line?.coordinates ?? null) : null,
     box:
@@ -71,6 +82,8 @@ export const contributionRowSchema = z.pipe(
     /** When an editor hid it; hidden is not deleted, and Show again undoes it. */
     hiddenAt: row.hidden_at === null ? null : Date.parse(row.hidden_at),
     hiddenNote: row.hidden_note ?? '',
+    /** Whether anything new may be drawn from it: without that it has no place on the map. */
+    isAvailable: row.consent_withdrawn_at === null,
     /** When its contributor withdrew their consent: nothing new is drawn from it, for good. */
     consentWithdrawnAt:
       row.consent_withdrawn_at === null ? null : Date.parse(row.consent_withdrawn_at),

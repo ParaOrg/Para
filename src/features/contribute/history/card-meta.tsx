@@ -10,7 +10,7 @@ import {
 } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
-import { isWalkOnlyOf, type RideFacts } from './ride-facts';
+import { isWalkOnlyOf, type RideFacts } from './stored-facts';
 import { cardDistanceText, dayText, hoursMinutesText } from '../common/format';
 import { FootstepsIcon } from '../common/history-icons';
 import type { Recording, RideKind } from '../storage/recording-schema';

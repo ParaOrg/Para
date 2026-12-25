@@ -217,9 +217,9 @@ test('a hinto takes the mode of the part it began in', () => {
 });
 
 test('the opened map draws each part as its own line, joined to the next', () => {
-  const lines = openedData({ trail, hintos: [], marks: [], parts: walkRideWalk })
-    .features.filter((f) => f.properties.kind === 'trail')
-    .map((f) => [f.properties.mode, f.geometry.coordinates.length]);
+  const lines = openedData({ trail, hintos: [], marks: [], parts: walkRideWalk }).features.map(
+    (f) => [f.properties.mode, f.geometry.coordinates.length],
+  );
   assert.deepEqual(lines, [
     ['walk', 3],
     ['ride', 6],

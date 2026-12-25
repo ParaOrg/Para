@@ -475,22 +475,23 @@ check(
   `bar ${await bar.count()}, ringed ${ring}`,
 );
 const before = await snaps();
-await page.getByTestId('stretch-1').tap();
+const stretch1 = page.getByTestId('stretch-1');
+await stretch1.getByRole('button', { name: 'Straight line' }).tap();
 await settle();
 const flipped = await snaps();
 check(
-  'a stretch button turns that stretch straight, and only it',
+  "a stretch's Straight line turns that stretch straight, and only it",
   before.join() === 'snapped,snapped' && flipped.join() === 'snapped,freehand',
   `${before} → ${flipped}`,
 );
-await page.getByTestId('stretch-1').tap();
+await stretch1.getByRole('button', { name: 'Follow streets' }).tap();
 await settle();
 check(
-  '…and the same button turns it back to the streets',
+  '…and its Follow streets turns it back',
   (await snaps()).join() === 'snapped,snapped',
   `${await snaps()}`,
 );
-await bar.getByRole('button', { name: 'Delete' }).tap();
+await bar.getByRole('button', { name: 'Delete this point' }).tap();
 await settle();
 after = await cp();
 check(
@@ -507,18 +508,27 @@ check(
   `${after.length} points`,
 );
 
-// With the bar open, a tap on the line closes it and inserts nothing.
-await tap(...(await proj((await cp())[0])));
+// With the bar open, a tap on the line closes it and inserts nothing. The bar stands under its
+// point, so it is opened on the lowest one and the line above stays clear; the spot is the line's
+// farthest from any dot outside the bar.
+const lowest = (await Promise.all((await cp()).map(proj))).sort((a, z) => z[1] - a[1])[0];
+await tap(...lowest);
 await page.waitForTimeout(300);
 const lineSpot = await (async () => {
   const dots = await Promise.all((await cp()).map(proj));
+  const card = await bar.boundingBox();
+  const isUnderBar = ([x, y]) =>
+    box.x + x > card.x - 12 &&
+    box.x + x < card.x + card.width + 12 &&
+    box.y + y > card.y - 12 &&
+    box.y + y < card.y + card.height + 12;
   let best = null,
     clear = 0;
   for (const f of await segs())
     for (const q of f.geometry.coordinates) {
       const p = await proj(q),
         d = Math.min(...dots.map((o) => Math.hypot(o[0] - p[0], o[1] - p[1])));
-      if (d > clear) {
+      if (d > clear && !isUnderBar(p)) {
         best = p;
         clear = d;
       }
@@ -560,7 +570,7 @@ check(
   const n = (await cp()).length;
   await tap(...(await proj((await cp())[n - 1])));
   await page.waitForTimeout(300);
-  await bar.getByRole('button', { name: 'Delete' }).tap();
+  await bar.getByRole('button', { name: 'Delete this point' }).tap();
   await page.waitForTimeout(200);
   // Waited on, not slept on: the stretch is routed once the router has answered the request
   // Put back makes, and none comes if it makes none.
@@ -634,11 +644,12 @@ await page.waitForTimeout(300);
 await page.locator('button[title="Discard this route"]').tap();
 check(
   '✕ asks before discarding',
-  (await page.getByRole('button', { name: 'Keep' }).count()) === 1 && (await cp()).length > 0,
+  (await page.getByRole('button', { name: 'Keep drawing' }).count()) === 1 &&
+    (await cp()).length > 0,
 );
-await page.getByRole('button', { name: 'Keep' }).tap();
+await page.getByRole('button', { name: 'Keep drawing' }).tap();
 check(
-  'Keep keeps the drawing',
+  'Keep drawing keeps the drawing',
   (await cp()).length > 0 && (await page.getByRole('button', { name: /Done/ }).count()) === 1,
 );
 // The owner dropped the 44 px floor (2026-10-16): a drawing button is sized by
@@ -719,7 +730,7 @@ check(
 );
 await tap(...(await proj(after[3])));
 await page.waitForTimeout(300);
-await bar.getByRole('button', { name: 'Delete' }).tap();
+await bar.getByRole('button', { name: 'Delete this corner' }).tap();
 await page.waitForTimeout(300);
 check(
   'a hotspot corner deletes from its bar',
@@ -730,7 +741,8 @@ await tap(...(await proj((await cp())[0])));
 await page.waitForTimeout(300);
 check(
   '…but not below 3 corners',
-  (await bar.count()) === 1 && (await bar.getByRole('button', { name: 'Delete' }).count()) === 0,
+  (await bar.count()) === 1 &&
+    (await bar.getByRole('button', { name: 'Delete this corner' }).count()) === 0,
   await bar.textContent().catch(() => 'no bar'),
 );
 await discard();
@@ -882,6 +894,19 @@ await discard();
     `${bound}, ${far.toFixed(1)} m`,
   );
   await phone.screenshot({ path: 'studio-phone-entry-point.png' });
+
+  const card = phone.getByTestId('point-bar');
+  await tapAt(corner(-1, -1));
+  const isCardOpen = await card.isVisible();
+  await done.tap();
+  await form.waitFor({ timeout: 10000 });
+  await form.getByRole('button', { name: 'Back to map' }).tap();
+  await form.waitFor({ state: 'detached', timeout: 5000 });
+  check(
+    'Done lets the selected corner go: back on the map its card is closed, and the corner still there',
+    isCardOpen && (await card.count()) === 0 && (await held()).corners.length === 4,
+    `card open ${isCardOpen}, then ${await card.count()}`,
+  );
 
   await done.tap();
   await form.waitFor({ timeout: 10000 });

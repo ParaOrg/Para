@@ -1,6 +1,6 @@
 /*
- * The drawing toolbar's icons, Figma's drawings unedited (the toolbar frame,
- * 4614:15351), used as masks so each is painted in the colour of the words
+ * The drawing screen's icons, Figma's drawings unedited (the toolbar frame,
+ * 4614:15351, and the drawing screen's own, 5448:3118 and 5448:3365), used as masks so each is painted in the colour of the words
  * around it (currentColor) rather than the fills the files carry: a picked
  * tool's icon in the brand, the others in the content colour. Files, not
  * inline SVG, as the contributor page's start-icons.css does.
@@ -31,4 +31,16 @@
 
 .draw-icon-draw {
   mask-image: url('./draw-icon.svg');
+}
+
+.draw-icon-reverse {
+  mask-image: url('./reverse-icon.svg');
+}
+
+.draw-icon-delete {
+  mask-image: url('./delete-icon.svg');
+}
+
+.draw-icon-osm-route {
+  mask-image: url('./osm-route-icon.svg');
 }

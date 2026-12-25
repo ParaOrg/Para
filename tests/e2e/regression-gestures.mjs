@@ -14,6 +14,7 @@
 // the wrong reason. Point counts asserted throughout come from this script's
 // own clicks, not from saved data.
 import { chromium } from 'playwright';
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, harness, nodeFetch, waitForMapSettled, waitForSource } from './lib/harness.mjs';
 import { drawing } from './lib/studio.mjs';
 import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
@@ -333,7 +334,7 @@ check(
   'reloading the page restores the route draft',
   (await pts()) === 4 && (await page.getByRole('button', { name: /Done/ }).count()) === 1,
 );
-await page.getByRole('button', { name: /^Discard this/ }).click();
+await discardDrawing(page);
 await page.waitForTimeout(200);
 check(
   'cancel returns to idle',
@@ -420,7 +421,7 @@ check(
   s.every((f) => f.properties.snap === 'freehand') && routerCalls === beforeSelecting,
   `${s.map((f) => f.properties.snap).join(',')}; ${routerCalls - beforeSelecting} router calls`,
 );
-await page.getByRole('button', { name: /^Discard this/ }).click();
+await discardDrawing(page);
 await page.waitForTimeout(200);
 
 // Ctrl+click and Ctrl+drag, Shift+click and Shift+drag, as DOM events: this headless Chromium
@@ -643,7 +644,7 @@ check(
   routerCalls === beforeSeveral,
   `${routerCalls - beforeSeveral}`,
 );
-await page.getByRole('button', { name: /^Discard this/ }).click();
+await discardDrawing(page);
 await page.waitForTimeout(200);
 
 console.log('== Hotspot gestures');
@@ -740,7 +741,7 @@ check(
   `${routerCalls - before} during hotspots, ${before} while drawing the route`,
 );
 check('Done enabled for the outline', await page.getByRole('button', { name: /Done/ }).isEnabled());
-await page.getByRole('button', { name: /^Discard this/ }).click();
+await discardDrawing(page);
 await page.waitForTimeout(200);
 check(
   'cancel returns to idle with the New +',

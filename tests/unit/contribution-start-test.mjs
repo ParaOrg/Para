@@ -15,6 +15,7 @@ import {
 } from '../../src/features/studio/contributors/actions/contribution-start.ts';
 import { useAvailableStart } from '../../src/features/studio/contributors/actions/use-available-start.ts';
 import { useContributionStart } from '../../src/features/studio/contributors/actions/use-contribution-start.ts';
+import { contributionKeys } from '../../src/features/studio/data/contribution-keys.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
 import { useDrawing } from '../../src/features/studio/drawing/use-drawing.ts';
 import { SaveCheckContext } from '../../src/features/studio/panels/save-check.ts';
@@ -123,8 +124,7 @@ function rideDatabase() {
   return { ride, log: fake.log };
 }
 
-async function mount(Probe) {
-  const client = createQueryClient();
+async function mount(Probe, client = createQueryClient()) {
   const root = createRoot({ ...container });
   await act(async () => root.render(h(QueryClientProvider, { client }, h(Probe))));
   return async () => {
@@ -167,7 +167,7 @@ test('a ride read before it was withdrawn or deleted begins no drawing, and the 
   };
   await pressBoth();
   assert.deepEqual([begun, refused], [['direction', 'hintuan'], []]);
-  const GONE = 'This upload is no longer available, so nothing new can be drawn from it.';
+  const GONE = 'This recording is no longer available, so nothing new can be drawn from it.';
   ride.withdrawnAt = WITHDRAWN_AT;
   await pressBoth();
   assert.deepEqual([begun, refused], [[], [GONE, GONE]]);
@@ -177,7 +177,7 @@ test('a ride read before it was withdrawn or deleted begins no drawing, and the 
   // An answer that never came is not a yes.
   ride.error = { message: 'no signal' };
   await pressBoth();
-  const UNKNOWN = 'The upload could not be checked: no signal';
+  const UNKNOWN = 'The recording could not be checked: no signal';
   assert.deepEqual([begun, refused], [[], [UNKNOWN, UNKNOWN]]);
   // Offline too it is said at once: no drawing is left to begin when the signal returns.
   onlineManager.setOnline(false);
@@ -228,6 +228,10 @@ async function playground() {
     });
     return null;
   }
+  const client = createQueryClient();
+  /** Whether a no about the ride is kept, for every list and map that would show it. */
+  seen.isRefusalKept = () =>
+    RIDE in (client.getQueryData(contributionKeys.unavailable())?.noes ?? {});
   const unmount = await mount(function Shell() {
     seen.draw = useDrawing(null);
     seen.source = useContributionStart({
@@ -236,12 +240,12 @@ async function playground() {
       setNotice: (text) => seen.notices.push(text),
     });
     return h(SaveCheckContext, { value: seen.source.checkSource }, h(Saves));
-  });
+  }, client);
   return { seen, unmount };
 }
 const NO_LINES = [];
 const NOT_SAVED =
-  'The upload this drawing began from is no longer available, so it can’t be saved. Discard it, then draw it by hand.';
+  'The recording this drawing began from is no longer available, so it can’t be saved. Discard it, then draw it by hand.';
 const SAVES = {
   route: (seen) => seen.route.save({ routeId: null, directionId: null }, 'draft'),
   hotspot: (seen) =>
@@ -280,11 +284,13 @@ test('a drawing whose ride is withdrawn meanwhile is not saved, even once said n
   await act(async () => seen.source.forget());
   assert.equal(seen.source.source, null);
   await assertLetThrough(seen, log, 1, 'not withdrawn');
+  assert.equal(seen.isRefusalKept(), false);
   ride.withdrawnAt = WITHDRAWN_AT;
   await assertHeldBack(seen, log, NOT_SAVED, 'withdrawn');
+  assert.equal(seen.isRefusalKept(), true);
   // A check that was never answered is not a yes.
   Object.assign(ride, { withdrawnAt: null, error: { message: 'no signal' } });
-  await assertHeldBack(seen, log, 'The upload could not be checked: no signal', 'no answer');
+  await assertHeldBack(seen, log, 'The recording could not be checked: no signal', 'no answer');
   await unmount();
 });
 
@@ -376,9 +382,9 @@ test('a ride withdrawn or deleted between the save and the record of its use is 
   ride.useError = { message: 'no signal' };
   await act(async () => seen.source.recordSaved('d1', LINE));
   assert.deepEqual(seen.notices, [
-    'Saved, but the upload it came from is no longer available, so that was not recorded.',
-    'Saved, but the upload it came from is no longer available, so that was not recorded.',
-    'Saved, but The uploads it came from were not recorded: no signal',
+    'Saved, but the recording it came from is no longer available, so that was not recorded.',
+    'Saved, but the recording it came from is no longer available, so that was not recorded.',
+    'Saved, but The recordings it came from were not recorded: no signal',
   ]);
   await unmount();
 });

@@ -6,18 +6,18 @@ interface Step {
 }
 
 /**
- * How a route's last stop gets its box, where riders get off: the Destination picker, or its
+ * How a route's last stop gets its box, where riders get off: B's picker on the points list, or its
  * + New place here… (new-place-form.tsx), which leaves the line alone. The box's size is read from
  * the form's own, so the words follow the code.
  */
 const LAST_STOP_STEPS: Step[] = [
   {
     id: 'destination',
-    text: 'End the line where riders get off. In the save panel, pick that place as Destination.',
+    text: 'End the line where riders get off. On the points list, pick that place at B.',
   },
   {
     id: 'new-place',
-    text: `No box there yet? Choose + New place here… under Destination: it puts a ${NEW_PLACE_SIDE_M} m box at the line’s end and leaves the line alone.`,
+    text: `No box there yet? Choose + New place here… at B: it puts a ${NEW_PLACE_SIDE_M} m box at the line’s end and leaves the line alone.`,
   },
   {
     id: 'save',

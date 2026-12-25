@@ -78,15 +78,17 @@ export async function deleteDirectionDraft(direction: DirectionRow): Promise<Rev
 }
 
 /**
- * A direction's signboard list, as a draft of its route. The files themselves
- * are uploaded as before (signboards.ts): a file only the draft lists is in
- * the bucket but unlisted, which the publish never copies.
+ * A direction's signboard list, as a draft of its route: what `listOf` makes of the list the draft
+ * holds now, or the approved one with no draft. A file only the draft lists is in the bucket but
+ * unlisted, which the publish never copies.
  */
 export async function signboardsDraft(
   direction: Pick<DirectionRow, 'id' | 'routeId'>,
-  names: readonly string[],
+  listOf: (listed: readonly string[]) => readonly string[],
 ): Promise<ReviewResult> {
-  const state = withSignboards(await routeDraftState(direction.routeId), direction.id, names);
+  const now = await routeDraftState(direction.routeId);
+  const listed = now.directions.find((d) => d.id === direction.id)?.signboards ?? [];
+  const state = withSignboards(now, direction.id, listOf(listed));
   return storeDraft('route', state, routePayloadOf(state));
 }
 

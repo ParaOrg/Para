@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
+import { fixesToSend } from './fixes-to-send';
 import { loadPacking } from './packing/load-packing';
 import { FAILED, problemOfError } from './upload-failures';
 import { isSentOnItsOwn, maySend, storedUploadStatus } from './upload-rules';
@@ -7,9 +8,8 @@ import type { UploadGate, UploadStatus } from './upload-state';
 import { loadContributionRequests } from '../api/load-contribution-requests';
 import { UploadError } from '../api/upload-problem';
 import { sentConsentVersion } from '../consent/consent-version';
-import { fixOfRow } from '../recorder/recording-fixes';
 import type { Recording } from '../storage/recording-schema';
-import { loadFixes, updateRecording } from '../storage/recording-store';
+import { updateRecording } from '../storage/recording-store';
 
 interface UploadSendingOptions {
   saved: readonly Recording[];
@@ -70,19 +70,16 @@ export function useUploadSending({
     inFlight.current.add(recording.id);
     setStatus(recording.id, { state: 'uploading' });
     try {
-      const rows = await loadFixes(recording.id);
+      const fixes = await fixesToSend(recording);
+      if (!fixes) return;
       // Not fetched (offline before the worker kept them): the catch takes it as no signal.
       const [{ packRecording }, { uploadContribution }] = await Promise.all([
         loadPacking(),
         loadContributionRequests(),
       ]);
-      const packed = packRecording(
-        recording,
-        rows.map(fixOfRow),
-        // Sent under the terms it was made with, never under later ones.
-        sentConsentVersion(recording.consentVersion),
-        Date.now(),
-      );
+      // Sent under the terms it was made with, never under later ones.
+      const consentVersion = sentConsentVersion(recording.consentVersion);
+      const packed = packRecording(recording, fixes, consentVersion, Date.now());
       if (!packed.ok) {
         setStatus(recording.id, { state: 'failed', ...FAILED[packed.reason] });
         return;

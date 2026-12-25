@@ -37,13 +37,13 @@ export function isNearClose(map: MapLibreMap, point: PointLike, closeAt: LngLat)
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** The badge: the drawing's point look (a white disc, a parabrand-800 rim), 24 across, around a 16 px link. */
+/** The badge: the drawing's point look (a white disc, a blue rim), 24 across, around a 16 px link. */
 export function badge(): HTMLDivElement {
   const el = document.createElement('div');
   el.dataset.testid = 'connect-hint';
   el.setAttribute('aria-hidden', 'true');
   el.className =
-    'pointer-events-none grid size-6 place-items-center rounded-full bg-surface text-parabrand-800 shadow-sm ring-2 ring-parabrand-800';
+    'pointer-events-none grid size-6 place-items-center rounded-full bg-surface text-blue-9 shadow-sm ring-2 ring-blue-9';
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 20 20');
   svg.setAttribute('width', '16');

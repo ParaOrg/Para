@@ -9,7 +9,7 @@ import type { StationEntryPoints } from './station-entry-points';
 
 export type SnapshotRefs = Pick<
   DrawRefs,
-  'points' | 'segments' | 'join' | 'borrow' | 'pendingOut' | 'station'
+  'points' | 'segments' | 'join' | 'borrow' | 'pendingOut' | 'station' | 'turned'
 >;
 
 export interface SnapshotActions {
@@ -19,6 +19,7 @@ export interface SnapshotActions {
   writeStation: (next: StationEntryPoints | null) => void;
   settled: (segments: Segment[]) => Segment[];
   resumeWaiting: () => void;
+  setIsTurned: (isTurned: boolean) => void;
 }
 
 /** The drawing taken as it is, and written back as it was, for its history (use-history.ts). */
@@ -31,8 +32,10 @@ export function useSnapshot(refs: SnapshotRefs, actions: SnapshotActions) {
     borrow: borrowRef,
     pendingOut: pendingOutRef,
     station: stationRef,
+    turned: turnedRef,
   } = refs;
   const { writePoints, writeSegments, setBorrow, writeStation, settled, resumeWaiting } = actions;
+  const { setIsTurned } = actions;
 
   /** The drawing as it is now. */
   const snapshot = useCallback(
@@ -43,8 +46,9 @@ export function useSnapshot(refs: SnapshotRefs, actions: SnapshotActions) {
       borrow: borrowRef.current,
       pendingOut: pendingOutRef.current,
       entryPoints: stationRef.current?.points ?? null,
+      isTurned: turnedRef.current,
     }),
-    [pointsRef, segmentsRef, joinRef, borrowRef, pendingOutRef, stationRef],
+    [pointsRef, segmentsRef, joinRef, borrowRef, pendingOutRef, stationRef, turnedRef],
   );
 
   const restore = useCallback(
@@ -52,6 +56,7 @@ export function useSnapshot(refs: SnapshotRefs, actions: SnapshotActions) {
       joinRef.current = s.join;
       borrowRef.current = s.borrow;
       setBorrow(s.borrow);
+      setIsTurned(s.isTurned);
       writePoints(s.points);
       writeSegments(settled(s.segments));
       // After writePoints, which keeps a lone smooth point's handle: the snapshot's is exact.
@@ -71,6 +76,7 @@ export function useSnapshot(refs: SnapshotRefs, actions: SnapshotActions) {
       writeStation,
       settled,
       resumeWaiting,
+      setIsTurned,
     ],
   );
 

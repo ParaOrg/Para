@@ -3,9 +3,8 @@ import { placeKey } from '@/features/routes/model/places';
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
 /**
- * The places a route can end at, for the save panel's two pickers, and the line's ends
- * those are looked for at (the guess itself is end-guess.ts): pure, so
- * tests/unit/places-test.mjs can hold them.
+ * The places a route can end at, for the points list's two pickers (the first guess at them is
+ * end-guess.ts): pure, so tests/unit/places-test.mjs can hold them.
  */
 
 /** The hotspot nearest a point, by centroid. Only a starting guess for the picker. */
@@ -88,24 +87,4 @@ export function placeAlreadyNamed(
 /** The place a box belongs to, if any. */
 export function placeOfBox(places: Place[], id: string): Place | undefined {
   return places.find((p) => p.boxes.some((s) => s.id === id));
-}
-
-/**
- * The line's ends by the route's head: [nearHead, nearTail]. Where a picked
- * end's box is looked for: at the end of the line nearer the route's head,
- * and the tail at the other — whichever way it was drawn; a new route's line
- * (no head yet) starts at its head.
- */
-export function endsByHead(
-  line: LngLat[],
-  head: HotspotRow | undefined,
-): [LngLat | undefined, LngLat | undefined] {
-  const lineStart = line[0];
-  const lineEnd = line[line.length - 1];
-  const startsAtHead =
-    !head ||
-    !lineStart ||
-    !lineEnd ||
-    haversine(lineStart, head.point.coordinates) <= haversine(lineEnd, head.point.coordinates);
-  return startsAtHead ? [lineStart, lineEnd] : [lineEnd, lineStart];
 }

@@ -9,9 +9,9 @@ import { DOCK_TOP_CSS, type Snap } from '@/shared/ui/sheet-gesture';
 import type { CardStatus } from './card-status';
 import { RideDetailBody } from './ride-detail-body';
 import { rideDetailsOf } from './ride-details';
-import type { RideFacts } from './ride-facts';
 import { RideHeader } from './ride-header';
 import { rideFullNameOf, rideTitleOf } from './ride-title';
+import type { RideFacts } from './stored-facts';
 import { useRideDeleteQuestion } from './use-ride-delete-question';
 import { useRideStopNotes } from './use-ride-stop-notes';
 import { useRideSummary } from './use-ride-summary';
@@ -29,7 +29,7 @@ export interface RideDetail {
   trail: RecordingTrail | null;
   /** Its upload's line, as its History card shows it. */
   status: CardStatus;
-  /** Tap retry upload, or Tap to upload: sends it. */
+  /** Not uploaded. Try again, or Tap to upload: sends it. */
   onRetry: () => void;
   /** Mid-upload, deleting would cut it short: Delete this record waits. */
   canDelete: boolean;

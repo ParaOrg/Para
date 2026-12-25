@@ -10,6 +10,7 @@ import { VEHICLE_OF } from '../../src/features/contribute/api/contribution-vehic
 import { packRecording } from '../../src/features/contribute/uploads/packing/pack-recording.ts';
 import { RIDE_KINDS } from '../../src/features/contribute/storage/recording-schema.ts';
 import { UPLOAD_LIMITS } from '../../src/features/contribute/recorder/recording-limits.ts';
+import { marksOf } from '../../src/features/studio/data/contribution-events.ts';
 import { contributionPayloadSchema } from '../../src/features/contribute/api/contribution-payload-schema.ts';
 
 import { T0, rideFixes, rideRecording } from './fixtures/contribution-ride.mjs';
@@ -192,6 +193,29 @@ test("a flag's note goes up on its mark event", () => {
     { kind: 'mark', at: new Date(T0 + 9_000).toISOString() },
   ]);
   assert.ok(contributionPayloadSchema.safeParse(payload).success);
+});
+
+test('a name Para filled in says so in an event at the end, and the name goes up as any other', () => {
+  const fixes = rideFixes();
+  const recording = rideRecording(ID, fixes);
+  const { payload } = packed(fixes, {
+    ...recording,
+    startPointName: 'Cubao',
+    filledNames: ['start'],
+  });
+  assert.equal(payload.start_name, 'Cubao');
+  assert.deepEqual(
+    payload.events.filter((event) => event.kind === 'filled-name'),
+    [{ kind: 'filled-name', at: new Date(recording.stoppedAt).toISOString(), to: 'start' }],
+  );
+  assert.equal(contributionPayloadSchema.safeParse(payload).success, true);
+  // The studio's reader takes the flags and the modes, and passes by an event it does not know.
+  assert.deepEqual(marksOf(payload.events), marksOf(packed(fixes, recording).payload.events));
+  // Typed, or none found: nothing new is said.
+  assert.deepEqual(
+    packed(fixes, recording).payload.events.filter((e) => e.to === 'start'),
+    [],
+  );
 });
 
 test('too many marks give way to the start, stop and save, and the events stay within the limit', () => {

@@ -186,6 +186,10 @@
      variable). */
   --radius-xl-lower: 0.625rem;
 
+  /* Between rounded-2xl and rounded-3xl: the contributor's notice over the recording card (Figma
+     5448:5990, 20 bound to no variable). */
+  --radius-2xl-upper: 1.25rem;
+
   /* Border width: Figma's border-width/0-6, the hairline the Switch is drawn with. Tailwind's
      own widths are whole pixels, so this one is ours: border-0-6. */
   --border-width-0-6: 0.6px;
@@ -353,20 +357,19 @@
   --map-locator-indicator-overlay-surface: var(--color-parabrand-500);
   /* Its circle's hairline, at 75%, and the beam's colour (3870:5247). */
   --map-locator-indicator-overlay-border: var(--color-parabrand-800);
-  /* The studio's Contributors map, where a contribution's ways show: papunta in blue/700,
-     pabalik in orange/700. Provisional: not named in Figma yet. */
-  --map-trail-papunta: var(--color-blue-700);
-  --map-trail-pabalik: var(--color-orange-700);
-  /* The contributor page's own trail: walked (Lakad: round dashes, a foot along it) in the blue
-     and ridden (Sakay: solid) in the green of the recording tint's Lakad and Sakay states
+  /* A recording's line, on the contributor page and the studio's Contributors map: walked (Lakad:
+     round dashes, a foot along it) in the blue and ridden (Sakay: solid) in the green of the recording tint's Lakad and Sakay states
      (OverlayIndicator, 4493:1697), so the line and the map's edges say the same mode.
      Provisional: not named in Figma yet. */
   --map-trail-lakad: var(--color-blue-700);
   --map-trail-sakay: var(--color-green-700);
   /* The pin a contributor leaves where they marked a place: in neither way's colour. */
   --map-trail-mark: var(--color-purple-700);
-  /* The contributor page's flagged stop: Figma's flagstop pin (4496:18697), in Card/red/surface. */
-  --map-trail-flag: var(--color-red-800);
+  /* The pins where a contributor's recording began and ended (5448:5661). Provisional: not named
+     in Figma yet. */
+  --map-trail-end: var(--color-neutral-900);
+  /* A recording's flagged stop, and the words of the label beside it (5448:8667). */
+  --map-trail-flag: var(--color-neutral-900);
   /* The train lines, each in its own colour: LRT-1, LRT-2 and MRT-3 as Figma
      names them, LightRailWayOne… Their RouteCards (4074:7402, 4080:4124,
      4080:4241) wear surface and border-primary, as a livery's card does. */
@@ -521,11 +524,10 @@
   --color-map-pin-hintuan-surface: var(--map-pin-hintuan-surface);
   --color-map-locator-indicator-overlay-surface: var(--map-locator-indicator-overlay-surface);
   --color-map-locator-indicator-overlay-border: var(--map-locator-indicator-overlay-border);
-  --color-map-trail-papunta: var(--map-trail-papunta);
-  --color-map-trail-pabalik: var(--map-trail-pabalik);
   --color-map-trail-lakad: var(--map-trail-lakad);
   --color-map-trail-sakay: var(--map-trail-sakay);
   --color-map-trail-mark: var(--map-trail-mark);
+  --color-map-trail-end: var(--map-trail-end);
   --color-map-trail-flag: var(--map-trail-flag);
   --color-map-rail-light-rail-way-one-surface: var(--map-rail-light-rail-way-one-surface);
   --color-map-rail-light-rail-way-one-surface-pale: var(--map-rail-light-rail-way-one-surface-pale);
@@ -952,14 +954,20 @@
   --color-ferry-15: #040c1e;
 
   /* color/parabrand: only the steps a design binds yet (the studio's OSM routes page, 4995:2708,
-   * binds 2, 5 and 11 directly, with no semantic over them; the map's loader, jeepney.svg, binds
-   * 5, 6, 7, 11 and 14). The other steps join when used. */
+   * binds 2, 5 and 11 directly, with no semantic over them; its signboard library, 5485:10315,
+   * 3 and 11; the map's loader, jeepney.svg, 5, 6, 7, 11 and 14). The other steps join when used. */
   --color-parabrand-2: #f6f7ff;
+  --color-parabrand-3: #ececff;
   --color-parabrand-5: #dadaff;
   --color-parabrand-6: #c1bfff;
   --color-parabrand-7: #a39aff;
   --color-parabrand-11: #4900be;
   --color-parabrand-14: #1c0058;
+
+  /* color/amber: the studio's notices, a recording that may have been cut (5457:8661) and a picture
+     the signboard library has already (5488:11801). */
+  --color-amber-3: #fef3c6;
+  --color-amber-11: #973c00;
 
   /* color/yellow: the steps the map's loader binds (jeepney.svg's stripe and headlight). */
   --color-yellow-5: #fff085;

@@ -22,8 +22,10 @@
 // the drawing keys alive after signing in from Done (9); a line back to its
 // start; the save panel and the toast on a phone with a notch and a home bar; Approve
 // publishing an edit made before the form opened, on a phone and after a
-// reload, of a new route's draft and an approved one's;
+// reload, of a new route's draft and an approved one's; a phone's form keeping what was typed while
+// the map is looked at;
 // no React warnings (the duplicate key).
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { comeBackTo, waitFor } from './lib/harness.mjs';
 import {
   approveAll,
@@ -132,6 +134,19 @@ check(
   !!aTerminal && editedLinks.some((l) => l.stop_id === aTerminal.id),
   JSON.stringify(editedLinks),
 );
+// The draft opened again: the marks on the map stand by its ends, as the form's pickers do.
+await openCard(OUT[1]);
+await page.getByRole('button', { name: 'Edit route' }).click();
+await waitFor(async () => (await pointsShown()) > 0);
+const startMark = page.locator('[data-testid="drawing-end"][data-end="start"]');
+await waitFor(async () => (await startMark.getAttribute('data-name')) === 'Stand-in Phase');
+check(
+  '  opened again, A on the map is named by the draft, not by the approved route',
+  (await startMark.getAttribute('data-name')) === 'Stand-in Phase' &&
+    (await page.getByTestId('save-head').inputValue()) !== '',
+  await startMark.getAttribute('data-name'),
+);
+await discardDrawing(page);
 await approveAll();
 const edited = tables.route.find((r) => r.id === outRoute?.id);
 check(
@@ -204,7 +219,7 @@ check(
 );
 check('  and nothing is written', writesSince(n).length === 0, said(writesSince(n)));
 await backToMap();
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await page.waitForTimeout(300);
 
 // ---- 10b. The Studio bar, and a card left open under another map
@@ -586,7 +601,7 @@ await page.waitForTimeout(300);
   ])
     tables.draft = tables.draft.filter((d) => !stopsNamed(name).includes(d));
   await backToMap();
-  await page.getByTitle('Discard this route').click();
+  await discardDrawing(page);
   await page.waitForTimeout(300);
 }
 
@@ -673,7 +688,7 @@ check(
       (await page.getByTestId('save-tail').inputValue()),
 );
 await backToMap();
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await page.waitForTimeout(300);
 // ---- 11b. Unpublish: a published route opened with Edit route, unchanged, offers it in the saves' place
 {
@@ -945,11 +960,6 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   await keepDraft({ isNew, lat: farLat, via });
   const handset = await open(true, '/studio/', true);
   await openToEdit(handset, farLat);
-  // In the middle of the map, clear of the toolbar at its foot.
-  await handset.evaluate((center) => {
-    window.__map.jumpTo({ center });
-  }, pointsAt(farLat)[1]);
-  await handset.waitForTimeout(400);
   await pressAt(handset, pointsAt(farLat)[1]);
   await handset.getByRole('button', { name: /^Delete/ }).tap();
   await waitFor(async () => (await pointsOn(handset)) === 3);
@@ -962,8 +972,6 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   );
   await handset.close();
 }
-// Back to map closes the form and lets go of another B picked in it: the next Done shows the
-// draft's B again. Picked once more, it is on screen, and Approve publishes it.
 for (const { isNew, name, lat } of DRAFT_KINDS) {
   const via = isNew ? 'New Other End Road' : 'Other End Road';
   const farLat = lat * 1.3;
@@ -971,30 +979,92 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   await keepDraft({ isNew, lat: farLat, via });
   const handset = await open(true, '/studio/', true);
   await openToEdit(handset, farLat);
+  await handset.getByRole('button', { name: /Done/ }).tap();
   const arrivesAt = handset.getByTestId('save-tail');
-  const pickOther = async () => {
-    await handset.getByRole('button', { name: /Done/ }).tap();
-    const other = (await arrivesAt.locator('option').allTextContents()).find((o) =>
-      o.includes('Stand-in Phase'),
-    );
-    const before = await arrivesAt.inputValue();
-    await arrivesAt.selectOption({ label: other });
-    return before;
-  };
-  const ofDraft = await pickOther();
-  await handset.getByRole('button', { name: 'Back to map' }).tap();
-  await arrivesAt.waitFor({ state: 'detached' });
-  const again = await pickOther();
+  const other = (await arrivesAt.locator('option').allTextContents()).find((o) =>
+    o.includes('Stand-in Phase'),
+  );
+  await arrivesAt.selectOption({ label: other });
+  await handset.getByRole('button', { name: /^Point 2:/ }).tap();
+  await arrivesAt.waitFor({ state: 'hidden' });
+  await handset.getByRole('button', { name: /Done/ }).tap();
   const { route } = await approveOn(handset, via);
   check(
-    `phone: ${name}, another B picked: Back to map lets it go, and picked again Approve publishes it`,
-    again === ofDraft && !!phase && route?.tail_stop_id === phase.id,
+    `phone: ${name}, another B picked and a point looked at: Approve publishes that B`,
+    !!phase && route?.tail_stop_id === phase.id,
     `${tables.stop.find((s) => s.id === route?.tail_stop_id)?.name}`,
   );
   await handset.close();
 }
 
-// ---- 14. A read of the draft that fails on coming back to the tab leaves what was typed
+// ---- 14. On a phone, the map looked at from the form gives back what was typed
+{
+  const handset = await open(true, '/studio/', true);
+  await handset.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
+  await handset.getByRole('menuitem', { name: /Routes/ }).tap();
+  await handset.evaluate(
+    (c) => {
+      window.__map.jumpTo({ center: c, zoom: 14.5 });
+    },
+    at(0, 0),
+  );
+  await handset.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).tap();
+  for (const ll of pointsAt(0.0065).slice(0, 3)) await pressAt(handset, ll);
+  const form = handset.getByTestId('route-panel');
+  const showForm = async () => {
+    await handset.getByRole('button', { name: /Done/ }).tap();
+    await form.waitFor({ timeout: 5000 });
+  };
+  await showForm();
+  await handset.getByTestId('save-loop-toggle').check();
+  await handset.getByLabel('Ikot name').fill('Typed Ikot');
+  await handset.getByLabel('Via (if applicable)').fill('Typed Road');
+  await handset.getByLabel('Transportation mode').selectOption({ index: 1 });
+  const typed = async () =>
+    JSON.stringify([
+      await handset.getByTestId('save-loop-toggle').isChecked(),
+      await handset.getByLabel('Ikot name').inputValue(),
+      await handset.getByLabel('Via (if applicable)').inputValue(),
+      await handset.getByLabel('Transportation mode').inputValue(),
+    ]);
+  const before = await typed();
+  for (const name of [/^Point 2:/, 'Show on route']) {
+    await form.getByRole('button', { name }).tap();
+    await form.waitFor({ state: 'hidden', timeout: 5000 });
+    await showForm();
+    check(
+      `phone: ${name === 'Show on route' ? name : 'a point of the list'} shows the map, and Done brings the form back as it was filled in`,
+      (await typed()) === before && before.includes('Typed Road'),
+      `${before} then ${await typed()}`,
+    );
+  }
+  // By the keyboard, the row picked goes out of sight with the form: the map has the focus.
+  await form.getByRole('button', { name: /^Point 2:/ }).press('Enter');
+  await form.waitFor({ state: 'hidden', timeout: 5000 });
+  await waitFor(async () => handset.getByTestId('point-bar').isVisible());
+  const holder = await handset.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  check(
+    '  a row picked by the keyboard leaves the focus on the map',
+    holder === 'Map',
+    `${holder}`,
+  );
+  await showForm();
+  // The next line's form is a new one.
+  await form.getByRole('button', { name: 'Back to map' }).tap();
+  await discardDrawing(handset);
+  await handset.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
+  await handset.getByRole('menuitem', { name: /Routes/ }).tap();
+  for (const ll of pointsAt(0.0065).slice(0, 3)) await pressAt(handset, ll);
+  await showForm();
+  check(
+    '  and the next route starts with nothing filled in',
+    (await handset.getByLabel('Via (if applicable)').inputValue()) === '' &&
+      !(await handset.getByTestId('save-loop-toggle').isChecked()),
+  );
+  await handset.close();
+}
+
+// ---- 15. A read of the draft that fails on coming back to the tab leaves what was typed
 // The page's own last: its drawing is left as it is.
 for (const isPhone of [true, false]) {
   const lat = 0.0042;
