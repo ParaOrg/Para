@@ -19,6 +19,8 @@ interface Opening {
   openedId: string | null;
   /** The recording last closed, where the list puts the focus as it comes back. */
   closedId: string | null;
+  /** A part of its line is being taken. */
+  isTakingPart: boolean;
 }
 
 /**
@@ -30,15 +32,16 @@ export function useOpenedRecording(
   contributions: readonly Contribution[] | null,
   hotspots: readonly Hotspot[],
 ) {
-  const [{ openedId, closedId }, setOpening] = useState<Opening>({
+  const [{ openedId, closedId, isTakingPart }, setOpening] = useState<Opening>({
     openedId: null,
     closedId: null,
+    isTakingPart: false,
   });
   const [highlightedPiece, setHighlightedPiece] = useState<number | null>(null);
   const opened = contributions?.find((c) => c.id === openedId) ?? null;
   // Set as it renders, so no list read later brings it back opened.
   if (openedId !== null && contributions && !opened)
-    setOpening({ openedId: null, closedId: openedId });
+    setOpening({ openedId: null, closedId: openedId, isTakingPart: false });
   const isAvailable = !!opened?.isAvailable;
   const read = useContributionDetailQuery(isAvailable ? openedId : null);
   const detail = read.data ?? null;
@@ -59,17 +62,23 @@ export function useOpenedRecording(
   }, [opened, detail, hotspots]);
 
   const open = useCallback((id: string) => {
-    setOpening((was) => ({ ...was, openedId: id }));
+    setOpening((was) => ({ ...was, openedId: id, isTakingPart: false }));
     setHighlightedPiece(null);
   }, []);
   // By its id: a change that ends late never closes a recording opened since.
   const close = (id: string) =>
-    setOpening((was) => (was.openedId === id ? { openedId: null, closedId: id } : was));
+    setOpening((was) =>
+      was.openedId === id ? { openedId: null, closedId: id, isTakingPart: false } : was,
+    );
+  const takePart = (isTaking: boolean) => setOpening((was) => ({ ...was, isTakingPart: isTaking }));
   return {
     opened,
     open,
     close,
     closedId,
+    /** Its line is on the map to take a part of: one withdrawn meanwhile has none. */
+    isTakingPart: isTakingPart && detail !== null,
+    takePart,
     detail,
     isAvailable,
     isReading: read.isPending,

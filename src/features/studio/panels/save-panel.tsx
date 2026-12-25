@@ -45,7 +45,7 @@ interface SavePanelProps extends UseSavePanelOptions {
   /** The published route came off the map (Unpublish). */
   onUnpublished?: () => void;
   /** The editor's own draft of the route was dropped (Discard draft). */
-  onDiscarded?: () => void;
+  onDiscarded?: (said: string) => void;
 }
 
 /**
@@ -201,7 +201,7 @@ export function SavePanel({
           direction={direction}
         />
 
-        {panel.error && <SaveError message={panel.error} />}
+        {panel.error && <SaveError message={panel.error} hasDraft={stored.footer.hasDraft} />}
         <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
 
         {saveBlocked && <p className="text-sm text-content-quaternary">{saveBlocked}</p>}

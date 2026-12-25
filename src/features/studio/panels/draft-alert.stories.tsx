@@ -3,6 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { DraftAlert } from './draft-alert';
 import { KEEPABLE_CONFLICT, KEPT } from './use-stored-draft';
+import { RecordingsUnreadError } from '../data/draft-recordings';
 import { reviewMessage } from '../data/review-commands';
 
 const CONFLICT = reviewMessage({ code: 'conflict' });
@@ -46,6 +47,28 @@ export const Conflict: Story = {
     await expect(canvas.getByRole('alert')).toHaveTextContent(KEEPABLE_CONFLICT);
     await userEvent.click(canvas.getByRole('button', { name: 'Keep my draft' }));
     await expect(args.onKeep).toHaveBeenCalledOnce();
+  },
+};
+
+/** The recordings a draft came from could not be read: nothing is published, and Try again. */
+export const RecordingsUnread: Story = {
+  args: { error: new RecordingsUnreadError('no signal').message, onRetry: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent('so it was not published');
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(args.onRetry).toHaveBeenCalledOnce();
+  },
+};
+
+/** Drawn from a recording withdrawn since: the longest refusal, with nothing to press beside it. */
+export const RecordingWithdrawn: Story = {
+  args: {
+    error: reviewMessage({
+      code: 'refused',
+      withdrawn:
+        'SM Fairview → Tala was drawn from a recording whose contributor withdrew their consent, so this route can’t be published. Draw all of that direction again before saving, keeping none of its points, or discard the draft.',
+    }),
   },
 };
 

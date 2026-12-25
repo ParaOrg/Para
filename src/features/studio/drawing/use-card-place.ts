@@ -3,14 +3,14 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { placeCard, type CardPlace } from './card-placement';
+import { placeCard, type CardPlace, type CardSide } from './card-placement';
 
 /**
  * Keeps a card on its point (card-placement.ts) as the map moves and as either changes size.
- * `roomRef` is the box the card may stand in, `cardRef` the card; the place is null until both
+ * `sides` are the ones it is tried on, in turn; `roomRef` is the box the card may stand in, `cardRef` the card; the place is null until both
  * have been measured.
  */
-export function useCardPlace(map: MapLibreMap, at: LngLat) {
+export function useCardPlace(map: MapLibreMap, at: LngLat, sides: readonly CardSide[]) {
   const roomRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CardPlace | null>(null);
@@ -30,7 +30,9 @@ export function useCardPlace(map: MapLibreMap, at: LngLat) {
         y: onMap.y + mapBox.top - roomBox.top,
       };
       // Its laid-out size: a transform on it, or the page's zoom, is not the card's own.
-      setPlace(placeCard(point, { width: card.offsetWidth, height: card.offsetHeight }, roomBox));
+      setPlace(
+        placeCard(point, { width: card.offsetWidth, height: card.offsetHeight }, roomBox, sides),
+      );
     };
     measure();
     const resized = new ResizeObserver(measure);
@@ -41,7 +43,7 @@ export function useCardPlace(map: MapLibreMap, at: LngLat) {
       resized.disconnect();
       map.off('move', measure);
     };
-  }, [map, lng, lat]);
+  }, [map, lng, lat, sides]);
 
   return { roomRef, cardRef, place };
 }

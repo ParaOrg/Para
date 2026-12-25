@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useStudioSession } from '../auth/use-studio-session';
 import { otherDiscardOf } from '../data/draft-discard';
+import { RecordingsUnreadError } from '../data/draft-recordings';
 import { draftOf } from '../data/drafts';
 import { reviewMessage, type ReviewAction } from '../data/review-commands';
 import { reviewKeys } from '../data/review-keys';
@@ -18,8 +19,8 @@ interface UseStoredDraftOptions {
   publishForm?: () => void;
   /** It was approved as stored: the map has changed, and the drawing ends. */
   onApproved?: () => void;
-  /** It was discarded: what is published stands as it was, and the drawing ends. */
-  onDiscarded?: () => void;
+  /** It was discarded: what is published stands as it was, and the drawing ends. Hears what to say of it. */
+  onDiscarded?: (said: string) => void;
 }
 
 const DISCARD_QUESTION = 'Discard this draft? What is published stays as it is.';
@@ -78,7 +79,7 @@ export function useStoredDraft({
     mutation.mutateAsync({ action, draft }).then(
       (result) => {
         if (result.code === 'approved') onApproved?.();
-        if (result.code === 'discarded') onDiscarded?.();
+        if (result.code === 'discarded') onDiscarded?.(reviewMessage(result));
       },
       // A failure is the mutation's error, which the sidebar shows (DraftAlert).
       () => undefined,
@@ -105,10 +106,11 @@ export function useStoredDraft({
   };
   const keptAnswer = keeping.data;
   return {
-    /** Keep my draft beside a conflict on the editor's own draft, and what it did (DraftAlert). */
+    /** Beside the error (DraftAlert): Keep my draft on a conflict and what it did, or Try again. */
     keeping: {
       onKeep: conflictRevision !== undefined ? keep : undefined,
       isKeeping: keeping.isPending,
+      onRetry: mutation.error instanceof RecordingsUnreadError ? approve : undefined,
       keepNotice: keeping.error
         ? keeping.error.message
         : keptAnswer

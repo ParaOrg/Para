@@ -8,8 +8,8 @@ a live database URL. The demo signing key authenticates disposable fixtures only
    published on this machine's loopback address alone (`-p 127.0.0.1:4192:5432`),
    where the publisher signs in as `publish_reader`. Run `supabase/verify/run.sh` with an explicit local
    `PSQL="docker exec -i para-review-db psql -U postgres"`.
-2. Create `para_preview` from the verified 0022 database and apply the new
-   `20261018112757_reviewed_draft_approval.sql` there. Use the fixture bootstrap's
+2. Create `para_preview` with every migration the live project has
+   (`supabase/verify/ledger.sh`), and `close_map_reads`. Use the fixture bootstrap's
    editor id. The preview auth.uid stand-in must read PostgREST's JSON JWT claims
    as well as the verification scripts' individual claim setting.
    `PSQL="docker exec -i para-review-db psql -U postgres" bash scripts/preview/review-db.sh`

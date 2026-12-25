@@ -20,11 +20,18 @@ const CASING = 'studio-contribution-casing';
 const LINE = 'studio-contribution-line';
 const WALK = 'studio-contribution-walk';
 const FEET = 'studio-contribution-walk-feet';
+export const ARROWS_LAYOUT = {
+  'symbol-placement': 'line',
+  'symbol-spacing': 200,
+  'icon-image': ARROW_IMAGE,
+  'icon-rotation-alignment': 'map',
+  'icon-keep-upright': false,
+} as const;
 const ARROWS = 'studio-contribution-arrows';
 const LAYERS = [ARROWS, FEET, WALK, LINE, CASING, HALO] as const;
 
-/** How far the pointed ride's band shows past the line, both sides together, in pixels. */
-const HALO_EXTRA = 14;
+/** How far the band under a ride shows past its line, both sides together, in pixels. */
+export const HALO_EXTRA = 14;
 /** How strong the other rides stay while one is pointed at. */
 const OTHER_RIDES = 0.45;
 
@@ -77,13 +84,7 @@ export function addOpened(map: MapLibreMap, before: string | undefined): void {
     type: 'symbol',
     source,
     filter: isRide,
-    layout: {
-      'symbol-placement': 'line',
-      'symbol-spacing': 200,
-      'icon-image': ARROW_IMAGE,
-      'icon-rotation-alignment': 'map',
-      'icon-keep-upright': false,
-    },
+    layout: ARROWS_LAYOUT,
   });
 }
 
@@ -99,6 +100,21 @@ export function setRideHighlight(map: MapLibreMap, piece: number | null): void {
     piece === null ? 1 : ['case', isPiece(piece), 1, OTHER_RIDES];
   map.setPaintProperty(LINE, 'line-opacity', opacity);
   map.setPaintProperty(ARROWS, 'icon-opacity', opacity);
+}
+
+/** How strong the line stays under a part taken of it, and how much thinner, in pixels. */
+const LEFT_OUT = 0.45;
+const LEFT_OUT_THINNER = -2;
+
+/** The whole line pale and thin, for the part taken of it to stand out over. */
+export function setOpenedPale(map: MapLibreMap, isPale: boolean): void {
+  if (!map.getLayer(LINE)) return;
+  for (const id of [LINE, WALK]) {
+    map.setPaintProperty(id, 'line-opacity', isPale ? LEFT_OUT : 1);
+    map.setPaintProperty(id, 'line-width', litWidth(isPale ? LEFT_OUT_THINNER : 0));
+  }
+  map.setPaintProperty(FEET, 'icon-opacity', isPale ? LEFT_OUT : 1);
+  map.setPaintProperty(ARROWS, 'icon-opacity', isPale ? 0 : 1);
 }
 
 /** Takes the opened recording off the map again. */

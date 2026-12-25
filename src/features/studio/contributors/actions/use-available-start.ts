@@ -20,5 +20,7 @@ export function useAvailableStart({ onStart, onRefused }: UseAvailableStartOptio
       onSuccess: (isAvailable) => (isAvailable ? onStart(start) : onRefused(UPLOAD_UNAVAILABLE)),
       onError: (error) => onRefused(error.message),
     });
-  return { startFrom, isStarting: check.isPending };
+  /** Lets go of the one being asked about: whatever is answered begins nothing. */
+  const letGo = check.reset;
+  return { startFrom, isStarting: check.isPending, letGo };
 }

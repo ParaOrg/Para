@@ -1,12 +1,12 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { boxAround, controlPointsOf } from './actions/contribution-start';
+import { controlPointsOf } from './actions/contribution-start';
 import type { ContributionStart } from './actions/contribution-start';
 import { RecordingActions } from './actions/recording-actions';
 import { UseLineFooter } from './actions/use-line-footer';
-import { isCutAtLimit } from './along-the-way';
+import { isCutAtLimit, type WayPoint } from './along-the-way';
 import { minutes } from './contribution-format';
 import type { ContributorsNotice } from './contributors-notice';
 import { CutNotice } from './cut-notice';
@@ -17,6 +17,7 @@ import { RecordingReading } from './recording-reading';
 import { timeByMode } from './recording-stretches';
 import { RideRows } from './ride-rows';
 import type { OpenedRecordingState } from './use-opened-recording';
+import { partOffer } from './use-taken-part';
 import { WayList } from './way-list';
 import type { Contribution } from '../data/contributions-read';
 
@@ -35,11 +36,16 @@ interface OpenedRecordingProps {
     | 'highlightedPiece'
     | 'highlight'
   >;
+  /** The strip, on a screen with no room for it along the map's foot. */
+  strip?: ReactNode;
   /** Whether hidden recordings are listed: hiding one then leaves it open. */
   showHidden: boolean;
   /** The database is being asked whether the recording may still be drawn from. */
   isStarting: boolean;
   onStart: (start: ContributionStart) => void;
+  /** From a row along the way, where there is no strip to open its card from. */
+  onDrawHintuan?: (place: WayPoint) => void;
+  onTakePart: () => void;
   onClose: () => void;
   onNotice: (notice: ContributorsNotice) => void;
 }
@@ -48,9 +54,12 @@ interface OpenedRecordingProps {
 export function OpenedRecording({
   contribution: c,
   recording,
+  strip,
   showHidden,
   isStarting,
   onStart,
+  onDrawHintuan,
+  onTakePart,
   onClose,
   onNotice,
 }: OpenedRecordingProps) {
@@ -58,14 +67,13 @@ export function OpenedRecording({
   const { detail, isAvailable, stretches, way } = recording;
   const isSettled = detail !== null || recording.hasFailed;
   const offer = lineOffer(c, stretches);
-  // A part's ends are not the recording's own, so it starts unnamed.
-  const start = (line: readonly LngLat[], isPart = false) =>
+  const start = (line: readonly LngLat[]) =>
     onStart({
       kind: 'direction',
       contributionId: c.id,
       points: controlPointsOf(line),
-      startName: isPart ? '' : c.startName,
-      endName: isPart ? '' : c.endName,
+      startName: c.startName,
+      endName: c.endName,
     });
   const phone = c.phoneCode === null ? [] : [`Phone ${c.phoneCode}`];
   const foot = [
@@ -102,6 +110,7 @@ export function OpenedRecording({
           withdrawnAt={c.consentWithdrawnAt}
           noLine={offer.kind === 'none' ? offer.why : null}
         />
+        {strip}
         <RideRows
           stretches={stretches}
           offer={offer}
@@ -117,20 +126,17 @@ export function OpenedRecording({
             way={way}
             placeOf={recording.placeOf}
             isStarting={isStarting}
-            onDrawHintuan={({ at }) =>
-              at && onStart({ kind: 'hintuan', contributionId: c.id, ring: boxAround(at) })
-            }
+            onDrawHintuan={onDrawHintuan}
           />
         )}
         <p className="text-xs/4 text-text-tertiary">{foot}</p>
       </div>
       {isAvailable && isSettled && offer.kind === 'line' && (
         <UseLineFooter
-          line={offer.line}
           metres={offer.metres}
           isStarting={isStarting}
-          onUse={(line) => start(line)}
-          onUsePart={(part) => start(part, true)}
+          onUse={() => start(offer.line)}
+          onTakePart={partOffer(offer) ? onTakePart : undefined}
         />
       )}
     </div>

@@ -48,9 +48,10 @@ for (const [at, route] of routes.slice(0, 2).entries()) {
   console.log(
     `select public.claim_draft('route', ${quote(route.id)}, false, (select revision from public.route where id=${quote(route.id)}), ${json(payload(route))});`,
   );
+  // As the database's owner: an editor changes an approved route through its functions alone.
   if (at === 1)
     console.log(
-      `update public.route set fare_note='Another editor changed approved data' where id=${quote(route.id)};`,
+      `reset role; update public.route set fare_note='Another editor changed approved data' where id=${quote(route.id)}; set role authenticated;`,
     );
 }
 const stop = {

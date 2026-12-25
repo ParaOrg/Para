@@ -83,7 +83,10 @@ const NEAR = new Map([
 export const storyOpened = (
   c: Contribution = STORY_JEEP,
   detail: ContributionDetail | null = STORY_JEEP_DETAIL,
-): Omit<OpenedRecordingState, 'opened' | 'open' | 'close' | 'closedId' | 'pins'> => ({
+): Omit<
+  OpenedRecordingState,
+  'opened' | 'open' | 'close' | 'closedId' | 'pins' | 'isTakingPart' | 'takePart'
+> => ({
   detail,
   isAvailable: c.isAvailable,
   isReading: false,

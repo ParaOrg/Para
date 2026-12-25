@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 
-import { answered } from './answer-limit';
+import { answered, NOT_ANSWERED } from './answer-limit';
 import { requireSupabase } from './supabase';
 
 /** What is said of a change Para never answered. */
@@ -76,27 +76,35 @@ export interface ContributionUse {
   subjectId: string;
 }
 
+/** An upload whose use was refused: withdrawn, or deleted. */
+export class RecordingGoneError extends Error {}
+
 /**
  * Records which uploads a direction or a hintuan came from. A pair already
  * recorded is left as it is, so a retried save adds nothing twice.
  */
 export async function recordContributionUses(uses: readonly ContributionUse[]): Promise<void> {
   if (uses.length === 0) return;
-  const { error } = await requireSupabase()
-    .from('contribution_use')
-    .upsert(
-      uses.map((u) => ({
-        contribution_id: u.contributionId,
-        kind: u.kind,
-        subject_id: u.subjectId,
-      })),
-      { onConflict: 'contribution_id,kind,subject_id', ignoreDuplicates: true },
-    );
+  const { error } = await answered(
+    (signal) =>
+      requireSupabase()
+        .from('contribution_use')
+        .upsert(
+          uses.map((u) => ({
+            contribution_id: u.contributionId,
+            kind: u.kind,
+            subject_id: u.subjectId,
+          })),
+          { onConflict: 'contribution_id,kind,subject_id', ignoreDuplicates: true },
+        )
+        .abortSignal(signal),
+    NOT_ANSWERED,
+  );
   // Its contributor withdrew their consent, or it was deleted (a foreign key with no row), after
   // the save asked and before this.
   if (error?.message.startsWith('ride_withdrawn') || error?.code === '23503')
-    throw new Error('the recording it came from is no longer available, so that was not recorded.');
-  if (error) throw new Error(`The recordings it came from were not recorded: ${error.message}`);
+    throw new RecordingGoneError();
+  if (error) throw new Error(error.message);
 }
 
 /** Blocks a phone, with an optional note: the database refuses its next uploads. */

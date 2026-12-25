@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 
+import { noop } from '@/shared/utils/noop';
+
 import { rowsOf, tabCounts } from './contribution-tabs';
 import type { ContributorsNotice } from './contributors-notice';
 import { ContributorsPanel } from './contributors-panel';
@@ -7,17 +9,17 @@ import type { StudioContributorsProps } from './contributors-props';
 import { ContributorsToast } from './contributors-toast';
 import { MapCard } from './map-card';
 import { ON_THE_MAP_AT_FIRST } from './on-the-map';
-import { OpenedRecordingPanel } from './opened-recording-panel';
+import { OpenedView } from './opened-view';
 import { RecordingsListView } from './recordings-list-view';
 import { StaleNotice } from './stale-notice';
 import { useContributionLayers } from './use-contribution-layers';
 import { useListedPins } from './use-listed-pins';
 import { useOpenedRecording } from './use-opened-recording';
 import { useOwnRoutes } from './use-own-routes';
+import { usePanelPlace } from './use-panel-place';
 import { useRecordingsFilters } from './use-recordings-filters';
 import type { Contribution } from '../data/contributions-read';
 import { useContributionsQuery } from '../data/use-contributions-query';
-import { useIsWideScreen } from '../panels/use-is-wide-screen';
 
 const NONE: readonly Contribution[] = [];
 
@@ -38,7 +40,7 @@ export function ContributorsView({
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<ContributorsNotice | null>(null);
   const [shown, setShown] = useState(ON_THE_MAP_AT_FIRST);
-  const isBeside = useIsWideScreen();
+  const { panel, isStripAtFoot } = usePanelPlace();
   const list = useContributionsQuery(filters.days, filters.showHidden, isSignedIn);
   // What was read before stands while reading it again fails. Signed out, nothing of it does.
   const hasList = isSignedIn && !!list.data;
@@ -76,25 +78,33 @@ export function ContributorsView({
     detail: recording.detail,
     pins: opened ? recording.pins : listed.pins,
     highlightedPiece: recording.highlightedPiece,
-    isBeside,
-    onOpen: handleOpen,
+    panel,
+    isStripAtFoot,
+    // Not while a part is taken: a press beside its line would leave it.
+    onOpen: recording.isTakingPart ? noop : handleOpen,
   });
+  const beside = panel === 'beside' ? leftPanel : null;
+  const stale = isStale && <StaleNotice isReading={list.isFetching} onRetry={handleRetry} />;
 
   return (
     <>
-      <ContributorsPanel beside={isBeside ? leftPanel : null}>
-        {isStale && <StaleNotice isReading={list.isFetching} onRetry={handleRetry} />}
-        {opened ? (
-          <OpenedRecordingPanel
-            key={opened.id}
-            contribution={opened}
-            recording={recording}
-            showHidden={filters.showHidden}
-            onStart={onStart}
-            onClose={() => recording.close(opened.id)}
-            onNotice={setNotice}
-          />
-        ) : (
+      {opened ? (
+        <OpenedView
+          key={opened.id}
+          map={map}
+          contribution={opened}
+          recording={recording}
+          beside={beside}
+          isStripAtFoot={isStripAtFoot}
+          notice={stale}
+          showHidden={filters.showHidden}
+          onStart={onStart}
+          onClose={() => recording.close(opened.id)}
+          onNotice={setNotice}
+        />
+      ) : (
+        <ContributorsPanel beside={beside}>
+          {stale}
           <RecordingsListView
             counts={hasList ? tabCounts(all, filters.ride) : null}
             returnToId={recording.closedId}
@@ -111,8 +121,8 @@ export function ContributorsView({
             onOpen={handleOpen}
             onPoint={setPointedId}
           />
-        )}
-      </ContributorsPanel>
+        </ContributorsPanel>
+      )}
       {all.length > 0 && !opened && (
         <MapCard
           shown={shown}
@@ -120,7 +130,7 @@ export function ContributorsView({
           isReading={listed.isReading}
           hasFailed={listed.hasFailed}
           onRetry={listed.retry}
-          isFolding={!isBeside}
+          isFolding={panel !== 'beside'}
         />
       )}
       <ContributorsToast notice={notice} onDismiss={handleDismiss} />

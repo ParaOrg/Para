@@ -54,6 +54,10 @@ const TABLES = [
 const SKIPPED = ['select', 'order', 'offset', 'limit', 'columns', 'on_conflict'];
 const now = '2026-10-22T00:00:00+00:00';
 
+/** The time a draft or a use is stamped with: later each time, as the database's clock is. */
+let ticks = 0;
+const nextMoment = () => new Date(Date.parse(now) + ++ticks).toISOString().replace('Z', '+00:00');
+
 /** Split a select on its top-level commas: `id,route_variant(id,reversed)`. */
 const splitTop = (s) => {
   const out = [];
@@ -94,6 +98,8 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
   const { tables } = db;
   const newId = () => `00000000-0000-4000-8000-${String(++db.seq).padStart(12, '0')}`;
 
+  const recordingOf = (use) => tables.contribution.find((c) => c.id === use.contribution_id);
+
   const shape = (table, row, select) => {
     if (!select || select === '*') return { ...row };
     const out = {};
@@ -102,7 +108,7 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
         Object.assign(out, row);
         continue;
       }
-      const emb = item.match(/^(?:(\w+):)?(\w+)\((.*)\)$/);
+      const emb = item.match(/^(?:(\w+):)?(\w+)(?:!inner)?\((.*)\)$/);
       if (!emb) {
         if (item in row) out[item] = row[item];
         continue;
@@ -123,6 +129,8 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
         out[alias ?? rel] = tables.contribution_use
           .filter((use) => use.contribution_id === row.id)
           .map((use) => shape('contribution_use', use, inner));
+      } else if (table === 'contribution_use' && item.startsWith('contribution!inner(')) {
+        out.contribution = shape('contribution', recordingOf(row), item.slice(19, -1));
       }
     }
     return out;
@@ -148,7 +156,10 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
         if (!anyOf(row, v)) return false;
         continue;
       }
-      const val = row[k];
+      // Of an inner embed, a use's recording: one deleted took its uses with it.
+      const embedded = k.startsWith('contribution.');
+      if (embedded && !recordingOf(row)) return false;
+      const val = embedded ? recordingOf(row)[k.slice('contribution.'.length)] : row[k];
       const op = v.slice(0, v.indexOf('.'));
       const arg = v.slice(v.indexOf('.') + 1);
       if (op === 'eq') {
@@ -215,6 +226,7 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
         updated_at: now,
         ...r,
       };
+    if (table === 'contribution_use') return { ...base, created_at: nextMoment(), ...r };
     if (table === 'stop') return { ...base, informal: null, aliases: [], note: null, ...r };
     return { ...base, ...r };
   };
@@ -317,6 +329,11 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
           x.kind === row.kind &&
           x.subject_id === row.subject_id;
         if (tables[table].some(same)) continue;
+      }
+      // 20261223090000's contribution_use_not_withdrawn: left out for a hintuan, else refused.
+      if (table === 'contribution_use' && recordingOf(row)?.consent_withdrawn_at) {
+        if (row.kind === 'hintuan') continue;
+        return { status: 400, body: { code: 'P0001', message: 'ride_withdrawn: nothing new' } };
       }
       tables[table].push(row);
       made.push(row);
@@ -451,6 +468,15 @@ export function draftWorkflow(tables, { newId, fill, now }) {
     return (points ?? entryPointsOf(id)).some((e) => !fits.includes(e.bound));
   };
 
+  /** Whether a route's draft would leave it with two directions the one way (route_variant_one_per_direction). */
+  const isClash = ({ kind, subject_id: id, payload }) => {
+    if (kind !== 'route') return false;
+    const drafted = new Map(payload.directions.map((d) => [d.id, d.reversed]));
+    const live = tables.route_variant.filter((v) => v.route_id === id && !drafted.has(v.id));
+    const ways = [...drafted.values(), ...live.map((v) => v.reversed)];
+    return new Set(ways).size < ways.length;
+  };
+
   /**
    * The links Keep my draft leaves a hotspot's draft with (20261223100000's refresh_draft_base):
    * the box's as they are now where its outline, line and bound are the draft's too, a terminal's
@@ -529,7 +555,7 @@ export function draftWorkflow(tables, { newId, fill, now }) {
         payload: body.p_payload,
         note: body.p_note ?? null,
         editor_id: caller,
-        created_at: now,
+        created_at: nextMoment(),
         updated_at: new Date().toISOString(),
         submitted_at: null,
       };
@@ -641,6 +667,7 @@ export function draftWorkflow(tables, { newId, fill, now }) {
       if (!kept.is_new && live.revision !== kept.base_revision)
         return { status: 200, body: { code: 'conflict', current_revision: live.revision } };
       if (isRefused(kept)) return { status: 200, body: { code: 'refused' } };
+      if (isClash(kept)) return { status: 200, body: { code: 'direction_clash' } };
       apply(kept);
       return { status: 200, body: { code: 'approved' } };
     }
@@ -670,7 +697,7 @@ export function draftWorkflow(tables, { newId, fill, now }) {
           payload: payloadOf(body.p_kind, row),
           note: null,
           editor_id: caller,
-          created_at: now,
+          created_at: nextMoment(),
           updated_at: now,
           submitted_at: null,
         };

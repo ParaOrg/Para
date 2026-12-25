@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { runReviewCommand } from '../../src/features/studio/data/review-commands.ts';
 import { notifyPlaceChecked } from '../../src/features/studio/data/review-events.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
 import { useBoxBound } from '../../src/features/studio/panels/use-box-bound.ts';
@@ -65,6 +66,35 @@ test('a drawing that ends with its save panel open closes the panel; the next on
   await act(async () => root.render(h(Probe, { isDrawing: true })));
   assert.equal(seen.isSaving, false, 'a new drawing does not open on the save form');
   await act(async () => root.unmount());
+});
+
+test('a publish with no answer has the map’s routes and hotspots read again; a refused one has not', async () => {
+  const read = [];
+  const options = {
+    ...{ isDrawing: true, recoveryError: null, cancelDrawing: () => read.push('cancelled') },
+    ...{ reloadRoutes: () => read.push('routes'), reloadHotspots: () => read.push('hotspots') },
+  };
+  function Probe() {
+    useSaveFlow(options);
+    return null;
+  }
+  let answer = { data: { code: 'busy' } };
+  const { client } = fakeSupabase((q) => (q.table === 'rpc' ? answer : { data: [], count: 0 }));
+  setSupabase(client);
+  const root = createRoot({ ...container });
+  await act(async () => root.render(h(Probe)));
+  for (const kind of ['route', 'hotspot']) {
+    const draft = { id: 'd', kind, revision: 1, subject_id: 's', payload: {}, created_at: '' };
+    const publish = () => runReviewCommand({ action: 'publish', draft }, noop);
+    answer = { data: { code: 'busy' } };
+    await publish();
+    assert.deepEqual(read, [], kind);
+    answer = { error: { message: 'no signal' } };
+    await assert.rejects(publish(), /no signal/);
+    assert.deepEqual(read.splice(0), ['routes', 'hotspots'], kind);
+  }
+  await act(async () => root.unmount());
+  setSupabase(null);
 });
 
 test('the boxes publishes left are kept until each is looked at again; Try again redoes them and says so', async () => {

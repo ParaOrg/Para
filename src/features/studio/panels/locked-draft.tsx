@@ -30,6 +30,7 @@ export function LockedDraft({ kind, subjectId, lock, onRetry, onSettled }: Locke
       onDiscard={stored.discard}
       isDiscarding={stored.isDiscarding}
       error={stored.error}
+      onRetryApprove={stored.keeping.onRetry}
     />
   );
 }

@@ -15,6 +15,8 @@ interface DraftLockNoticeProps {
   isDiscarding?: boolean;
   /** Why Approve or Discard did nothing, in the editor's words. */
   error?: string | null;
+  /** Approve again, offered when what it depends on could not be read. */
+  onRetryApprove?: () => void;
 }
 
 /**
@@ -32,6 +34,7 @@ export function DraftLockNotice({
   onDiscard,
   isDiscarding = false,
   error = null,
+  onRetryApprove,
 }: DraftLockNoticeProps) {
   return (
     <div className="flex flex-col items-start gap-2">
@@ -67,6 +70,9 @@ export function DraftLockNotice({
         <p role="alert" className="text-sm text-content-error">
           {error}
         </p>
+      )}
+      {error && onRetryApprove && (
+        <Button variant="secondary" size="small" label="Try again" onClick={onRetryApprove} />
       )}
     </div>
   );

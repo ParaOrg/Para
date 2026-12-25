@@ -22,6 +22,8 @@ const meta = {
     showHidden: false,
     isStarting: false,
     onStart: fn(),
+    onDrawHintuan: fn(),
+    onTakePart: fn(),
     onClose: fn(),
     onNotice: fn(),
   },
@@ -39,7 +41,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** One ride with a walk to it: its line is used from the foot, its hintos from their rows. */
+/** One ride with a walk to it: its line is used from the foot, its stops and hintos from their rows. */
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -49,25 +51,19 @@ export const Default: Story = {
     const way = within(canvas.getByRole('list', { name: 'Along the way' }));
     await expect(way.getAllByRole('listitem')).toHaveLength(8);
     await userEvent.click(way.getByRole('button', { name: /^Draw a hintuan here: Hinto, 4 min/ }));
-    await expect(args.onStart).toHaveBeenLastCalledWith(
-      expect.objectContaining({ kind: 'hintuan' }),
+    await expect(args.onDrawHintuan).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'hinto', seconds: 240 }),
+    );
+    await userEvent.click(way.getByRole('button', { name: /^Draw a hintuan here: Near Philcoa/ }));
+    await expect(args.onDrawHintuan).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: 'flag', note: 'Many get off here' }),
     );
     await userEvent.click(canvas.getByRole('button', { name: /^Use this line · / }));
     await expect(args.onStart).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'direction', startName: 'Cubao' }),
     );
-  },
-};
-
-/** A part of the line, its ends unnamed: they are not the recording's. */
-export const TakingAPart: Story = {
-  play: async ({ canvasElement, args }) => {
-    const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Take a part' }));
-    await userEvent.click(canvas.getByRole('button', { name: /^Use this part · / }));
-    await expect(args.onStart).toHaveBeenLastCalledWith(
-      expect.objectContaining({ kind: 'direction', startName: '', endName: '' }),
-    );
+    await expect(args.onTakePart).toHaveBeenCalled();
   },
 };
 
@@ -105,6 +101,8 @@ export const Failed: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: /^Use this line/ })).toBeEnabled();
+    // Nothing tells whether it walked, so no part is offered.
+    await expect(canvas.queryByRole('button', { name: 'Take a part' })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
     await expect(args.recording.retry).toHaveBeenCalled();
   },

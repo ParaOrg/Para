@@ -26,5 +26,5 @@ export interface HotspotFormOptions {
    */
   onConflict?: () => Promise<void>;
   /** The editor's own draft of the hotspot was dropped (Discard draft). */
-  onDiscarded?: () => void;
+  onDiscarded?: (said: string) => void;
 }

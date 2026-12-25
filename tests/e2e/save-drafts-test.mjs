@@ -1159,6 +1159,94 @@ check(
   );
 }
 
+// ---- A publish that fails, the line turned round, and saved again: the way out drawn already
+{
+  const ENDS = [at(-0.004, -0.02), at(0.004, -0.02)];
+  const LINE = [ENDS[0], at(0, -0.0212), ENDS[1]];
+  const [head, tail] = ['Turned Head', 'Turned Tail'].map((name, i) => {
+    const [x, y] = ENDS[i];
+    const ring = [
+      [x - R, y - R],
+      [x + R, y - R],
+      [x + R, y + R],
+      [x - R, y + R],
+      [x - R, y - R],
+    ];
+    return {
+      ...{ id: `7e000000-0000-4000-8000-00000000000${i}`, name, informal: null, aliases: [] },
+      ...{ kind: 'terminal', note: null, line: null, owner_id: 'owner', created_at: now },
+      ...{ status: 'approved', revision: 1, point: { type: 'Point', coordinates: [x, y] } },
+      area: { type: 'Polygon', coordinates: [ring] },
+    };
+  });
+  tables.stop.push(head, tail);
+  const route = {
+    ...seed.route[0],
+    ...{ id: '7e000000-0000-4000-8000-00000000000a', signboard: null, via: null, is_loop: false },
+    ...{ head_stop_id: head.id, tail_stop_id: tail.id, status: 'approved', revision: 1 },
+  };
+  tables.route.push(route);
+  const shape = { type: 'LineString', coordinates: LINE };
+  const [out, back] = [false, true].map((reversed) => ({
+    ...seed.route_variant[0],
+    id: `7e000000-0000-4000-8000-00000000001${reversed ? 1 : 0}`,
+    ...{ route_id: route.id, reversed },
+    ...{ shape: reversed ? null : shape, overview: reversed ? null : shape },
+    ...{ control_points: reversed ? [] : LINE },
+    segments: reversed ? [] : [{ snap: 'freehand', coordinates: LINE }],
+  }));
+  tables.route_variant.push(out, back);
+  const waysOf = () => {
+    const { directions = [] } = draftOf('route', route.id)?.payload ?? {};
+    return JSON.stringify(directions.map((d) => [d.id, d.reversed, d.shape !== null]).sort());
+  };
+  const BOTH = JSON.stringify([
+    [out.id, false, true],
+    [back.id, true, true],
+  ]);
+  await load();
+  await go(at(0, -0.02), 15);
+  await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.waitForTimeout(200);
+  for (const p of [at(-0.0035, -0.022), at(0, -0.0232), at(0.0035, -0.022)]) await clickAt(p, 300);
+  await done();
+  await page.getByTestId('save-head').selectOption({ label: 'Turned Head' });
+  await page.getByTestId('save-tail').selectOption({ label: 'Turned Tail' });
+  const reverse = () => page.getByRole('button', { name: 'Reverse' }).click();
+  await reverse();
+  db.fault = (_method, table) => table === 'publish_draft';
+  await publishButton().click();
+  await waitFor(() => db.fault === null);
+  check(
+    'a line on a route’s empty way back, its publish failed, is its draft',
+    await waitFor(() => waysOf() === BOTH),
+    waysOf(),
+  );
+  await reverse();
+  await saveButton().click();
+  check(
+    '  turned round and saved again, it is refused, for that way is drawn, and the draft keeps both',
+    (await waitFor(async () => (await body()).includes('already has this direction drawn'))) &&
+      waysOf() === BOTH,
+    waysOf(),
+  );
+  await reverse();
+  await publishButton()
+    .or(page.getByRole('button', { name: 'Approve', exact: true }))
+    .first()
+    .click();
+  check(
+    '  turned back and pressed again, the way back is published, and the way out is as it was',
+    await waitFor(
+      () =>
+        !draftOf('route', route.id) &&
+        tables.route_variant.filter((v) => v.route_id === route.id && v.shape).length === 2,
+    ),
+    waysOf(),
+  );
+}
+
 check('no React warnings or page errors', errors.length === 0, errors.join(' | '));
 await browser.close();
 tally();

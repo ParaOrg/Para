@@ -12,6 +12,9 @@ export interface Stretch {
   /** Which ride it is, from 1, in time order; 0 for a walk. */
   ride: number;
   metres: number;
+  /** When it began and ended, in milliseconds. */
+  from: number;
+  to: number;
   milliseconds: number;
   /** The ride as route material; null for a walk, and for a ride too short to use. */
   line: LngLat[] | null;
@@ -25,18 +28,20 @@ export function stretchesOf(c: Contribution, detail: ContributionDetail): Stretc
   const pieces = splitTrail(detail.trail, detail.parts);
   const usable = new Map(rideLines(pieces).map((ride) => [ride.piece, ride]));
   let ride = 0;
-  let from = c.startedAt;
+  let end = c.startedAt;
   return pieces.map((part, piece) => {
+    const from = end;
     const to = piece === pieces.length - 1 ? c.endedAt : (part.points.at(-1)?.time ?? from);
-    const milliseconds = Math.max(0, to - from);
-    from = to;
+    end = to;
     const line = usable.get(piece);
     return {
       mode: part.mode,
       piece,
       ride: part.mode === 'ride' ? (ride += 1) : 0,
       metres: line?.lengthM ?? partLength(part),
-      milliseconds,
+      from,
+      to,
+      milliseconds: Math.max(0, to - from),
       line: line?.line ?? null,
     };
   });

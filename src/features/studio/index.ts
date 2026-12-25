@@ -35,7 +35,7 @@ export { DrawingOnMap } from './panels/drawing-on-map';
 export { AccountMenu } from './panels/account-menu';
 export { StudioBrand } from './panels/studio-brand';
 export { NEW_MENU_DOCK_FOOT, NewMenu } from './panels/new-menu';
-export { SaveCheckContext } from './panels/save-check';
+export { SaveSourceContext } from './panels/save-source';
 export { SaveToasts } from './panels/save-toasts';
 export { StudioHotspotCard } from './panels/studio-hotspot-card';
 export { StudioSaveSheets } from './panels/studio-save-sheets';

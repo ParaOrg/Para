@@ -12,7 +12,8 @@
 // a recording says its fare and its phone's six characters, never a name; Block and Unblock call
 // the two functions with the note and show the state; Hide keeps its note; Use this line begins a
 // direction in the Playground from the recording's line, shows the two names as hints, and a save
-// records `contribution_use` (direction) against the direction it wrote, which moves the recording
+// records `contribution_use` (direction) against the direction it wrote, once its draft is stored
+// and before it is published, a step that fails stopping the next, which moves the recording
 // from Waiting to Used; Draw a hintuan here begins a box, and a save records one
 // `contribution_use` (hintuan) for each recording with a hinto inside the box, none for one outside;
 // a recording of two rides offers each on its own, its row highlighting it on
@@ -26,7 +27,8 @@
 // way is neither left nor sent twice;
 // any no is remembered, from a list, a check at a save, or a press, whatever is read after it and
 // though the map loses its WebGL context meanwhile, which leaves the page standing; Hide and Block
-// wait for no list to be read, and one never answered can be left; and an opened recording is fitted clear of the panel.
+// wait for no list to be read, and one never answered can be left; and an opened recording is fitted
+// clear of the panel and the strip.
 import { chromium } from 'playwright';
 
 import { discardDrawing } from './lib/discard-drawing.mjs';
@@ -381,10 +383,22 @@ check(
   ),
   await wayText(),
 );
+/** Presses what is along the opened recording on its strip, and gives back its card. */
+const placeCard = async (name) => {
+  await page
+    .getByRole('region', { name: 'From start to end' })
+    .getByRole('button', { name })
+    .click();
+  const card = page.getByTestId('place-card');
+  await card.waitFor({ timeout: 8000 });
+  return card;
+};
+const drawHere = { name: 'Draw a hintuan here' };
 check(
-  '  its hinto with Draw a hintuan here',
-  (await page.getByRole('button', { name: /^Draw a hintuan here/ }).count()) === 1,
+  '  its hinto with Draw a hintuan here, on its card',
+  (await (await placeCard(/^Hinto, 4 min/)).getByRole('button', drawHere).count()) === 1,
 );
+await page.keyboard.press('Escape');
 check(
   '  and draws them on its ride, with its two ends',
   await waitFor(
@@ -561,7 +575,7 @@ check(
     (await page.getByRole('button', { name: 'Waiting 4' }).count()) === 1,
 );
 await open('SM Fairview to Cubao');
-await page.getByRole('button', { name: /^Draw a hintuan here/ }).click();
+await (await placeCard(/^Hinto, 4 min/)).getByRole('button', drawHere).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const box = await draft();
 check(
@@ -706,11 +720,13 @@ check(
     ),
   (await body()).match(/Lakad.{160}/)?.[0],
 );
+const isDrawnFrom = async (name) =>
+  (await (await placeCard(name)).getByRole('button', drawHere).count()) === 1;
 check(
   '  its walking hinto offers no hintuan, its riding one does',
-  (await page.getByText(/^Hinto, /).count()) === 2 &&
-    (await page.getByRole('button', { name: /^Draw a hintuan here/ }).count()) === 1,
+  !(await isDrawnFrom(/^Hinto, 1 min/)) && (await isDrawnFrom(/^Hinto, 2 min/)),
 );
+await page.keyboard.press('Escape');
 await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 const rideOnly = await draft();
@@ -834,7 +850,7 @@ await discardDrawing(page);
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
 await open('SM Fairview to Cubao');
-await page.getByRole('button', { name: /^Draw a hintuan here/ }).click();
+await (await placeCard(/^Hinto, 4 min/)).getByRole('button', drawHere).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 /** Names the hintuan drawn and saves it: whether the page says its upload is no longer available. */
 const isSaveRefused = async () => {
@@ -880,7 +896,8 @@ check(
     async () =>
       (await body()).includes('Consent withdrawn') &&
       (await page.getByRole('button', { name: /^(Use |Take a part|Draw a hintuan)/ }).count()) ===
-        0,
+        0 &&
+      (await page.getByRole('region', { name: 'From start to end' }).count()) === 0,
   ),
 );
 await menu('Delete from Para');
@@ -964,7 +981,7 @@ const failListReads = () => {
   };
 };
 /** The next request that matches waits for the function given back, once it has been made. */
-const hold = async (isHeld) => {
+const hold = async (isHeld, { isEvery = false } = {}) => {
   let release;
   let made;
   const isMade = new Promise((resolve) => (made = resolve));
@@ -972,7 +989,7 @@ const hold = async (isHeld) => {
   let isTaken = false;
   await page.route(/\/rest\/v1\//, async (route) => {
     const request = route.request();
-    if (!isTaken && isHeld(request.method(), new URL(request.url()))) {
+    if ((isEvery || !isTaken) && isHeld(request.method(), new URL(request.url()))) {
       isTaken = true;
       made();
       await isReleased;
@@ -981,6 +998,19 @@ const hold = async (isHeld) => {
   });
   return { isMade, release };
 };
+/**
+ * Whether a recording may still be drawn from. The opened one read again asks it in the same words
+ * as a press does, so every asking is held: with the first alone, the press could be answered.
+ */
+const holdUploadCheck = () =>
+  hold(
+    (method, url) =>
+      method === 'GET' &&
+      /consent_withdrawn_at/.test(url.search) &&
+      /id=eq/.test(url.search) &&
+      !/received_at/.test(url.search),
+    { isEvery: true },
+  );
 /** As a tab come back to: whatever is on screen is read again. */
 const readAgain = () => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
 const isStale = async () => (await body()).includes('Reading this again failed');
@@ -1087,13 +1117,7 @@ check(
 // Use this line, then away before the database has answered.
 await open('Palengke to Eskwela');
 await waitFor(async () => (await useButtons.count()) === 2);
-const asked = await hold(
-  (method, url) =>
-    method === 'GET' &&
-    /consent_withdrawn_at/.test(url.search) &&
-    /id=eq/.test(url.search) &&
-    !/received_at/.test(url.search),
-);
+const asked = await holdUploadCheck();
 await useButtons.first().click();
 await asked.isMade;
 await back();
@@ -1190,7 +1214,7 @@ mendList();
 // Said to a save.
 await startAgain();
 await open('Bahay to Opisina');
-await page.getByRole('button', { name: /^Draw a hintuan here/ }).click();
+await (await placeCard(/^Hinto, 2 min/)).getByRole('button', drawHere).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 withdraw(C4);
 mendList = failListReads();
@@ -1452,14 +1476,29 @@ await page.unroute(/\/rest\/v1\//, noSignal);
 await readAgain();
 await waitFor(async () => !(await isStale()));
 
-// Another recording opened straight from the map, before the first has its answer.
-const answering = await hold(
-  (method, url) =>
-    method === 'GET' &&
-    /consent_withdrawn_at/.test(url.search) &&
-    /id=eq/.test(url.search) &&
-    !/received_at/.test(url.search),
+// A recording sent meanwhile goes first in the list, so every other row is one further down.
+await page.evaluate(() => {
+  window.__map.jumpTo({ center: [121.2, 14.9], zoom: 11 });
+});
+const cameraNow = () =>
+  page.evaluate(() => [...window.__map.getCenter().toArray(), window.__map.getZoom()].join());
+const cameraMoved = await cameraNow();
+const C6 = 'c0000000-0000-4000-8000-000000000006';
+contribution.push(upload(C6, PHONE_B, { received_at: iso(Date.now()) }));
+await readAgain();
+const isC6Drawn = await waitFor(async () => (await uploadsOnMap()).includes(C6));
+await page.waitForTimeout(300);
+check(
+  'a new recording read while one is opened leaves the map where the editor moved it',
+  isC6Drawn && (await cameraNow()) === cameraMoved,
+  `${cameraMoved} → ${await cameraNow()}`,
 );
+contribution.splice(contribution.indexOf(row(C6)), 1);
+await readAgain();
+await waitFor(async () => !(await uploadsOnMap()).includes(C6));
+
+// Another recording opened straight from the map, before the first has its answer.
+const answering = await holdUploadCheck();
 await useButtons.first().click();
 await answering.isMade;
 await page.evaluate(() => {
@@ -1544,6 +1583,7 @@ const fitted = async () => ({
     return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(Math.round);
   }, C5_TRAIL),
   panel: await page.getByRole('complementary', { name: 'Contributors' }).boundingBox(),
+  strip: await page.getByRole('region', { name: 'From start to end' }).boundingBox(),
 });
 for (const [name, width, height] of [
   ['a computer', 1280, 800],
@@ -1558,11 +1598,11 @@ for (const [name, width, height] of [
   });
   await open('Palengke to Eskwela');
   await page.waitForTimeout(500);
-  const { line, panel } = await fitted();
+  const { line, panel, strip } = await fitted();
   const [west, north, east, south] = line;
-  const isClear = width < 640 ? south < panel.y : west > panel.x + panel.width;
-  // As tall as it can be there: the phone's panel leaves under half, the others the whole height.
-  const room = (width < 640 ? panel.y : height) - 2 * 64;
+  const isClear = width < 640 ? south < panel.y : west > panel.x + panel.width && south < strip.y;
+  // As tall as it can be there: over the phone's panel, over the strip on the others.
+  const room = (width < 640 ? panel.y : strip.y) - 2 * 64;
   check(
     `opening one on ${name} fits its line in the map the panel leaves clear`,
     isClear && north > 0 && east < width && south < height && south - north > 0.8 * room,
@@ -1570,6 +1610,62 @@ for (const [name, width, height] of [
   );
   await shot(`fit-${width}`);
 }
+
+// ------------------------------- the draft, its use, its publish: a step that fails stops the next
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.waitForTimeout(500);
+db.tables.draft.length = db.tables.contribution_use.length = 0;
+await back();
+await open('Bahay to Opisina');
+await page.getByRole('button', { name: /^Use this line/ }).click();
+await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
+await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
+const form = page.getByTestId('sidebar');
+/** Presses Publish with the database refusing `step` once; whether the form then says `words`. */
+const publishRefused = async (step, words) => {
+  db.fault = (_method, table) => table === step;
+  await form.getByRole('button', { name: 'Publish', exact: true }).click();
+  return waitFor(async () => db.fault === null && words.test(await form.innerText()));
+};
+const publishedLines = () => db.tables.route_variant.filter((v) => v.shape).length;
+const publishedBefore = publishedLines();
+/** The recording recorded once, against the line `lines` hold. */
+const isRecordedOnce = (lines) =>
+  db.tables.contribution_use.length === 1 &&
+  db.tables.contribution_use[0].contribution_id === C4 &&
+  db.tables.contribution_use[0].subject_id === lines?.find((v) => v.shape)?.id;
+check(
+  'a publish whose draft is refused leaves the recording unused',
+  (await publishRefused('claim_draft', /refused on purpose/)) &&
+    db.tables.draft.length === 0 &&
+    db.tables.contribution_use.length === 0,
+);
+check(
+  '  one whose recording could not be recorded stops there, a draft, and says so',
+  (await publishRefused(
+    'contribution_use',
+    /Saved as a draft, not published\. Para could not record which recording it came from/,
+  )) &&
+    db.tables.draft.length === 1 &&
+    db.tables.contribution_use.length === 0 &&
+    publishedLines() === publishedBefore,
+);
+await shot('use-not-recorded');
+check(
+  '  one refused at the last step has its recording recorded, against the line its draft holds',
+  (await publishRefused('publish_draft', /refused on purpose/)) &&
+    db.tables.draft.length === 1 &&
+    isRecordedOnce(db.tables.draft[0].payload.directions),
+  JSON.stringify(db.tables.contribution_use),
+);
+await form.getByRole('button', { name: 'Publish', exact: true }).click();
+check(
+  '  and pressed again it is published, the recording recorded once, against the published line',
+  (await waitFor(() => publishedLines() === publishedBefore + 1)) &&
+    db.tables.draft.length === 0 &&
+    isRecordedOnce(db.tables.route_variant),
+  JSON.stringify(db.tables.contribution_use),
+);
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await b.close();

@@ -10,6 +10,7 @@ import {
 } from '../../src/features/studio/data/drafts.ts';
 import { reviewResultSchema } from '../../src/features/studio/data/review-schema.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
+import { noop } from '../../src/shared/utils/noop.ts';
 import { fakeSupabase } from './fixtures/fake-supabase.mjs';
 
 const row = (id, status = 'draft') => ({
@@ -160,7 +161,7 @@ const { createQueryClient } = await import('../../src/shared/lib/query-client.ts
 test('discard from a pending draft always carries a revision guard', async () => {
   const { client, log } = fakeSupabase(() => ({ data: { code: 'discarded' } }));
   setSupabase(client);
-  await runReviewCommand({ action: 'discard', draft: row('d', 'pending') });
+  await runReviewCommand({ action: 'discard', draft: row('d', 'pending') }, noop);
   assert.deepEqual(log[0].payload, { p_draft: 'd', p_revision: 3 });
 });
 
@@ -279,6 +280,7 @@ function studioOnPhilcoa(change = {}) {
     ]),
     draft: [],
     editor_name: [],
+    contribution_use: [],
   };
   let made = 0;
   const now = '2026-12-01T00:00:00Z';
@@ -332,7 +334,7 @@ async function heard(run) {
   }
 }
 const publishStored = (draft) =>
-  heard(() => runReviewCommand({ action: 'publish', draft: structuredClone(draft) }));
+  heard(() => runReviewCommand({ action: 'publish', draft: structuredClone(draft) }, noop));
 
 /** The hotspot's form as Edit opens it, saved with `over` and published. */
 async function publishBox(studio, id, over = {}) {
@@ -427,6 +429,10 @@ test('with no bound at the place, a publish writes the box alone; a box alone at
   assert.deepEqual(
     studio.log.map((q) => [q.table, q.op, q.select]),
     [
+      [
+        ...['contribution_use', 'select'],
+        'subject_id, contribution_id, contribution!inner(consent_withdrawn_at)',
+      ],
       ['stop', 'select', 'id, name, informal, kind, bound, status'],
       ['rpc', 'publish_draft', undefined],
     ],
@@ -468,7 +474,7 @@ test('a box left for its own draft is put right by Try again once that draft is 
   const { left } = await publishBox(studio, 'Philcoa', { bound: 'Northbound' });
   const retry = () => heard(() => retryBoxesLeft(left).then(() => ({})));
   assert.deepEqual((await retry()).left, left, 'the draft is still there');
-  assert.equal((await runReviewCommand({ action: 'discard', draft: own })).code, 'discarded');
+  assert.equal((await runReviewCommand({ action: 'discard', draft: own }, noop)).code, 'discarded');
   assert.deepEqual(studio.linkedTo('Underpass'), []);
   assert.deepEqual((await retry()).left, []);
   assert.deepEqual(studio.linkedTo('Underpass'), ['south']);
@@ -577,13 +583,16 @@ test('a publish whose answer is lost still puts its place right, and so does pre
   const { hotspots } = await loadHotspotsFromSupabase();
   assert.equal(hotspots.find((h) => h.id === 'Philcoa').bound, 'Northbound', 'it went through');
   const gone = await heard(() =>
-    runReviewCommand({
-      action: 'publish',
-      draft: {
-        ...{ id: 'draft-1', revision: 1, kind: 'hotspot', subject_id: 'Philcoa', is_new: false },
-        payload: { stop: { ...stopRow('Philcoa', [0, 0]), bound: 'Northbound' } },
+    runReviewCommand(
+      {
+        action: 'publish',
+        draft: {
+          ...{ id: 'draft-1', revision: 1, kind: 'hotspot', subject_id: 'Philcoa', is_new: false },
+          payload: { stop: { ...stopRow('Philcoa', [0, 0]), bound: 'Northbound' } },
+        },
       },
-    }),
+      noop,
+    ),
   );
   assert.deepEqual([gone.code, gone.left], ['no_draft', []]);
   assert.deepEqual(studio.linkedTo('Underpass'), ['south']);

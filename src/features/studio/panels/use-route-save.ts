@@ -2,11 +2,13 @@ import { useContext, useRef, useState } from 'react';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
-import { SaveCheckContext } from './save-check';
+import { notPublished } from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
+import { SaveSourceContext, type DraftUse } from './save-source';
+import { useLostPublish } from './use-lost-publish';
 import type { useSaveFacts } from './use-save-facts';
 import { draftRefusal, saveRouteDraft } from '../data/draft-save';
-import { reviewMessage } from '../data/review-commands';
+import type { LastRouteSave } from '../data/route-save-again';
 import type { SaveInput } from '../data/route-save-input';
 import { useReviewMutation } from '../data/use-review-query';
 import type { Drawing } from '../drawing/use-drawing';
@@ -56,14 +58,17 @@ export function useRouteSave({
   // A new route's id for its draft, the same on every retry: a claim whose
   // answer was lost then updates that draft instead of making a second one.
   const newRouteId = useRef<string | null>(null);
+  const saved = useRef<readonly LastRouteSave[]>([]);
+  const remembered = useRef<readonly DraftUse[]>([]);
+  const lostPublish = useLostPublish('route');
   const review = useReviewMutation();
-  const checkSave = useContext(SaveCheckContext);
+  const source = useContext(SaveSourceContext);
 
   async function save(form: RouteSaveForm, intent: SaveIntent) {
     setBusy(intent);
     setError(null);
     try {
-      await checkSave?.();
+      await source?.check();
       // The borrow on the parent's full line, read now if it has not come.
       const borrowed = await facts.borrowedForSave();
       const input: SaveInput = {
@@ -77,20 +82,28 @@ export function useRouteSave({
         borrowedMetres: borrowed > 0 ? Math.round(borrowed) : null,
       };
       newRouteId.current ??= crypto.randomUUID();
+      if (!form.routeId) await lostPublish.check(newRouteId.current);
       const { result, routeId, directionId } = await saveRouteDraft(
         input,
         hotspots,
         newRouteId.current,
+        saved,
+        (ids) => source?.remember({ subjectId: ids.directionId, draftOf: ids.routeId, remembered }),
       );
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
+      const { draft } = result;
+      await source?.record({ subjectId: directionId, draftOf: routeId, remembered, intent, draft });
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
         // Without the draft's row there is nothing to publish: never call that published.
-        if (!result.draft) throw new Error(NOT_PUBLISHED);
-        const published = await review.mutateAsync({ action: 'publish', draft: result.draft });
-        if (published.code !== 'approved')
-          throw new Error(`${NOT_PUBLISHED} ${reviewMessage(published)}`);
+        if (!draft) throw new Error(NOT_PUBLISHED);
+        const published = await review
+          .mutateAsync({ action: 'publish', draft })
+          .catch((err: unknown) => {
+            throw lostPublish.failed(err);
+          });
+        if (published.code !== 'approved') throw new Error(notPublished(published));
         if (onPublished) onPublished(directionId, routeId);
         else setBusy(null);
         return;
