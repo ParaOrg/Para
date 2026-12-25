@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 
-import { hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots';
+import { hotspotLabel, hotspotRing, type HotspotRow } from '@/features/routes/model/hotspots';
 import { isLoop } from '@/features/routes/model/routes';
 
 import { groupBySignboard } from './hotspot-checks';
 import type { HotspotFormOptions } from './hotspot-form-options';
+import { areEntryPointsSame, arePlacesSame, areTicksSame, isBoxAsStored } from './is-as-stored';
 import type { SaveIntent } from './save-intent';
 import { useBoxBound } from './use-box-bound';
 import { useHintuanLinks } from './use-hintuan-links';
@@ -65,13 +66,21 @@ export function useHotspotForm({
   // An ikot links the terminals on it by itself (terminalLinks), so it is not a choice here.
   const groups = useMemo(() => groupBySignboard(lines.filter((v) => !isLoop(v))), [lines]);
 
-  // What Exit would lose: what changed since the sidebar opened, or for entry points since the box
-  // did. Whether the outline is as it opened is the caller's: the form starts again on a read.
-  const fields = JSON.stringify([name, informal, station, bound, [...ticked].sort()]);
-  const outline = JSON.stringify(ring);
-  const [opened] = useState({ fields, outline });
-  const areFieldsAsOpened = fields === opened.fields && entryPoints.toSave === undefined;
-  const isChanged = !areFieldsAsOpened || outline !== opened.outline;
+  // What Exit would lose, and Approve would leave out: anything that is not as it is stored now.
+  // What the form opened on is no measure: a Publish refused after its draft was stored leaves the
+  // form open on a newer draft.
+  const isTickedAsStored = useMemo(() => {
+    const ikots = new Set(directions.filter(isLoop).map((v) => v.id));
+    const chosen = existingLinks.filter((id) => !ikots.has(id));
+    return areTicksSame(new Set([...ticked].filter((id) => !ikots.has(id))), new Set(chosen));
+  }, [directions, existingLinks, ticked]);
+  const isChanged =
+    !isBoxAsStored({ name, informal, line: station, bound }, existing) ||
+    // A hintuan's links are worked out from its outline, not chosen.
+    (kind === 'terminal' && !isTickedAsStored) ||
+    (entryPoints.toSave !== undefined &&
+      !areEntryPointsSame(entryPoints.toSave, existing?.entryPoints ?? [])) ||
+    !arePlacesSame(ring, existing ? hotspotRing(existing) : []);
 
   const save = (intent: SaveIntent) => {
     void saveHotspot(
@@ -109,7 +118,7 @@ export function useHotspotForm({
   // Draft only when one is stored; published and as it was, Published; else nothing saved yet.
   const status = stored.footer.hasDraft
     ? 'draft'
-    : isPublished && areFieldsAsOpened
+    : isPublished && !isChanged
       ? 'published'
       : 'unsaved';
 

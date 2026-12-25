@@ -18,10 +18,20 @@
 // station, and the choice at a phone's width. Last, a train's station's entry points: placed by a
 // tap, none past 400 m, dragged, moved by the arrow keys, given a bound and deleted, on one undo
 // history with the box's corners, through a reload, by the keyboard alone, and left out of a save
-// that never touched them. By finger: studio-phone-test.
+// that never touched them. By finger: studio-phone-test. And an outline changed over a draft and
+// a reload, which Approve publishes as it is on screen, as it does a name typed back after a
+// Publish that failed.
 import { chromium } from 'playwright';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
-import { BASE, bareStyle, harness, nodeFetch, waitFor, waitForSource } from './lib/harness.mjs';
+import {
+  BASE,
+  bareStyle,
+  comeBackTo,
+  harness,
+  nodeFetch,
+  waitFor,
+  waitForSource,
+} from './lib/harness.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
@@ -969,6 +979,69 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
       theirs === 1 &&
       (await rowsIn(station).getByRole('radio', { name: 'Northbound' }).isChecked()),
     `${theirs} row, draft ${JSON.stringify(draftOf(db, 5))}`,
+  );
+  await editor.close();
+}
+
+// ---- Approve publishes the outline on screen, not the draft it was opened from
+{
+  const { editor, db } = await editorPage({ viewport: { width: 1280, height: 800 } });
+  let panel = await editBox(editor, ZABARTE);
+  await editor.getByPlaceholder('SM Fairview Ilalim').fill('Zabarte Road');
+  await saveAsDraft(editor, panel, db, 7);
+  await panel.waitFor({ state: 'detached', timeout: 10000 });
+  panel = await editBox(editor, ZABARTE);
+  // West of the box, between its last corner and its first: the outline must not cross itself.
+  const fifth = [ZABARTE[0] - HALF * 2, ZABARTE[1]];
+  await clickAt(editor, fifth);
+  await heldOnce(editor, ({ corners }) => corners.length === 5);
+  await editor.reload({ waitUntil: 'load' });
+  await panel.waitFor({ timeout: 30000 });
+  await editor.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
+  await panel.getByRole('button', { name: 'Approve', exact: true }).click();
+  const published = () => db.tables.stop.find((row) => row.id === stopId(7));
+  await waitFor(async () => published().name === 'Zabarte Road');
+  check(
+    'a corner added to a hintuan with a draft, and the page reloaded: Approve publishes that outline',
+    published().name === 'Zabarte Road' && published().area.coordinates[0].length === 6,
+    `${published().name}, ${published().area.coordinates[0].length - 1} corners`,
+  );
+  await editor.close();
+}
+
+// ---- A Publish that fails once its draft is stored: Approve then publishes what is on screen
+{
+  const { editor, db } = await editorPage({ viewport: { width: 1280, height: 800 } });
+  const panel = await editBox(editor, REGALADO);
+  const name = editor.getByPlaceholder('SM Fairview Ilalim');
+  const approve = panel.getByRole('button', { name: 'Approve', exact: true });
+  await name.fill('Wrong Name');
+  db.fault = (_method, table) => table === 'publish_draft';
+  await panel.getByRole('button', { name: 'Publish', exact: true }).click();
+  await approve.waitFor({ timeout: 10000 });
+  await name.fill('Regalado');
+  await approve.click();
+  const published = () => db.tables.stop.find((row) => row.id === stopId(4));
+  await waitFor(async () => draftOf(db, 4) === undefined);
+  check(
+    'a wrong name whose Publish failed, then the old name typed back: Approve publishes the old name',
+    draftOf(db, 4) === undefined && published().name === 'Regalado',
+    published().name,
+  );
+  await panel.waitFor({ state: 'detached', timeout: 10000 });
+
+  // The tab left and come back to, and the one read of the draft that starts fails.
+  await editBox(editor, LAGRO);
+  await name.fill('Typed Name');
+  db.fault = (method, table, url) =>
+    method === 'GET' && table === 'draft' && url.search.includes('subject_id=eq');
+  const isReadFailed = await comeBackTo(editor, () => db.fault === null);
+  await editor.waitForTimeout(500);
+  const kept = await name.inputValue();
+  check(
+    'a read of the draft that fails on coming back to the tab leaves the name typed',
+    isReadFailed && kept === 'Typed Name',
+    `"${kept}"`,
   );
   await editor.close();
 }

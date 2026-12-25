@@ -14,10 +14,7 @@ export interface HotspotFormOptions {
   directions: DirectionRow[];
   /** Every saved hotspot, so the informal-name box can offer the names already in use. */
   hotspots?: HotspotRow[];
-  /**
-   * The hotspot as it stands is published, has no draft and its outline is as it opened:
-   * Published until a field changes too.
-   */
+  /** The hotspot is published and has no draft: Published until its outline or a field changes. */
   isPublished?: boolean;
   /** Hears the hotspot a save stored as a draft. */
   onDrafted?: (hotspotId: string) => void;
