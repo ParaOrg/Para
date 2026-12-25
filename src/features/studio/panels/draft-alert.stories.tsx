@@ -67,7 +67,7 @@ export const RecordingWithdrawn: Story = {
     error: reviewMessage({
       code: 'refused',
       withdrawn:
-        'SM Fairview → Tala was drawn from a recording whose contributor withdrew their consent, so this route can’t be published. Draw that direction another way, or discard the draft.',
+        'SM Fairview → Tala was drawn from a recording whose contributor withdrew their consent, so this route can’t be published. Draw all of that direction again before saving, keeping none of its points, or discard the draft.',
     }),
   },
 };
