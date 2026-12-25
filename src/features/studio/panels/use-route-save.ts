@@ -2,7 +2,7 @@ import { useContext, useRef, useState } from 'react';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
-import { notPublished } from './not-published';
+import { notPublished, publishFailed } from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { SaveSourceContext } from './save-source';
 import type { useSaveFacts } from './use-save-facts';
@@ -95,7 +95,11 @@ export function useRouteSave({
       if (intent === 'publish') {
         // Without the draft's row there is nothing to publish: never call that published.
         if (!draft) throw new Error(NOT_PUBLISHED);
-        const published = await review.mutateAsync({ action: 'publish', draft });
+        const published = await review
+          .mutateAsync({ action: 'publish', draft })
+          .catch((err: unknown) => {
+            throw publishFailed(err);
+          });
         if (published.code !== 'approved') throw new Error(notPublished(published));
         if (onPublished) onPublished(directionId, routeId);
         else setBusy(null);

@@ -17,6 +17,7 @@ import { useAvailableStart } from '../../src/features/studio/contributors/action
 import { useContributionStart } from '../../src/features/studio/contributors/actions/use-contribution-start.ts';
 import { ANSWER_LIMIT_MS } from '../../src/features/studio/data/answer-limit.ts';
 import { contributionKeys } from '../../src/features/studio/data/contribution-keys.ts';
+import { reviewKeys } from '../../src/features/studio/data/review-keys.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
 import { useDrawing } from '../../src/features/studio/drawing/use-drawing.ts';
 import { SaveSourceContext } from '../../src/features/studio/panels/save-source.ts';
@@ -242,7 +243,7 @@ async function playground() {
     });
     return h(SaveSourceContext, { value: seen.source.saveSource }, h(Saves));
   }, client);
-  return { seen, unmount };
+  return { seen, client, unmount };
 }
 const NO_LINES = [];
 const SAVED = { subjectId: 'd1', intent: 'draft', draft: undefined, recorded: { current: [] } };
@@ -456,12 +457,12 @@ const FROM = {
   hintuan: [
     fromHinto,
     'hotspot',
-    (seen, intent) =>
+    (seen, intent, onStored = noop) =>
       seen.hotspot.save(
         { hotspotId: null, ring: fromHinto.ring, hotspots: [], ...BOX },
         { ...BOX, ring: fromHinto.ring, directions: [] },
         intent,
-        noop,
+        onStored,
       ),
   ],
 };
@@ -470,13 +471,17 @@ async function eachSource(then) {
   for (const [kind, [from, form, save]] of Object.entries(FROM)) {
     freshStorage();
     const db = wholeDatabase();
-    const { seen, unmount } = await playground();
+    const { seen, client, unmount } = await playground();
+    /** The last step asked for when the form heard its draft was stored. */
+    const stored = [];
     await act(async () => seen.source.begin(from));
     db.steps.length = 0;
     await then({
       kind,
       db,
-      press: (intent) => act(() => save(seen, intent)),
+      client,
+      stored,
+      press: (intent) => act(() => save(seen, intent, () => stored.push(db.steps.at(-1)))),
       deny: () => act(async () => seen.source.forget()),
       form: () => seen[form],
     });
@@ -590,6 +595,53 @@ test('a ride withdrawn or deleted after the save asked stops the publish, and is
       });
     }
   }
+});
+
+test('a publish that is never answered says the draft is saved, and what to press', async () => {
+  await eachSource(async ({ kind, db, press, form }) => {
+    db.refuse.publish_draft = () => ({ error: { message: 'no signal' } });
+    await press('publish');
+    assert.match(
+      form().error,
+      /^Saved as a draft\. Para could not say whether it was published \(.*no signal.*\)\. Press Publish again\.$/,
+      kind,
+    );
+    db.refuse = { 'read contribution_use': () => ({ error: { message: 'no signal' } }) };
+    await press('publish');
+    assert.equal(
+      form().error,
+      'Saved as a draft. Para could not check the recordings this was drawn from (no signal), so it was not published. Try again.',
+      kind,
+    );
+    assert.equal(db.published, null, kind);
+  });
+});
+
+test('a ride withdrawn once its use is recorded stops the publish at its last step', async () => {
+  await eachSource(async ({ kind, db, press, form }) => {
+    db.refuse['read contribution_use'] = () => ({
+      data: [{ subject_id: db.subject(), contribution_id: RIDE }],
+    });
+    await press('publish');
+    assert.match(
+      form().error,
+      /^Saved as a draft, not published\. .* withdrew their consent/,
+      kind,
+    );
+    assert.deepEqual(db.steps.slice(-1), ['read contribution_use'], kind);
+  });
+});
+
+test('a draft whose use could not be recorded is on the map all the same, and its form knows it is stored', async () => {
+  await eachSource(async ({ kind, db, press, form, client, stored }) => {
+    client.setQueryData(reviewKeys.drafts(), []);
+    db.refuse.contribution_use = () => ({ error: { message: 'no signal' } });
+    await press('draft');
+    assert.match(form().error, /^Saved as a draft\. Para could not record/, kind);
+    assert.equal(client.getQueryState(reviewKeys.drafts()).isInvalidated, true, kind);
+    // The hotspot's form alone keeps what it stored, to tell a change since.
+    if (kind === 'hintuan') assert.deepEqual(stored, ['claim_draft']);
+  });
 });
 
 const OTHER_RIDE = 'c0000000-0000-4000-8000-000000000002';

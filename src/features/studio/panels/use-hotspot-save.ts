@@ -1,7 +1,7 @@
 import { useContext, useRef, useState } from 'react';
 
 import { hotspotRefusal, type HotspotCheck } from './hotspot-checks';
-import { notPublished } from './not-published';
+import { notPublished, publishFailed } from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { SaveSourceContext } from './save-source';
 import type { ContributionUse } from '../data/contributions-write';
@@ -70,7 +70,11 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
         if (!draft) throw new Error(NOT_PUBLISHED);
-        const published = await review.mutateAsync({ action: 'publish', draft });
+        const published = await review
+          .mutateAsync({ action: 'publish', draft })
+          .catch((err: unknown) => {
+            throw publishFailed(err);
+          });
         if (published.code !== 'approved') throw new Error(notPublished(published));
         if (onPublished) onPublished(hotspotId);
         else setBusy(null);
