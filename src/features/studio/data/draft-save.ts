@@ -4,7 +4,7 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 import { directionRows } from './direction-rows';
 import { routeDraftState, stateForNewLine } from './draft-reads';
 import { claimDraft, saveDraft, type DraftKind, type ReviewResult } from './drafts';
-import { drawnOver, forgetLineBefore } from './drawn-anew';
+import { forgetLineBefore, rememberSave } from './drawn-anew';
 import { hintuanLinksFor } from './hintuan-links';
 import { hotspotDraftBase } from './hotspot-draft-base';
 import { hotspotPayloadOf, isOverOthersEntryPoints, NOTHING_KEPT } from './hotspot-draft-state';
@@ -16,10 +16,9 @@ import type { SaveInput } from './route-save-input';
 import { routeTravelEnds } from './route-travel-ends';
 
 // The studio's saves as drafts (0022): each builds the subject's whole state (a route with every
-// direction and its links, or a hotspot with its own) and stores it in `draft`. Nothing here writes
-// the published rows: only publish_draft does. The state is read in draft-reads.ts and
-// hotspot-draft-base.ts, and built by the pure functions in route-draft-state.ts,
-// route-draft-edits.ts and hotspot-draft-state.ts.
+// direction and its links, or a hotspot with its own) and stores it in `draft`, never in the
+// published rows: only publish_draft does. The state is read in draft-reads.ts and
+// hotspot-draft-base.ts, and built by the pure functions beside them.
 
 /**
  * The draft stored: a first one claimed with its base, a kept one replaced if
@@ -50,14 +49,15 @@ export async function saveRouteDraft(
   hotspots: readonly HotspotRow[],
   /** A new route's id, kept by the form across retries. */
   newRouteId: string = crypto.randomUUID(),
-  /** What the form's last save on each route was to write, kept across retries too. */
+  /** What the form's last save of each direction was to write, kept across retries too. */
   saved: { current: readonly LastRouteSave[] } = { current: [] },
+  /** Hears what the draft is about to be sent with: its answer may be lost. */
+  onSending?: (ids: RouteSaveIds) => void,
 ): Promise<RouteSaveIds & { result: ReviewResult }> {
   const kept = asked.routeId
     ? await routeDraftState(asked.routeId)
     : await stateForNewLine(asked, newRouteId);
-  const last = saved.current.find((save) => save.routeId === kept.subjectId) ?? null;
-  const { state, input, makeId } = savedAgain(kept, asked, last);
+  const { state, input, makeId } = savedAgain(kept, asked, saved.current);
   const loop = state.directions.length === 0 ? input.isLoop : state.route.is_loop;
   const { shape } = directionRows({ ...input, isLoop: loop }, state.subjectId);
   const route = servedRouteOf(state, input);
@@ -65,8 +65,8 @@ export async function saveRouteDraft(
   const links = hintuanLinksFor(shape.coordinates, hotspots, route, ends);
   const next = withDirectionSaved(state, input, links, makeId);
   const ids = { routeId: state.subjectId, directionId: next.directionId };
-  const saving = { ...ids, drawnOver: drawnOver(state, ids.directionId, last) };
-  saved.current = [...saved.current.filter((save) => save !== last), saving]; // Its answer may be lost.
+  const saving = rememberSave(saved, state, ids);
+  onSending?.(ids);
   const result = await storeDraft('route', next.state, routePayloadOf(next.state));
   await forgetLineBefore(result, next.state, saving);
   return { result, ...ids };

@@ -230,31 +230,52 @@ test('a line is drawn another way once it keeps none of the points of the one be
   assert.equal(isDrawnAnew([], [[121, 14]]), false, 'no line before');
 });
 
-test('what a save draws over is the stored draft’s line, or what the form’s last save left', () => {
+test('what a save draws over is the stored draft’s line, or what the form’s saves left there', () => {
   const points = [[121, 14]];
   const directions = [{ id: 'out', shape: LINE, control_points: points }];
   const draft = routeDraft();
   const last = (drawn) => ({ routeId: 'r', directionId: 'out', drawnOver: drawn });
-  assert.deepEqual(drawnOver({ draft, directions }, 'out', null), points);
-  assert.deepEqual(drawnOver({ draft: null, directions }, 'out', null), [], 'a line on the map');
+  assert.deepEqual(drawnOver({ draft, directions }, 'out'), points);
+  assert.deepEqual(drawnOver({ draft: null, directions }, 'out'), [], 'a line on the map');
   assert.deepEqual(drawnOver({ draft: null, directions: [] }, 'out', last([[1, 2]])), [[1, 2]]);
-  assert.deepEqual(drawnOver({ draft, directions }, 'back', last([[1, 2]])), [], 'another one');
+  assert.deepEqual(drawnOver({ draft, directions }, 'back'), [], 'another one');
 });
 
-test('a save takes back only what its own draft was recorded with, and remembers the rest', async () => {
-  const { client, log } = fakeSupabase(() => ({}));
+test('a save takes back only a use its own draft is stored without, and sends the rest again', async () => {
+  const drafts = [];
+  const { client, log } = fakeSupabase((q) => (q.table === 'draft' ? { data: drafts } : {}));
   setSupabase(client);
-  const use = (subjectId) => ({ contributionId: RIDE, kind: 'direction', subjectId });
-  const recorded = { current: [] };
-  const taken = () => log.filter((q) => q.op === 'delete').map((q) => q.filters[0][2]);
-  await recordUses([use('first')], {
-    draft: { ...routeDraft(), payload: { directions: [{ id: 'first' }] } },
-    recorded,
+  const use = (subjectId, draftOf = 'r') => ({
+    ...{ contributionId: RIDE, kind: 'direction', subjectId, draftOf },
   });
-  // The ends changed onto another route, whose draft has two directions; then turned round.
-  await recordUses([use('out')], { draft: routeDraft(), recorded });
-  assert.deepEqual(taken(), [], 'the draft before still has the ride’s line');
-  await recordUses([use('back')], { draft: routeDraft(), recorded });
-  assert.deepEqual(taken(), [['out']]);
-  assert.deepEqual(recorded.current, [use('first'), use('back')]);
+  const remembered = { current: [] };
+  const record = async (subjectId, draft) => {
+    log.length = 0;
+    await recordUses([use(subjectId, draft.subject_id)], { subjectId, draft, remembered });
+    const asked = (op) => log.filter((q) => q.op === op && q.table === 'contribution_use');
+    return {
+      sent: asked('upsert').flatMap((q) => q.payload.map((u) => u.subject_id)),
+      taken: asked('delete').flatMap((q) => q.filters[0][2]),
+    };
+  };
+  const directions = [{ id: 'first', shape: LINE }];
+  const first = { ...routeDraft(), subject_id: 'other', payload: { directions } };
+  assert.deepEqual(await record('first', first), { sent: ['first'], taken: [] });
+  // The ends changed onto another route: the draft before still has the ride's line.
+  drafts.push(first);
+  const withoutBack = routeDraft({ backLine: null });
+  assert.deepEqual(await record('out', withoutBack), { sent: ['out', 'first'], taken: [] });
+  assert.deepEqual(log[0].filters, [
+    ['eq', 'kind', 'route'],
+    ['in', 'subject_id', ['other']],
+  ]);
+  // Another way of it saved, and the way out still has its line: still the ride's.
+  assert.deepEqual(await record('back', routeDraft()), {
+    sent: ['back', 'first', 'out'],
+    taken: [],
+  });
+  // Discarded since, the first is not sent again; the way back is stored with no line.
+  drafts.length = 0;
+  assert.deepEqual(await record('out', withoutBack), { sent: ['out'], taken: ['back'] });
+  assert.deepEqual(remembered.current, [use('first', 'other'), use('out')]);
 });

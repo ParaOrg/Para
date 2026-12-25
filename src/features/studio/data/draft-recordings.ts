@@ -1,7 +1,8 @@
 import * as z from 'zod/mini';
 
 import { answered, NOT_ANSWERED } from './answer-limit';
-import type { DraftRow } from './review-schema';
+import { parsed } from './read-all';
+import { draftRowSchema, type DraftRow } from './review-schema';
 import { requireSupabase } from './supabase';
 import type { Tell } from './unavailable-recordings';
 
@@ -25,12 +26,32 @@ const drawnSchema = z.object({
   directions: z.array(z.object({ id: z.string(), shape: z.optional(z.unknown()) })),
 });
 
+const drawnDraftSchema = z.pick(draftRowSchema, { kind: true, subject_id: true, payload: true });
+type DrawnDraft = z.infer<typeof drawnDraftSchema>;
+
 /** What of a draft may have come from a recording: its directions with a line, or its box. */
-function drawnIn({ kind, subject_id: id, payload }: DraftRow): string[] {
+export function drawnIn({ kind, subject_id: id, payload }: DrawnDraft): string[] {
   if (kind === 'hotspot') return [id];
   const { data } = drawnSchema.safeParse(payload);
   // One that can't be read is refused by the publish itself.
   return (data?.directions ?? []).filter((d) => (d.shape ?? null) !== null).map((d) => d.id);
+}
+
+/** The same of the drafts kept of these routes now: one discarded or published since has none. */
+export async function drawnInDraftsOf(routeIds: readonly string[]): Promise<string[]> {
+  if (routeIds.length === 0) return [];
+  const { data, error } = await answered(
+    (signal) =>
+      requireSupabase()
+        .from('draft')
+        .select('kind, subject_id, payload')
+        .eq('kind', 'route')
+        .in('subject_id', [...new Set(routeIds)])
+        .abortSignal(signal),
+    NOT_ANSWERED,
+  );
+  if (error) throw new Error(error.message);
+  return parsed(drawnDraftSchema, data, 'draft').flatMap(drawnIn);
 }
 
 const useSchema = z.object({ subject_id: z.string(), contribution_id: z.string() });
@@ -90,7 +111,7 @@ export async function forgetDraftUses(
 }
 
 /** What a draft speaks for: its directions, those with no line too, or its hintuan. */
-export function subjectsOf({ kind, subject_id: id, payload }: DraftRow): string[] {
+function subjectsOf({ kind, subject_id: id, payload }: DraftRow): string[] {
   if (kind === 'hotspot') return [id];
   return (drawnSchema.safeParse(payload).data?.directions ?? []).map((d) => d.id);
 }

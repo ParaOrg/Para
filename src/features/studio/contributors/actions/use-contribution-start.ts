@@ -7,7 +7,7 @@ import { noop } from '@/shared/utils/noop';
 
 import type { ContributionSource, ContributionStart, UploadNames } from './contribution-start';
 import { notRecorded } from './not-recorded';
-import { recordUses } from './record-uses';
+import { recordUses, withUses } from './record-uses';
 import { RecordingGoneError } from '../../data/contributions-write';
 import { fetchContributionsWithHintoIn } from '../../data/hintos-read';
 import { reviewKeys } from '../../data/review-keys';
@@ -85,7 +85,12 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
     check: async () => {
       if (upload && !(await askUpload(upload.id))) throw new Error(DRAWN_FROM_UNAVAILABLE);
     },
-    record: async ({ subjectId, intent, ...saved }) => {
+    remember: ({ subjectId, draftOf, remembered }) => {
+      if (!upload || !source) return;
+      const use = { contributionId: upload.id, kind: source.kind, subjectId, draftOf };
+      remembered.current = withUses(remembered.current, [use]);
+    },
+    record: async ({ intent, ...saved }) => {
       if (!upload) return;
       try {
         // The one it was begun from even with no hinto in the box, as when it was a stop flagged.
@@ -93,8 +98,9 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
         if (source?.kind === 'hintuan')
           for (const id of await fetchContributionsWithHintoIn(draw.controlPoints))
             contributionIds.add(id);
+        const { subjectId, draftOf } = saved;
         const uses = [...contributionIds].flatMap((contributionId) =>
-          source ? [{ contributionId, kind: source.kind, subjectId }] : [],
+          source ? [{ contributionId, kind: source.kind, subjectId, draftOf }] : [],
         );
         await recordUses(uses, saved);
         // Refused in words only of a line: of a box, a withdrawn recording is left out in silence,

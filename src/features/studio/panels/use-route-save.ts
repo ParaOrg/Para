@@ -4,9 +4,8 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 
 import { notPublished, publishFailed } from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
-import { SaveSourceContext } from './save-source';
+import { SaveSourceContext, type DraftUse } from './save-source';
 import type { useSaveFacts } from './use-save-facts';
-import type { ContributionUse } from '../data/contributions-write';
 import { draftRefusal, saveRouteDraft } from '../data/draft-save';
 import type { LastRouteSave } from '../data/route-save-again';
 import type { SaveInput } from '../data/route-save-input';
@@ -59,7 +58,7 @@ export function useRouteSave({
   // answer was lost then updates that draft instead of making a second one.
   const newRouteId = useRef<string | null>(null);
   const saved = useRef<readonly LastRouteSave[]>([]);
-  const recorded = useRef<readonly ContributionUse[]>([]);
+  const remembered = useRef<readonly DraftUse[]>([]);
   const review = useReviewMutation();
   const source = useContext(SaveSourceContext);
 
@@ -86,11 +85,12 @@ export function useRouteSave({
         hotspots,
         newRouteId.current,
         saved,
+        (ids) => source?.remember({ subjectId: ids.directionId, draftOf: ids.routeId, remembered }),
       );
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
       const { draft } = result;
-      await source?.record({ subjectId: directionId, intent, draft, recorded });
+      await source?.record({ subjectId: directionId, draftOf: routeId, remembered, intent, draft });
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
         // Without the draft's row there is nothing to publish: never call that published.

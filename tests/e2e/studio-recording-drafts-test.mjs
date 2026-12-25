@@ -15,7 +15,8 @@
 // recording, and a draft discarded, leave it recorded as used by nothing. A direction drawn another way
 // publishes; one on the map already, drawn from the recording, is still edited and published. A
 // drawing whose ends are changed onto another route after a publish that failed leaves two drafts,
-// both refused.
+// both refused; so is the one left behind by a request that failed, once the other is published. A
+// line turned round whose save failed is in its draft one way, with that way's use.
 import { chromium } from 'playwright';
 
 import { discardDrawing } from './lib/discard-drawing.mjs';
@@ -131,11 +132,12 @@ const visit = async (on, search) => {
   await on.goto(`${BASE}/studio/?e2e=1${search}`, { waitUntil: 'load' });
   await on.waitForFunction(() => window.__map?.isStyleLoaded(), null, { timeout: 30_000 });
 };
-/** Nothing drawn, nothing withdrawn, and the Contributors list open. */
-const startOver = async () => {
+/** Nothing drawn but what `seed` adds, nothing withdrawn, and the Contributors list open. */
+const startOver = async (seed) => {
   for (const table of ['draft', 'route', 'route_variant', 'route_stop', 'contribution_use'])
     db.tables[table] = [];
   db.tables.stop = [...SEED.stop];
+  seed?.();
   Object.assign(db, { fault: null, meanwhile: null });
   ride.consent_withdrawn_at = null;
   await page.evaluate(() => localStorage.removeItem('para.draft.v1')).catch(() => {});
@@ -198,8 +200,8 @@ const KINDS = {
     published: () => db.tables.stop.length - SEED.stop.length,
   },
 };
-const begin = async (kind) => {
-  await startOver();
+const begin = async (kind, seed) => {
+  await startOver(seed);
   const list = page.getByRole('list', { name: 'Recordings' });
   await list.getByRole('button', { name: /^SM Fairview to Cubao/ }).click();
   await page.getByRole('list', { name: 'Along the way' }).waitFor({ timeout: 15_000 });
@@ -498,41 +500,36 @@ check(
 );
 
 // ------------------------------------------------ ends changed onto another route between two presses
+// Another route between the same ends, told apart by its via, with neither way drawn yet.
+const OTHER = { id: 'dddddddd-0000-4000-8000-000000000001', via: 'Quirino' };
+const addOther = () => {
+  const [headId, tailId] = SEED.stop.map((s) => s.id);
+  db.tables.route.push({
+    ...{ ...OTHER, signboard: null, mode: 'jeepney', is_loop: false, fare_note: null },
+    ...{ fare_as_of: null, head_stop_id: headId, tail_stop_id: tailId, route_code: null },
+    ...{ short_name: null, long_name: null, owner_id: 'owner', status: 'approved', revision: 1 },
+  });
+  db.tables.route_variant.push(
+    ...[false, true].map((reversed) => ({
+      ...{ id: `dddddddd-0000-4000-8000-00000000000${reversed ? 3 : 2}`, route_id: OTHER.id },
+      ...{ reversed, shape: null, overview: null, control_points: [], segments: null },
+      ...{ signboards: [], confidence: 'drawn', updated_at: iso(STARTED) },
+      ...{ direction_name: null, origin_terminal: null, destination_terminal: null },
+      ...{ borrowed_from: null, borrowed_part: null, borrowed_m: null },
+    })),
+  );
+};
+const via = (name) => page.getByLabel('Via (if applicable)').fill(name);
 await publishFails(route);
 const [first] = db.tables.draft;
-// Another route between the same ends, told apart by its via, its way out still to be drawn.
-const OTHER = { id: 'dddddddd-0000-4000-8000-000000000001', via: 'Quirino' };
-const [headId, tailId] = SEED.stop.map((s) => s.id);
-db.tables.route.push({
-  ...{
-    ...OTHER,
-    signboard: null,
-    mode: 'jeepney',
-    is_loop: false,
-    fare_note: null,
-    fare_as_of: null,
-  },
-  ...{ head_stop_id: headId, tail_stop_id: tailId, route_code: null, short_name: null },
-  ...{ long_name: null, owner_id: 'owner', status: 'approved', revision: 1 },
-});
-db.tables.route_variant.push(
-  ...[false, true].map((reversed) => ({
-    ...{
-      id: `dddddddd-0000-4000-8000-00000000000${reversed ? 3 : 2}`,
-      route_id: OTHER.id,
-      reversed,
-    },
-    ...{ shape: null, overview: null, control_points: [], segments: null, signboards: [] },
-    ...{ confidence: 'drawn', borrowed_from: null, borrowed_part: null, borrowed_m: null },
-  })),
-);
+addOther();
 const publishFailsAgain = async () => {
   db.fault = (_method, table) => table === 'publish_draft';
   await publishForm();
   await waitFor(() => db.fault === null);
   await sidebar().getByRole('alert').first().waitFor();
 };
-await page.getByLabel('Via (if applicable)').fill(OTHER.via);
+await via(OTHER.via);
 await publishFailsAgain();
 const both = [...db.tables.draft];
 check(
@@ -540,7 +537,7 @@ check(
   both.length === 2 && both[0].id === first.id && db.tables.contribution_use.length === 2,
   `${state(route)}, ${await said()}`,
 );
-await page.getByLabel('Via (if applicable)').fill('');
+await via('');
 await publishFailsAgain();
 check(
   '  and changed back, still both',
@@ -565,6 +562,76 @@ for (const [which, draft] of [...db.tables.draft].entries()) {
   );
   await discardDrawing(page);
 }
+
+// ------------------------------------------------ what a request that failed leaves behind
+/** The draft opened from the map and approved once its ride is withdrawn. */
+const isRefusedLater = async () => {
+  withdraw();
+  // What was published is the same line on the map.
+  Object.assign(db.tables, { route: [], route_variant: [], route_stop: [] });
+  await visit(page, '');
+  await route.open(page);
+  const before = publishes();
+  await approve();
+  return (await says('contributor withdrew their consent')) && publishes() === before;
+};
+await begin(route, addOther);
+db.fault = (method, table) => method === 'POST' && table === 'contribution_use';
+const asked = publishes();
+await publishForm();
+await says('Para could not record which recording it came from');
+check(
+  'a draft stored whose recording could not be recorded: it says so, and nothing is published',
+  db.tables.draft.length === 1 && db.tables.contribution_use.length === 0 && publishes() === asked,
+  `${state(route)}, ${await said()}`,
+);
+await via(OTHER.via);
+await publishForm();
+check(
+  '  its ends changed onto another route, that one is published, and the draft left has its recording too',
+  (await waitFor(() => route.published() === 1)) &&
+    db.tables.draft.length === 1 &&
+    db.tables.contribution_use.length === 2,
+  `${state(route)}, ${await said()}`,
+);
+await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+check('  withdrawn, that draft is refused', await isRefusedLater(), state(route));
+await discardDrawing(page);
+
+await begin(route, addOther);
+await via(OTHER.via);
+await publishFailsAgain();
+const drawnWays = () =>
+  db.tables.draft
+    .flatMap((draft) => draft.payload.directions)
+    .filter((way) => way.shape)
+    .map((way) => way.id);
+const reverse = () => page.getByRole('button', { name: 'Reverse' }).click();
+const usedWays = () => db.tables.contribution_use.map((use) => use.subject_id);
+const [out] = drawnWays();
+await reverse();
+db.fault = (_method, table) => table === 'save_draft';
+await publishForm();
+await waitFor(() => db.fault === null);
+await sidebar().getByRole('alert').first().waitFor();
+check(
+  'a line turned round whose save fails: the draft is as it was, with its recording',
+  `${drawnWays()}` === out && `${usedWays()}` === out,
+  `${drawnWays()} drawn, ${usedWays()} used, ${await said()}`,
+);
+await publishFailsAgain();
+check(
+  '  pressed again, the line and its recording are the other way’s alone',
+  drawnWays().length === 1 && drawnWays()[0] !== out && `${usedWays()}` === `${drawnWays()}`,
+  `${drawnWays()} drawn, ${usedWays()} used, ${await said()}`,
+);
+await reverse();
+await publishFailsAgain();
+check(
+  '  and turned back, the first way’s again, not refused as drawn already',
+  `${drawnWays()}` === out && `${usedWays()}` === out,
+  `${drawnWays()} drawn, ${usedWays()} used, ${await said()}`,
+);
 
 check('no page error', errors.length === 0, errors.join(' | '));
 await b.close();

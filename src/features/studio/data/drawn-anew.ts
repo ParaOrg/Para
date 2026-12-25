@@ -1,7 +1,7 @@
 import { forgetDraftUses } from './draft-recordings';
 import type { ReviewResult } from './review-schema';
 import type { RouteDraftState } from './route-draft-state';
-import type { LastRouteSave } from './route-save-again';
+import type { LastRouteSave, RouteSaveIds } from './route-save-again';
 
 type Directions = Pick<RouteDraftState, 'directions'>;
 
@@ -12,18 +12,32 @@ const pointsOf = ({ directions }: Directions, directionId: string): readonly unk
 
 /**
  * The points of the line a save draws over: the stored draft's there, empty where it has none, or
- * what this form's last save left (forgetLineBefore).
+ * what this form's saves have left (forgetLineBefore).
  */
 export const drawnOver = (
   state: Directions & Pick<RouteDraftState, 'draft'>,
   directionId: string,
-  last: LastRouteSave | null,
+  last: LastRouteSave | undefined,
 ): readonly unknown[] =>
-  last?.directionId === directionId
-    ? last.drawnOver
-    : state.draft === null
-      ? []
-      : pointsOf(state, directionId);
+  last?.drawnOver ?? (state.draft === null ? [] : pointsOf(state, directionId));
+
+/**
+ * Keeps what a save is to write, with the form's others, before it is sent: its answer may be lost.
+ * With no draft of the route now, one the form stored was published or discarded, and what it wrote
+ * there is no longer the form's to empty (savedAgain).
+ */
+export function rememberSave(
+  saved: { current: readonly LastRouteSave[] },
+  state: Directions & Pick<RouteDraftState, 'draft'>,
+  ids: RouteSaveIds,
+): LastRouteSave {
+  const last = saved.current.find((save) => save.directionId === ids.directionId);
+  const saving = { ...ids, drawnOver: drawnOver(state, ids.directionId, last) };
+  const isOver = (save: LastRouteSave) =>
+    save === last || (state.draft === null && save.routeId === ids.routeId);
+  saved.current = [...saved.current.filter((save) => !isOver(save)), saving];
+  return saving;
+}
 
 /**
  * Whether a line is drawn another way: none of the points the one before it was drawn through is
@@ -37,8 +51,9 @@ export function isDrawnAnew(before: readonly unknown[], now: readonly unknown[])
 /**
  * Once a direction drawn another way is stored, the recordings its line before came from are no
  * longer its own: left recorded, a withdrawal of theirs would hold back a line drawn without them.
- * The next save then draws over this one. One that was not stored, or could not do this, leaves
- * the same line to be drawn over.
+ * The next save then draws over this one alone; until then it draws over them all, as a point of
+ * the first can come back in the third (Undo). One that was not stored, or could not do this,
+ * leaves the same to be drawn over.
  */
 export async function forgetLineBefore(
   { code, draft }: ReviewResult,
@@ -48,7 +63,8 @@ export async function forgetLineBefore(
   const { directionId, drawnOver: before } = last;
   if (code !== 'ok' || !draft) return;
   const now = pointsOf({ directions }, directionId);
-  if (isDrawnAnew(before, now)) {
+  const isAnew = isDrawnAnew(before, now);
+  if (isAnew) {
     try {
       await forgetDraftUses(draft, [directionId]);
     } catch (err) {
@@ -59,5 +75,5 @@ export async function forgetLineBefore(
       );
     }
   }
-  last.drawnOver = now;
+  last.drawnOver = isAnew ? now : [...before, ...now];
 }

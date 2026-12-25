@@ -8,8 +8,7 @@ import {
   PublishUnansweredError,
 } from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
-import { SaveSourceContext } from './save-source';
-import type { ContributionUse } from '../data/contributions-write';
+import { SaveSourceContext, type DraftUse } from './save-source';
 import { draftRefusal, saveHotspotDraft } from '../data/draft-save';
 import { isHotspotSaved } from '../data/hotspot-draft-base';
 import type { SaveHotspotInput } from '../data/hotspot-save-input';
@@ -37,7 +36,7 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
   // Its last publish had no answer, so it may be on the map: a second draft of a new one could
   // then never be approved.
   const mayBePublished = useRef(false);
-  const recorded = useRef<readonly ContributionUse[]>([]);
+  const remembered = useRef<readonly DraftUse[]>([]);
   const review = useReviewMutation();
   const source = useContext(SaveSourceContext);
 
@@ -65,6 +64,9 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
         if (await isHotspotSaved(newHotspotId.current)) throw new Error(PUBLISHED_ALREADY);
         mayBePublished.current = false;
       }
+      const id = check.hotspotId ?? newHotspotId.current;
+      const sourced = { subjectId: id, draftOf: id, remembered };
+      source?.remember(sourced);
       const { result, hotspotId } = await saveHotspotDraft(
         { hotspotId: check.hotspotId, hotspots: check.hotspots, ...input },
         newHotspotId.current,
@@ -79,7 +81,7 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
       if (refusal) throw new Error(refusal);
       onStored();
       const { draft } = result;
-      await source?.record({ subjectId: hotspotId, intent, draft, recorded });
+      await source?.record({ ...sourced, intent, draft });
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
         if (!draft) throw new Error(NOT_PUBLISHED);
