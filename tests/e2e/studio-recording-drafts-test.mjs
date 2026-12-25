@@ -476,6 +476,14 @@ withdraw();
 await route.open(page);
 await drawing();
 await page.getByLabel('Via (if applicable)').fill('Quirino');
+db.fault = (_method, table) => table === 'publish_draft';
+await publishForm();
+check(
+  'a publish with no answer, of a route on the map: it names the button that is there, Approve',
+  (await says('Check the map before you press Approve again')) &&
+    (await button('Approve', sidebar()).isVisible()),
+  await said(),
+);
 await publishForm();
 check(
   'a route already on the map, drawn from the recording, is still edited and published',

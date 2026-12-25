@@ -98,7 +98,7 @@ export function HotspotPanel({
 
         <LineDetail points={form.corners} pointsTerm="Corners" status={status} {...stamps} />
 
-        {form.error && <SaveError message={form.error} />}
+        {form.error && <SaveError message={form.error} hasDraft={stored.footer.hasDraft} />}
         <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
         {blocked && <p className="text-sm text-content-quaternary">{blocked}</p>}
       </div>

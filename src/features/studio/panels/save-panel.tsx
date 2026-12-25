@@ -201,7 +201,7 @@ export function SavePanel({
           direction={direction}
         />
 
-        {panel.error && <SaveError message={panel.error} />}
+        {panel.error && <SaveError message={panel.error} hasDraft={stored.footer.hasDraft} />}
         <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
 
         {saveBlocked && <p className="text-sm text-content-quaternary">{saveBlocked}</p>}
