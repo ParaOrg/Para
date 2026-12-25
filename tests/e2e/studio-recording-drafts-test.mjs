@@ -17,7 +17,7 @@
 // drawing whose ends are changed onto another route after a publish that failed leaves two drafts,
 // both refused; so is the one left behind by a request that failed, once the other is published. A
 // line turned round whose save failed is in its draft one way, with that way's use. A publish that
-// was made and never answered has the map read again.
+// was made and never answered has the map read again, and stores no second draft.
 import { chromium } from 'playwright';
 
 import { discardDrawing } from './lib/discard-drawing.mjs';
@@ -651,6 +651,13 @@ check(
       db.log.slice(publishedAt).some((r) => r.method === 'GET' && r.table === table),
     ),
   ),
+  `${state(route)}, ${await said()}`,
+);
+await via(OTHER.via);
+await publishForm();
+check(
+  '  pressed again, whatever its ends, it says that it is on the map already and stores no second draft',
+  (await says('This is on the map already')) && db.tables.draft.length === 0,
   `${state(route)}, ${await said()}`,
 );
 await page.unroute(/\/rpc\/publish_draft/);

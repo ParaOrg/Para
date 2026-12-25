@@ -694,9 +694,8 @@ test('a publish that is never answered says the draft is saved, and what to pres
   });
 });
 
-test('a hintuan that was published, its answer lost, is not stored a second time', async () => {
+test('a new route or hintuan that was published, its answer lost, is not stored a second time', async () => {
   await eachSource(async ({ kind, db, press, form }) => {
-    if (kind !== 'hintuan') return;
     // Not published after all: the same draft goes on.
     db.refuse.publish_draft = () => NO_SIGNAL;
     await press('publish');

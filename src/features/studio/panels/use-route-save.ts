@@ -2,9 +2,10 @@ import { useContext, useRef, useState } from 'react';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
-import { notPublished, publishFailed } from './not-published';
+import { notPublished } from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { SaveSourceContext, type DraftUse } from './save-source';
+import { useLostPublish } from './use-lost-publish';
 import type { useSaveFacts } from './use-save-facts';
 import { draftRefusal, saveRouteDraft } from '../data/draft-save';
 import type { LastRouteSave } from '../data/route-save-again';
@@ -59,6 +60,7 @@ export function useRouteSave({
   const newRouteId = useRef<string | null>(null);
   const saved = useRef<readonly LastRouteSave[]>([]);
   const remembered = useRef<readonly DraftUse[]>([]);
+  const lostPublish = useLostPublish('route');
   const review = useReviewMutation();
   const source = useContext(SaveSourceContext);
 
@@ -80,6 +82,7 @@ export function useRouteSave({
         borrowedMetres: borrowed > 0 ? Math.round(borrowed) : null,
       };
       newRouteId.current ??= crypto.randomUUID();
+      if (!form.routeId) await lostPublish.check(newRouteId.current);
       const { result, routeId, directionId } = await saveRouteDraft(
         input,
         hotspots,
@@ -98,7 +101,7 @@ export function useRouteSave({
         const published = await review
           .mutateAsync({ action: 'publish', draft })
           .catch((err: unknown) => {
-            throw publishFailed(err);
+            throw lostPublish.failed(err);
           });
         if (published.code !== 'approved') throw new Error(notPublished(published));
         if (onPublished) onPublished(directionId, routeId);

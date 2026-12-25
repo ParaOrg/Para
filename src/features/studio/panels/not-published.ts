@@ -24,6 +24,6 @@ export const publishFailed = (err: unknown): Error => {
   );
 };
 
-/** Said when a new hintuan or terminal's Publish was made after all, its answer lost. */
+/** Said when a new route or place's Publish was made after all, its answer lost. */
 export const PUBLISHED_ALREADY =
   'This is on the map already: the last Publish went through. Nothing was saved now. Exit, then open it from the map to change it.';

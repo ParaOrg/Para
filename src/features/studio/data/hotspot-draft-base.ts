@@ -71,10 +71,3 @@ export async function hotspotDraftBase(
     kept: { line: data.line, approved: approvedFieldsOf(data) },
   };
 }
-
-/** Whether a hotspot is in the published rows, on the map or taken off it. */
-export async function isHotspotSaved(hotspotId: string): Promise<boolean> {
-  const { data, error } = await requireSupabase().from('stop').select('id').eq('id', hotspotId);
-  if (error) throw new Error(`Para could not check whether it is on the map: ${error.message}`);
-  return data.length > 0;
-}
