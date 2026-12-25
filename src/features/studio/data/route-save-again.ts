@@ -8,7 +8,7 @@ export interface RouteSaveIds {
   directionId: string;
 }
 
-/** What a form's last save was to write, and the points the next one draws over (drawn-anew.ts). */
+/** What a form's last save on a route was to write, and the points the next one draws over (drawn-anew.ts). */
 export interface LastRouteSave extends RouteSaveIds {
   drawnOver: readonly unknown[];
 }
@@ -19,14 +19,15 @@ export interface LastRouteSave extends RouteSaveIds {
  * editor's own draft by then, so it is edited: taken for a new line it would be refused as drawn
  * already. Turned round since, it is the other way's line: that way is filled if it is empty and
  * the direction left empty as it was, else the save is refused and the draft kept. A new route's
- * draft is built anew, with that direction's id.
+ * draft is built anew, with that direction's id. `last` is the form's last save on this route: its
+ * ends may have been changed onto another between the two, and back.
  */
 export function savedAgain(
   state: RouteDraftState,
   input: SaveInput,
   last: RouteSaveIds | null,
 ): { state: RouteDraftState; input: SaveInput; makeId: () => string } {
-  const again = last?.routeId === state.subjectId ? last.directionId : null;
+  const again = last?.directionId ?? null;
   let drawnId = state.isNew ? again : null;
   // The drawn direction's id is asked for first, its other way's after.
   const makeId = () => {

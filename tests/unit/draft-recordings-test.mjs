@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { recordUses } from '../../src/features/studio/contributors/actions/record-uses.ts';
 import {
   RecordingsUnreadError,
   forgetDraftUses,
@@ -238,4 +239,22 @@ test('what a save draws over is the stored draft’s line, or what the form’s 
   assert.deepEqual(drawnOver({ draft: null, directions }, 'out', null), [], 'a line on the map');
   assert.deepEqual(drawnOver({ draft: null, directions: [] }, 'out', last([[1, 2]])), [[1, 2]]);
   assert.deepEqual(drawnOver({ draft, directions }, 'back', last([[1, 2]])), [], 'another one');
+});
+
+test('a save takes back only what its own draft was recorded with, and remembers the rest', async () => {
+  const { client, log } = fakeSupabase(() => ({}));
+  setSupabase(client);
+  const use = (subjectId) => ({ contributionId: RIDE, kind: 'direction', subjectId });
+  const recorded = { current: [] };
+  const taken = () => log.filter((q) => q.op === 'delete').map((q) => q.filters[0][2]);
+  await recordUses([use('first')], {
+    draft: { ...routeDraft(), payload: { directions: [{ id: 'first' }] } },
+    recorded,
+  });
+  // The ends changed onto another route, whose draft has two directions; then turned round.
+  await recordUses([use('out')], { draft: routeDraft(), recorded });
+  assert.deepEqual(taken(), [], 'the draft before still has the ride’s line');
+  await recordUses([use('back')], { draft: routeDraft(), recorded });
+  assert.deepEqual(taken(), [['out']]);
+  assert.deepEqual(recorded.current, [use('first'), use('back')]);
 });

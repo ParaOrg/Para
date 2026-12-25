@@ -50,13 +50,14 @@ export async function saveRouteDraft(
   hotspots: readonly HotspotRow[],
   /** A new route's id, kept by the form across retries. */
   newRouteId: string = crypto.randomUUID(),
-  /** What the form's last save was to write, kept by the form across retries too. */
-  last: { current: LastRouteSave | null } = { current: null },
+  /** What the form's last save on each route was to write, kept across retries too. */
+  saved: { current: readonly LastRouteSave[] } = { current: [] },
 ): Promise<RouteSaveIds & { result: ReviewResult }> {
   const kept = asked.routeId
     ? await routeDraftState(asked.routeId)
     : await stateForNewLine(asked, newRouteId);
-  const { state, input, makeId } = savedAgain(kept, asked, last.current);
+  const last = saved.current.find((save) => save.routeId === kept.subjectId) ?? null;
+  const { state, input, makeId } = savedAgain(kept, asked, last);
   const loop = state.directions.length === 0 ? input.isLoop : state.route.is_loop;
   const { shape } = directionRows({ ...input, isLoop: loop }, state.subjectId);
   const route = servedRouteOf(state, input);
@@ -64,8 +65,8 @@ export async function saveRouteDraft(
   const links = hintuanLinksFor(shape.coordinates, hotspots, route, ends);
   const next = withDirectionSaved(state, input, links, makeId);
   const ids = { routeId: state.subjectId, directionId: next.directionId };
-  const saving = { ...ids, drawnOver: drawnOver(state, ids.directionId, last.current) };
-  last.current = saving; // Before it is stored: its answer may be all that is lost.
+  const saving = { ...ids, drawnOver: drawnOver(state, ids.directionId, last) };
+  saved.current = [...saved.current.filter((save) => save !== last), saving]; // Its answer may be lost.
   const result = await storeDraft('route', next.state, routePayloadOf(next.state));
   await forgetLineBefore(result, next.state, saving);
   return { result, ...ids };
@@ -78,9 +79,8 @@ export async function deleteDirectionDraft(direction: DirectionRow): Promise<Rev
 }
 
 /**
- * A direction's signboard list, as a draft of its route: what `listOf` makes of the list the draft
- * holds now, or the approved one with no draft. A file only the draft lists is in the bucket but
- * unlisted, which the publish never copies.
+ * A direction's signboard list, as a draft of its route: `listOf` of the list the draft holds now, or
+ * the approved one. A file only the draft lists is in the bucket but unlisted, so never published.
  */
 export async function signboardsDraft(
   direction: Pick<DirectionRow, 'id' | 'routeId'>,

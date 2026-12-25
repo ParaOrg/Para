@@ -58,7 +58,7 @@ export function useRouteSave({
   // A new route's id for its draft, the same on every retry: a claim whose
   // answer was lost then updates that draft instead of making a second one.
   const newRouteId = useRef<string | null>(null);
-  const lastSaved = useRef<LastRouteSave | null>(null);
+  const saved = useRef<readonly LastRouteSave[]>([]);
   const recorded = useRef<readonly ContributionUse[]>([]);
   const review = useReviewMutation();
   const source = useContext(SaveSourceContext);
@@ -85,7 +85,7 @@ export function useRouteSave({
         input,
         hotspots,
         newRouteId.current,
-        lastSaved,
+        saved,
       );
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);

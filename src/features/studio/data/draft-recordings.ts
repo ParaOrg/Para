@@ -89,12 +89,14 @@ export async function forgetDraftUses(
   if (error) throw new Error(error.message);
 }
 
+/** What a draft speaks for: its directions, those with no line too, or its hintuan. */
+export function subjectsOf({ kind, subject_id: id, payload }: DraftRow): string[] {
+  if (kind === 'hotspot') return [id];
+  return (drawnSchema.safeParse(payload).data?.directions ?? []).map((d) => d.id);
+}
+
 /** Once a draft is discarded, nothing came of the recordings it alone was drawn from. */
 export async function forgetDiscarded(draft: DraftRow): Promise<void> {
-  const { data } = drawnSchema.safeParse(draft.payload);
-  await forgetDraftUses(
-    draft,
-    // A direction it had emptied too: its line before may have come from one.
-    draft.kind === 'hotspot' ? [draft.subject_id] : (data?.directions ?? []).map((d) => d.id),
-  );
+  // A direction it had emptied too: its line before may have come from one.
+  await forgetDraftUses(draft, subjectsOf(draft));
 }
