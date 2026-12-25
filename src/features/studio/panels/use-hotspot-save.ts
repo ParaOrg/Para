@@ -4,6 +4,7 @@ import { hotspotRefusal, type HotspotCheck } from './hotspot-checks';
 import { notPublished } from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { SaveSourceContext } from './save-source';
+import type { ContributionUse } from '../data/contributions-write';
 import { draftRefusal, saveHotspotDraft } from '../data/draft-save';
 import type { SaveHotspotInput } from '../data/hotspot-save-input';
 import { useReviewMutation } from '../data/use-review-query';
@@ -27,6 +28,7 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
   const [error, setError] = useState<string | null>(null);
   // A new hotspot's id for its draft, the same on every retry (useRouteSave's newRouteId).
   const newHotspotId = useRef<string | null>(null);
+  const recorded = useRef<readonly ContributionUse[]>([]);
   const review = useReviewMutation();
   const source = useContext(SaveSourceContext);
 
@@ -63,11 +65,12 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
       onStored();
-      await source?.record(hotspotId, intent);
+      const { draft } = result;
+      await source?.record({ subjectId: hotspotId, intent, draft, recorded });
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
-        if (!result.draft) throw new Error(NOT_PUBLISHED);
-        const published = await review.mutateAsync({ action: 'publish', draft: result.draft });
+        if (!draft) throw new Error(NOT_PUBLISHED);
+        const published = await review.mutateAsync({ action: 'publish', draft });
         if (published.code !== 'approved') throw new Error(notPublished(published));
         if (onPublished) onPublished(hotspotId);
         else setBusy(null);

@@ -245,6 +245,7 @@ async function playground() {
   return { seen, unmount };
 }
 const NO_LINES = [];
+const SAVED = { subjectId: 'd1', intent: 'draft', draft: undefined, recorded: { current: [] } };
 const NOT_SAVED =
   'The recording this drawing began from is no longer available, so it can’t be saved. Discard it, then draw it by hand.';
 const SAVES = {
@@ -309,7 +310,7 @@ test('a reload brings the drawing back with its ride: its save asks, and its use
     assert.equal(seen.draw.upload.id, RIDE, kind);
     assert.deepEqual(seen.source.source, { kind, names: null });
     if (kind === 'direction') {
-      await act(async () => seen.source.saveSource.record('d1', 'draft'));
+      await act(async () => seen.source.saveSource.record(SAVED));
       assert.deepEqual(
         log.filter((q) => q.table === 'contribution_use').map((q) => q.payload),
         [[{ contribution_id: RIDE, kind, subject_id: 'd1' }]],
@@ -330,7 +331,7 @@ test('a drawing said not to be from its ride stays so over a reload, and its sav
   await before.unmount();
   const { seen, unmount } = await playground();
   assert.equal(seen.source.source, null);
-  await act(async () => seen.source.saveSource.record('d1', 'draft'));
+  await act(async () => seen.source.saveSource.record(SAVED));
   assert.equal(log.filter((q) => q.table === 'contribution_use').length, 0);
   ride.withdrawnAt = WITHDRAWN_AT;
   await assertHeldBack(seen, log, NOT_SAVED, 'reloaded');
@@ -372,6 +373,8 @@ test('the next drawing keeps nothing of the last one’s ride, discarded or load
  */
 function wholeDatabase() {
   const kept = { draft: null, uses: new Set(), published: null, steps: [], refuse: {} };
+  /** The rides that stood still where the box is. */
+  kept.hintos = [RIDE];
   const store = (payload) => {
     kept.draft = {
       ...{ id: 'd', kind: payload.p_kind, subject_id: payload.p_subject_id, is_new: true },
@@ -397,26 +400,42 @@ function wholeDatabase() {
       kept.published = kept.draft;
       return { data: { code: 'approved' } };
     },
-    contribution_use: ({ payload }) => {
+    contribution_use: ({ op, payload, filters }) => {
+      if (op === 'delete') {
+        const [subjects, , ids] = filters.map(([, , value]) => value);
+        for (const use of kept.uses) {
+          const [id, , subject] = use.split(' ');
+          if (subjects.includes(subject) && ids.includes(id)) kept.uses.delete(use);
+        }
+        return {};
+      }
       for (const u of payload) kept.uses.add(`${u.contribution_id} ${u.kind} ${u.subject_id}`);
       return {};
     },
     contribution: () => ({ data: [{ id: RIDE }] }),
-    hinto: () => ({ data: [{ contribution_id: RIDE, lng: LINE[0][0], lat: LINE[0][1] }] }),
+    hinto: () => ({
+      data: kept.hintos.map((id) => ({ contribution_id: id, lng: LINE[0][0], lat: LINE[0][1] })),
+    }),
     route: () => ({ data: null }),
   };
   const STEPS = [
     'claim_draft',
     'save_draft',
     'contribution_use',
+    'forget contribution_use',
     'read contribution_use',
     'publish_draft',
   ];
   const fake = fakeSupabase((q) => {
-    const isRead = q.table === 'contribution_use' && q.op === 'select';
-    const step = q.table === 'rpc' ? q.op : `${isRead ? 'read ' : ''}${q.table}`;
+    const how =
+      { select: 'read ', delete: 'forget ' }[q.table === 'contribution_use' && q.op] ?? '';
+    const step = q.table === 'rpc' ? q.op : `${how}${q.table}`;
     if (STEPS.includes(step)) kept.steps.push(step);
-    return (kept.refuse[step] ?? answers[step] ?? (() => ({ data: [], count: 0 })))(q);
+    return (
+      kept.refuse[step] ??
+      (how === 'read ' ? undefined : answers[q.table === 'rpc' ? q.op : q.table]) ??
+      (() => ({ data: [], count: 0 }))
+    )(q);
   });
   setSupabase(fake.client);
   /** What the draft would put on the map: the direction with a line, or the hintuan. */
@@ -457,6 +476,7 @@ async function eachSource(then) {
       kind,
       db,
       press: (intent) => act(() => save(seen, intent)),
+      deny: () => act(async () => seen.source.forget()),
       form: () => seen[form],
     });
     await unmount();
@@ -557,4 +577,60 @@ test('a ride withdrawn or deleted after the save asked stops the publish, and is
       assert.equal(db.published, null, kind);
     });
   }
+});
+
+const OTHER_RIDE = 'c0000000-0000-4000-8000-000000000002';
+
+test('a publish that failed, then said not to be from the ride: its use is taken back before it is published', async () => {
+  await eachSource(async ({ kind, db, press, deny, form }) => {
+    // Recorded for something else than this draft: never this form's to take back.
+    db.uses.add(`${RIDE} ${kind} another`);
+    db.refuse.publish_draft = () => ({ data: { code: 'busy' } });
+    await press('publish');
+    assert.equal(db.uses.size, 2, kind);
+    await deny();
+    db.steps.length = 0;
+    db.refuse = { 'forget contribution_use': () => ({ error: { message: 'no signal' } }) };
+    await press('publish');
+    assert.equal(
+      form().error,
+      'Saved as a draft, not published. Para could not take back that a recording was used for it (no signal). Press Publish again.',
+      kind,
+    );
+    assert.deepEqual([db.uses.size, db.published], [2, null], kind);
+    db.refuse = {};
+    await press('publish');
+    assert.equal(form().error, null, kind);
+    assert.deepEqual([...db.uses], [`${RIDE} ${kind} another`]);
+    assert.deepEqual(db.steps.slice(-3), [
+      'forget contribution_use',
+      'read contribution_use',
+      'publish_draft',
+    ]);
+  });
+});
+
+test('a hintuan’s box made smaller between two presses keeps only the rides still in it', async () => {
+  await eachSource(async ({ kind, db, press, form }) => {
+    if (kind !== 'hintuan') return;
+    db.hintos = [RIDE, OTHER_RIDE];
+    db.refuse.publish_draft = () => ({ data: { code: 'busy' } });
+    await press('publish');
+    assert.equal(db.uses.size, 2);
+    db.hintos = [RIDE];
+    db.refuse = {};
+    await press('publish');
+    assert.equal(form().error, null);
+    assert.deepEqual([...db.uses], [`${RIDE} hintuan ${db.subject()}`]);
+  });
+});
+
+test('a drawing with no ride asks nothing about uses, however often it is saved', async () => {
+  freshStorage();
+  const db = wholeDatabase();
+  const { seen, unmount } = await playground();
+  await act(async () => seen.draw.start());
+  await act(() => FROM.direction[2](seen, 'draft'));
+  assert.deepEqual(db.steps, ['claim_draft']);
+  await unmount();
 });

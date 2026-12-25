@@ -71,10 +71,10 @@ export function useSaveFlow({
   };
 
   // A draft discarded: what is published is unchanged, so nothing on the map is read again.
-  const onDiscarded = () => {
+  const onDiscarded = (said: string) => {
     setIsSaving(false);
     cancelDrawing();
-    setNotice(reviewMessage({ code: 'discarded' }));
+    setNotice(said);
   };
 
   return {

@@ -6,6 +6,7 @@ import { notPublished } from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { SaveSourceContext } from './save-source';
 import type { useSaveFacts } from './use-save-facts';
+import type { ContributionUse } from '../data/contributions-write';
 import { draftRefusal, saveRouteDraft } from '../data/draft-save';
 import type { LastRouteSave } from '../data/route-save-again';
 import type { SaveInput } from '../data/route-save-input';
@@ -58,6 +59,7 @@ export function useRouteSave({
   // answer was lost then updates that draft instead of making a second one.
   const newRouteId = useRef<string | null>(null);
   const lastSaved = useRef<LastRouteSave | null>(null);
+  const recorded = useRef<readonly ContributionUse[]>([]);
   const review = useReviewMutation();
   const source = useContext(SaveSourceContext);
 
@@ -87,12 +89,13 @@ export function useRouteSave({
       );
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
-      await source?.record(directionId, intent);
+      const { draft } = result;
+      await source?.record({ subjectId: directionId, intent, draft, recorded });
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
         // Without the draft's row there is nothing to publish: never call that published.
-        if (!result.draft) throw new Error(NOT_PUBLISHED);
-        const published = await review.mutateAsync({ action: 'publish', draft: result.draft });
+        if (!draft) throw new Error(NOT_PUBLISHED);
+        const published = await review.mutateAsync({ action: 'publish', draft });
         if (published.code !== 'approved') throw new Error(notPublished(published));
         if (onPublished) onPublished(directionId, routeId);
         else setBusy(null);

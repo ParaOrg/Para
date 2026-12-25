@@ -45,7 +45,7 @@ interface SavePanelProps extends UseSavePanelOptions {
   /** The published route came off the map (Unpublish). */
   onUnpublished?: () => void;
   /** The editor's own draft of the route was dropped (Discard draft). */
-  onDiscarded?: () => void;
+  onDiscarded?: (said: string) => void;
 }
 
 /**

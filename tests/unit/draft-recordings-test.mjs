@@ -142,28 +142,73 @@ test('uses that cannot be read hold the draft back, and say to try again', async
   }
 });
 
-test('a draft is discarded without asking about any recording', async () => {
-  const { client, log } = fakeSupabase(() => ({ data: { code: 'discarded' } }));
+/** Discards `draft`, the database answering `code`, and `useError` when the uses are taken back. */
+async function discard(draft, code, useError = null) {
+  const { client, log } = fakeSupabase((q) =>
+    q.table === 'rpc' ? { data: { code } } : { error: useError },
+  );
   setSupabase(client);
-  await runReviewCommand({ action: 'discard', draft: routeDraft() }, noop);
-  assert.deepEqual(
-    log.map((q) => q.op),
-    ['discard_draft'],
+  const result = await runReviewCommand({ action: 'discard', draft }, noop);
+  return { said: reviewMessage(result), code: result.code, log };
+}
+
+test('a draft discarded takes back what was recorded since it was begun, of every direction it had', async () => {
+  // A direction emptied in the draft too: the line it had there may have come from a ride.
+  for (const [draft, ids] of [
+    [routeDraft({ backLine: null }), ['out', 'back']],
+    [hintuanDraft, ['box']],
+  ]) {
+    const { log, said } = await discard(draft, 'discarded');
+    assert.deepEqual(
+      log.map((q) => [q.op, q.filters]),
+      [
+        ['discard_draft', []],
+        [
+          'delete',
+          [
+            ['in', 'subject_id', ids],
+            ['gte', 'created_at', BEGUN],
+          ],
+        ],
+      ],
+    );
+    assert.equal(said, 'Draft discarded. Published data is unchanged.');
+  }
+});
+
+test('a draft that was not discarded keeps the recordings it came from', async () => {
+  for (const code of ['revision_mismatch', 'draft_too_recent', 'no_draft']) {
+    const { log } = await discard(routeDraft(), code);
+    assert.deepEqual(
+      log.map((q) => q.op),
+      ['discard_draft'],
+      code,
+    );
+  }
+});
+
+test('a draft discarded, its uses not taken back, is said to be gone, and what may be left', async () => {
+  const { code, said } = await discard(hintuanDraft, 'discarded', { message: 'no signal' });
+  assert.equal(code, 'discarded');
+  assert.equal(
+    said,
+    'Draft discarded. Published data is unchanged. A recording it was drawn from may still be listed as used (no signal).',
   );
 });
 
 test('forgetting a direction’s uses leaves those from before the draft, of its line on the map', async () => {
   const { client, log } = fakeSupabase(() => ({}));
   setSupabase(client);
-  await forgetDraftUses(routeDraft(), 'out');
+  await forgetDraftUses(routeDraft(), ['out'], [RIDE]);
   assert.deepEqual(
     [log[0].table, log[0].op, log[0].filters],
     [
       'contribution_use',
       'delete',
       [
-        ['eq', 'subject_id', 'out'],
+        ['in', 'subject_id', ['out']],
         ['gte', 'created_at', BEGUN],
+        ['in', 'contribution_id', [RIDE]],
       ],
     ],
   );

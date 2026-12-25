@@ -1,3 +1,4 @@
+import { UsesLeftError } from './record-uses';
 import { RecordingGoneError } from '../../data/contributions-write';
 import type { SaveIntent } from '../../panels/save-intent';
 
@@ -11,5 +12,9 @@ export function notRecorded(err: unknown, intent: SaveIntent): string {
     return `${saved}. The recording it came from is no longer available.`;
   const why = err instanceof Error ? err.message : String(err);
   const press = intent === 'publish' ? 'Publish' : 'Save as draft';
-  return `${saved}. Para could not record which recording it came from (${why}). Press ${press} again.`;
+  const what =
+    err instanceof UsesLeftError
+      ? 'take back that a recording was used for it'
+      : 'record which recording it came from';
+  return `${saved}. Para could not ${what} (${why}). Press ${press} again.`;
 }

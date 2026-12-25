@@ -19,8 +19,8 @@ interface UseStoredDraftOptions {
   publishForm?: () => void;
   /** It was approved as stored: the map has changed, and the drawing ends. */
   onApproved?: () => void;
-  /** It was discarded: what is published stands as it was, and the drawing ends. */
-  onDiscarded?: () => void;
+  /** It was discarded: what is published stands as it was, and the drawing ends. Hears what to say of it. */
+  onDiscarded?: (said: string) => void;
 }
 
 const DISCARD_QUESTION = 'Discard this draft? What is published stays as it is.';
@@ -79,7 +79,7 @@ export function useStoredDraft({
     mutation.mutateAsync({ action, draft }).then(
       (result) => {
         if (result.code === 'approved') onApproved?.();
-        if (result.code === 'discarded') onDiscarded?.();
+        if (result.code === 'discarded') onDiscarded?.(reviewMessage(result));
       },
       // A failure is the mutation's error, which the sidebar shows (DraftAlert).
       () => undefined,

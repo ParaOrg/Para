@@ -11,7 +11,8 @@
 // after a reload (c), or by another editor (d), and an ordinary Save as draft approved after the
 // withdrawal (e) each publish nothing and say why, a route naming the direction; what was withdrawn
 // leaves the list. With nothing withdrawn the same drafts publish. While the recordings cannot be
-// read nothing is published, and Try again does it once they can. A direction drawn another way
+// read nothing is published, and Try again does it once they can. A drawing said not to be from the
+// recording, and a draft discarded, leave it recorded as used by nothing. A direction drawn another way
 // publishes; one on the map already, drawn from the recording, is still edited and published.
 import { chromium } from 'playwright';
 
@@ -350,6 +351,45 @@ for (const [name, kind] of Object.entries(KINDS)) {
       db.log.slice(asked).filter((r) => readsUses(r.method, r.table)).length === 1,
     state(kind),
   );
+
+  // Not from the recording after all: a contributor is told how many routes theirs helped.
+  await publishFails(kind);
+  await button('Not from a recording').click();
+  await sidebar()
+    .getByRole('button', { name: /^(Publish|Approve)$/ })
+    .click();
+  check(
+    '  said not to be from the recording after a publish that failed: published, and not as its use',
+    (await waitFor(() => kind.published() === 1)) && db.tables.contribution_use.length === 0,
+    state(kind),
+  );
+  for (const [whose, who] of [
+    ['', undefined],
+    [' by another editor, a week on', { id: OTHER_EDITOR, email: 'b@example.com' }],
+  ]) {
+    await begin(kind);
+    await button('Save as draft', sidebar()).click();
+    await waitFor(() => db.tables.contribution_use.length === 1);
+    await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+    const on = who ? await editorPage(who) : page;
+    if (who) {
+      db.tables.draft[0].updated_at = iso(Date.now() - 8 * 24 * 60 * MINUTE);
+      await visit(on, '');
+    }
+    await kind.open(on);
+    await button(who ? 'Discard…' : 'Discard', on)
+      .first()
+      .click();
+    check(
+      `  a draft discarded${whose} takes the recording’s use back with it`,
+      (await waitFor(
+        () => db.tables.draft.length === 0 && db.tables.contribution_use.length === 0,
+      )) &&
+        (who !== undefined || (await says('Draft discarded', on))),
+      `${state(kind)} ${(await text(on)).slice(0, 300)}`,
+    );
+    if (who) await on.context().close();
+  }
 }
 
 // ------------------------------------------------ drawn another way, and drawn already

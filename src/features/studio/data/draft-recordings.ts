@@ -65,17 +65,36 @@ export async function drawnFromWithdrawn(draft: DraftRow, tell: Tell): Promise<s
   return drawn.filter((id) => uses.some((use) => use.subject_id === id));
 }
 
-/** A direction of a draft drawn another way: the recordings its line before came from are not its any more. */
-export async function forgetDraftUses(draft: DraftRow, directionId: string): Promise<void> {
-  const { error } = await answered(
-    (signal) =>
-      requireSupabase()
-        .from('contribution_use')
-        .delete()
-        .eq('subject_id', directionId)
-        .gte('created_at', draft.created_at)
-        .abortSignal(signal),
-    NOT_ANSWERED,
-  );
+/**
+ * Takes back that these directions, or this hintuan, came from recordings: from `contributionIds`
+ * alone, or without them from any. Only what was recorded since the draft was begun, so what a
+ * published line came from stays recorded.
+ */
+export async function forgetDraftUses(
+  draft: DraftRow,
+  subjectIds: readonly string[],
+  contributionIds?: readonly string[],
+): Promise<void> {
+  if (subjectIds.length === 0) return;
+  const { error } = await answered((signal) => {
+    const uses = requireSupabase()
+      .from('contribution_use')
+      .delete()
+      .in('subject_id', subjectIds)
+      .gte('created_at', draft.created_at);
+    return (contributionIds ? uses.in('contribution_id', contributionIds) : uses).abortSignal(
+      signal,
+    );
+  }, NOT_ANSWERED);
   if (error) throw new Error(error.message);
+}
+
+/** Once a draft is discarded, nothing came of the recordings it alone was drawn from. */
+export async function forgetDiscarded(draft: DraftRow): Promise<void> {
+  const { data } = drawnSchema.safeParse(draft.payload);
+  await forgetDraftUses(
+    draft,
+    // A direction it had emptied too: its line before may have come from one.
+    draft.kind === 'hotspot' ? [draft.subject_id] : (data?.directions ?? []).map((d) => d.id),
+  );
 }

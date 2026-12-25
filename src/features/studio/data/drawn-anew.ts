@@ -50,7 +50,7 @@ export async function forgetLineBefore(
   const now = pointsOf({ directions }, directionId);
   if (isDrawnAnew(before, now)) {
     try {
-      await forgetDraftUses(draft, directionId);
+      await forgetDraftUses(draft, [directionId]);
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
       throw new Error(

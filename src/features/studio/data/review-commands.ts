@@ -1,5 +1,5 @@
 import { OTHER_EDITOR_DISCARD_DAYS, discardWaitMessage } from './draft-discard';
-import { drawnFromWithdrawn } from './draft-recordings';
+import { drawnFromWithdrawn, forgetDiscarded } from './draft-recordings';
 import { discardDraft, publishDraft } from './drafts';
 import { publishHotspotDraft } from './place-publish';
 import type { DraftRow, ReviewResult } from './review-schema';
@@ -13,6 +13,18 @@ export interface ReviewCommand {
   draft: DraftRow;
 }
 
+/** The draft goes first: kept after all, it must still have the recordings it came from. */
+async function discard(draft: DraftRow): Promise<ReviewResult> {
+  const result = await discardDraft(draft.id, draft.revision);
+  if (result.code !== 'discarded') return result;
+  try {
+    await forgetDiscarded(draft);
+    return result;
+  } catch (err) {
+    return { ...result, usesLeft: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 /**
  * Every operation carries the draft revision the editor actually read, so
  * Publish publishes the draft on screen and nothing saved since. A hotspot's
@@ -23,7 +35,7 @@ export async function runReviewCommand(
   { action, draft }: ReviewCommand,
   tell: Tell,
 ): Promise<ReviewResult> {
-  if (action === 'discard') return discardDraft(draft.id, draft.revision);
+  if (action === 'discard') return discard(draft);
   const withdrawn = await drawnFromWithdrawn(draft, tell);
   if (withdrawn.length > 0)
     return { code: 'refused', withdrawn: await withdrawnWords(draft, withdrawn) };
@@ -37,7 +49,9 @@ export function reviewMessage(result: ReviewResult): string {
     case 'approved':
       return 'Published. The Studio map shows it now; the public map changes at the next publish.';
     case 'discarded':
-      return 'Draft discarded. Published data is unchanged.';
+      return result.usesLeft === undefined
+        ? 'Draft discarded. Published data is unchanged.'
+        : `Draft discarded. Published data is unchanged. A recording it was drawn from may still be listed as used (${result.usesLeft}).`;
     case 'conflict':
       return 'Published data changed since this draft began. Refresh and compare before making a new draft.';
     case 'revision_mismatch':

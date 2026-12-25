@@ -86,6 +86,7 @@ export function useDeleteActions({
         const discarded = await runReviewCommand({ action: 'discard', draft: ownDraft });
         if (discarded.code !== 'discarded') throw new Error(reviewMessage(discarded));
         hasDiscarded = true;
+        if (discarded.usesLeft !== undefined) setNotice(reviewMessage(discarded));
       }
       const stored = await deleteDirectionDraft(v);
       const refusal = draftRefusal(stored);

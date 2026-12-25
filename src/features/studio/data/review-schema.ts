@@ -63,4 +63,6 @@ type Answer = z.infer<typeof reviewResultSchema>;
 export interface ReviewResult extends Answer {
   /** With refused: what is said of a draft drawn from a recording withdrawn since. */
   withdrawn?: string;
+  /** With discarded: why the recordings it came from may still be recorded as used. */
+  usesLeft?: string;
 }

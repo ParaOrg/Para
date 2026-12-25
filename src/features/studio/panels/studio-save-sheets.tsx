@@ -48,7 +48,7 @@ interface StudioSaveSheetsProps {
   /** A published route or hotspot unpublished: the map has changed. */
   onUnpublished?: () => void;
   /** The editor's own draft was dropped (Discard draft): the drawing ends. */
-  onDiscarded?: () => void;
+  onDiscarded?: (said: string) => void;
   onCancel: () => void;
 }
 
@@ -117,9 +117,9 @@ export function StudioSaveSheets({
     client.removeQueries({ queryKey: reviewKeys.draftsOf() });
     onPublished?.(routeId);
   };
-  const handleDiscarded = () => {
+  const handleDiscarded = (said: string) => {
     client.removeQueries({ queryKey: reviewKeys.draftsOf() });
-    onDiscarded?.();
+    onDiscarded?.(said);
   };
   const routeForm = {
     draw,

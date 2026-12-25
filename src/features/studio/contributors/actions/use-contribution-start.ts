@@ -7,7 +7,8 @@ import { noop } from '@/shared/utils/noop';
 
 import type { ContributionSource, ContributionStart, UploadNames } from './contribution-start';
 import { notRecorded } from './not-recorded';
-import { RecordingGoneError, recordContributionUses } from '../../data/contributions-write';
+import { recordUses } from './record-uses';
+import { RecordingGoneError } from '../../data/contributions-write';
 import { fetchContributionsWithHintoIn } from '../../data/hintos-read';
 import { reviewKeys } from '../../data/review-keys';
 import { DRAWN_FROM_UNAVAILABLE } from '../../data/upload-available';
@@ -84,23 +85,20 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
     check: async () => {
       if (upload && !(await askUpload(upload.id))) throw new Error(DRAWN_FROM_UNAVAILABLE);
     },
-    record: async (subjectId, intent) => {
-      if (!source || !upload) return;
+    record: async ({ subjectId, intent, ...saved }) => {
+      if (!upload) return;
       try {
         // The one it was begun from even with no hinto in the box, as when it was a stop flagged.
-        const contributionIds = new Set([upload.id]);
-        if (source.kind === 'hintuan')
+        const contributionIds = new Set(source && [upload.id]);
+        if (source?.kind === 'hintuan')
           for (const id of await fetchContributionsWithHintoIn(draw.controlPoints))
             contributionIds.add(id);
-        await recordContributionUses(
-          [...contributionIds].map((contributionId) => ({
-            contributionId,
-            kind: source.kind,
-            subjectId,
-          })),
+        const uses = [...contributionIds].flatMap((contributionId) =>
+          source ? [{ contributionId, kind: source.kind, subjectId }] : [],
         );
+        await recordUses(uses, saved);
         // Of a box, a withdrawn recording is left out with no word of it.
-        if (source.kind === 'hintuan' && !(await askUpload(upload.id)))
+        if (source?.kind === 'hintuan' && !(await askUpload(upload.id)))
           throw new RecordingGoneError();
       } catch (err) {
         // Perhaps withdrawn since the save asked: a no is kept, so it leaves the map. Unanswered,

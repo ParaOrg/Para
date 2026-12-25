@@ -647,7 +647,7 @@ function draftTable(approved) {
   fake({
     contribution_use: (q) => {
       if (kept.isForgetRefused) return { error: { message: 'no signal' } };
-      kept.forgotten.push(q.filters[0][2]);
+      kept.forgotten.push(...q.filters[0][2]);
       return {};
     },
     draft: () => ({ data: kept.row }),
