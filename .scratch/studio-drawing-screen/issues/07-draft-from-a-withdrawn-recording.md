@@ -16,6 +16,15 @@ An editor draws a line from a recording and saves it as a draft. Then its contri
 - **Said not to be from a recording** (Not from a recording), a drawing whose recording is withdrawn is still refused in its own form: the line under it is the recording's.
 - **The words** say that the contributor withdrew and what can be done. Only the draft's maker can discard it before it has gone 7 days without a change, so another editor is told that its editor can, not to do it.
 
+## How a use is kept
+
+One rule, whatever fails: **while a stored draft may hold a line taken from a recording, its use is recorded or will be sent again, and it is taken back only once the draft is known to be stored without that line.**
+
+- What a save is to write, and the use it owes, are remembered before it is sent (`data/drawn-anew.ts`, `rememberSave`; `contributors/actions/use-contribution-start.ts`, `remember`). A save with no answer may have been stored.
+- Each save sends its own use, and again those of every other draft the form stored that still holds the line (`contributors/actions/record-uses.ts`). One discarded since is gone, and is not sent.
+- The next save works from what the draft holds, not from which save was the last (`data/route-save-again.ts`): the form has one line, so every other direction it may have written there is emptied.
+- An extra use is at worst a refusal, which drawing the line again or discarding the draft clears. A missing one publishes a withdrawn line.
+
 Every publish of a stored draft goes through one place that asks first (`runReviewCommand` in `data/review-commands.ts`, with `data/draft-recordings.ts`): both forms, the cards, another editor's draft, a hotspot's, and Delete.
 
 ## A recording nothing came of is not Used
@@ -32,11 +41,12 @@ If the uses can't be taken back once the draft is discarded, the editor is told 
 
 - **A recording that was deleted.** Its uses go with it, so its draft looks drawn by hand and is published. The withdrawal screen offers to delete the rides in the same press, so this is the common case, not a rare one.
 - **A published line redrawn from the same recording it came from.** The use is there already, with its old date, so the redraw is taken for the published line and is published.
-- **A draft whose record is missing**: the record failed and the editor left without pressing again, the page closed between the two steps, or the draft is older than this change.
-- **A withdrawal in the moment between the draft's save and its record.** Of a direction, the database refuses the record and the form says so. Of a hintuan, it leaves a withdrawn recording out with no word (`refuse_withdrawn_use`), so the form asks about the recording once more after recording it, and publishes nothing. In both the draft is stored with no record, and its Approve later asks about nothing.
+- **A draft whose record is missing**: the record failed and the editor left without pressing again, the page closed between the two steps, or the draft is older than this change. What is still to be sent is known to the open form alone, so until its next press another editor can approve that draft.
+- **A withdrawal in the moment between the draft's save and its record.** Of a direction, the database refuses the record and the form says so. Of a hintuan, it leaves a withdrawn recording out with no word (`refuse_withdrawn_use`), so the form asks about the recording once more after recording it, and publishes nothing. In both the draft is stored with no record, and its Approve later asks about nothing. The same for a use still owed when the withdrawal comes. The direction's words can't be followed either: "Press Publish again" is refused by the form's own question about the recording. Discard the draft and draw it by hand.
 - **A withdrawal between the last question and the publish**, milliseconds apart.
+- **A new route or hintuan published with no answer, and saved again.** The form looks whether it is on the map first, and stores no second draft (`panels/use-lost-publish.ts`). It misses two narrow cases: a publish that lands after the look-up said no, and a form that no longer knows its publish went unanswered (the page reloaded: the drawing comes back and is saved as another new one). The first leaves a draft stored as new under a published id, which can only be discarded; the second, the same place or route twice.
 - **A place made in the route's form** at the end of a recording's line has no record at all.
-- **A line drawn another way in more than one save**, a few points at a time: each save keeps some of the points before, so it stays the recording's. Discard the draft and draw it again. The refusal says so: all of it before one save, none of its points kept.
+- **A line drawn another way in more than one save**, a few points at a time: each save keeps some of the points before, so it stays the recording's, and every point the form's saves had since then counts, as an Undo can bring one back. Discard the draft and draw it again. The refusal says so: all of it before one save, none of its points kept.
 - **A discard whose uses could not be taken back**, then the same recording drawn on the same direction, still empty: the use is there already with its old date, from before the new draft, so it is taken for the published line's and the draft is published (`data/draft-recordings.ts`, `forgetDraftUses`).
 - **A discard whose own answer was lost**: the draft is gone and its uses are not taken back, and nothing says so. A contributor may be told of a route that did not come of theirs.
 - **Two tabs of one editor** on one route: what a form's last save wrote is known to that form alone (`data/route-save-again.ts`). A line drawn anew in one tab, over what the other stored since, is compared with what this tab remembers.
