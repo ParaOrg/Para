@@ -981,7 +981,7 @@ const failListReads = () => {
   };
 };
 /** The next request that matches waits for the function given back, once it has been made. */
-const hold = async (isHeld) => {
+const hold = async (isHeld, { isEvery = false } = {}) => {
   let release;
   let made;
   const isMade = new Promise((resolve) => (made = resolve));
@@ -989,7 +989,7 @@ const hold = async (isHeld) => {
   let isTaken = false;
   await page.route(/\/rest\/v1\//, async (route) => {
     const request = route.request();
-    if (!isTaken && isHeld(request.method(), new URL(request.url()))) {
+    if ((isEvery || !isTaken) && isHeld(request.method(), new URL(request.url()))) {
       isTaken = true;
       made();
       await isReleased;
@@ -998,6 +998,19 @@ const hold = async (isHeld) => {
   });
   return { isMade, release };
 };
+/**
+ * Whether a recording may still be drawn from. The opened one read again asks it in the same words
+ * as a press does, so every asking is held: with the first alone, the press could be answered.
+ */
+const holdUploadCheck = () =>
+  hold(
+    (method, url) =>
+      method === 'GET' &&
+      /consent_withdrawn_at/.test(url.search) &&
+      /id=eq/.test(url.search) &&
+      !/received_at/.test(url.search),
+    { isEvery: true },
+  );
 /** As a tab come back to: whatever is on screen is read again. */
 const readAgain = () => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
 const isStale = async () => (await body()).includes('Reading this again failed');
@@ -1104,13 +1117,7 @@ check(
 // Use this line, then away before the database has answered.
 await open('Palengke to Eskwela');
 await waitFor(async () => (await useButtons.count()) === 2);
-const asked = await hold(
-  (method, url) =>
-    method === 'GET' &&
-    /consent_withdrawn_at/.test(url.search) &&
-    /id=eq/.test(url.search) &&
-    !/received_at/.test(url.search),
-);
+const asked = await holdUploadCheck();
 await useButtons.first().click();
 await asked.isMade;
 await back();
@@ -1469,14 +1476,29 @@ await page.unroute(/\/rest\/v1\//, noSignal);
 await readAgain();
 await waitFor(async () => !(await isStale()));
 
-// Another recording opened straight from the map, before the first has its answer.
-const answering = await hold(
-  (method, url) =>
-    method === 'GET' &&
-    /consent_withdrawn_at/.test(url.search) &&
-    /id=eq/.test(url.search) &&
-    !/received_at/.test(url.search),
+// A recording sent meanwhile goes first in the list, so every other row is one further down.
+await page.evaluate(() => {
+  window.__map.jumpTo({ center: [121.2, 14.9], zoom: 11 });
+});
+const cameraNow = () =>
+  page.evaluate(() => [...window.__map.getCenter().toArray(), window.__map.getZoom()].join());
+const cameraMoved = await cameraNow();
+const C6 = 'c0000000-0000-4000-8000-000000000006';
+contribution.push(upload(C6, PHONE_B, { received_at: iso(Date.now()) }));
+await readAgain();
+const isC6Drawn = await waitFor(async () => (await uploadsOnMap()).includes(C6));
+await page.waitForTimeout(300);
+check(
+  'a new recording read while one is opened leaves the map where the editor moved it',
+  isC6Drawn && (await cameraNow()) === cameraMoved,
+  `${cameraMoved} → ${await cameraNow()}`,
 );
+contribution.splice(contribution.indexOf(row(C6)), 1);
+await readAgain();
+await waitFor(async () => !(await uploadsOnMap()).includes(C6));
+
+// Another recording opened straight from the map, before the first has its answer.
+const answering = await holdUploadCheck();
 await useButtons.first().click();
 await answering.isMade;
 await page.evaluate(() => {

@@ -120,15 +120,18 @@ export function useContributionLayers(
     });
   }, [map, highlightedPiece]);
 
-  const box = opened?.box ?? null;
+  // By its numbers: the list read again can give the same box as another array, and the map would
+  // go back to the recording from wherever the editor had moved it.
+  const [west, south, east, north] = opened?.box ?? [];
   useEffect(() => {
-    if (!map || !box) return;
-    const [west, south, east, north] = box;
+    if (!map || openedId === null) return;
+    if (west === undefined || south === undefined || east === undefined || north === undefined)
+      return;
     const sw: LngLat = [west, south];
     const ne: LngLat = [east, north];
     const padding = fitRoom(panel, map.getContainer().clientHeight, isStripAtFoot);
     map.fitBounds([sw, ne], { padding, maxZoom: 16, duration: 0 });
-  }, [map, box, panel, isStripAtFoot]);
+  }, [map, openedId, west, south, east, north, panel, isStripAtFoot]);
 
   useEffect(() => {
     if (!map) return;

@@ -49,9 +49,12 @@ If the uses can't be taken back once the draft is discarded, the editor is told 
 - **A line drawn another way in more than one save**, a few points at a time: each save keeps some of the points before, so it stays the recording's, and every point the form's saves had since then counts, as an Undo can bring one back. Discard the draft and draw it again. The refusal says so: all of it before one save, none of its points kept.
 - **A discard whose uses could not be taken back**, then the same recording drawn on the same direction, still empty: the use is there already with its old date, from before the new draft, so it is taken for the published line's and the draft is published (`data/draft-recordings.ts`, `forgetDraftUses`).
 - **A discard whose own answer was lost**: the draft is gone and its uses are not taken back, and nothing says so. A contributor may be told of a route that did not come of theirs.
-- **Two tabs of one editor** on one route: what a form's last save wrote is known to that form alone (`data/route-save-again.ts`). A line drawn anew in one tab, over what the other stored since, is compared with what this tab remembers.
+- **Two tabs of one editor** on one route: what a form's last save wrote is known to that form alone (`data/route-save-again.ts`). A line drawn anew in one tab, over what the other stored since, is compared with what this tab remembers, and one drawn by hand in one tab is emptied when the other tab's form is turned round and saved.
+- **An Undo that brings the recording's line back.** A stored draft is opened, every point is drawn again, and its publish fails: the use is taken back, as the draft no longer holds the line. Undo to the old line, and a publish that fails again: the draft holds the recording's line with no use, because this form was not begun from a recording and has none to send. To do: remember the uses taken back, and send them again if one of their points returns (`data/drawn-anew.ts`).
 
-The first two go with the database's half, where Discard takes the uses back in its own transaction. The third is partly closed by it: each save says what its own direction was drawn from.
+One thing the rule costs: a form has one line, so a publish that failed, then Reverse and the other way drawn in the same form, empties the first way in the draft, its signboards with it, and nothing says so. To do: say it, or keep both.
+
+The two about a discard go with the database's half, where Discard takes the uses back in its own transaction. A draft whose record is missing is partly closed by it: each save says what its own direction was drawn from.
 
 **Asked of the owner, not decided**: a published route whose recording is withdrawn, unpublished and then published again.
 
