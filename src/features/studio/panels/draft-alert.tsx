@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import { Button } from '@/design-system/primitives/button';
 
 interface DraftAlertProps {
@@ -14,7 +16,8 @@ interface DraftAlertProps {
 
 /**
  * The sidebar's alert under its form: why a save, an approval or a discard did nothing, and on a
- * stale draft Keep my draft beside it. Keep my draft and Try again are a look for now, until the
+ * stale draft Keep my draft beside it. The fields above can run long, so what failed is scrolled into
+ * view as it appears, the focus left where it is. Keep my draft and Try again are a look for now, until the
  * owner designs them.
  */
 export function DraftAlert({
@@ -24,6 +27,10 @@ export function DraftAlert({
   onRetry,
   keepNotice = null,
 }: DraftAlertProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
   // The status region stays mounted, empty or not, so a screen reader hears the kept notice arrive;
   // out of the flow (sr-only) while there is nothing to see, so the form's gaps stay as they were.
   const status = (
@@ -33,7 +40,7 @@ export function DraftAlert({
   );
   if (!error && !keepNotice) return status;
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div ref={ref} className="flex flex-col items-start gap-2">
       {error && (
         <p role="alert" className="text-sm text-content-error">
           {error}

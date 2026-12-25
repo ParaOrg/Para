@@ -7,6 +7,7 @@ import type { HotspotFormOptions } from './hotspot-form-options';
 import { HotspotInformation } from './hotspot-information';
 import { LineDetail } from './line-detail';
 import { PassesThrough } from './passes-through';
+import { SaveError } from './save-error';
 import { SaveFooter } from './save-footer';
 import { BESIDE_BODY } from './sheet';
 import { TerminalChecklist } from './terminal-checklist';
@@ -97,11 +98,7 @@ export function HotspotPanel({
 
         <LineDetail points={form.corners} pointsTerm="Corners" status={status} {...stamps} />
 
-        {form.error && (
-          <p role="alert" className="text-sm text-content-error">
-            {form.error}
-          </p>
-        )}
+        {form.error && <SaveError message={form.error} />}
         <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
         {blocked && <p className="text-sm text-content-quaternary">{blocked}</p>}
       </div>
