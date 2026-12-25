@@ -82,3 +82,13 @@ What a contributor agrees to, and what withdrawing does. The database side is
 - **Agreeing again** covers new rides only. Those sent before the withdrawal stay out of all three.
 - **Deleting an account** also ends selling and training for its rides. Unlike a withdrawal, it leaves them usable for
   drawing, as above. A ride withdrawn before the account was deleted stays withdrawn.
+
+## Amendment, 2026-12-25
+
+Whether a draft counts as already drawn. The owner decided that it does not.
+
+- **A draft drawn from a ride whose contributor withdrew since is not published**, for a route or a hintuan, by any
+  editor. What is on the map already stays, and stays publishable; a published line redrawn from that ride is new.
+- The studio asks which rides a draft was drawn from before every publish (`contribution_use`), and publishes nothing
+  while it can't be told. Which cases the records can't tell yet, a deleted ride among them, are in
+  `.scratch/studio-drawing-screen/issues/07-draft-from-a-withdrawn-recording.md`.

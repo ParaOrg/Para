@@ -1,19 +1,54 @@
 # 07: May a draft be published when its recording was withdrawn since?
 
-Status: needs-info
-Blocked by: none. The owner decides, and the answer has to match the words of the withdrawal screen (branch `claude/withdraw-consent`), which wait for the owner's and the lawyer's OK.
+Status: in progress
+Blocked by: none. **Decided by the owner, 2026-12-25: option 1, refuse.** ADR 0004 says it. The studio's half is built; the database's half is prepared and not applied (below).
 
-An editor draws a line from a recording and saves it as a draft. Then its contributor withdraws their consent. The draft is not on the map yet. Today any editor can still publish it.
+An editor draws a line from a recording and saves it as a draft. Then its contributor withdraws their consent. The draft is not on the map yet, so it is not published.
 
-## What is written today
+## The rule
+
+- **A draft is refused** when a direction in it, or its hintuan, was drawn from a recording whose contributor withdrew since. "Drawn from" is what `contribution_use` recorded since the draft was begun.
+- **What is on the map already stays publishable.** A use from before the draft was begun is of the published line. A published line redrawn from the withdrawn recording in this draft is new, and is refused.
+- **One direction refused stops the route's draft.** The words name the direction.
+- **A direction drawn another way** in the same draft lets go of the recording: none of the points the line before was drawn through is kept, in one save. Points moved, added or taken out leave it the same line.
+- **A hintuan is refused for any recording recorded with it**: the one it was begun from, and those with a hinto in its box. The records do not say which of them it was begun from.
+- **When the recordings can't be read, nothing is published.** The studio says so and offers Try again.
+- **Said not to be from a recording** (Not from a recording), a drawing whose recording is withdrawn is still refused in its own form: the line under it is the recording's.
+- **The words** say that the contributor withdrew and what can be done. Only the draft's maker can discard it before it has gone 7 days without a change, so another editor is told that its editor can, not to do it.
+
+Every publish of a stored draft goes through one place that asks first (`runReviewCommand` in `data/review-commands.ts`, with `data/draft-recordings.ts`): both forms, the cards, another editor's draft, a hotspot's, and Delete.
+
+## A recording nothing came of is not Used
+
+`get_my_stats` tells a contributor how many routes and hintuans their recordings helped, so a wrong use shows.
+
+- A form that saves again takes back what it recorded and is no longer so: Not from a recording pressed after a publish that failed, a box made smaller, a line turned round onto the other direction.
+- Discard takes back what was recorded since the draft was begun, for the editor's own draft and for another's.
+- Neither touches a use from before the draft, which is of a published line.
+
+If the uses can't be taken back once the draft is discarded, the editor is told that a recording may still be listed as used. On a card of another editor's draft, which closes with the draft, that is not said. The database's half does both in one transaction.
+
+## What the records can't tell
+
+- **A recording that was deleted.** Its uses go with it, so its draft looks drawn by hand and is published. The withdrawal screen offers to delete the rides in the same press, so this is the common case, not a rare one.
+- **A published line redrawn from the same recording it came from.** The use is there already, with its old date, so the redraw is taken for the published line and is published.
+- **A draft whose record is missing**: the record failed and the editor left without pressing again, the page closed between the two steps, or the draft is older than this change.
+- **A withdrawal in the moment between the draft's save and its record.** Of a direction, the database refuses the record and the form says so. Of a hintuan, it leaves a withdrawn recording out with no word (`refuse_withdrawn_use`), so the form asks about the recording once more after recording it, and publishes nothing. In both the draft is stored with no record, and its Approve later asks about nothing.
+- **A withdrawal between the last question and the publish**, milliseconds apart.
+- **A place made in the route's form** at the end of a recording's line has no record at all.
+- **A line drawn another way in more than one save**, a few points at a time: each save keeps some of the points before, so it stays the recording's. Discard the draft and draw it again.
+
+## What was written before
 
 - ADR 0004, amendment of 2026-12-23: "editors draw nothing new from them. Routes already drawn stay."
 - `supabase/migrations/20261223090000_contributor_consent.sql`: "Uses already recorded stay", and of rides that were **deleted**: "a published route, a hotspot or a draft drawn from one stays as it is".
 - The withdrawal screen, not merged: "Routes already drawn from your rides stay on the map" and "From now on, your rides are not … used to draw new routes."
 
-Nothing says whether a draft that never was on the map counts as already drawn, or as a new route.
+Nothing said whether a draft that never was on the map counts as already drawn, or as a new route.
 
-## What happens today
+The withdrawal screen's words fit the decision and need no change: what stays is what is **on the map**, and nothing new is drawn.
+
+## What happened before
 
 Tried in the browser against the stand-in database: Use this line, Publish, the draft is stored, the last step fails, the contributor withdraws. Then:
 
@@ -25,9 +60,9 @@ Tried in the browser against the stand-in database: Use this line, Publish, the 
 | (d) Another editor opens the draft and approves it | **Published** |
 | (e) An ordinary Save as draft, the withdrawal, then Approve | **Published** |
 
-The form asks about the recording before it saves. Approve, on a stored draft, asks nothing.
+The form asked about the recording before it saved. Approve, on a stored draft, asked nothing.
 
-## The decision
+## The options
 
 What should Approve do with a draft drawn from a recording that was withdrawn since?
 
@@ -41,24 +76,6 @@ What should Approve do with a draft drawn from a recording that was withdrawn si
 | Words | One refusal | The warning, and what the editor confirms | ADR 0004 and the withdrawal screen say that drafts count as already drawn |
 | Database change | None for the studio to refuse. One is needed to be sure: `publish_draft` refusing it itself, as a withdrawal can come between the reading and the publish | None | None |
 
-The builder's view: 1. It is the one that keeps "not used to draw new routes" true for someone who withdrew before anything was on the map.
-
-## Can an editor tell which recordings a draft was drawn from?
-
-The stored draft itself says nothing about recordings. `contribution_use` does: it holds the recording and the id of the direction or the hintuan, which the draft holds too. Editors may read it, and whether the recording was withdrawn, so 1 and 2 can be built on it without a database change. It does not cover everything:
-
-- **A draft whose record is missing.** Until this ticket's change (below), a publish that failed after its draft was stored recorded nothing. Drafts left that way look drawn by hand.
-- **A recording that was deleted.** Its uses go with it, so the draft looks drawn by hand too. The withdrawal screen offers to delete the rides in the same press. Telling these apart needs a database change that keeps a trace.
-- **A line already on the map** and edited since has the same record. It was already drawn, so 1 and 2 must look only at directions and hintuans not yet published.
-- **A hintuan** is recorded for every recording with a hinto inside its box, not only the one it was begun from. If one of five was withdrawn, does that stop it?
-- **A route's draft holds both directions.** If only one came from the recording, 1 stops the other too, until that one is taken out.
-
-## Changed already
-
-The recording is now recorded as used once the draft is stored and before it is published. So a draft whose publish failed has its record, and a recording is never Used with no draft. If the record fails or is never answered, the publish stops, the form says so, and pressing again does both.
-
-One gap is left. If the record fails and the editor leaves without pressing again, or the page closes between the two steps, the draft stays with no record. Closing it needs a database change: `claim_draft` and `save_draft` taking the recordings with the draft, in one transaction. It is worth doing with 1 or 2, and not needed for 3.
-
 ## Done when
 
-The owner has chosen, and ADR 0004 says it. For 1 or 2: each case above follows it, in `studio-contributors-test.mjs`, with a check that fails without the change.
+Each case above is refused for a route and for a hintuan, and an ordinary draft publishes as before: `tests/e2e/studio-recording-drafts-test.mjs`. The database's half is applied by the owner.
