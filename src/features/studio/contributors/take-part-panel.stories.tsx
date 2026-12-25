@@ -88,17 +88,22 @@ export const HandleByKeyboard: Story = {
   },
 };
 
-/** Something typed that is no distance, and one past the ride's end. */
+/** Something typed that is no distance: the part can't be used, and why is said. Then one past the ride's end. */
 export const TypedWrong: Story = {
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const to = canvas.getByRole('textbox', { name: 'To (km)' });
     await userEvent.clear(to);
     await userEvent.type(to, 'dulo{Enter}');
     await expect(to).toBeInvalid();
+    const use = canvas.getByRole('button', { name: /^Use this part/ });
+    await expect(use).toBeDisabled();
+    await expect(use).toHaveAccessibleDescription(/^To \(km\) is not a distance/);
+    await expect(args.onUse).not.toHaveBeenCalled();
     await userEvent.clear(to);
     await userEvent.type(to, '99{Enter}');
     await expect(canvas.getByRole('status')).toHaveTextContent(/^Moved to /);
+    await expect(use).toBeEnabled();
   },
 };
 

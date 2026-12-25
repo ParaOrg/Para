@@ -464,6 +464,20 @@ check(
   (await to.getAttribute('aria-invalid')) === 'true' &&
     (await handle('End', 'strip').getAttribute('aria-valuetext')) === '10.01 km',
 );
+const useButton = (page) => page.getByRole('button', { name: /^Use this part/ });
+check(
+  '  Use this part does not work meanwhile, and says why',
+  (await useButton(page).isDisabled()) &&
+    /To \(km\) is not a distance/.test(await textOf(partPanel)),
+);
+await handle('End', 'strip').focus();
+await page.keyboard.press('ArrowLeft');
+check(
+  '  until its handle moves the end instead',
+  (await useButton(page).isEnabled()) &&
+    (await to.getAttribute('aria-invalid')) === null &&
+    (await kmIn(to)) < wholeKm,
+);
 await to.fill('8');
 await to.press('ArrowUp');
 await to.press('ArrowDown');
@@ -673,6 +687,19 @@ check(
   `${await phoneTo.inputValue()} km`,
 );
 await shot(phone.page, 'take-part-phone');
+await phoneTo.fill('dulo');
+await phoneTo.press('Enter');
+await slider('Start', 'strip').scrollIntoViewIfNeeded();
+const whyNot = await phone.page.getByText(/^To \(km\) is not a distance/).boundingBox();
+const usePart = await useButton(phone.page).boundingBox();
+check(
+  '  a distance typed wrong is said right over the fixed buttons, wherever the panel is scrolled',
+  (await useButton(phone.page).isDisabled()) &&
+    whyNot.y + whyNot.height <= usePart.y &&
+    usePart.y - (whyNot.y + whyNot.height) < 16 &&
+    usePart.y + usePart.height <= 844,
+  JSON.stringify({ whyNot, usePart }),
+);
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await b.close();
