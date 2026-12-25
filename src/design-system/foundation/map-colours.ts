@@ -91,9 +91,9 @@ export const TEXT_COLOURS = {
 } as const satisfies Record<`text/${string}`, `#${string}`>;
 
 /**
- * Everything else the map paints — the public map's and the editor's: colours
- * no Figma variable names yet, but for Monochrome's palette, which is in
- * monochrome-colours.ts. Colours live here and beside it, never in the map's
+ * Everything else the public pages' maps paint: colours no Figma variable names yet, but for
+ * Monochrome's palette, which is in monochrome-colours.ts. What only the studio paints is in
+ * studio-map-colours.ts, so that no commuter downloads it. Colours live here and beside it, never in the map's
  * painters, so tests/unit/map-colours-test.mjs can fail on a colour written in
  * any of their .ts files. The map's stylesheets (hintuan-pin.css and its
  * neighbours) hold no colour of their own. Until a colour is named in Figma,
@@ -125,20 +125,5 @@ export const MAP_PAINT = {
   'Paint/daylight-street-edge': '#ebe5da', // a whisper on the ground, no strong casing
   'Paint/footbridge': '#525252', // neutral/600: a footbridge over a road or rail, firmer than the basemap's dashed path
   'Paint/footbridge-elevator': '#262626', // neutral/800: an elevator up to a footbridge, ringed in Paint/casing
-  'Paint/draw-line': '#155dfc', // color/blue/9: the line being drawn and its points' rims
-  'Paint/draw-line-halo': '#8ec5ff', // color/blue/6: round a selected point of the line
-  'Paint/draw-by-hand': '#ca3500', // color/orange/10: the stretches drawn by hand, while they are shown on the route
-  'Paint/draw-outline': '#4900be', // parabrand/800: a hotspot's outline being drawn, its points' rims and its fill
-  'Paint/draw-outline-halo': '#c1bfff', // parabrand/300: round a selected point of the outline
-  'Paint/draw-select-box': '#4900be', // parabrand/800: the box points are picked with
-  'Paint/draw-handle-arm': '#ff6467', // red/400: a curve's handle line
-  'Paint/draw-handle-dot': '#e7000b', // red/600: the dot at a handle's end, what a drag holds
-  'Paint/draw-uturn': '#f59e0b', // amber/500: a join that turns back
-  'Paint/draw-borrow': '#c1bfff', // parabrand/300: the stretch an Extend borrows
   'Paint/pin-shadow': '#2b2b2b', // shadow-sm's own colour, at 12%: under a recording's round pins
-  'Paint/recording-label-border': '#d4d4d4', // neutral/300: a ride's name on its line
-  'Paint/recording-ride-halo': '#c1bfff', // parabrand/300: under the ride whose row is pointed at
-  'Paint/recording-cut': '#fef3c6', // color/amber/3: where a recording may have been cut
-  'Paint/recording-cut-words': '#973c00', // color/amber/11: its words and its rim
-  'Paint/draw-preview': '#155dfc', // color/blue/9: Snap's road from the last point to the resting cursor, dotted
 } as const satisfies Record<`Paint/${string}`, string>;

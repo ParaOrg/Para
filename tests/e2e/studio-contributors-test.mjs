@@ -1482,7 +1482,19 @@ await answering.isMade;
 await page.evaluate(() => {
   window.__map.jumpTo({ center: [121.07, 14.706], zoom: 13 });
 });
-await page.waitForTimeout(800);
+// Pressed once its line is drawn there: a slow page draws it well after the map has moved.
+check(
+  'another recording’s line is drawn where it is pressed',
+  await waitFor(() =>
+    page.evaluate(
+      (at) =>
+        window.__map.queryRenderedFeatures(window.__map.project(at), {
+          layers: ['studio-contributions-line'],
+        }).length > 0,
+      C4_TRAIL[1],
+    ),
+  ),
+);
 const onC4 = await page.evaluate((at) => {
   const { left, top } = window.__map.getContainer().getBoundingClientRect();
   const { x, y } = window.__map.project(at);

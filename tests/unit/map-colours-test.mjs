@@ -22,6 +22,7 @@ import {
   MONOCHROME_LEAN,
   MONOCHROME_PAINT,
 } from '../../src/design-system/foundation/monochrome-colours.ts';
+import { STUDIO_PAINT } from '../../src/design-system/foundation/studio-map-colours.ts';
 import { WARM_PAINT } from '../../src/design-system/foundation/warm-colours.ts';
 
 /** Every Map/… hex: map-colours.ts's, and the establishments' and the basemap's, each in a file of its own. */
@@ -253,8 +254,12 @@ test("each of Warm's colours is the primitive the design names", () => {
   }
 });
 
-test('every MAP_PAINT and MONOCHROME_PAINT colour is one MapLibre reads: a hex, or rgb()', () => {
-  for (const [name, colour] of Object.entries({ ...MAP_PAINT, ...MONOCHROME_PAINT })) {
+test('every MAP_PAINT, STUDIO_PAINT and MONOCHROME_PAINT colour is one MapLibre reads: a hex, or rgb()', () => {
+  for (const [name, colour] of Object.entries({
+    ...MAP_PAINT,
+    ...STUDIO_PAINT,
+    ...MONOCHROME_PAINT,
+  })) {
     assert.match(colour, /^(#[0-9a-f]{6}|rgb\(\d{1,3}, \d{1,3}, \d{1,3}\))$/i, name);
   }
 });

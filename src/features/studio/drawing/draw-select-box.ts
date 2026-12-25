@@ -1,6 +1,6 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 
-import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, type DrawContext } from './draw-context';
@@ -21,7 +21,7 @@ import { isBoxPress, isToggleKey, pointsInBox } from './selection';
 /** The box's source; its two layers, the fill and the edge, are named after it. */
 export const SELECT_BOX_SRC = 'draw-select-box';
 
-const BOX_COLOUR = MAP_PAINT['Paint/draw-select-box'];
+const BOX_COLOUR = STUDIO_PAINT['Paint/draw-select-box'];
 
 /** Its source and layers, on top of the drawing, the first time a drawing listens for it. */
 function addBoxLayers(map: MapLibreMap): void {

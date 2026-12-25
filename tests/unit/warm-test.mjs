@@ -17,9 +17,9 @@ import {
 import {
   MAP_COLOURS,
   MAP_OPACITY,
-  MAP_PAINT,
   MODE_COLOURS,
 } from '../../src/design-system/foundation/map-colours.ts';
+import { STUDIO_PAINT } from '../../src/design-system/foundation/studio-map-colours.ts';
 import { WARM_LEAN, WARM_PAINT } from '../../src/design-system/foundation/warm-colours.ts';
 import { MONOCHROME, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
@@ -248,12 +248,12 @@ test('every line Para draws stays as readable as it was measured', () => {
     ],
     ['a lit route', MAP_COLOURS['Map/RouteLine/surface-selected'], 9, 10, 9, 9, 9.6],
     ['a lit line’s casing', MAP_COLOURS['Map/RouteLine/casing'], 13, 15, 13, 13, 14],
-    ['the line being drawn', MAP_PAINT['Paint/draw-line'], 4.7, 5.2, 4.7, 4.7, 4.85],
-    ['a stretch drawn by hand', MAP_PAINT['Paint/draw-by-hand'], 4.7, 5.2, 4.6, 4.6, 4.8],
-    ['a hotspot being drawn', MAP_PAINT['Paint/draw-outline'], 9, 10, 9, 9, 9.6],
-    ['a curve’s handle', MAP_PAINT['Paint/draw-handle-dot'], 4.3, 4.7, 4.2, 4.2, 4.4],
-    ['a selected point’s halo', MAP_PAINT['Paint/draw-line-halo'], 1.6, 1.8, 1.6, 1.6, 1.65],
-    ['a join that turns back', MAP_PAINT['Paint/draw-uturn'], 1.9, 2.1, 1.9, 1.9, 1.95],
+    ['the line being drawn', STUDIO_PAINT['Paint/draw-line'], 4.7, 5.2, 4.7, 4.7, 4.85],
+    ['a stretch drawn by hand', STUDIO_PAINT['Paint/draw-by-hand'], 4.7, 5.2, 4.6, 4.6, 4.8],
+    ['a hotspot being drawn', STUDIO_PAINT['Paint/draw-outline'], 9, 10, 9, 9, 9.6],
+    ['a curve’s handle', STUDIO_PAINT['Paint/draw-handle-dot'], 4.3, 4.7, 4.2, 4.2, 4.4],
+    ['a selected point’s halo', STUDIO_PAINT['Paint/draw-line-halo'], 1.6, 1.8, 1.6, 1.6, 1.65],
+    ['a join that turns back', STUDIO_PAINT['Paint/draw-uturn'], 1.9, 2.1, 1.9, 1.9, 1.95],
     ['Jeep', MODE_COLOURS['Card/Jeep/Jeep-surface'], 6, 6.5, 6, 6, 6.3],
     [
       'UV Express',

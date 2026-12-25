@@ -1,7 +1,7 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, type RefObject } from 'react';
 
-import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import { featuresUnder } from '@/features/routes/map/hover-query';
 import { LAYERS, useLayerReady } from '@/features/routes/map/layers';
 import type { LngLat } from '@/shared/utils/geo';
@@ -87,7 +87,7 @@ export function useSnapPreview(
         source: SRC,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': MAP_PAINT['Paint/draw-preview'],
+          'line-color': STUDIO_PAINT['Paint/draw-preview'],
           'line-width': DRAW_LINE_WIDTH,
           // The one dotted line in the drawing: offered, not yet drawn.
           'line-dasharray': [0, 2],

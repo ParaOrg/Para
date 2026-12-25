@@ -2,6 +2,7 @@ import type { GeoJSONSource, MapLibreMap, Source } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import { LAYERS } from '@/features/routes/map/layers';
 
 import { POINT_SRC, addPointLayers } from './draw-point-layers';
@@ -28,7 +29,7 @@ export const HANDLE_DOT_LAYER = 'draw-handle-dots';
 export const HIT_LAYER = 'draw-line-hit';
 export const AREA_FILL_LAYER = 'draw-area-fill';
 
-export const ROUTE_COLOUR = MAP_PAINT['Paint/draw-line'];
+export const ROUTE_COLOUR = STUDIO_PAINT['Paint/draw-line'];
 /** The line's width in pixels: its chevrons (draw-arrows.ts) are cut to it. */
 export const DRAW_LINE_WIDTH = 4;
 /** A curve's handle arm's width, and the line to the cursor's (use-cursor-line.ts): thin, as a pen tool's guides are. */
@@ -37,9 +38,9 @@ export const HANDLE_ARM_WIDTH = 1.5;
 /** Whether a source the drawing looked up is a GeoJSON one it can set data on. */
 export const isGeoJSON = (source: Source | undefined): source is GeoJSONSource =>
   source?.type === 'geojson';
-const UTURN_COLOUR = MAP_PAINT['Paint/draw-uturn'];
+const UTURN_COLOUR = STUDIO_PAINT['Paint/draw-uturn'];
 
-const BORROW_COLOUR = MAP_PAINT['Paint/draw-borrow'];
+const BORROW_COLOUR = STUDIO_PAINT['Paint/draw-borrow'];
 
 /** The closing edge of an area is a feature in the line source with this index. */
 export const CLOSING = -1;
@@ -62,7 +63,7 @@ export function useDrawLayers(map: MapLibreMap | null): void {
       id: AREA_FILL_LAYER,
       type: 'fill',
       source: AREA_SRC,
-      paint: { 'fill-color': MAP_PAINT['Paint/draw-outline'], 'fill-opacity': 0.18 },
+      paint: { 'fill-color': STUDIO_PAINT['Paint/draw-outline'], 'fill-opacity': 0.18 },
     });
     // The direction being extended, while its spot is picked: wide, in the
     // brand's pale shade, so the tap has something to land on, with the spot
@@ -151,7 +152,10 @@ export function useDrawLayers(map: MapLibreMap | null): void {
       type: 'line',
       source: HANDLE_SRC,
       filter: ['==', ['geometry-type'], 'LineString'],
-      paint: { 'line-color': MAP_PAINT['Paint/draw-handle-arm'], 'line-width': HANDLE_ARM_WIDTH },
+      paint: {
+        'line-color': STUDIO_PAINT['Paint/draw-handle-arm'],
+        'line-width': HANDLE_ARM_WIDTH,
+      },
     });
     map.addLayer({
       id: HANDLE_DOT_LAYER,
@@ -160,7 +164,7 @@ export function useDrawLayers(map: MapLibreMap | null): void {
       filter: HANDLE_FILTERS.dot,
       paint: {
         'circle-radius': 4,
-        'circle-color': MAP_PAINT['Paint/draw-handle-dot'],
+        'circle-color': STUDIO_PAINT['Paint/draw-handle-dot'],
         'circle-stroke-color': MAP_PAINT['Paint/casing'],
         'circle-stroke-width': 1,
       },
@@ -170,7 +174,7 @@ export function useDrawLayers(map: MapLibreMap | null): void {
     if (!map.hasImage(DIAMOND_IMAGE))
       map.addImage(
         DIAMOND_IMAGE,
-        diamondImage(MAP_PAINT['Paint/draw-handle-dot'], MAP_PAINT['Paint/casing'], pixelRatio),
+        diamondImage(STUDIO_PAINT['Paint/draw-handle-dot'], MAP_PAINT['Paint/casing'], pixelRatio),
         { pixelRatio },
       );
     map.addLayer({

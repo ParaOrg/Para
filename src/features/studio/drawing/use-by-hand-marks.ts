@@ -2,6 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import { LAYERS, layerAbove, useLayerReady } from '@/features/routes/map/layers';
 
 import { DRAW_LINE_WIDTH, LINE_SRC } from './draw-layers';
@@ -35,7 +36,7 @@ function addByHandLayers(map: MapLibreMap): void {
       source: LINE_SRC,
       filter: ['==', ['get', 'snap'], 'freehand'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': MAP_PAINT['Paint/draw-by-hand'], 'line-width': across },
+      paint: { 'line-color': STUDIO_PAINT['Paint/draw-by-hand'], 'line-width': across },
     },
     above,
   );

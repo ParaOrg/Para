@@ -1,7 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
-import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import { LAYERS } from '@/features/routes/map/layers';
 
 import { POINT_LAYER, SELECTED_LAYER, pointPaint } from './draw-point-layers';
@@ -14,8 +14,8 @@ import { GHOST_LAYER, ghostIcon } from './ghost-dot';
 export function useDrawColours(map: MapLibreMap | null, isOutline: boolean): void {
   useEffect(() => {
     if (!map?.getLayer(POINT_LAYER)) return;
-    const ink = MAP_PAINT[isOutline ? 'Paint/draw-outline' : 'Paint/draw-line'];
-    const halo = MAP_PAINT[isOutline ? 'Paint/draw-outline-halo' : 'Paint/draw-line-halo'];
+    const ink = STUDIO_PAINT[isOutline ? 'Paint/draw-outline' : 'Paint/draw-line'];
+    const halo = STUDIO_PAINT[isOutline ? 'Paint/draw-outline-halo' : 'Paint/draw-line-halo'];
     map.setPaintProperty(LAYERS.drawFreehand, 'line-color', ink);
     map.setPaintProperty(SELECTED_LAYER, 'circle-color', halo);
     const paint = pointPaint(ink);
