@@ -1,6 +1,7 @@
 import type { GeoJSONSource, MapLibreMap } from 'maplibre-gl';
 
-import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import { firstLayerOfType } from '@/features/routes/map/layers';
 import { litWidth } from '@/features/routes/map/line-style';
 import type { LngLat } from '@/shared/utils/geo';
@@ -39,7 +40,7 @@ export function addPart(map: MapLibreMap): void {
       },
       before,
     );
-  line(HALO, MAP_PAINT['Paint/recording-ride-halo'], HALO_EXTRA);
+  line(HALO, STUDIO_PAINT['Paint/recording-ride-halo'], HALO_EXTRA);
   line(LINE, MAP_COLOURS['Map/Trail/sakay'], 0);
   map.addLayer(
     { id: ARROWS, type: 'symbol', source, layout: ARROWS_LAYOUT },
