@@ -36,7 +36,14 @@ If the uses can't be taken back once the draft is discarded, the editor is told 
 - **A withdrawal in the moment between the draft's save and its record.** Of a direction, the database refuses the record and the form says so. Of a hintuan, it leaves a withdrawn recording out with no word (`refuse_withdrawn_use`), so the form asks about the recording once more after recording it, and publishes nothing. In both the draft is stored with no record, and its Approve later asks about nothing.
 - **A withdrawal between the last question and the publish**, milliseconds apart.
 - **A place made in the route's form** at the end of a recording's line has no record at all.
-- **A line drawn another way in more than one save**, a few points at a time: each save keeps some of the points before, so it stays the recording's. Discard the draft and draw it again.
+- **A line drawn another way in more than one save**, a few points at a time: each save keeps some of the points before, so it stays the recording's. Discard the draft and draw it again. The refusal says so: all of it before one save, none of its points kept.
+- **A discard whose uses could not be taken back**, then the same recording drawn on the same direction, still empty: the use is there already with its old date, from before the new draft, so it is taken for the published line's and the draft is published (`data/draft-recordings.ts`, `forgetDraftUses`).
+- **A discard whose own answer was lost**: the draft is gone and its uses are not taken back, and nothing says so. A contributor may be told of a route that did not come of theirs.
+- **Two tabs of one editor** on one route: what a form's last save wrote is known to that form alone (`data/route-save-again.ts`). A line drawn anew in one tab, over what the other stored since, is compared with what this tab remembers.
+
+The first two go with the database's half, where Discard takes the uses back in its own transaction. The third is partly closed by it: each save says what its own direction was drawn from.
+
+**Asked of the owner, not decided**: a published route whose recording is withdrawn, unpublished and then published again.
 
 ## What was written before
 
