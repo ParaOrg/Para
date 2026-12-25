@@ -97,6 +97,25 @@ test('on a road ridden out and back, a drag stays on the way it was on', () => {
   near(metresNear(outAndBack, point, 3_400, 30), 3_336);
 });
 
+test('a drag that goes far in one go ends where it was let go, not short of it', () => {
+  // A corner every 111 m, as a trail has, and as many metres to a finger's width as on a far map.
+  const road = Array.from({ length: 101 }, (_, i) => [121, 14.6 + i * 0.001]);
+  near(metresNear(road, [121.0002, 14.67], 8_450, 900), 7_784);
+  near(metresNear(road, [121.0002, 14.67], 0, 900), 7_784);
+  // A little back, from a corner: it follows, though the corner is within a finger's width.
+  near(metresNear(road, [121, 14.6495], 5_560, 900), 5_504);
+});
+
+test('as far in one go on a road ridden out and back, it stays on the way it was on', () => {
+  const out = Array.from({ length: 51 }, (_, i) => [121, 14.6 + i * 0.001]);
+  const back = out.map(([lng, lat]) => [lng + 0.0001, lat]).reverse();
+  const point = [121.0001, 14.61];
+  near(metresNear([...out, ...back], point, 4_000, 30), 1_112);
+  near(metresNear([...out, ...back], point, 10_900, 30), 10_019);
+  // Another road is the nearest by more than that: nobody means the way it was on.
+  near(metresNear([...out, ...back], [121.001, 14.61], 4_000, 5), 10_019);
+});
+
 const s = (seconds) => T0 + seconds * 1000;
 const fix = (seconds, lat) => ({ time: s(seconds), at: [121, lat], accuracyM: 6 });
 /** Ten minutes: two walked, then eight ridden at an even pace up one road. */
