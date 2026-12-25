@@ -609,6 +609,20 @@ check(
   JSON.stringify(await partOnMap()),
 );
 await loseContext();
+await giveContextBack();
+check(
+  '  nor is one drawn before lost with it: it is drawn again',
+  await waitFor(async () => {
+    const part = await partOnMap();
+    return (
+      Math.abs(part.from - latAt(20)) < 1e-4 &&
+      Math.abs(part.to - latAt(40)) < 1e-4 &&
+      part.under < 1
+    );
+  }),
+  JSON.stringify(await partOnMap()),
+);
+await loseContext();
 await page.getByRole('button', { name: 'Cancel' }).click();
 await giveContextBack();
 check(
@@ -619,6 +633,49 @@ check(
   }),
   JSON.stringify(await partOnMap()),
 );
+
+// ---------------------------------- a place under the strip, or off the map, opened from it
+/** Opens the stop at Philcoa from the strip, the map first moved to have it at a point of the page. */
+const openFrom = async (spot) => {
+  await page.evaluate(
+    ([lngLat, { x, y }]) => {
+      const { left, top } = window.__map.getContainer().getBoundingClientRect();
+      window.__map.jumpTo({ center: lngLat, zoom: 15 });
+      const now = window.__map.project(lngLat);
+      window.__map.panBy([now.x + left - x, now.y + top - y], { animate: false });
+    },
+    [[LNG, latAt(20)], spot],
+  );
+  await markOf(page, /^Philcoa/).click();
+  await cardOf(page).waitFor({ timeout: 4000 });
+};
+/** The place, its card, the strip under them and the panel beside them, on the page. */
+const roomOf = async () => ({
+  pin: await onPage(page, [LNG, latAt(20)]),
+  card: await cardOf(page).boundingBox(),
+  strip: await strip.boundingBox(),
+});
+const isWhole = ({ pin: spot, card: over, strip: under }) =>
+  over.x >= under.x &&
+  over.x + over.width <= 1280 &&
+  over.y >= 0 &&
+  over.y + over.height <= under.y &&
+  spot.x > under.x &&
+  spot.x < 1280 &&
+  spot.y > 0 &&
+  spot.y < under.y;
+for (const [where, spot] of [
+  ['under the strip', await centre(strip)],
+  ['off the map', { x: 5000, y: -3000 }],
+]) {
+  await openFrom(spot);
+  check(
+    `a place ${where} opened from the strip is brought out, its card whole beside it`,
+    await waitFor(async () => isWhole(await roomOf()), 6000),
+    JSON.stringify(await roomOf()),
+  );
+  await cardOf(page).getByRole('button', { name: 'Close' }).click();
+}
 
 // ------------------------------------------------------ consent withdrawn
 const ride = db.tables.contribution.find((c) => c.id === RIDE);
