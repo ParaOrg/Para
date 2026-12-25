@@ -27,8 +27,8 @@
 // way is neither left nor sent twice;
 // any no is remembered, from a list, a check at a save, or a press, whatever is read after it and
 // though the map loses its WebGL context meanwhile, which leaves the page standing; Hide and Block
-// wait for no list to be read, and one never answered can be left; and an opened recording is fitted clear of the
-// panel and the strip.
+// wait for no list to be read, and one never answered can be left; and an opened recording is fitted
+// clear of the panel and the strip.
 import { chromium } from 'playwright';
 
 import { discardDrawing } from './lib/discard-drawing.mjs';
@@ -1207,7 +1207,7 @@ mendList();
 // Said to a save.
 await startAgain();
 await open('Bahay to Opisina');
-await page.getByRole('button', { name: /^Draw a hintuan here/ }).click();
+await (await placeCard(/^Hinto, 2 min/)).getByRole('button', drawHere).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 withdraw(C4);
 mendList = failListReads();

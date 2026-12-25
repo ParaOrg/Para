@@ -493,7 +493,9 @@ test('a use that is refused, or never answered, stops the publish and is said; p
       db.refuse.contribution_use = refusing;
       mock.timers.enable({ apis: ['setTimeout'] });
       const pressed = press('publish');
-      while (!db.steps.includes('contribution_use')) await new Promise(setImmediate);
+      // Turns, not time: the clock is stopped.
+      for (let turn = 0; turn < 500 && !db.steps.includes('contribution_use'); turn += 1)
+        await new Promise(setImmediate);
       mock.timers.tick(ANSWER_LIMIT_MS);
       await pressed;
       mock.timers.reset();
