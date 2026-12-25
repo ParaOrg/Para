@@ -97,8 +97,9 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
           source ? [{ contributionId, kind: source.kind, subjectId }] : [],
         );
         await recordUses(uses, saved);
-        // Of a box, a withdrawn recording is left out with no word of it.
-        if (source?.kind === 'hintuan' && !(await askUpload(upload.id)))
+        // Refused in words only of a line: of a box, a withdrawn recording is left out in silence,
+        // and one the drawing is said not to be from is not recorded. So it is asked about last.
+        if (source?.kind !== 'direction' && !(await askUpload(upload.id)))
           throw new RecordingGoneError();
       } catch (err) {
         // Perhaps withdrawn since the save asked: a no is kept, so it leaves the map. Unanswered,

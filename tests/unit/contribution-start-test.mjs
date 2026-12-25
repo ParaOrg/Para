@@ -438,6 +438,7 @@ function wholeDatabase() {
     )(q);
   });
   setSupabase(fake.client);
+  kept.answers = answers;
   /** What the draft would put on the map: the direction with a line, or the hintuan. */
   kept.subject = () =>
     kept.draft.kind === 'route'
@@ -555,27 +556,39 @@ test('a draft whose publish failed is recorded once, against the same line, howe
 });
 
 test('a ride withdrawn or deleted after the save asked stops the publish, and is said in plain words', async () => {
-  const gone = [
-    {
+  const refused = {
+    withdrawn: {
       code: 'P0001',
       message: 'ride_withdrawn: its person withdrew their consent, so nothing new is drawn from it',
     },
-    {
+    deleted: {
       code: '23503',
       message: 'insert or update on table "contribution_use" violates foreign key constraint',
     },
-  ];
-  for (const error of gone) {
-    await eachSource(async ({ kind, db, press, form }) => {
-      db.refuse.contribution_use = () => ({ error });
-      await press('publish');
-      assert.equal(
-        form().error,
-        'Saved as a draft, not published. The recording it came from is no longer available.',
-        kind,
-      );
-      assert.equal(db.published, null, kind);
-    });
+  };
+  for (const [how, error] of Object.entries(refused)) {
+    for (const isDenied of [false, true]) {
+      await eachSource(async ({ kind, db, press, deny, form }) => {
+        if (isDenied) await deny();
+        // It goes as the draft is stored: the save has asked about it, and asks for its use next.
+        const { claim_draft: claim } = db.answers;
+        db.refuse.claim_draft = (q) => {
+          db.refuse.contribution = () => ({ data: [] });
+          return claim(q);
+        };
+        // The database leaves a withdrawn ride out of a box's uses with no word of it
+        // (refuse_withdrawn_use), and refuses a line's; one deleted is refused of both.
+        db.refuse.contribution_use = () =>
+          kind === 'hintuan' && how === 'withdrawn' ? {} : { error };
+        await press('publish');
+        assert.equal(
+          form().error,
+          'Saved as a draft, not published. The recording it came from is no longer available.',
+          `${kind}, ${how}, denied ${isDenied}`,
+        );
+        assert.deepEqual([db.published, db.uses.size], [null, 0], kind);
+      });
+    }
   }
 });
 
