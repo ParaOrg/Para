@@ -64,7 +64,7 @@ export function useSaveTarget(draw: Drawing, directions: DirectionRow[], hotspot
 
   // The route's two ends in the order this direction's jeeps run, when the drawing is for a route
   // that has them: the direction being edited, or a return trip into the route's empty slot. The
-  // drawing's Start and End flags are named for them (DrawingEndFlags).
+  // OSM hint names them (endNames).
   const endsRoute = editing?.route ?? parentRoute;
   const isReversed = editing ? editing.reversed : slotReversed;
   const head = endsRoute ? hotspots.find((s) => s.id === endsRoute.headHotspotId) : undefined;

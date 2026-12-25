@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { HistoryCard } from './history-card';
-import type { RideFacts } from './ride-facts';
+import type { RideFacts } from './stored-facts';
 import type { Recording } from '../storage/recording-schema';
 import type { UploadStatus } from '../uploads/upload-state';
 
@@ -51,6 +51,8 @@ const FACTS: RideFacts = {
       },
     ],
     markers: [],
+    startAt: [121.052, 14.619],
+    endAt: [121.1, 14.71],
     marks: [],
   },
 };
@@ -60,6 +62,12 @@ const REFUSED: UploadStatus = {
   state: 'failed',
   message: "Para's checks refused this recording. It stays on this phone.",
   brief: "Refused by Para's checks",
+  willRetry: false,
+};
+const BLOCKED: UploadStatus = {
+  state: 'failed',
+  message: 'This phone cannot upload recordings.',
+  brief: 'This phone cannot upload',
   willRetry: false,
 };
 const OFFLINE: UploadStatus = {
@@ -152,15 +160,29 @@ export const OpensItsRide: Story = {
   },
 };
 
-/** A true failure: the whole line is the retry button (4518:24587). */
+/** A failure another try can mend: the whole line is the retry button (4518:24587). */
 export const TapRetry: Story = {
+  args: {
+    status: BLOCKED,
+  },
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: /^Not uploaded\. Try again/ }),
+    );
+    await expect(args.onRetry).toHaveBeenCalled();
+    await expect(args.onOpen).not.toHaveBeenCalled();
+  },
+};
+
+/** Refused by Para's checks, which would refuse the same recording again: its reason, no retry. */
+export const Refused: Story = {
   args: {
     status: REFUSED,
   },
-  play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: /^Tap retry upload/ }));
-    await expect(args.onRetry).toHaveBeenCalled();
-    await expect(args.onOpen).not.toHaveBeenCalled();
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Refused by Para's checks")).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: /Try again/ })).not.toBeInTheDocument();
   },
 };
 

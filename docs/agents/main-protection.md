@@ -34,6 +34,8 @@ An ed25519 key pair is a public half (goes to GitHub as the deploy key) and a pr
    - Name: `PUBLISH_DEPLOY_KEY`
    - Secret: paste the whole contents of `para-publish` (`notepad para-publish`), including the `-----BEGIN OPENSSH PRIVATE KEY-----` and `-----END OPENSSH PRIVATE KEY-----` lines and the final newline.
    - **Add secret**.
+   The same environment holds `PUBLISH_DATABASE_URL`, the login the publish reads the database with
+   (`.scratch/close-database-reads/spec.md`, part C).
 5. Delete both files from the computer: `Remove-Item para-publish, para-publish.pub`. Empty the Recycle Bin if you used Explorer.
 
 ## Moving an existing key into the environment
@@ -121,7 +123,7 @@ Read the ruleset with `gh api repos/ParaOrg/Para/rulesets/26126587`, add the lin
 
 ## Why CI skips the publish commit
 
-A deploy-key push starts other workflows, unlike `GITHUB_TOKEN`. `ci.yml` ignores a push that only touches `public/data/**` (`paths-ignore`): a full run on `main` includes the drawing suites, which go through the shared OSRM router, for a file the publish already checked with `check-map-data.mjs`; CI's own nightly run at 05:00 covers `main` right after. Pull requests are not filtered. The contributor app's release runs on `app-v*` tags only, and nothing in the publish pushes a tag.
+A deploy-key push starts other workflows, unlike `GITHUB_TOKEN`. `ci.yml` ignores a push that only touches `public/data/**` (`paths-ignore`): a full run on `main` includes the drawing suites, which go through the shared OSRM router, for a file the publish already checked with `check-map-data.mjs`; CI's own nightly run at 05:00 covers `main` right after. Pull requests are not filtered. The contributor app's workflow runs only by hand (ADR 0019), its release only on an `app-v*` tag, and nothing in the publish starts it.
 
 ## Releases are merge commits (proposed, the owner's decision)
 

@@ -26,6 +26,7 @@ import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { harness, until } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { checkPolicies, watchPolicies } from './lib/policy.mjs';
+import { finishRecording, saveRecording } from './lib/save-form.mjs';
 import { applyStandIns } from './lib/stand-ins.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
@@ -405,10 +406,8 @@ try {
   );
 
   // Pause and Finish by hand, saved with no details, then the update takes over.
-  await page.getByRole('button', { name: 'Pause', exact: true }).click();
-  await page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor({ timeout: 10000 });
+  await finishRecording(page);
+  await saveRecording(page);
   await page.waitForTimeout(500);
   const reloaded = page.waitForEvent('load', { timeout: 20000 }).then(
     () => true,

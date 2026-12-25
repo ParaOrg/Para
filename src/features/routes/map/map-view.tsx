@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom';
 import { basemapHost } from '@/shared/config/env';
 import { noop } from '@/shared/utils/noop';
 
-import { BASEMAPS, DEFAULT_BASEMAP, initialStyle, readBasemap, type Basemap } from './basemap';
+import { BASEMAPS, initialStyle, MONOCHROME, readBasemap, type Basemap } from './basemap';
 import { BasemapControl, type MapButtonStyle } from './basemap-control';
 import { openingFallback } from './basemap-failover';
 import { followHostDrawing } from './basemap-host-drawing';
@@ -90,7 +90,7 @@ prewarm();
  * pick another design from the map-style button (basemap.ts);
  * this is the one the map starts with when nothing has been chosen.
  */
-export const STYLE_URL = DEFAULT_BASEMAP.url;
+export const STYLE_URL = MONOCHROME.url;
 
 /**
  * Passed as the event data of a camera move the app makes on the commuter's
@@ -192,9 +192,9 @@ interface Props {
    */
   creditsAtBottom?: boolean;
   /**
-   * False while the page shows the credits itself: the contributor page's ⓘ,
-   * which opens them as the Map Data Source sheet. The corner ⓘ comes back
-   * the moment it is true again, so the licences' credit is always a tap away.
+   * False while the page shows the credits itself, as the Map Data Source sheet: from the
+   * studio's or the contributor page's ⓘ, or the public map's Map Style card. The corner ⓘ is
+   * back the moment it is true again, so the licences' credit is always a tap away.
    */
   areCreditsShown?: boolean;
   /**

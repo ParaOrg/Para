@@ -9,6 +9,7 @@
 // auth result arriving at / is handed to /studio/ untouched. That no production
 // file mentions e2e is checked by scripts/checks/check-build.mjs.
 import { chromium } from 'playwright';
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, harness, nodeFetch } from './lib/harness.mjs';
 
 const { check, tally } = harness();
@@ -83,7 +84,7 @@ check(
     (await page.getByText(/Save this terminal/).count()) === 0,
 );
 await page.getByRole('button', { name: 'Cancel' }).click();
-await page.getByRole('button', { name: 'Discard this hotspot' }).click();
+await discardDrawing(page);
 
 // 3. An auth result arriving at / goes to /studio/ untouched.
 await page.goto(`${BASE}/?type=recovery&probe=1#frag=2`, { waitUntil: 'load' });

@@ -15,6 +15,8 @@ const PUBLIC_AREAS = [
   'src/shared/',
   'src/styles/',
   'src/design-system/',
+  // The hosts' list, which the page's error reports and the Worker read a host's channel with.
+  'workers/site/src/hosts.ts',
 ];
 const STUDIO_AREAS = ['src/app/studio/', 'src/features/studio/'];
 // The beside rule (ADR 0013): the studio's, which registers it, the publish's and the check's. The
@@ -25,6 +27,8 @@ const BESIDE_RULE = [
   'src/features/routes/model/beside-file.ts',
   'src/features/routes/geo/beside.ts',
   'src/features/routes/geo/beside-measure.ts',
+  // Which directions stop at a box with a bound (ADR 0021): the links say what it decided.
+  'src/features/routes/model/bound-rule.ts',
 ];
 const CONTRIBUTE_AREAS = ['src/app/contribute/', 'src/features/contribute/'];
 
@@ -51,7 +55,7 @@ export function proveModules(build, check) {
   );
   const besideInPublic = commuterModules.filter((m) => BESIDE_RULE.includes(m));
   check(
-    'public page loads none of the beside rule (stops-along, beside-rule, beside-file, geo/beside*): it reads its line files',
+    'public page loads none of the beside rule (stops-along, beside-rule, beside-file, geo/beside*) nor the bound rule it asks (bound-rule): it reads its line files and links',
     besideInPublic.length === 0,
     besideInPublic.join(', '),
   );
@@ -75,6 +79,28 @@ export function proveModules(build, check) {
     WHATS_NEW_ON_NEED.every((m) => commuterModules.includes(m)) &&
       !WHATS_NEW_ON_NEED.some((m) => commuterFirstLoad.includes(m)),
     WHATS_NEW_ON_NEED.filter((m) => commuterFirstLoad.includes(m)).join(', '),
+  );
+
+  // Go here's search, its list, its fares and a way's trip wait for the first "Go here" on a place's
+  // card, and what its rows share with place search's for either: the commuter who only looks at the
+  // map never loads them.
+  const GO_HERE_ON_NEED = [
+    'src/features/routes/cards/go-here-body.tsx',
+    'src/features/routes/cards/go-here-trip.tsx',
+    'src/features/routes/cards/option-fare.ts',
+    'src/features/routes/cards/start-from-ask.tsx',
+    'src/features/routes/map/go-here-way-map.tsx',
+    'src/features/routes/model/one-ride-options.ts',
+    'src/features/routes/model/walk-words.ts',
+    'src/features/routes/search/box-kind.ts',
+    'src/features/routes/search/search-icons.tsx',
+    'src/features/routes/search/use-start-search.ts',
+  ];
+  check(
+    "Go here's search, list, fares and trip are fetched on need, never in the public page's first load",
+    GO_HERE_ON_NEED.every((m) => commuterModules.includes(m)) &&
+      !GO_HERE_ON_NEED.some((m) => commuterFirstLoad.includes(m)),
+    GO_HERE_ON_NEED.filter((m) => commuterFirstLoad.includes(m)).join(', '),
   );
 
   // The OSM routes page (.scratch/osm-routes-page) is a chunk of its own: the studio fetches it

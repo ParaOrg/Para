@@ -7,6 +7,7 @@ import type { DirectionTab } from './direction-tabs';
 import { DraftLockNotice } from './draft-lock-notice';
 import { RouteLineActions } from './route-line-actions';
 import { RouteLineDetail } from './route-line-detail';
+import { RouteSignboardsSection } from './route-signboards-section';
 
 const route = {
   id: 'r1',
@@ -109,7 +110,9 @@ const meta = {
       { id: 'o3', to: 'Novaliches', via: null },
     ],
     onOpenDestination: fn(),
-    signboards: [board('BAYAN'), board('SM'), board('LITEX')],
+    signboards: (
+      <RouteSignboardsSection signboards={[board('BAYAN'), board('SM'), board('LITEX')]} />
+    ),
     stops: STOPS,
     onStop: fn(),
   },
@@ -278,7 +281,7 @@ export const StopsPastItsEnds: Story = {
 
 /** Nothing yet: no other destinations (no section), no signboard and no stops, each said so. */
 export const Empty: Story = {
-  args: { destinations: [], signboards: [], stops: [] },
+  args: { destinations: [], signboards: <RouteSignboardsSection signboards={[]} />, stops: [] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByText('Other destinations')).toBeNull();

@@ -15,6 +15,7 @@ import type { Drawing } from './use-drawing';
 import { drawingToEdit } from '../data/drawing-to-edit';
 import { withDrawing } from '../data/live';
 import { useReadRouteDraft } from '../data/use-route-to-edit-query';
+import { useReadApprovedDrawing } from '../data/use-stored-drawing';
 
 /** What a right-click on an ikot's line says: it is not followed. */
 export const NO_END_TO_FOLLOW = 'An ikot has no end to go on from.';
@@ -44,9 +45,10 @@ export function useFollow({
   setNotice: (text: string) => void;
 }) {
   const readRouteDraft = useReadRouteDraft();
+  const readApproved = useReadApprovedDrawing();
   /**
    * A right-click on saved lines while drawing, or a finger's Follow chip
-   * (point-bar.tsx): join the one going the way
+   * (strip-note.tsx): join the one going the way
    * the drawing goes — preferring one that ends where the drawing is headed —
    * and follow it to its end. The two directions of a route often share a
    * road, so the click may land on both.
@@ -106,7 +108,7 @@ export function useFollow({
     { isToEdit = false }: { isToEdit?: boolean } = {},
   ) => {
     try {
-      then(await (isToEdit ? drawingToEdit(v, readRouteDraft) : withDrawing(v)));
+      then(await (isToEdit ? drawingToEdit(v, readRouteDraft, readApproved) : withDrawing(v)));
     } catch (e) {
       setNotice(
         `Couldn't open ${v.name ?? 'this direction'}: ${e instanceof Error ? e.message : String(e)}`,

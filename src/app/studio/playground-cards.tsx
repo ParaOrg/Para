@@ -30,6 +30,8 @@ interface PlaygroundCardsProps {
   isWideScreen: boolean;
   /** The left panel area's host for the route line detail. */
   leftPanel: HTMLElement | null;
+  /** The Playground is the map on show, not another over it. */
+  isPlayground: boolean;
   /** A route that is a draft only, open from its draft (useDraftTrip). */
   draftTrip: DraftTrip | null;
   opening: ReturnType<typeof useFollow>['opening'];
@@ -51,6 +53,7 @@ export function PlaygroundCards({
   canEdit,
   isWideScreen,
   leftPanel,
+  isPlayground,
   draftTrip,
   opening,
   deletes,
@@ -75,6 +78,7 @@ export function PlaygroundCards({
             canEdit={canEdit}
             isWideScreen={isWideScreen}
             leftPanel={leftPanel}
+            isPlayground={isPlayground}
             opening={opening}
             deletes={deletes}
             onCloseAll={cards.closeAll}
@@ -110,6 +114,7 @@ export function PlaygroundCards({
           draw={draw}
           canEdit={canEdit}
           leftPanel={leftPanel}
+          isPlayground={isPlayground}
           opening={opening}
         />
       )}

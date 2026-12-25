@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { ICON, buttonClasses, type VariantAndSize } from './button-look';
 
@@ -16,12 +16,13 @@ import { ICON, buttonClasses, type VariantAndSize } from './button-look';
  * edge). Error borrows Primary's shadows, as the set does. Hover and press are `enabled:` only,
  * so a disabled button keeps its Rest look at the design's opacity/60.
  * Tailwind puts hover behind `(hover: hover)`, so phones never stick on it.
+ * aria-disabled looks disabled too, for a button that keeps its focus while it is busy.
  * No focus state is designed yet, so the browser's own focus ring stands
  * until the owner draws one.
  */
 
 type Props = Omit<
-  ComponentPropsWithoutRef<'button'>,
+  ComponentProps<'button'>,
   'children' | 'className' | 'style' | 'dangerouslySetInnerHTML'
 > &
   VariantAndSize & {

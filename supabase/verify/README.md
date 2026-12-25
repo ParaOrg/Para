@@ -381,6 +381,39 @@ read-only rows be `t`. On a second database the revert refuses while two termina
 changing nothing; with one gone it runs twice, the schema equals one the migration never touched, a second
 terminal is refused again, and re-applying passes the check.
 
+## contributor-consent.sh
+
+`migrations/20261223090000_contributor_consent.sql` on databases of its own, run by `run.sh` or alone:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/contributor-consent.sh
+
+Each database is built as live had it before the migration. The first holds a living account's ride and one left by a
+deleted account, its note still there. The count file must count it, and the apply must change nothing while a function
+it replaces is not the snapshot's, or while a table it changes is busy. Then it runs twice (the second run must stop),
+the clean-up must have touched the deleted account's ride alone, `…_check.sql` must pass (11 rows), and so must the
+check of `keep_uploads_on_user_delete`, whose function it replaces; anon may run nothing and `backup_reader` reads the
+new table. On the second, a ride takes a choice only if it began after the choice was turned on, and two calls at the
+same moment are run in both orders where both can happen: a ride being saved against withdrawing, deleting the rides
+and turning a choice off; one phone turning selling off against another turning training on, which must leave selling
+off; a claim against withdrawing; an editor's use of a ride against withdrawing. On the third the revert refuses over
+an answer and over a marked ride; with neither it runs twice, the schema equals one the migration never touched, no
+ride is lost, and re-applying passes the check.
+
+## entry-points.sh
+
+`migrations/20261223100000_box_bound_and_entry_points.sql` on databases of its own, run by `run.sh` or alone:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/entry-points.sh
+
+Each database is built as live had it before the migration. The apply must change nothing while a function it replaces
+is not the snapshot's, or while `stop` is busy; then it runs twice (the second run must stop), `publish-reads.sql` must
+answer the same rows as before it, and `…_check.sql` must pass (6 rows): the studio already out leaves both fields
+alone, a bound is refused on train and ferry stations, and entrances are held to their line. anon may run nothing and
+`backup_reader` reads the new table. The studio's own code then reads a box with a bound and a station with an entrance,
+as its list does and as Edit opens the drafts unpublishing leaves (`unpublished-drafts.mjs`). On a second database the revert refuses over a bound, over an entry point and over a draft that
+holds them; with none it runs twice, the schema equals one the migration never touched, and re-applying passes the
+check.
+
 ## schema-snapshot.sh
 
 `../schema/snapshot.sql` is the `public` and `private` schemas as the live project has them, in one file:
@@ -439,3 +472,39 @@ and putting back) must raise nothing and leave no row behind, and its 5 read-onl
 `draft-published-race.sh` runs again over it. On a second database the apply refuses without
 lock_map_tables, and again while an app role holds a write grant, changing nothing. On a third, apply then
 revert twice leaves the schema as before, and re-applying passes the check.
+
+## close-map-reads.sh
+
+`migrations/20261224090000_publish_reader.sql` and `migrations/20261224090100_close_map_reads.sql` on databases of their
+own, run by `run.sh` or alone (on a server `signup-hook.sh` has run on, and without the review preview's `para_preview`,
+which holds the same role):
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/close-map-reads.sh
+
+It builds the database as live has it, with a small map. close_map_reads must refuse, changing no right and no ledger
+row: without publish_reader, without the owner's `'yes'`, over a policy its undo would not put back, over a
+publish_reader that reads other rows than the publish does, and while a table is busy. publish_reader, applied, must
+change no grant, policy or read of anyone else's; its check must pass; and the columns it may read must be the ones the
+publisher asks for (`publish-reader.mjs`, which hands over the publisher's own SQL). close_map_reads is then applied, its
+check must pass, the publishable key must be refused, and the publisher's rows, an editor's every row and column, and the
+backup's must be what they were. On a second database, publish_reader's undo must refuse under close_map_reads; each undo
+runs twice, last first, and leaves the schema as before; re-applying passes the checks.
+
+That the REST API and the publisher's SQL give byte-identical files is `tests/e2e/review-publication-test.mjs`'s to show,
+on the review preview.
+
+## signboard-library.sh
+
+`migrations/20261224100000_signboard_library.sql` and the paste file that brings the old signboards in
+(`apply/20261224110000_old_signboards_apply.sql`) on databases of their own, run by `run.sh` or alone, on a
+fresh server too:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/signboard-library.sh
+
+It builds the database as live has it, with the hotspots the old signboards name but one, and a route that lists one of
+their files. The apply runs twice (the second run must stop), `…_check.sql` must pass (7 rows) and leave nothing behind,
+anon may run nothing new, and of two editors sending one picture at the same moment the second is refused. The old
+signboards then come in: 23 with 39 files, the hotspot that is gone left out, no route touched, and a second run changing
+nothing; run again over an editor's changes, it keeps them, and its check is true with a picture an editor added first. `publish_reader` reads neither table and `backup_reader`
+both. On a second database each undo refuses while it would lose an editor's work, then runs twice; the schema equals one
+the migration never touched, and re-applying passes the check.

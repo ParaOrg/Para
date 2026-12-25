@@ -3,7 +3,7 @@ import { haversine, type LngLat } from '@/shared/utils/geo';
 import type { Spot, SpotMatch } from './spot-source';
 import type { StreetFile } from './street-files';
 import { foldStreetName } from './street-names';
-import { lettersOf, matchFolded, qualityRank } from '../model/place-search';
+import { lettersOf, matchFolded, qualityRank, type MatchQuality } from '../model/place-search';
 
 /*
  * Place search's streets (studio search, step 3, "All named streets"): every named street
@@ -54,6 +54,8 @@ export function searchableStreets(file: StreetFile): SearchStreet[] {
 
 interface Found {
   street: SearchStreet;
+  quality: MatchQuality;
+  /** The quality as a number, best first (qualityRank). */
   rank: number;
   /** Its own name matched, not only another of its names. */
   isOwnName: boolean;
@@ -63,7 +65,7 @@ interface Found {
 
 /** A street's best match over its names and the query's forms; its own name wins a tie. */
 function bestOf(street: SearchStreet, forms: readonly string[]) {
-  let best: Pick<Found, 'rank' | 'isOwnName' | 'matchedTerm'> | null = null;
+  let best: Pick<Found, 'quality' | 'rank' | 'isOwnName' | 'matchedTerm'> | null = null;
   for (const [index, { term, folded, letters }] of street.terms.entries()) {
     for (const form of forms) {
       const quality = matchFolded(form, folded, letters);
@@ -71,7 +73,7 @@ function bestOf(street: SearchStreet, forms: readonly string[]) {
       const rank = qualityRank(quality);
       const isOwnName = index === 0;
       if (!best || rank < best.rank || (rank === best.rank && isOwnName && !best.isOwnName))
-        best = { rank, isOwnName, matchedTerm: term };
+        best = { quality, rank, isOwnName, matchedTerm: term };
     }
   }
   return best;
@@ -104,8 +106,9 @@ export function searchStreets(
       (a.distanceM ?? 0) - (b.distanceM ?? 0) ||
       a.street.spot.label.localeCompare(b.street.spot.label),
   );
-  return found.map(({ street: { spot }, isOwnName, matchedTerm, distanceM }) => ({
+  return found.map(({ street: { spot }, quality, isOwnName, matchedTerm, distanceM }) => ({
     spot: isOwnName ? spot : { ...spot, detail: `${spot.detail} · ${matchedTerm}` },
+    quality,
     distanceM,
   }));
 }

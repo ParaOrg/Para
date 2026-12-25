@@ -124,4 +124,8 @@ PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash retire-review-steps.sh
 PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash drop-inert-write-policies.sh
 PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash waitlist-end.sh
 PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash many-terminals.sh
+PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash contributor-consent.sh
+PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash entry-points.sh
+PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash close-map-reads.sh
+PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash signboard-library.sh
 PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash schema-snapshot.sh

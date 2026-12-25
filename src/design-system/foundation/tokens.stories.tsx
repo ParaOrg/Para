@@ -618,6 +618,11 @@ function TokensPage() {
           token="border-width/0-6"
           cls="border-0-6"
         />
+        <Swatch
+          box="border-1-5 border-border-primary bg-surface"
+          token="1.5 px (no variable in Figma)"
+          cls="border-1-5"
+        />
       </Group>
 
       <Group title="Motion — hover a row to play it">

@@ -2,6 +2,7 @@ import type { GeoJSONSource, MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl
 import { useEffect } from 'react';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { areTapsHeld } from '@/features/routes/map/held-taps';
 import { firstLayerOfType } from '@/features/routes/map/layers';
 import { roadWidth } from '@/features/routes/map/line-style';
 
@@ -74,6 +75,7 @@ export function DraftLines({ map, drafts, onReview }: DraftLinesProps) {
   useEffect(() => {
     if (!map) return;
     const handleClick = (event: MapLayerMouseEvent) => {
+      if (areTapsHeld(map)) return;
       const properties = event.features?.[0]?.properties;
       const draftId: unknown = properties?.draftId;
       const directionId: unknown = properties?.directionId;
@@ -81,6 +83,7 @@ export function DraftLines({ map, drafts, onReview }: DraftLinesProps) {
         onReview(draftId, typeof directionId === 'string' ? directionId : undefined);
     };
     const handleEnter = () => {
+      if (areTapsHeld(map)) return;
       map.getCanvas().style.cursor = 'pointer';
     };
     const handleLeave = () => {

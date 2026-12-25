@@ -7,12 +7,14 @@ import {
   loadFlagStopButton,
   loadRecordingScreen,
   loadSaveForm,
+  loadSavedCard,
   loadStopNotePill,
   loadStopNotesButton,
   loadStopNotesView,
-  loadStopRecordingScreen,
   loadUnfinishedScreen,
 } from './lazy-screens';
+import { loadTrailDrawing } from './map/use-recording-trail';
+import { loadTrailPlaces } from './map/use-trail-places';
 import type { Phase } from './recorder/recording-state';
 import { warmScreen } from './screen-loaders';
 import { warmToolbarSlide } from './toolbar/use-toolbar-slide';
@@ -37,12 +39,14 @@ export function useScreenWarmup(phase: Phase, fetchStartMorph: () => Promise<voi
     Promise.all([
       loadRecordingScreen(),
       loadUnfinishedScreen(),
-      loadStopRecordingScreen(),
       loadFlagStopButton(),
       loadStopNotePill(),
       loadStopNotesButton(),
       loadStopNotesView(),
       loadSaveForm(),
+      loadSavedCard(),
+      loadTrailDrawing(),
+      loadTrailPlaces(),
       loadPacking(),
       loadContributionRequests(),
       loadEarlierRecordingsPanel(),

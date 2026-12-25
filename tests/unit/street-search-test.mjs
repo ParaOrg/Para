@@ -16,7 +16,7 @@ const { neededKeys, streetsFor } =
   await import('../../src/features/routes/search/street-reader.ts');
 const { searchWithStreets, spotsStatus } =
   await import('../../src/features/studio/maps/street-spots.ts');
-const { withoutRepeatedStreets } = await import('../../src/features/studio/maps/street-rows.ts');
+const { withoutRepeatedStreets } = await import('../../src/features/routes/search/street-rows.ts');
 const { groupOf } = await import('../../src/features/studio/maps/search-groups.ts');
 
 test('short forms are written out, by where they stand, accents and dots dropped', () => {

@@ -103,6 +103,9 @@ export const Semantics: Story = {
         <Swatch figma="direction/end/fill" kind="bg" cls="bg-direction-end-fill" />
         <Swatch figma="direction/end/surface" kind="bg" cls="bg-direction-end-surface" />
       </Group>
+      <Group title="Recording (no variable of its own in Figma yet)">
+        <Swatch figma="recording/fill-inverse" kind="bg" cls="bg-recording-fill-inverse" />
+      </Group>
       <Group title="Card">
         <Swatch figma="card/jeep/fill" kind="bg" cls="bg-card-jeep-fill" />
         <Swatch figma="card/UVExpress/fill" kind="bg" cls="bg-card-uv-express-fill" />
@@ -308,9 +311,10 @@ export const Primitives: Story = {
         ]}
       />
       <Ramp
-        name="color/parabrand (2, 5, 6, 7, 11, 14)"
+        name="color/parabrand (2, 3, 5, 6, 7, 11, 14)"
         boxes={[
           'bg-parabrand-2',
+          'bg-parabrand-3',
           'bg-parabrand-5',
           'bg-parabrand-6',
           'bg-parabrand-7',
@@ -318,6 +322,7 @@ export const Primitives: Story = {
           'bg-parabrand-14',
         ]}
       />
+      <Ramp name="color/amber (3)" boxes={['bg-amber-3']} />
       <Ramp name="color/yellow (5, 7)" boxes={['bg-yellow-5', 'bg-yellow-7']} />
     </div>
   ),

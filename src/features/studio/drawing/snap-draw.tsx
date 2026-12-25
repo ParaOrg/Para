@@ -3,23 +3,47 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import { DrawIcon, MoveIcon, SnapIcon } from './draw-toolbar-icons';
+import { StripTool } from './strip-tool';
 import type { Drawing } from './use-drawing';
 
 interface SnapDrawProps {
-  draw: Drawing;
+  draw: Pick<Drawing, 'moving' | 'freehand' | 'setMoving' | 'setFreehand'>;
 }
 
 /** The three tools: Move selects and drags, Snap and Draw add points. */
 type Tool = 'move' | 'snap' | 'draw';
 
+const TOOLS: readonly { tool: Tool; label: string; what: string; key: string; icon: ReactNode }[] =
+  [
+    {
+      tool: 'move',
+      label: 'Move',
+      what: 'Move points and stretches',
+      key: 'V',
+      icon: <MoveIcon />,
+    },
+    {
+      tool: 'snap',
+      label: 'Snap',
+      what: 'New stretches follow the streets',
+      key: 'S',
+      icon: <SnapIcon />,
+    },
+    {
+      tool: 'draw',
+      label: 'Draw',
+      what: 'New stretches go straight; click and drag for a curve',
+      key: 'D',
+      icon: <DrawIcon />,
+    },
+  ];
+
 /**
- * Move | Snap | Draw, the owner's toolbar (4300:20893): what a click on the
- * map does. Move selects and drags points, handles and the line, and never
- * adds a point; a saved line opened to edit starts in it. Snap adds points
- * whose stretches follow the streets, Draw ones that go straight from point
- * to point. V, S and D pick them, F flips Snap and Draw; a stretch already
- * drawn is turned from the point bar, or with a shift-click. Sits in the
- * toolbar's pill beside Done, so it draws no pill of its own.
+ * Move | Snap | Draw, the strip's tools (Figma 5448:3118): what a click on the map does. Move
+ * selects and drags points, handles and the line, and never adds a point; a saved line opened to
+ * edit starts in it, and Done picks it. Snap adds points whose stretches follow the streets, Draw
+ * ones that go straight from point to point. V, S and D pick them, F flips Snap and Draw; a
+ * stretch already drawn is turned from its point's card, or with a shift-click.
  */
 export function SnapDraw({ draw }: SnapDrawProps) {
   const picked: Tool = draw.moving ? 'move' : draw.freehand ? 'draw' : 'snap';
@@ -28,36 +52,30 @@ export function SnapDraw({ draw }: SnapDrawProps) {
     snap: () => draw.setFreehand(false),
     draw: () => draw.setFreehand(true),
   };
-  const option = (tool: Tool, label: string, title: string, icon: ReactNode) => {
-    const isPicked = picked === tool;
-    return (
-      <button
-        type="button"
-        aria-pressed={isPicked}
-        onClick={pick[tool]}
-        title={title}
-        className={cn(
-          'flex items-center gap-1.5 rounded-full py-1.5 pr-3.5 pl-2.5 text-sm font-medium transition-colors',
-          isPicked
-            ? 'bg-parabrand-100 text-parabrand-800'
-            : 'text-content-primary hover:bg-surface-secondary',
-        )}
-      >
-        {icon}
-        {label}
-      </button>
-    );
-  };
   return (
-    <div data-testid="snap-draw" role="group" aria-label="Tool" className="flex gap-0.5">
-      {option('move', 'Move', 'Select and drag points, handles and the line (V)', <MoveIcon />)}
-      {option('snap', 'Snap', 'New stretches follow the streets (S)', <SnapIcon />)}
-      {option(
-        'draw',
-        'Draw',
-        'New stretches go straight from point to point, for paths the router refuses (D)',
-        <DrawIcon />,
-      )}
+    <div data-testid="snap-draw" role="group" aria-label="Tool" className="flex gap-1">
+      {TOOLS.map(({ tool, label, what, key, icon }) => (
+        <StripTool key={tool} what={what} keys={[key]}>
+          {(tooltipId) => (
+            <button
+              type="button"
+              aria-pressed={picked === tool}
+              aria-describedby={tooltipId}
+              aria-keyshortcuts={key}
+              onClick={pick[tool]}
+              className={cn(
+                'flex items-center gap-1 rounded-full px-2 py-1.5 font-sn-pro text-sm/5 font-medium transition-colors',
+                picked === tool
+                  ? 'bg-brand-surface-pale text-brand-surface'
+                  : 'text-text-primary hover:bg-bg-fill-secondary',
+              )}
+            >
+              {icon}
+              {label}
+            </button>
+          )}
+        </StripTool>
+      ))}
     </div>
   );
 }

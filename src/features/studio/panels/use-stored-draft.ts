@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useStudioSession } from '../auth/use-studio-session';
 import { otherDiscardOf } from '../data/draft-discard';
+import { RecordingsUnreadError } from '../data/draft-recordings';
 import { draftOf } from '../data/drafts';
 import { reviewMessage, type ReviewAction } from '../data/review-commands';
 import { reviewKeys } from '../data/review-keys';
@@ -12,14 +13,14 @@ interface UseStoredDraftOptions {
   kind: DraftKind;
   /** The route or hotspot the sidebar shows; null for one never saved. */
   subjectId: string | null;
-  /** Whether the form or the line changed since the sidebar opened; none, on a card. */
+  /** Whether the form or the line differs from what is stored; it never does on a card. */
   isChanged?: boolean;
   /** The form's own Publish: saves what is on screen as the draft, then publishes it. */
   publishForm?: () => void;
   /** It was approved as stored: the map has changed, and the drawing ends. */
   onApproved?: () => void;
-  /** It was discarded: what is published stands as it was, and the drawing ends. */
-  onDiscarded?: () => void;
+  /** It was discarded: what is published stands as it was, and the drawing ends. Hears what to say of it. */
+  onDiscarded?: (said: string) => void;
 }
 
 const DISCARD_QUESTION = 'Discard this draft? What is published stays as it is.';
@@ -36,9 +37,9 @@ const KEEP_QUESTION =
 
 /**
  * The draft kept for the sidebar's route or hotspot, read under the key its Edit opened it by,
- * and what the footer does with it. Approve, with nothing changed on screen, publishes the draft
- * at the revision read (publish_draft's check refuses one saved since); changed, it is the form's
- * Publish, which saves first. Discard drops it: the editor's own, or another's once it has gone 7 days without a change (`otherDiscard`). `footer` is SaveFooter's.
+ * and what the footer does with it. Approve, with the draft just what is on screen, publishes the draft
+ * at the revision read (publish_draft's check refuses one saved since); changed, or with the draft
+ * another editor's, it is the form's Publish, which saves first and is refused on theirs. Discard drops it: the editor's own, or another's once it has gone 7 days without a change (`otherDiscard`). `footer` is SaveFooter's.
  */
 export function useStoredDraft({
   kind,
@@ -62,7 +63,11 @@ export function useStoredDraft({
     draft !== null && userId !== null
       ? otherDiscardOf(draft, userId, new Date(query.dataUpdatedAt))
       : null;
+  // One whose maker is gone is nobody's, and taken as the editor's own.
   const isOwn = draft !== null && userId !== null && otherDiscard === null;
+  // What a form publishes as it is stored: never another editor's, which can be made while the
+  // form stands open and is read when its tab comes back, but is not what the form shows.
+  const isFormsDraft = draft !== null && otherDiscard === null;
 
   const run = (action: ReviewAction) => {
     if (!draft || mutation.isPending) return;
@@ -74,7 +79,7 @@ export function useStoredDraft({
     mutation.mutateAsync({ action, draft }).then(
       (result) => {
         if (result.code === 'approved') onApproved?.();
-        if (result.code === 'discarded') onDiscarded?.();
+        if (result.code === 'discarded') onDiscarded?.(reviewMessage(result));
       },
       // A failure is the mutation's error, which the sidebar shows (DraftAlert).
       () => undefined,
@@ -101,10 +106,11 @@ export function useStoredDraft({
   };
   const keptAnswer = keeping.data;
   return {
-    /** Keep my draft beside a conflict on the editor's own draft, and what it did (DraftAlert). */
+    /** Beside the error (DraftAlert): Keep my draft on a conflict and what it did, or Try again. */
     keeping: {
       onKeep: conflictRevision !== undefined ? keep : undefined,
       isKeeping: keeping.isPending,
+      onRetry: mutation.error instanceof RecordingsUnreadError ? approve : undefined,
       keepNotice: keeping.error
         ? keeping.error.message
         : keptAnswer
@@ -127,9 +133,9 @@ export function useStoredDraft({
         ? KEEPABLE_CONFLICT
         : refusal,
     footer: {
-      hasDraft: draft !== null,
+      hasDraft: isFormsDraft,
       draftBusy: mutation.isPending ? mutation.variables.action : null,
-      onPublish: (draft && !isChanged) || !publishForm ? approve : publishForm,
+      onPublish: (isFormsDraft && !isChanged) || !publishForm ? approve : publishForm,
       onDiscard: isOwn && onDiscarded ? () => run('discard') : undefined,
     },
   };

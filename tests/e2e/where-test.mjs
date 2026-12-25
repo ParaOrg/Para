@@ -34,7 +34,15 @@
 import { chromium } from 'playwright';
 import { mkdirSync, renameSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, bareStyle, cardsSettled, emptyMapPoint, harness, mapIdle } from './lib/harness.mjs';
+import {
+  BASE,
+  bareStyle,
+  cardsSettled,
+  emptyMapPoint,
+  harness,
+  mapIdle,
+  tripBack,
+} from './lib/harness.mjs';
 
 const NO_TILES = !!process.env.PARA_NO_TILES;
 const VIDEO = process.env.PARA_VIDEO;
@@ -523,29 +531,19 @@ check(
   `${await nearShown()}, ${JSON.stringify(await nearRest())}`,
 );
 // A route near opened and its trip closed: the trip gives the focus back to the row it was opened
-// from, the routes near kept behind it as the route list is. A row whose trip goes back to a list
-// of the routes sharing an end gives it to that list instead, so the first that closes is read.
+// from, the routes near kept behind it as the route list is.
 const tripUp = page.locator('[data-testid="card"]:not([hidden])');
-const listUp = page.locator('[data-testid="chooser"]:not([hidden])');
-let focusBack = null;
-for (let i = 0; i < 4 && focusBack === null; i++) {
-  const row = page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
-  if (!(await row.count())) break;
+let focusBack;
+{
+  const row = page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').first();
   // Tapped, as a commuter does: focus from the keyboard would raise the sheet to full first.
   await row.click();
-  if (!(await until(async () => (await tripUp.count()) > 0, 3000))) break;
+  await until(async () => (await tripUp.count()) > 0, 3000);
   await cardsSettled(page).catch(() => {});
-  await page.keyboard.press('Escape');
+  await tripBack(page).click();
   await until(async () => (await tripUp.count()) === 0, 3000);
-  if ((await listUp.count()) > 0) {
-    await page.keyboard.press('Escape');
-    await until(async () => (await listUp.count()) === 0, 3000);
-    await until(async () => restsMid(await nearRest()));
-    continue;
-  }
   await until(async () => restsMid(await nearRest()));
   focusBack = {
-    row: i,
     isOnRow: await row.evaluate((el) => el === document.activeElement),
     rest: await nearRest(),
     active: await page.evaluate(
@@ -554,8 +552,8 @@ for (let i = 0; i < 4 && focusBack === null; i++) {
   };
 }
 check(
-  "  a route near's trip closed: the focus is back on its row, the sheet where it rested",
-  focusBack?.isOnRow === true && restsMid(focusBack.rest),
+  "  a route near's trip closed by its back button: the focus is back on its row, the sheet where it rested",
+  focusBack.isOnRow && restsMid(focusBack.rest),
   JSON.stringify(focusBack),
 );
 await until(async () => (await centred(page, P0)) < 4);
@@ -613,7 +611,7 @@ const inSight = (p) =>
     );
   }, p);
 const closeCards = async () => {
-  for (let i = 0; i < 3 && (await tripUp.count()) + (await listUp.count()) > 0; i++) {
+  for (let i = 0; i < 3 && (await tripUp.count()) > 0; i++) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
   }
@@ -1538,9 +1536,9 @@ check(
       await cardsSettled(page2);
     }
   }
-  // The trip has no ‹ or ✕ (the owner, 2026-11-21): its first control below the handle, ⇅ on the
-  // ends card where it has one, is what the toast must stay clear of. At full height the trip fills
-  // the screen, no strip of map above it, so the toast sits 12 under the ⇅ (the owner, 2026-11-25).
+  // The trip's own first control below the handle, ⇅ on the ends card where it has one, is what the
+  // toast must stay clear of, and the back button over the sheet. At full height the trip stops 84
+  // down, under that button, so the toast sits 12 under the ⇅.
   const way = card.locator('button:not([data-testid="dock-handle"])').first();
   const placed = (await trip.count())
     ? {
@@ -1582,7 +1580,7 @@ check(
   );
   check(
     "  the toast's place under a full trip is a rule the browser keeps",
-    toastTops.some((value) => value.includes('35.125')),
+    toastTops.some((value) => value.includes('56.125')),
     JSON.stringify(toastTops),
   );
 }

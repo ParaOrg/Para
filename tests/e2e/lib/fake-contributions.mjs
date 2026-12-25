@@ -74,8 +74,10 @@
 // the rows as migration my_contribution_uses gives them (none by default).
 //   offline       the save request fails as with no signal
 //   lostAnswer    the save is stored, then the answer is lost on the way back
-//   hold          the save waits until `fake.release()` (an upload in flight)
+//   hold          the save waits until `fake.release()` (an upload in flight), then meets the
+//                 fault set by then, if any
 //   refuse        the save is refused: 'bad_points' (never taken) or 'day_cap'
+//   blocked       the save is refused 42501, as while an editor has the account blocked
 //   removeOffline the delete fails as with no signal
 //   `isEditor` on a user: row security lets it read and delete every contribution, as an editor's.
 //   list = 'offline' | 'hold'   reading the account's contributions fails as with no signal (until
@@ -681,10 +683,22 @@ export async function fakeContributions(page) {
       fake.saveRequests += 1;
       const user = userOf(request);
       if (!user) return json(route, 401, { code: '42501', message: 'not_signed_in' });
-      const fault = fake.next.save;
+      let fault = fake.next.save;
       delete fake.next.save;
+      if (fault === 'hold') {
+        await new Promise((resolve) => (fake.held = resolve));
+        fault = fake.next.save;
+        delete fake.next.save;
+      }
       if (fault === 'offline') return route.abort('internetdisconnected');
-      if (fault === 'hold') await new Promise((resolve) => (fake.held = resolve));
+      if (fault === 'blocked') {
+        return json(route, 403, {
+          code: '42501',
+          message: 'new row violates row-level security policy for table "contribution"',
+          details: null,
+          hint: null,
+        });
+      }
       if (fault === 'bad_points' || fault === 'day_cap') {
         const message =
           fault === 'day_cap'

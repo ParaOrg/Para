@@ -1,5 +1,6 @@
 import { directionRows } from './direction-rows';
 import type { RouteDraftDirection, RouteDraftRoute } from './drafts';
+import { EditorRefusal } from './editor-refusal';
 import { blankToNull, byStop, byWay, type Link, type RouteDraftState } from './route-draft-state';
 import { DRAWN_ALREADY, LOOP_TAKEN, type SaveInput } from './route-save-input';
 
@@ -68,7 +69,7 @@ export function withDirectionSaved(
   const target = input.directionId
     ? state.directions.find((d) => d.id === input.directionId)
     : state.directions.find((d) => d.reversed === drawn.reversed && d.shape === null);
-  if (input.directionId && !target) throw new Error(DIRECTION_GONE);
+  if (input.directionId && !target) throw new EditorRefusal(DIRECTION_GONE);
   if (!target && state.directions.some((d) => d.reversed === drawn.reversed))
     throw new Error(loop ? LOOP_TAKEN : DRAWN_ALREADY);
 
@@ -117,7 +118,7 @@ export function withDirectionSaved(
  * Every direction emptied means the route comes down when it is approved.
  */
 export function withDirectionEmptied(state: RouteDraftState, directionId: string): RouteDraftState {
-  if (!state.directions.some((d) => d.id === directionId)) throw new Error(DIRECTION_GONE);
+  if (!state.directions.some((d) => d.id === directionId)) throw new EditorRefusal(DIRECTION_GONE);
   return {
     ...state,
     directions: state.directions.map((d) => {
@@ -136,7 +137,7 @@ export function withSignboards(
   directionId: string,
   names: readonly string[],
 ): RouteDraftState {
-  if (!state.directions.some((d) => d.id === directionId)) throw new Error(DIRECTION_GONE);
+  if (!state.directions.some((d) => d.id === directionId)) throw new EditorRefusal(DIRECTION_GONE);
   return {
     ...state,
     directions: state.directions.map((d) =>

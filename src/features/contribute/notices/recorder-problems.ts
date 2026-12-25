@@ -33,16 +33,10 @@ export const LOCATION_BLOCKED_PROBLEM: PageProblem = {
   body: 'Allow it in the browser settings, then start again.',
 };
 
-export const POSITION_UNAVAILABLE_PROBLEM: PageProblem = {
+/** No position comes in, for the moment: the ride goes on, and so does the line once one does. */
+export const POSITION_LOST_PROBLEM: PageProblem = {
   id: 'location',
   icon: 'location',
-  title: 'Can’t find where you are',
-  body: 'Check that location is on.',
-};
-
-export const POSITION_TIMEOUT_PROBLEM: PageProblem = {
-  id: 'location',
-  icon: 'location',
-  title: 'Finding you took too long',
-  body: 'Check that location is on, then try again.',
+  title: 'Para can’t find your phone',
+  body: 'Time still counts. The line goes on by itself when your location is back.',
 };

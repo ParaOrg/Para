@@ -1,13 +1,25 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, type Ref } from 'react';
 
-import { readBasemap, type Basemap } from './basemap';
+import { retryingImport } from '@/shared/utils/retrying-import';
+
+import type { Basemap } from './basemap';
 import { LazyMapStyle, loadMapStyle } from './lazy-map-style';
 import type { LabelsPlace } from './location-labels';
 import { MapStyleButton } from './map-style-button';
 import { useMapStyleCard } from './use-map-style-card';
 import { useViewMode } from './use-view-mode';
 import { ViewModeButton } from './view-mode-button';
+
+/** The map's credits, reached from the foot of the Map Style card. */
+export interface PillCredits {
+  /** The card's last row tapped: the card has closed. */
+  onOpen: () => void;
+  /** The layers button, for focus to come back to when the credits close: the row went with its card. */
+  buttonRef: Ref<HTMLButtonElement>;
+  /** The card's code could not be fetched as it was asked for: the credits need another way in. */
+  onCardMissing: () => void;
+}
 
 interface MapViewPillProps {
   /** The map the pill switches the design and the view of; null until MapView hands it over. */
@@ -20,6 +32,7 @@ interface MapViewPillProps {
   thumbnails: Readonly<Record<string, string>>;
   /** Whose Location Labels choice the card keeps. */
   labelsPlace: LabelsPlace;
+  credits?: PillCredits;
 }
 
 /**
@@ -35,9 +48,9 @@ export function MapViewPill({
   basemaps,
   thumbnails,
   labelsPlace,
+  credits,
 }: MapViewPillProps) {
   const view = useViewMode(map);
-  // The design MapView opened on: both read the one remembered.
   const {
     current,
     areLabelsShown,
@@ -50,12 +63,25 @@ export function MapViewPill({
     select,
     toggleLabels,
     letGo,
-  } = useMapStyleCard(map, () => readBasemap(basemaps), 'auto', labelsPlace);
+  } = useMapStyleCard(map, basemaps, 'auto', labelsPlace);
   // The card's code, fetched once the map is up: off the opening, here by the first press.
   useEffect(() => {
     if (isMapLoaded) void loadMapStyle();
   }, [isMapLoaded]);
   const isUp = direction === 'up';
+  const handlePress = () => {
+    // Asked as the card asks (LazyMapStyle), which draws nothing when the fetch fails.
+    if (credits && card !== 'open') {
+      retryingImport(loadMapStyle)().catch(() => credits.onCardMissing());
+    }
+    toggle();
+  };
+  const handleOpenCredits = credits
+    ? () => {
+        close();
+        credits.onOpen();
+      }
+    : undefined;
   return (
     <div
       ref={rootRef}
@@ -64,9 +90,10 @@ export function MapViewPill({
     >
       <div className="flex flex-col rounded-full shadow-sm">
         <MapStyleButton
+          ref={credits?.buttonRef}
           corners="top"
           currentLabel={current.label}
-          onClick={toggle}
+          onClick={handlePress}
           disabled={!isMapLoaded}
           aria-expanded={card === 'open'}
           data-testid="basemap"
@@ -84,6 +111,7 @@ export function MapViewPill({
             onSelect={select}
             areLabelsShown={areLabelsShown}
             onLabelsToggle={toggleLabels}
+            onOpenCredits={handleOpenCredits}
             isClosing={card === 'closing'}
             onClose={close}
             onClosed={letGo}

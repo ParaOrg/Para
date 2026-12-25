@@ -4,8 +4,8 @@ import { CardMeta } from './card-meta';
 import { CardPicture } from './card-picture';
 import { cardStatusOf } from './card-status';
 import { CardStatusLine } from './card-status-line';
-import type { RideFacts } from './ride-facts';
 import { rideFullNameOf, rideTitleOf } from './ride-title';
+import type { RideFacts } from './stored-facts';
 import { ArrowRightIcon } from '../common/history-icons';
 import type { Recording } from '../storage/recording-schema';
 import type { UploadStatus } from '../uploads/upload-state';
@@ -23,7 +23,7 @@ interface HistoryCardProps {
   isOnline: boolean;
   /** A tap on the card: the ride's own screen, where it can be deleted. */
   onOpen: () => void;
-  /** Tap retry upload: sends it again. */
+  /** Not uploaded. Try again: sends it again. */
   onRetry: () => void;
 }
 

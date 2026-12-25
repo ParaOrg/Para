@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
@@ -9,9 +10,12 @@ import { M_PER_DEG, type LngLat, type Segment } from '@/shared/utils/geo';
 
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
-import type { UseSavePanelOptions } from './use-save-panel';
 import { reviewKeys } from '../data/review-keys';
 import type { DraftRow } from '../data/review-schema';
+import { signboardLibraryKeys } from '../data/signboard-library-keys';
+import { sampleDrawing } from '../drawing/sample-drawing';
+import type { Drawing } from '../drawing/use-drawing';
+import type { PickedEnds } from '../drawing/use-picked-ends';
 
 /** Two terminals, one near each end of the sample line, so the pickers have something to guess. */
 function terminal(id: string, name: string, at: LngLat): HotspotRow {
@@ -52,28 +56,26 @@ const hotspots: HotspotRow[] = [
   },
 ];
 
-/** The parts of a drawing the panel reads (UseSavePanelOptions). */
-type SampleDrawing = UseSavePanelOptions['draw'];
-
 /**
- * Just the parts of a drawing the panel reads. Sample data only: a story has no
- * Supabase client, so pressing a save here shows an error and writes nothing.
+ * A drawing through three points. Sample data only: a story has no Supabase client, so pressing a save here shows an error and writes nothing.
  */
-function drawing(segments: Segment[]): SampleDrawing {
+function drawing(segments: Segment[]): Drawing {
   const controlPoints: LngLat[] = [
     [121.043326, 14.742006],
     [121.04184, 14.742003],
     [121.0424, 14.741507],
   ];
-  return {
-    controlPoints,
-    // Joined, as the drawing's line is: the open sample line is not closed.
-    line: controlPoints,
-    segments,
-    metres: 640,
-    borrow: null,
-    cancel: fn(),
-  };
+  // Joined, as the drawing's line is: the open sample line is not closed.
+  return sampleDrawing({ controlPoints, line: controlPoints, segments, metres: 640 });
+}
+
+/** The panel over a drawing that keeps the ends and the ikot tick picked in it, as the real one does. */
+function PanelOverDrawing({ draw, ...props }: ComponentProps<typeof SavePanel>) {
+  const [pickedEnds, setPickedEnds] = useState<PickedEnds>({ start: null, end: null });
+  const pickEnd = (end: 'start' | 'end', id: string) =>
+    setPickedEnds((was) => ({ ...was, [end]: id }));
+  const [pickedLoop, pickLoop] = useState<boolean | null>(null);
+  return <SavePanel {...props} draw={{ ...draw, pickedEnds, pickEnd, pickedLoop, pickLoop }} />;
 }
 
 const routed = (streets?: Segment['streets']): Segment => ({
@@ -87,9 +89,14 @@ const routed = (streets?: Segment['streets']): Segment => ({
 
 /**
  * A query client, holding the route's stored draft when there is one, or the read of a route that
- * has none (`noDraftOf`, its id), so the signboards beside the map show without a request.
+ * has none (`noDraftOf`, its id), so the signboards beside the map show without a request. The
+ * direction edited is approved as it is drawn, so nothing is changed until the story changes it.
  */
-function clientWith(draft: DraftRow | undefined, noDraftOf: string | undefined) {
+function clientWith(
+  draft: DraftRow | undefined,
+  noDraftOf: string | undefined,
+  { draw, existing }: ComponentProps<typeof SavePanel>,
+) {
   const client = createQueryClient();
   if (draft) client.setQueryData(reviewKeys.draftOf('route', draft.subject_id), draft);
   if (noDraftOf) {
@@ -97,14 +104,18 @@ function clientWith(draft: DraftRow | undefined, noDraftOf: string | undefined) 
     client.setQueryDefaults(reviewKeys.draftOf('route', noDraftOf), { staleTime: Infinity });
     client.setQueryData(reviewKeys.draftOf('route', noDraftOf), null);
   }
+  // Edit Route has a signboard editor only on a database without the signboard library.
+  client.setQueryDefaults(signboardLibraryKeys.all, { staleTime: Infinity });
+  client.setQueryData(signboardLibraryKeys.all, { isInPlace: false });
+  if (existing) client.setQueryData(reviewKeys.approvedDrawingOf(existing.id), draw);
   return client;
 }
 
-/** The footer's save, the form's submit. */
-/** The babaan guide's fold: under Destination for a new route only. */
+/** The babaan guide's fold: under the points of a new route only. */
 const babaanGuide = (canvas: ReturnType<typeof within>) =>
   canvas.queryByRole('button', { name: 'Drawing the last stop (babaan)' });
 
+/** The footer's save, the form's submit. */
 const saveButton = (canvas: ReturnType<typeof within>) =>
   canvas.getByRole('button', { name: 'Save as draft' });
 
@@ -118,7 +129,7 @@ const meta = {
   decorators: [
     (Story, ctx) => (
       <QueryClientProvider
-        client={clientWith(ctx.parameters.storedDraft, ctx.parameters.noDraftOf)}
+        client={clientWith(ctx.parameters.storedDraft, ctx.parameters.noDraftOf, ctx.args)}
       >
         <Story />
       </QueryClientProvider>
@@ -140,6 +151,7 @@ const meta = {
       ),
   ],
   parameters: { layout: 'fullscreen' },
+  render: (args) => <PanelOverDrawing {...args} />,
   args: {
     draw: drawing([
       routed([{ name: 'Sinai Street', metres: 160 }]),
@@ -158,7 +170,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A new route, every stretch routed since street names were recorded; the babaan guide under Destination. */
+/** A new route, every stretch routed since street names were recorded; the babaan guide under its points. */
 export const WithStreetNames: Story = {
   play: async ({ canvasElement }) => {
     await expect(babaanGuide(within(canvasElement))).toBeVisible();
@@ -236,7 +248,7 @@ const talaFairview: RouteRow = {
 };
 
 /** The sample line, drawn the other way: from SM Fairview back to Tala. */
-function drawingBack(): SampleDrawing {
+function drawingBack(): Drawing {
   const d = drawing([
     routed([{ name: 'Assyria Street', metres: 55 }]),
     routed([{ name: 'Sinai Street', metres: 160 }]),
@@ -492,19 +504,12 @@ const ROUND: LngLat[] = [
   [121.0431, 14.7411],
   [121.043326, 14.742006],
 ];
-function ikotDrawing(line: LngLat[] = ROUND): SampleDrawing {
+function ikotDrawing(line: LngLat[] = ROUND): Drawing {
   const segments: Segment[] = line.slice(1).map((to, i) => ({
     snap: 'freehand',
     coordinates: [line[i], to],
   }));
-  return {
-    controlPoints: line,
-    line,
-    segments,
-    metres: 1200,
-    borrow: null,
-    cancel: fn(),
-  };
+  return sampleDrawing({ controlPoints: line, line, segments, metres: 1200 });
 }
 
 /** An ikot saved before, to be edited or to be named twice. */

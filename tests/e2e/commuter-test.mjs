@@ -28,16 +28,17 @@ import { chromium } from 'playwright';
 import {
   BASE,
   cardsSettled,
-  emptyMapPoint,
   harness,
   mapIdle,
   nodeFetch,
   recordFailedLoads,
+  tripBack,
   until,
   waitForSource,
 } from './lib/harness.mjs';
 import { openingCamera, routeFitted } from './lib/framing.mjs';
 import { checkLocationLabels } from './lib/location-labels.mjs';
+import { checkStationEntrances } from './lib/station-entrances.mjs';
 import { centroidOf, pointInPolygon } from './lib/geo.mjs';
 import {
   colourOf,
@@ -135,10 +136,10 @@ const metresToLine = (p, coords) => {
 // falls inside the tap) and 30 m clear of every other route's line (the tap
 // takes ±20 px, ~24 m at zoom 17), so the tap means this route alone. Where
 // two routes share a road — Tala's, since 2026-09-25 — the app rightly asks
-// which, and that is 4a's check, not this one's.
-const findVertexOutsideHotspots = (routes, polys) => {
+// which, and that is 4a's check, not this one's. The vertex is one of `among`'s, any route's unless given.
+const findVertexOutsideHotspots = (routes, polys, among = routes) => {
   const clear = 0.001;
-  for (const r of routes) {
+  for (const r of among) {
     const others = routes.filter((o) => o.routeId !== r.routeId);
     for (const c of r.coords) {
       const nearBox = polys.some((p) =>
@@ -211,10 +212,12 @@ page.on('console', (m) => {
 });
 let osrmHit = false;
 let supabaseHit = false;
+let entrancesAsked = 0;
 const mapFileStatuses = [];
 page.on('request', (req) => {
   if (/router\.project-osrm\.org/.test(req.url())) osrmHit = true;
   if (/\.supabase\.co/.test(req.url())) supabaseHit = true;
+  if (/entry-point-layer|station-entrances/.test(req.url())) entrancesAsked += 1;
 });
 // Responses, not requests: a 404 is a request too, and would count as a load.
 // The pick checks read the file again for their sums, marked so as not to count.
@@ -260,12 +263,8 @@ const closeCard = async () => {
     await until(openLayers, (now) => now !== was, 3000);
   }
 };
-// A trip left as the commuter leaves it: the empty map tapped, back to what it was opened from.
-const tapEmptyMap = async () => {
-  const at = await emptyMapPoint(page);
-  if (!at) throw new Error('no empty map in sight to tap, to leave the trip');
-  await page.mouse.click(at.x, at.y);
-};
+// A trip left as the commuter leaves it: the back button, to what it was opened from.
+const leaveTrip = () => tripBack(page).click();
 const cardKind = async () => {
   const el = page.locator('[data-testid="card"]');
   if ((await el.count()) === 0) return { kind: 'none', text: '' };
@@ -273,9 +272,9 @@ const cardKind = async () => {
   // A hotspot's card is the owner's HintuanCard since 2026-09-30: its place, a row per box.
   if ((await el.first().locator('[data-testid="card-place"]').count()) > 0)
     return { kind: 'hotspot', text };
-  // A route's card is the owner's trip card since 2026-09-29: its ends, then its rail of stops,
+  // A route's card is the owner's trip card since 2026-09-29: its ends, then its tiles and stops,
   // whose code comes in a chunk of its own, a moment after the card when not yet fetched
-  // (timeline-chunk.tsx): waited for, not read once.
+  // (trip-detail.tsx): waited for, not read once.
   if ((await el.first().locator('[data-testid="trip-ends"]').count()) > 0) {
     const trip = el.first().locator('[data-testid="trip"]').first();
     const hasTrip = await trip.waitFor({ timeout: 5000 }).then(
@@ -786,12 +785,12 @@ for (const [i, p] of snapshot.polys.entries()) {
         !litUnder.includes(p.id),
         JSON.stringify(litUnder),
       );
-      await tapEmptyMap();
+      await leaveTrip();
       await shows(PLACE_UP);
       const again = await cardKind();
       const litAgain = await until(hotspotsLit, (lit) => lit.includes(p.id));
       check(
-        `  the empty map tapped on the trip goes back to the hotspot's card, lit again`,
+        `  the back button on the trip goes back to the hotspot's card, lit again`,
         again.kind === 'hotspot' && again.text === opened && litAgain.includes(p.id),
         `card ${again.kind}; lit ${JSON.stringify(litAgain)}`,
       );
@@ -823,7 +822,7 @@ for (const [i, p] of snapshot.polys.entries()) {
       const opened2 = (await cardKind()).kind === 'route';
       const moved = !sameView(await view(), camRow);
       const isOverviewOffered = await page.getByRole('button', { name: 'Overview' }).isVisible();
-      await tapEmptyMap();
+      await leaveTrip();
       await shows(PLACE_UP);
       await cardsSettled(page);
       const camRowBack = await view();
@@ -1040,7 +1039,7 @@ if (!RUNS_ONE_OFFS) {
     const colour = await card.getAttribute('data-livery');
     const name = card.locator('[data-testid="chooser-select"]');
     // A tap on a card off its rows opens its first row's trip, its line alone lit; no card is
-    // Selected on the public map (the owner, 2026-11-22). The empty map tapped goes back.
+    // Selected on the public map (the owner, 2026-11-22). The back button goes back.
     const firstId = await card
       .locator('[data-testid="chooser-item"]')
       .first()
@@ -1055,7 +1054,7 @@ if (!RUNS_ONE_OFFS) {
       openedKind === 'route' && sameIds(openedLit, [firstId]) && selectedOnOpen === 0,
       `card ${openedKind}; lit ${JSON.stringify(openedLit)}; first row ${firstId}; ${selectedOnOpen} Selected`,
     );
-    await tapEmptyMap();
+    await leaveTrip();
     await hides('[data-testid="card"]');
     await page
       .waitForFunction(
@@ -1064,9 +1063,9 @@ if (!RUNS_ONE_OFFS) {
         { timeout: 3000 },
       )
       .catch(() => {
-        throw new Error('the empty map tapped on the trip: the route list not back within 3000 ms');
+        throw new Error('the back button on the trip: the route list not back within 3000 ms');
       });
-    // Its row: the trip opens, and the empty map tapped brings the list back at rest.
+    // Its row: the trip opens, and the back button brings the list back at rest.
     await row.click();
     await shows(TRIP_UP);
     const state = await cardKind();
@@ -1092,8 +1091,8 @@ if (!RUNS_ONE_OFFS) {
         wears(seenTrip, LOOKS?.byLivery[tripColour]) && endsTrip.ok,
         `${tripColour}: ${JSON.stringify(seenTrip)}; ${endsTrip.detail}`,
       );
-      // The list stays behind the trip, hidden, for the trip to go back to: the empty map tapped.
-      await tapEmptyMap();
+      // The list stays behind the trip, hidden, for the trip to go back to: the back button.
+      await leaveTrip();
       await hides('[data-testid="card"]');
       await page
         .waitForFunction(
@@ -1102,13 +1101,11 @@ if (!RUNS_ONE_OFFS) {
           { timeout: 3000 },
         )
         .catch(() => {
-          throw new Error(
-            'the empty map tapped on the trip: the route list not back within 3000 ms',
-          );
+          throw new Error('the back button on the trip: the route list not back within 3000 ms');
         });
       const again = (await chooser.first().isVisible()) ? await chooser.first().innerText() : '';
       check(
-        '  the empty map tapped on the trip goes back to the list, as it was',
+        '  the back button on the trip goes back to the list, as it was',
         again === text && (await cardKind()).kind === 'none',
         again ? `card ${(await cardKind()).kind}` : 'the list did not come back',
       );
@@ -2095,6 +2092,16 @@ check(
   `${mapFileStatuses.length} response(s): ${mapFileStatuses.join(', ') || 'none'}`,
 );
 
+// The stations' entrances cost nothing while the published map marks none, at any zoom above.
+check(
+  "no entrance marked on the published map, none of the entrances' code asked for",
+  entrancesAsked === 0 ||
+    JSON.parse(readFileSync('public/data/index.v6.json', 'utf8')).stops.some(
+      (stop) => stop.entry_points?.length > 0,
+    ),
+  `${entrancesAsked} request(s)`,
+);
+
 // 6. The Map Style card's Location Labels switch: the last part's, on a page of its own, as its choice
 // is kept in the storage section 5 holds empty. Only the basemap's labels go; ours stay.
 if (RUNS_ONE_OFFS) {
@@ -2165,6 +2172,21 @@ if (RUNS_ONE_OFFS) {
     `${loaded.directions} direction(s), ${loaded.toasts} toast(s)`,
   );
   await p.close();
+}
+
+// 8. The stations' entrances (.scratch/entry-points-and-bounds, tickets 09 and 10), on made-up ones.
+if (RUNS_ONE_OFFS) {
+  const { variants } = JSON.parse(readFileSync('public/data/index.v6.json', 'utf8'));
+  /** A point where a tap means one route alone, on a route whose own row `isWanted`. */
+  const tapPointOn = (isWanted) => {
+    const ids = new Set(variants.filter((v) => isWanted(v.route)).map((v) => v.route_id));
+    const among = snapshot.routes.filter((r) => ids.has(r.routeId));
+    return findVertexOutsideHotspots(snapshot.routes, snapshot.polys, among);
+  };
+  const trainAt = tapPointOn((route) => route.route_code === 'LRT-2');
+  const roadAt = tapPointOn((route) => route.mode === 'jeepney');
+  if (trainAt && roadAt) await checkStationEntrances(b, { check, errors, trainAt, roadAt });
+  else skip("the stations' entrances", 'no point where a tap means the LRT-2 or a jeep alone');
 }
 
 check(

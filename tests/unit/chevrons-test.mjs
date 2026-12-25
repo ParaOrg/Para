@@ -105,76 +105,42 @@ test('chevrons sit every `spacing` metres from `offset`, none on a covered stret
   assert.equal(elsewhere.length, 0);
 });
 
-// The cheap-phone plan, step 16 (d), 2026-10-04: a line measured once and
-// kept (chevrons.ts), its `covered` fresh at every call.
-
-/** measure before step 16, word for word (but for types). */
-function oldMeasure(line) {
-  const at = [0];
-  const bearing = [];
-  for (let i = 1; i < line.length; i++) {
-    const [ax, ay] = line[i - 1];
-    const [bx, by] = line[i];
-    at.push(at[i - 1] + haversine(line[i - 1], line[i]));
-    const dx = (bx - ax) * Math.cos((ay * Math.PI) / 180);
-    const dy = by - ay;
-    bearing.push((Math.atan2(dx, dy) * 180) / Math.PI);
-  }
-  return {
-    line,
-    at,
-    bearing,
-    length: at[at.length - 1],
-    lat: line[Math.floor(line.length / 2)][1],
-    covered: bearing.map(() => false),
-  };
-}
-
-test('step 16 (d): measured as before; asked again, the same measures and a fresh covered; a new line, measured anew', () => {
+test('a bent line: metres and bearings as written out here; asked again, the same ones with a fresh covered', () => {
+  // North, east, back south, then a thousandth of a degree east and north at once, which is less than
+  // 45° at Manila, where a degree of longitude is the shorter.
   const line = [
     [121.04, 14.7],
-    [121.041, 14.701],
-    [121.043, 14.701],
-    [121.043, 14.704],
+    [121.04, 14.701],
+    [121.042, 14.701],
+    [121.042, 14.698],
+    [121.043, 14.699],
   ];
+  const near = (got, want, off, what) => {
+    assert.equal(got.length, want.length, what);
+    got.forEach((x, i) => assert.ok(Math.abs(x - want[i]) < off, `${what} ${i}: ${x}`));
+  };
   const first = measure(line);
-  assert.deepStrictEqual(first, oldMeasure(line));
+  near(first.at, [0, 111.2, 326.3, 659.9, 814.6], 0.1, 'metres at point');
+  near(first.bearing, [0, 90, 180, 44.05], 0.01, 'bearing of segment');
+  assert.equal(first.length, first.at[4]);
+  assert.equal(first.lat, 14.701, "its middle point's");
   // Covered by another lit line this time…
   markCovered(first, [measure(line)]);
   assert.ok(first.covered.every(Boolean));
   // …and the next time asked, nothing covered yet: covered is the call's own.
   const again = measure(line);
-  assert.deepStrictEqual(again, oldMeasure(line));
-  assert.notEqual(again.covered, first.covered);
-  assert.ok(again.covered.every((c) => !c));
+  assert.deepEqual(again.covered, [false, false, false, false]);
   assert.equal(again.at, first.at, 'the measures are kept');
   assert.equal(again.bearing, first.bearing);
   assert.equal(again.line, line);
   // A new line, even one with the same points, is another array: measured anew.
   const copy = line.map((p) => [...p]);
-  const other = measure(copy);
-  assert.notEqual(other.at, first.at);
-  assert.deepStrictEqual(other, oldMeasure(copy));
-  const moved = line.map(([x, y]) => [x, y + 0.001]);
-  assert.notDeepStrictEqual(measure(moved).at.slice(1), [], 'measured');
-  assert.deepStrictEqual(measure(moved), oldMeasure(moved));
+  assert.notEqual(measure(copy).at, first.at);
+  assert.equal(measure(copy).line, copy);
+  assert.deepEqual(measure(copy).at, first.at);
 });
 
-test('step 16 (d): the committed map, every line both ways, measured as before', async () => {
-  const { readPublished } = await import('../../scripts/checks/check-map-data.mjs');
-  const { fileURLToPath } = await import('node:url');
-  const file = readPublished(
-    fileURLToPath(new URL('../../public/data/index.v4.json', import.meta.url)),
-  ).file;
-  for (const v of file.directions.filter((x) => x.shape)) {
-    for (const line of [v.shape.coordinates, [...v.shape.coordinates].reverse()]) {
-      assert.deepStrictEqual(measure(line), oldMeasure(line));
-      assert.deepStrictEqual(measure(line), oldMeasure(line), 'and asked again');
-    }
-  }
-});
-
-// The cheap-phone plan, step 17, 2026-10-04: held during pans.
+// Held during pans.
 
 /** A phone's view at `zoom` round [lng, lat]: 390 by 844 px of 512-px tiles, as the map's bounds read. */
 const viewAt = ([lng, lat], zoom, dx = 0, dy = 0) => {

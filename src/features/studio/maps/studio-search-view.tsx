@@ -3,12 +3,12 @@ import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 import { AreaBoundary } from '@/features/routes/search/area-boundary';
+import type { SearchRowFacts } from '@/features/routes/search/search-row-facts-type';
 import type { SpotSource } from '@/features/routes/search/spot-source';
 import type { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
 
 import { SearchMark } from './search-mark';
 import { SearchPickedCard } from './search-picked-card';
-import type { SearchRowFacts } from './search-row-facts';
 import { StudioBarSearch } from './studio-bar-search';
 import type { SearchMarkAt } from './use-search-picks';
 import type { useStudioPlaceSearch } from './use-studio-place-search';

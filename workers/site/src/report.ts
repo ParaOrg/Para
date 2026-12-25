@@ -1,3 +1,4 @@
+import { readBoundedText } from './bounded-body';
 import {
   routeReportSchema,
   type RouteReport,
@@ -60,11 +61,8 @@ export async function handleReport(request: Request, deps: ReportDeps): Promise<
   }
   if (!(await deps.isAllowed())) return answer('too_many', { 'retry-after': '60' });
 
-  const declared = Number(request.headers.get('content-length') ?? '0');
-  if (declared > MAX_BODY_BYTES) return new Response(null, { status: 413 });
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES)
-    return new Response(null, { status: 413 });
+  const text = await readBoundedText(request, MAX_BODY_BYTES);
+  if (text === null) return new Response(null, { status: 413 });
 
   let body: unknown;
   try {

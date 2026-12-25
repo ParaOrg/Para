@@ -1,16 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { Activity, Suspense, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { Activity, Suspense, useRef, useState, type ComponentProps } from 'react';
 
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 import { ErrorBoundary } from '@/shared/ui/error-boundary';
 
-import { useAccountGate } from './account/use-account-gate';
 import { canUpload } from './api/contribute-config';
-import { isAccountConfirmed, useAccountQuery } from './api/use-account-query';
 import { OPENABLE_SCREENS_ATTR, YOUR_RECORDINGS_ATTR } from './common/data-attributes';
 import { useLatch } from './common/use-latch';
-import { useEarlierQuestion } from './consent/use-earlier-question';
 import { FlagStopMark } from './flag-stop-mark';
+import { HistoryTab } from './history-tab';
 import {
   AccountGate,
   MapDataSourceView,
@@ -19,16 +16,15 @@ import {
   RecordingScreen,
   SaveForm,
   StopNotePill,
-  StopRecordingScreen,
   TrackRoutesOffer,
   Tutorial,
   UnfinishedScreen,
   UploadCheck,
   lazyScreens,
-  loadForgetOtherAccounts,
   makeLazyScreens,
 } from './lazy-screens';
-import { ContributeMap, type ContributeLocatorSlot } from './map/contribute-map';
+import type { ContributeLocatorSlot } from './map/contribute-map';
+import { ContributeMapArea } from './map/contribute-map-area';
 import { useRecordingTrack } from './map/use-recording-track';
 import { useRideTrail } from './map/use-ride-trail';
 import { useStartMorph } from './motion/use-start-morph';
@@ -38,12 +34,12 @@ import { SCREENS } from './navigation/screen-routes';
 import { useAndroidBack } from './navigation/use-android-back';
 import { useReturnFocus } from './navigation/use-return-focus';
 import { useRideView, useScreenView } from './navigation/use-screen-view';
+import { useStaleScreens } from './navigation/use-stale-screens';
 import { pageLayout, pageScreens } from './page-layout';
-import { useRecording } from './recorder/use-recording';
+import { SavedCardSlot } from './saved-card-slot';
 import { accountChunk, historyChunk, warmScreen } from './screen-loaders';
 import { ReadyScreen } from './screens/ready-screen';
 import { ScreenUnavailable } from './screens/screen-unavailable';
-import { useStopQuestion } from './screens/use-stop-question';
 import { useStopNotes } from './stop-notes/use-stop-notes';
 import { putThumbnail } from './storage/recording-store';
 import { BottomToolbar } from './toolbar/bottom-toolbar';
@@ -51,22 +47,13 @@ import { ToolbarHoldProvider } from './toolbar/toolbar-hold';
 import { ToolbarSlot } from './toolbar/toolbar-slot';
 import type { ScreenTab } from './toolbar/toolbar-tabs';
 import { useTutorialEntry } from './tutorial/use-tutorial-entry';
-import { useUploads } from './uploads/use-uploads';
 import { useCreditsSheet } from './use-credits-sheet';
 import { usePageNotices } from './use-page-notices';
+import { useRecorderHost } from './use-recorder-host';
+import { useSavedCard } from './use-saved-card';
 import { useScreenWarmup } from './use-screen-warmup';
 
-type HistoryViewProps = ComponentProps<typeof lazyScreens.history>;
 type AccountViewProps = ComponentProps<typeof lazyScreens.account>;
-
-/**
- * History, at once if its chunk is here, else lazily: decided once as it opens, so the chunk
- * arriving later never swaps it for another and resets its scroll, menus and focus.
- */
-function HistoryView(props: HistoryViewProps) {
-  const [Screen] = useState(() => historyChunk.loaded()?.HistoryView ?? lazyScreens.history);
-  return <Screen {...props} />;
-}
 
 /** Account, as History: at once if its chunk is here, else lazily, decided once as it opens. */
 function AccountView(props: AccountViewProps) {
@@ -86,50 +73,19 @@ interface ContributePageProps {
   locator?: ContributeLocatorSlot;
 }
 
-/** The contributor's page: a map with the recording drawn on it, and the screen for where the recording is. */
+/**
+ * The contributor's page: a map with the recording drawn on it, and the screen for where the
+ * recording is. The recording itself is the RecorderHost's, around the page.
+ */
 export function ContributePage({ locator }: ContributePageProps) {
-  const recording = useRecording();
-  const accountQuery = useAccountQuery();
-  const accountId = accountQuery.data?.id ?? null;
-  const accountGate = useAccountGate();
-  // Only a later check (online again, back to the front) can find another account: the watch is
-  // fetched as the page opens, not carried by its opening. Not fetched for want of signal, it is
-  // asked for again as the signal comes back, so it is never missing for the page's life.
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    let stop: (() => void) | null = null;
-    let isLeft = false;
-    const watch = () => {
-      loadForgetOtherAccounts().then(
-        ({ forgetOtherAccounts }) => {
-          if (!isLeft) stop = forgetOtherAccounts(queryClient);
-        },
-        // No signal: asked for again when it comes back.
-        () => window.addEventListener('online', watch, { once: true }),
-      );
-    };
-    watch();
-    return () => {
-      isLeft = true;
-      window.removeEventListener('online', watch);
-      stop?.();
-    };
-  }, [queryClient]);
-  // Having an account is the agreement (CONSENT_VERSION 4): nothing is sent until one is signed
-  // in, and recordings made before wait on the phone. Start shows on the session the phone
-  // stored; nothing is sent until the session check has its answer (use-account-query.ts), and a
-  // send never signs in anonymously.
-  const canSend = accountGate === 'ready';
-  const canSendNow = canSend && isAccountConfirmed(accountQuery);
-  const earlier = useEarlierQuestion(recording.saved, canSend, accountId);
-  const uploads = useUploads(recording.saved, {
-    hasConsent: canSendNow,
-    earlier: earlier.choice,
-  });
+  const { recording, accountGate, uploads, earlierQuestion } = useRecorderHost();
+  const { phase, figures } = recording;
+  const isSignedIn = accountGate === 'ready';
   const track = useRecordingTrack(
     recording.kept,
     recording.current?.modes,
     recording.current?.marks,
+    phase === 'form',
   );
   const history = useScreenView('history');
   const ride = useRideView();
@@ -137,7 +93,6 @@ export function ContributePage({ locator }: ContributePageProps) {
   const settings = useScreenView('accountSettings');
   const changePassword = useScreenView('changePassword');
   const deleteAccount = useScreenView('deleteAccount');
-  const { phase, figures } = recording;
   // The Android app's permissions screen, once per phone, after sign-in: the screen itself closes
   // at once if every permission is granted.
   const [isPermissionsPending, setIsPermissionsPending] = useState(
@@ -149,14 +104,12 @@ export function ContributePage({ locator }: ContributePageProps) {
   const stopNotes = useStopNotes(recording, track.trail, accountGate === 'ready');
   const notices = usePageNotices({
     recording,
-    statusOf: uploads.statusOf,
     accountGate,
-    // Record opens with focus on Start tracking, the toast read out politely.
-    onRouteRecorded: () => setOpenedTab('save'),
     onFlagged: stopNotes.showPill,
     notesAdded: stopNotes.notesAdded,
     stopNotesFailures: stopNotes.viewFailures,
   });
+  const savedCard = useSavedCard(recording.lastSaved, recording.saved, uploads.statusOf);
   // Account is a tab, History inside it; a build with no accounts has History as the tab.
   const hasAccount = canUpload();
   const screens = pageScreens({
@@ -173,14 +126,14 @@ export function ContributePage({ locator }: ContributePageProps) {
   });
   const tutorial = useTutorialEntry(screens.isReadyClear);
   const credits = useCreditsSheet();
-  const stopQuestion = useStopQuestion(recording);
   const layout = pageLayout(screens, {
     hasFigures: figures !== null,
     isTutorialOpen: tutorial.isOpen,
     tutorialDemo: tutorial.demo,
     isCreditsOpen: credits.isOpen,
     isCreditsLeaving: credits.isLeaving,
-    isStopShown: stopQuestion.isShown || stopNotes.view !== null,
+    isStopNotesOpen: stopNotes.view !== null,
+    isSavedCardOpen: savedCard.recording !== null,
   });
   // The ride whose screen shows: the map draws an overview of its whole trail and frames it, from
   // its fixes when this phone keeps it, else from the line Para keeps of the upload.
@@ -192,10 +145,9 @@ export function ContributePage({ locator }: ContributePageProps) {
   const shownRideTrail = useRideTrail(shownRideId, shownRideSaved);
   // History and Account stay drawn once opened, hidden while another screen shows (<Activity>):
   // going back is a show, with no fetch, read or layout again. Hidden, their effects and queries
-  // rest. Signed out, they go.
-  // A ride's screen is History's too: it finds the ride among History's.
-  const isHistoryKept = useLatch(layout.isHistoryShown || layout.isRideDetailShown, !canSend);
-  const isProfileKept = useLatch(layout.isProfileShown, !canSend);
+  // rest. Signed out, they go. A ride's screen is History's too: it finds the ride there.
+  const isHistoryKept = useLatch(layout.isHistoryShown || layout.isRideDetailShown, !isSignedIn);
+  const isProfileKept = useLatch(layout.isProfileShown, !isSignedIn);
   // The recording card folded away, by the recording it was folded on: each recording opens with
   // its card out, and the contributor's choice holds through its switches, pauses and the form.
   const [foldedRecordingId, setFoldedRecordingId] = useState<string | null>(null);
@@ -203,42 +155,37 @@ export function ContributePage({ locator }: ContributePageProps) {
   const { fetchAhead: fetchStartMorph, startWithMorph } = useStartMorph();
   useScreenWarmup(phase, fetchStartMorph);
 
-  // A stale #history (a reload mid-recording, or before signing in) must not open History later,
-  // when a save returns to Record or the account signs in. The account is unknown until it has
-  // loaded; closing then would shut History on every reload.
-  useEffect(() => {
-    if (accountGate === 'loading') return;
-    if (history.isOpen && (!canSend || (phase !== 'loading' && phase !== 'ready'))) {
-      history.close();
-    }
-  }, [accountGate, phase, canSend, history]);
+  useStaleScreens({
+    phase,
+    accountGate,
+    history,
+    ride,
+    profile,
+    settings,
+    changePassword,
+    deleteAccount,
+  });
 
-  // A ride's address, as #history's: a stale one must not open the ride later.
-  useEffect(() => {
-    if (accountGate === 'loading') return;
-    if (ride.rideId !== null && (!canSend || (phase !== 'loading' && phase !== 'ready'))) {
-      ride.replaceWith(SCREENS.record.hash);
-    }
-  }, [accountGate, phase, canSend, ride]);
-
-  // Signing out, or leaving Ready, must not leave #profile or a screen inside Account settings to
-  // reopen Account after the next sign-in.
-  useEffect(() => {
-    const isUsable = accountGate === 'ready' && (phase === 'loading' || phase === 'ready');
-    if (isUsable || accountGate === 'loading') return;
-    if (profile.isOpen) profile.close();
-    if (settings.isOpen) settings.close();
-    if (changePassword.isOpen) changePassword.close();
-    if (deleteAccount.isOpen) deleteAccount.close();
-  }, [phase, accountGate, profile, settings, changePassword, deleteAccount]);
-
+  // Leaving Record is done with the card of the ride just saved, as its own Done is.
   const handleOpenHistory = () => {
+    savedCard.close();
     setOpenedTab('history');
     history.open();
   };
   const handleOpenAccount = () => {
+    savedCard.close();
     setOpenedTab('account');
     profile.open();
+  };
+  const handleOpenSaved = (recordingId: string) => {
+    savedCard.close();
+    // Its Back is History: Record opens again from there, focus on the tab History lives in.
+    setOpenedTab(hasAccount ? 'account' : 'history');
+    ride.open(recordingId);
+  };
+  const handleCloseSaved = () => {
+    setOpenedTab('save');
+    savedCard.close();
   };
   // Record, from History, goes to Start wherever History was opened from; Back and Account go back
   // to Account, where History lives (Record, in a build with no accounts).
@@ -246,13 +193,13 @@ export function ContributePage({ locator }: ContributePageProps) {
   const closeHistory = () =>
     hasAccount ? history.closeTo(SCREENS.profile.hash) : openRecordFromHistory();
 
-  // The phone's Back closes what shows on top, as its own control does (use-back-layer.ts): ✕'s
-  // question with Keep recording, the tutorial with its close, a ride back to History, History
-  // back to Account (closeHistory), Account back to Record. With nothing over Record, it leaves.
+  // The phone's Back closes what shows on top, as its own control does (use-back-layer.ts): the
+  // tutorial and a saved ride's card with their close, a ride back to History, History back to
+  // Account (closeHistory), Account back to Record. With nothing over Record, it leaves.
   useAndroidBack();
-  useBackLayer(stopQuestion.isShown, stopQuestion.keep);
   useBackLayer(tutorial.isOfferShown, tutorial.closeOffer);
   useBackLayer(tutorial.isShown, tutorial.close);
+  useBackLayer(layout.isSavedCardShown, handleCloseSaved);
   useBackLayer(ride.rideId !== null, () => ride.closeTo(SCREENS.history.hash));
   useBackLayer(history.isOpen, closeHistory);
   useBackLayer(profile.isOpen, profile.close);
@@ -284,10 +231,9 @@ export function ContributePage({ locator }: ContributePageProps) {
       data-dock-host
       className="contribute-page relative h-dvh bg-surface-secondary font-sn-pro"
     >
-      {/* inert while a screen or a question covers it: no map control can be tabbed to, or
-          found by a screen reader, behind it. */}
+      {/* inert while a screen or a question covers it: no map control behind it can be reached. */}
       <div inert={layout.isMapCovered} className="contents">
-        <ContributeMap
+        <ContributeMapArea
           track={track}
           ride={shownRideId && shownRideTrail ? { id: shownRideId, trail: shownRideTrail } : null}
           isRecording={layout.isRecordingShown}
@@ -339,7 +285,7 @@ export function ContributePage({ locator }: ContributePageProps) {
               <PermissionsOnboarding onDone={() => setIsPermissionsPending(false)} />
             </Suspense>
           )}
-          {tutorial.isOfferShown && !earlier.question && (
+          {tutorial.isOfferShown && !earlierQuestion && (
             <Suspense fallback={null}>
               <TrackRoutesOffer
                 onTutorial={tutorial.open}
@@ -353,7 +299,7 @@ export function ContributePage({ locator }: ContributePageProps) {
             // behind them. The tutorial's spotlight only shows Start; it is never pressed there.
             <div inert={layout.isStartOutOfReach} className="contents">
               <ReadyScreen
-                earlierQuestion={earlier.question}
+                earlierQuestion={earlierQuestion}
                 onStart={() => {
                   // A ride begun: the next Start opens fresh, focus on its heading, not the tab.
                   setOpenedTab(null);
@@ -368,6 +314,16 @@ export function ContributePage({ locator }: ContributePageProps) {
                 helpButtonRef={tutorial.helpButtonRef}
               />
             </div>
+          )}
+          {layout.isSavedCardShown && savedCard.recording && (
+            <SavedCardSlot
+              recording={savedCard.recording}
+              uploads={uploads}
+              isOutOfReach={layout.isStartOutOfReach}
+              onOpen={handleOpenSaved}
+              onClose={handleCloseSaved}
+              credits={credits}
+            />
           )}
           {tutorial.isShown && (
             <Suspense fallback={null}>
@@ -418,7 +374,7 @@ export function ContributePage({ locator }: ContributePageProps) {
                 }
               >
                 <Suspense fallback={null}>
-                  <HistoryView
+                  <HistoryTab
                     recordings={recording.saved}
                     uploads={uploads}
                     rideId={layout.isRideDetailShown ? ride.rideId : null}
@@ -452,6 +408,7 @@ export function ContributePage({ locator }: ContributePageProps) {
               <div inert={layout.isCreditsShown} className="contents">
                 <UnfinishedScreen
                   figures={figures}
+                  mode={recording.mode}
                   onResume={recording.resume}
                   onStop={recording.stopAtLastFix}
                   onOpenCredits={credits.open}
@@ -472,10 +429,12 @@ export function ContributePage({ locator }: ContributePageProps) {
                   onResume={recording.resume}
                   onModeSwitch={recording.switchMode}
                   onFinish={recording.openSave}
-                  onAskToStop={stopQuestion.ask}
-                  discardButtonRef={stopQuestion.discardButtonRef}
-                  isCardFolded={isCardFolded}
-                  onCardFoldedChange={(isFolded) =>
+                  isLimitNear={recording.limitStage === 'near'}
+                  locationProblem={recording.locationProblem}
+                  isSakayAsked={recording.isSakayAsked}
+                  onStayOnLakad={recording.dismissSakayAsk}
+                  isFolded={isCardFolded}
+                  onFoldedChange={(isFolded) =>
                     setFoldedRecordingId(isFolded ? (recording.current?.id ?? null) : null)
                   }
                   onOpenCredits={credits.open}
@@ -493,15 +452,6 @@ export function ContributePage({ locator }: ContributePageProps) {
               </div>
             </Suspense>
           )}
-          {stopQuestion.isShown && figures && (
-            <Suspense fallback={null}>
-              <StopRecordingScreen
-                figures={figures}
-                onKeep={stopQuestion.keep}
-                onStop={stopQuestion.stopWithoutSaving}
-              />
-            </Suspense>
-          )}
           {stopNotes.view && (
             <ErrorBoundary fallback={null} onCatch={stopNotes.failView}>
               <Suspense fallback={null}>
@@ -513,12 +463,14 @@ export function ContributePage({ locator }: ContributePageProps) {
               </Suspense>
             </ErrorBoundary>
           )}
-          {layout.isFormShown && figures && (
+          {layout.isFormShown && figures && recording.current && (
             <Suspense fallback={null}>
               <SaveForm
+                recording={recording.current}
+                fixes={recording.kept}
                 figures={figures}
-                failedFixWrites={recording.current?.failedFixWrites ?? 0}
                 stopNotes={stopNotes.data}
+                limitStage={recording.limitStage}
                 onDiscard={recording.cancel}
                 onKeepRecording={recording.keepRecording}
                 onSave={recording.save}

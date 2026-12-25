@@ -5,7 +5,7 @@ import { hoverLayer } from '@/features/routes/map/hover-query';
 import { moveHandle, toggleSmooth, type HandleRef } from './curve-handles';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { isPastDrag } from './draw-gestures';
-import { POINT_LAYER } from './draw-layers';
+import { POINT_LAYER } from './draw-point-layers';
 import { drawnPoint } from './drawn-index';
 import { holdHandle } from './held-handle';
 import { isKeyedPress } from './selection';

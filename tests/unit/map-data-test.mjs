@@ -10,6 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  asModel,
   checkMapData,
   contributorFieldsIn,
   markdownReport,
@@ -17,6 +18,8 @@ import {
   readPublished,
 } from '../../scripts/checks/check-map-data.mjs';
 import { fileURLToPath } from 'node:url';
+import { runPublish, tablesOf } from './fixtures/run-publish.mjs';
+import { at, box, direction, good, road, route, stop } from './fixtures/small-map.mjs';
 
 /**
  * The committed map, every line in full: the index and its lines/
@@ -30,75 +33,6 @@ const published = () => {
   assert.deepEqual(problems, []);
   return file;
 };
-
-// A flat patch of Tala: metres east and north of a corner, as lng/lat.
-const [X0, Y0] = [121.05, 14.73];
-const at = (eastM, northM) => [
-  X0 + eastM / (111_320 * Math.cos((Y0 * Math.PI) / 180)),
-  Y0 + northM / 110_574,
-];
-const box = (eastM, northM, halfM = 15) => ({
-  type: 'Polygon',
-  coordinates: [
-    [
-      at(eastM - halfM, northM - halfM),
-      at(eastM + halfM, northM - halfM),
-      at(eastM + halfM, northM + halfM),
-      at(eastM - halfM, northM + halfM),
-      at(eastM - halfM, northM - halfM),
-    ],
-  ],
-});
-const stop = (id, kind, eastM, northM, extra = {}) => ({
-  id,
-  name: id,
-  informal: null,
-  aliases: [],
-  kind,
-  point: { type: 'Point', coordinates: at(eastM, northM) },
-  area: box(eastM, northM),
-  note: null,
-  created_at: '2026-09-25T00:00:00Z',
-  ...extra,
-});
-// A terminal at the west end, a hintuan on the road 500 m along, a terminal at 1 km.
-const route = {
-  id: 'r',
-  signboard: null,
-  long_name: null,
-  mode: 'jeepney',
-  fare_note: null,
-  head_stop_id: 'West',
-  tail_stop_id: 'East',
-  via: null,
-  name: 'West – East',
-};
-const direction = (line, extra = {}) => ({
-  id: 'd',
-  route_id: 'r',
-  direction_name: 'West → East',
-  origin_terminal: null,
-  destination_terminal: null,
-  shape: line ? { type: 'LineString', coordinates: line } : null,
-  reversed: false,
-  confidence: null,
-  route,
-  ...extra,
-});
-/** A straight line along the road, every 25 m from `fromM` to `toM`. */
-const road = (fromM, toM) =>
-  Array.from({ length: Math.round((toM - fromM) / 25) + 1 }, (_, i) => at(fromM + i * 25, 0));
-const good = () => ({
-  schema: 1,
-  published_at: '2026-09-25T00:00:00Z',
-  variants: [direction(road(0, 1000))],
-  stops: [
-    stop('West', 'terminal', 0, 0),
-    stop('Mid', 'hintuan', 500, 0),
-    stop('East', 'terminal', 1000, 0),
-  ],
-  links: [{ route_variant_id: 'd', stop_id: 'Mid', stop_sequence: 20 }],
-});
 
 test('a map whose links, line and ends agree has nothing to report', () => {
   const r = checkMapData(good());
@@ -200,15 +134,6 @@ test('a hintuan without a box is a warning; a direction without a line is a note
 
 test('something that is not a map is one problem', () => {
   assert.equal(checkMapData({ hello: 'world' }).problems.length, 1);
-});
-
-test('the committed map has no problem', () => {
-  const file = published();
-  const r = checkMapData(file);
-  assert.deepEqual(r.problems, []);
-  console.log(
-    `  ${r.warnings.length} warning(s) on the committed map${r.warnings.length ? ':\n  ' + r.warnings.join('\n  ') : ''}`,
-  );
 });
 
 // The train lines (0011): the link rule asks servedBy, and the file must say
@@ -448,23 +373,10 @@ test('step 13: stretches worked out against other hintuans, or unreadable, are a
   assert.equal(passNote(r).length, 1);
 });
 
-test('step 13: a line file without stretches is checked as before', () => {
+test('a line file without stretches is no problem, and nothing is said of them', () => {
   const r = checkMapData(good());
   assert.deepEqual(r.problems, []);
   assert.deepEqual(passNote(r), []);
-  // The committed map, its line files read as files without stretches:
-  // they carried none when step 13 was written (2026-10-05), and the next
-  // nightly publish writes them, so whatever they carry is left out here.
-  // Nothing said of stretches, and what is said of the rest is what is said
-  // with them.
-  const file = published();
-  const without = checkMapData({
-    ...file,
-    directions: file.directions.map(({ pass, passKey, ...v }) => v),
-  });
-  assert.deepEqual(without.problems, []);
-  assert.deepEqual(passNote(without), []);
-  assert.deepEqual(without.warnings, checkMapData(file).warnings);
 });
 
 // The owner's answer to question T of the cheap-phone report (2026-10-06):
@@ -475,13 +387,13 @@ test('step 13: a line file without stretches is checked as before', () => {
 // (publish-map.yml: the issue opens on a report without "Nothing to
 // report"). Against an older index they stay a note.
 import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
-import { boxesReached } from '../../src/features/routes/model/line-pass.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
 import { besideStretchesBy } from '../../src/features/routes/model/beside-source.ts';
 import { besideStops } from '../../src/features/routes/model/stops-along.ts';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { toHotspot } from '../../src/features/routes/model/hotspot-schema.ts';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { lineLength, sliceLine } from '../../src/shared/utils/geo.ts';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -568,112 +480,86 @@ test("T: the report lists the publish's warning under a heading of its own, the 
   assert.doesNotMatch(po, /in the studio/);
 });
 
-test("T: the committed map gives no warning of its line files' stretches", () => {
-  // They carried none when this was written (2026-10-06); the next publish
-  // writes them against index.v6.json's own hintuans, as the next test does.
-  // A change that bumps PASS_RULE (src/features/routes/model/line-pass.ts) once they
-  // carry some keys them all anew: until the nightly publish writes them
-  // again, the app works their stretches out itself, and this says so.
-  for (const name of ['index.v6.json', 'index.v4.json', 'index.v3.json', 'index.json']) {
-    const { file, problems } = readPublished(
-      fileURLToPath(new URL(`../../public/data/${name}`, import.meta.url)),
-    );
-    assert.deepEqual(problems, [], name);
-    assert.deepEqual(
-      passWarning(checkMapData(file)),
-      [],
-      `${name}: write the committed line files again with lineFileText against this index's hintuans (scripts/publish/line-file.mjs), as the nightly publish would`,
-    );
-  }
+// The one check here of the map as committed. The publish checks each index it writes, the older
+// ones too (.github/workflows/publish-map.yml); this one is for a change to the rules. One that
+// bumps PASS_RULE (src/features/routes/model/line-pass.ts) keys every stretch anew, and until the
+// line files are written again every phone works its stretches out itself.
+test("the committed map has no problem, and no warning of its line files' stretches", () => {
+  const r = checkMapData(published());
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(
+    passWarning(r),
+    [],
+    "write the committed line files again with lineFileText against this index's hintuans (scripts/publish/line-file.mjs), as the nightly publish would",
+  );
+  console.log(
+    `  ${r.warnings.length} warning(s) on the committed map${r.warnings.length ? ':\n  ' + r.warnings.join('\n  ') : ''}`,
+  );
 });
 
-test('T: a copy of public/data written as the next publish writes it gives no warning; a tampered or a stale key in it gives one', () => {
+test('line files as the publish writes them, read back: no warning; a tampered or a stale one is named, and no other', () => {
   const dir = mkdtempSync(join(tmpdir(), 'para-passkey-'));
   try {
-    cpSync(fileURLToPath(new URL('../../public/data/', import.meta.url)), dir, { recursive: true });
-    const read = (name) => {
-      const { file, problems } = readPublished(join(dir, name));
-      assert.deepEqual(problems, [], name);
-      return file;
+    // Two directions on one road, each past a hintuan of its own.
+    const near = road(0, 1000);
+    const far = road(2000, 3000);
+    const stops = [
+      ...good().stops,
+      stop('West 2', 'terminal', 2000, 0),
+      stop('Mid 2', 'hintuan', 2500, 0),
+      stop('East 2', 'terminal', 3000, 0),
+    ];
+    const farRoute = { ...route, id: 'r2', head_stop_id: 'West 2', tail_stop_id: 'East 2' };
+    const variants = [
+      direction(near, { confidence: 'drawn' }),
+      direction(far, { id: 'd2', route_id: 'r2', route: farRoute, confidence: 'drawn' }),
+    ];
+    const index = {
+      ...newest(good()),
+      stops,
+      variants: variants.map(({ shape, ...v }) => ({
+        ...v,
+        overview: shape,
+        metres: lineLength(shape.coordinates),
+      })),
+      links: [...good().links, { route_variant_id: 'd2', stop_id: 'Mid 2', stop_sequence: 20 }],
     };
-    const check = (name) => checkMapData(read(name));
-    const index = read('index.v6.json');
-    assert.equal(index.schema, MAP_FILE_SCHEMA, 'index.v6.json is the index the app reads');
-    const drawn = index.directions.filter((v) => v.shape);
-    const writeAll = (boxes, hotspots) => {
-      for (const v of drawn)
-        writeFileSync(join(dir, 'lines', `${v.id}.json`), lineFileText(v, boxes, hotspots));
+    const indexPath = join(dir, 'index.json');
+    writeFileSync(indexPath, JSON.stringify(index));
+    mkdirSync(join(dir, 'lines'));
+    /** Every line file as the publish writes it against `rows`. */
+    const writeLines = (rows) => {
+      const hotspots = rows.map(toHotspot);
+      for (const v of variants.map(toDirection))
+        writeFileSync(
+          join(dir, 'lines', `${v.id}.json`),
+          lineFileText(v, passBoxes(hotspots), hotspots),
+        );
     };
-    // As write-files.mjs writes them: lineFileText against passBoxes of the index's own hotspots, and those hotspots.
-    const boxes = passBoxes(index.hotspots);
-    writeAll(boxes, index.hotspots);
-    assert.ok(
-      read('index.v6.json')
-        .directions.filter((v) => v.shape)
-        .every((v) => typeof v.passKey === 'string' && Array.isArray(v.pass)),
-    );
-    const fresh = check('index.v6.json');
-    assert.deepEqual(fresh.problems, []);
-    assert.deepEqual(passWarning(fresh), []);
-    assert.deepEqual(passNote(fresh), []);
-    for (const name of ['index.v4.json', 'index.v3.json', 'index.json'])
-      assert.deepEqual(passWarning(check(name)), [], name);
-    const others = (r) => r.warnings.filter((w) => !passWarning(r).includes(w));
+    const check = () => {
+      const { file, problems } = readPublished(indexPath);
+      assert.deepEqual(problems, []);
+      const r = checkMapData(file);
+      assert.deepEqual(r.problems, []);
+      return r;
+    };
+    const named = (r) => {
+      assert.equal(r.warnings.length, 1);
+      assert.deepEqual(passWarning(r), r.warnings);
+      return [...r.warnings[0].matchAll(/lines\/(\w+)\.json/g)].map((m) => m[1]);
+    };
 
-    // A key changed by hand, in a line file the older index shape 3 reads too.
-    const v3 = new Set(read('index.v3.json').directions.map((v) => v.id));
-    const one = drawn.find((v) => v3.has(v.id) && linePass(v, boxes).pass.length > 0);
-    assert.ok(one, 'a line with stretches in both indexes');
-    const path = join(dir, 'lines', `${one.id}.json`);
-    const written = readFileSync(path, 'utf8');
-    writeFileSync(path, JSON.stringify({ ...JSON.parse(written), passKey: 'tampered' }) + '\n');
-    const tampered = check('index.v6.json');
-    assert.deepEqual(tampered.problems, []);
-    assert.equal(passWarning(tampered).length, 1);
-    assert.match(
-      passWarning(tampered)[0],
-      new RegExp(
-        `^1 line file\\(s\\) carry orange stretches .*: [^;]*\\(lines/${one.id}\\.json\\)\\. The publish`,
-      ),
-    );
-    assert.deepEqual(others(tampered), fresh.warnings, 'the rest said as before');
-    const olderTampered = check('index.v3.json');
-    assert.deepEqual(passWarning(olderTampered), []);
-    assert.equal(passNote(olderTampered).length, 1, 'against shape 3, a note');
-    writeFileSync(path, written);
-    assert.deepEqual(passWarning(check('index.v6.json')), []);
+    writeLines(stops);
+    assert.deepEqual(check().warnings, []);
 
-    // Stale: every line file kept from a publish before a hintuan that line reaches moved 3 m east.
-    const hintuan = boxesReached(one, one.shape.coordinates, boxes)[0].hotspot;
-    const east = (c) => [c[0] + 3 / (111_320 * Math.cos((c[1] * Math.PI) / 180)), c[1]];
-    const before = index.hotspots.map((s) =>
-      s.id === hintuan.id
-        ? { ...s, area: { ...s.area, coordinates: s.area.coordinates.map((r) => r.map(east)) } }
-        : s,
-    );
-    const beforeBoxes = passBoxes(before);
-    const keyed = drawn.filter(
-      (v) =>
-        linePass(v, beforeBoxes, besideStretches(v, before)).passKey !==
-        linePass(v, boxes, besideStretches(v, index.hotspots)).passKey,
-    );
-    assert.ok(
-      keyed.some((v) => v.id === one.id),
-      'its key is another',
-    );
-    writeAll(beforeBoxes, before);
-    const stale = check('index.v6.json');
-    assert.deepEqual(stale.problems, []);
-    assert.equal(passWarning(stale).length, 1);
-    assert.match(
-      passWarning(stale)[0],
-      new RegExp(`^${keyed.length} line file\\(s\\) carry orange stretches`),
-    );
-    for (const v of keyed) assert.ok(passWarning(stale)[0].includes(`(lines/${v.id}.json)`), v.id);
-    assert.deepEqual(others(stale), fresh.warnings, 'the rest said as before');
-    console.log(
-      `  ${drawn.length} line files; a stale hintuan (${hintuan.id}) keys ${keyed.length} of them anew`,
-    );
+    const path = join(dir, 'lines', 'd2.json');
+    const written = JSON.parse(readFileSync(path, 'utf8'));
+    writeFileSync(path, JSON.stringify({ ...written, passKey: 'tampered' }));
+    assert.deepEqual(named(check()), ['d2']);
+
+    // Kept from a publish before the first line's hintuan moved 3 m east: its key alone is another.
+    writeLines(stops.map((s) => (s.id === 'Mid' ? stop('Mid', 'hintuan', 503, 0) : s)));
+    assert.deepEqual(named(check()), ['d']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -771,55 +657,10 @@ test('a published file holding a contributor-only field is a problem', () => {
   );
 });
 
-test('a row linked beside its line with no beside stretch in the line file is a problem; with one, none', () => {
-  const file = published();
-  const v = file.directions.find((d) => Array.isArray(d.beside) && d.beside.length > 0);
-  assert.ok(v, 'a committed line file lists a beside stop');
-  const { id } = v.beside[0];
-  // As after the relink: the direction linked to the box it stops at beside its line.
-  const linked = {
-    ...file,
-    links: [...file.links, { directionId: v.id, hotspotId: id, sequence: 0 }],
-  };
-  const isOwed = (p) => p.includes('has no beside stretch for it');
-  assert.deepEqual(checkMapData(linked).problems.filter(isOwed), []);
-  // Its line file without the stretch: listed, and nothing for the app to paint or price.
-  const without = {
-    ...linked,
-    directions: linked.directions.map((d) =>
-      d.id === v.id ? { ...d, beside: d.beside.filter((b) => b.id !== id) } : d,
-    ),
-  };
-  const owed = checkMapData(without).problems.filter(isOwed);
-  assert.equal(owed.length, 1, owed.join(' | '));
-  assert.ok(owed[0].includes(`lines/${v.id}.json`), owed[0]);
-});
-
-test('a beside stretch in a line file that is not its line between its metres, within reach of its box, is a problem', () => {
-  const file = published();
-  const v = file.directions.find((d) => Array.isArray(d.beside) && d.beside.length > 0);
-  const moved = {
-    ...file,
-    directions: file.directions.map((d) =>
-      d.id === v.id
-        ? {
-            ...d,
-            beside: d.beside.map((b, i) =>
-              i === 0 ? { ...b, from: b.from + 50, to: b.to + 50 } : b,
-            ),
-          }
-        : d,
-    ),
-  };
-  const isOff = (p) => p.includes('beside stretch for') && p.includes(`lines/${v.id}.json`);
-  assert.deepEqual(checkMapData(file).problems.filter(isOff), []);
-  assert.equal(checkMapData(moved).problems.filter(isOff).length, 1);
-});
-
 /**
  * good() with `extra` hintuan linked, its line `line` on `routeOf`, and the line file the
  * publish writes for it, beside stretches by the rule (or `beside`, when given): the check's
- * problems and warnings that say the app prices no ride to it.
+ * problems and warnings that say the app prices no ride to it, and every problem.
  */
 const uncut = (extra, { line = road(0, 1000), routeOf = route, beside } = {}) => {
   const m = good();
@@ -834,11 +675,41 @@ const uncut = (extra, { line = road(0, 1000), routeOf = route, beside } = {}) =>
   const r = checkMapData(m);
   const isUncut = (p) => p.includes(`"${extra.id}"`) && p.includes('prices no ride to it');
   return {
+    stretches,
     besideIds: stretches.map((b) => b.hotspot.id),
+    everyProblem: r.problems,
     problems: r.problems.filter(isUncut),
     warnings: r.warnings.filter(isUncut),
   };
 };
+
+test('a row linked beside its line with no beside stretch in the line file is a problem; with one, none', () => {
+  // On the right of the road (south, going east), the box's edge 11 m off: beside, not passed.
+  const beside = stop('Beside', 'hintuan', 300, -26);
+  const without = uncut(beside, { beside: [] });
+  assert.equal(without.problems.length, 1, without.problems.join(' | '));
+  assert.match(without.problems[0], /stops at beside its line, but lines\/d\.json has no beside/);
+  const withIt = uncut(beside);
+  assert.deepEqual(withIt.besideIds, ['Beside']);
+  assert.deepEqual(withIt.everyProblem, []);
+});
+
+test('a beside stretch in a line file that is not its line between its metres, within reach of its box, is a problem', () => {
+  const beside = stop('Beside', 'hintuan', 300, -26);
+  const { stretches } = uncut(beside);
+  const isOff = (p) =>
+    p.includes('the beside stretch for "Beside" in lines/d.json is not the line');
+  const problemsOf = (change) =>
+    uncut(beside, { beside: stretches.map((b) => ({ ...b, ...change(b) })) }).everyProblem;
+  const moved = ({ from, to }) => ({ from: from + 50, to: to + 50 });
+  assert.equal(problemsOf(moved).filter(isOff).length, 1, 'the metres are not the stretch’s');
+  // The line between its metres, but 50 m along from the box.
+  const along = (b) => ({
+    ...moved(b),
+    stretch: sliceLine(road(0, 1000), b.from + 50, b.to + 50),
+  });
+  assert.equal(problemsOf(along).filter(isOff).length, 1, 'out of reach of its box');
+});
 
 test('a row linked 5.2 m from its published line, with no beside stretch in its file, is a problem; with one, none', () => {
   // A box on the right of the road (south, going east), its edge 5.2 m off: no 5 m pass on the
@@ -875,4 +746,260 @@ test('a row 5.2 m off that the rule finds no beside stop at stays a warning: the
     assert.deepEqual(r.problems, [], `${what}: no problem`);
     assert.equal(r.warnings.length, 1, `${what}: ${r.warnings.join(' | ')}`);
   }
+});
+
+// A box may say its bound, and a station its entry points (ADR 0021). good()'s one direction goes
+// east.
+
+/** good() with Mid's box bound, and `more` hotspots; linked to the boxes of `links`. */
+const bounded = (bound, { more = [], links = [] } = {}) => {
+  const m = good();
+  m.stops[1] = { ...m.stops[1], bound };
+  m.stops.push(...more);
+  m.links = links.map((stop_id) => ({ route_variant_id: 'd', stop_id, stop_sequence: 20 }));
+  return m;
+};
+/** The same road the other way, so a Westbound box has a route going its way. */
+const backWest = (links = ['Mid']) => ({
+  variant: direction(road(0, 1000).reverse(), {
+    id: 'back',
+    direction_name: 'East → West',
+    reversed: true,
+  }),
+  links: links.map((stop_id) => ({ route_variant_id: 'back', stop_id, stop_sequence: 20 })),
+});
+const withBackWest = (m, links) => {
+  const back = backWest(links);
+  return { ...m, variants: [...m.variants, back.variant], links: [...m.links, ...back.links] };
+};
+
+test('a box skipped by its bound warns of nothing; a direction linked to it the other way does', () => {
+  const skipped = checkMapData(withBackWest(bounded('Westbound')));
+  assert.deepEqual([skipped.problems, skipped.warnings], [[], []]);
+  assert.equal(skipped.notes.length, 1);
+  assert.match(
+    skipped.notes[0],
+    /^"Mid": 1 direction\(s\) go the other way past its Westbound box and stop at no other box of it: West – East · West → East$/,
+  );
+  const linked = checkMapData(withBackWest(bounded('Westbound', { links: ['Mid'] })));
+  assert.deepEqual(linked.problems, []);
+  assert.equal(linked.warnings.length, 1, linked.warnings.join(' | '));
+  assert.match(
+    linked.warnings[0],
+    /West → East: linked to "Mid", whose box is Westbound, but its line goes the other way past it/,
+  );
+  // Going its way it is owed the link, as with no bound.
+  const owed = checkMapData(bounded('Eastbound')).warnings;
+  assert.equal(owed.length, 1);
+  assert.match(owed[0], /passes "Mid" but is not linked/);
+  assert.deepEqual(checkMapData(bounded('Eastbound', { links: ['Mid'] })).warnings, []);
+});
+
+test('a direction linked beside a box bound the other way is a warning that says so', () => {
+  const beside = stop('Beside', 'hintuan', 300, -26, { bound: 'Westbound' });
+  const m = good();
+  m.stops.push(beside);
+  m.links.push({ route_variant_id: 'd', stop_id: 'Beside', stop_sequence: 12 });
+  const said = checkMapData(m).warnings.filter((w) => w.includes('linked to "Beside"'));
+  assert.equal(said.length, 1);
+  assert.match(said[0], /whose box is Westbound, but its line goes the other way/);
+});
+
+test('a place lost warns: a direction skips one box and is not linked to the other it is owed', () => {
+  // Mid's other box, on the right of the road going east: beside the line, a stop once Mid's is skipped.
+  const other = stop('Mid B', 'hintuan', 500, -26, { informal: 'Mid' });
+  const halfSaved = checkMapData(withBackWest(bounded('Westbound', { more: [other] })));
+  assert.deepEqual(halfSaved.problems, []);
+  assert.equal(halfSaved.warnings.length, 1, halfSaved.warnings.join(' | '));
+  assert.match(
+    halfSaved.warnings[0],
+    /West → East: no longer stops at "Mid": it goes the other way past the place's Westbound box, and is not linked to the box it stops beside/,
+  );
+  const saved = bounded('Westbound', { more: [other], links: ['Mid B'] });
+  assert.deepEqual(checkMapData(withBackWest(saved)).warnings, []);
+  // With no bound the place is passed, and the other box owes nothing.
+  assert.deepEqual(checkMapData(bounded(null, { more: [other], links: ['Mid'] })).warnings, []);
+});
+
+test('a bound no saved route goes is a warning', () => {
+  const r = checkMapData(bounded('Westbound'));
+  assert.deepEqual(r.warnings, [
+    'the box of "Mid" is Westbound, but no saved route goes Westbound past it',
+  ]);
+});
+
+test('a line past a bounded box both ways, and one that starts there the other way, are notes', () => {
+  // Out along the road and back along it, 10 m north, to a terminal by the start.
+  const m = bounded('Westbound', { links: ['Mid'] });
+  const back = road(0, 1000).reverse();
+  m.variants = [direction([...road(0, 1000), ...back.map(([x]) => [x, at(0, 10)[1]])])];
+  m.stops[2] = stop('East', 'terminal', 0, 60);
+  const both = checkMapData(m);
+  assert.deepEqual(both.warnings, []);
+  assert.match(both.notes.join('\n'), /passes the Westbound box of "Mid" both ways/);
+
+  const s = withBackWest(good());
+  s.stops[0] = { ...s.stops[0], bound: 'Westbound' };
+  const start = checkMapData(s);
+  assert.deepEqual(start.warnings, []);
+  assert.equal(
+    start.notes.filter((n) => /Westbound box of "West" going the other/.test(n)).length,
+    1,
+  );
+});
+
+test('an ikot linked to a terminal bound the other way is a warning; a tick on any other route is none', () => {
+  // The loop goes east past A, then north past B.
+  const loop = loopMap();
+  loop.stops[0] = stop('A', 'terminal', 100, 0, { bound: 'Westbound' });
+  assert.match(checkMapData(loop).warnings.join('\n'), /linked to "A", whose box is Westbound/);
+  const ticked = bounded(null, {
+    more: [stop('Garage', 'terminal', 700, 0, { bound: 'Westbound' })],
+    links: ['Mid', 'Garage'],
+  });
+  assert.deepEqual(checkMapData(withBackWest(ticked)).warnings, []);
+});
+
+test("a station's entry points: a bound left out, one far off and one marked twice are warnings", () => {
+  const station = (line, entries) => {
+    const m = good();
+    const entry_points = entries.map(([bound, eastM, northM]) => ({
+      bound,
+      at: at(eastM, northM),
+    }));
+    // Off the jeep's road, so that no link is owed.
+    m.stops.push(stop('EDSA', 'hintuan', 700, 500, { line, entry_points }));
+    return checkMapData(m).warnings;
+  };
+  assert.deepEqual(station('LRT-1', []), []);
+  assert.deepEqual(station('LRT-1', [['Both', 720, 500]]), []);
+  const twoSides = [
+    ['Northbound', 720, 500],
+    ['Southbound', 720, 500],
+  ];
+  assert.deepEqual(station('LRT-1', twoSides), []);
+  assert.deepEqual(station('LRT-1', twoSides.slice(0, 1)), [
+    'station "EDSA" has no entry point for Southbound',
+  ]);
+  // 15 m of box and 200 m more.
+  assert.deepEqual(station('LRT-1', [['Both', 915, 500]]), [
+    'station "EDSA": entry point 1 (Both) is 200 m from its box',
+  ]);
+  assert.deepEqual(station('LRT-1', [...twoSides, ['Southbound', 723, 500]]), [
+    'station "EDSA": entry points 2 and 3 (Southbound) are within 5 m of each other',
+  ]);
+});
+
+test('the publish run on made-up reads: a stale link beside a box bound the other way stops no index', () => {
+  // As after a route draft kept over the box's new bound. The older indexes carry no bound.
+  const m = good();
+  m.variants[0].confidence = 'drawn';
+  m.stops.push(
+    stop('Beside', 'hintuan', 300, -26, { bound: 'Westbound' }),
+    stop('EDSA', 'hintuan', 700, 500, { line: 'LRT-1' }),
+  );
+  m.links.push({ route_variant_id: 'd', stop_id: 'Beside', stop_sequence: 12 });
+  const entrance = { stop_id: 'EDSA', position: 1, bound: 'Both' };
+  const point = { type: 'Point', coordinates: at(720, 500) };
+  const { root, data } = runPublish(tablesOf(m, [{ ...entrance, point }]));
+  try {
+    const stopsOf = (name) => JSON.parse(readFileSync(join(data, name), 'utf8')).stops;
+    const facts = (name) => stopsOf(name).flatMap((s) => [s.bound, ...(s.entry_points ?? [])]);
+    const written = facts('index.v6.json').filter(Boolean);
+    assert.deepEqual([written[0], written[1].bound, written.length], ['Westbound', 'Both', 2]);
+    const report = (name) => {
+      const { file, problems } = readPublished(join(data, name));
+      const r = checkMapData(file);
+      return { ...r, problems: [...problems, ...r.problems] };
+    };
+    for (const name of ['v6', 'v5', 'v4', 'v3']
+      .map((v) => `index.${v}.json`)
+      .concat('index.json')) {
+      const r = report(name);
+      assert.deepEqual(r.problems, [], name);
+      assert.match(r.warnings.join('\n'), /linked to "Beside", whose box is Westbound/, name);
+      if (name !== 'index.v6.json') assert.deepEqual(facts(name).filter(Boolean), [], name);
+    }
+    // A stretch the publish did owe is still a problem in every index: the box serves this way.
+    const v6 = JSON.parse(readFileSync(join(data, 'index.v6.json'), 'utf8'));
+    v6.stops.find((s) => s.id === 'Beside').bound = 'Eastbound';
+    writeFileSync(join(data, 'index.v6.json'), JSON.stringify(v6));
+    for (const name of ['index.v6.json', 'index.v5.json', 'index.json'])
+      assert.match(report(name).problems.join('\n'), /has no beside stretch for it/, name);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a line drawn from the far end is read the way it is ridden', () => {
+  const m = bounded('Eastbound', { links: ['Mid'] });
+  m.variants = [direction(road(0, 1000).reverse())];
+  const r = checkMapData(m);
+  assert.deepEqual(r.warnings, []);
+  assert.doesNotMatch(r.notes.join('\n'), /Mid/);
+});
+
+test('a bound is used by a line beside its box, not by a road square across it nor a train overhead', () => {
+  const unused = /no saved route goes \w+ past it/;
+  const beside = good();
+  beside.stops.push(stop('Beside', 'hintuan', 300, -26, { bound: 'Eastbound' }));
+  beside.links.push({ route_variant_id: 'd', stop_id: 'Beside', stop_sequence: 12 });
+  assert.deepEqual(checkMapData(beside).warnings, []);
+  // The road runs due east, so the Northbound box stays a stop of it.
+  const across = checkMapData(bounded('Northbound', { links: ['Mid'] })).warnings;
+  assert.equal(across.length, 1);
+  assert.match(across[0], unused);
+  // A train goes west over the jeep's box, which it neither stops at nor loses.
+  const under = stationEnds(bounded('Westbound'));
+  under.variants = [
+    direction(road(0, 1000).reverse(), { reversed: true, route: train('LRT-1') }),
+    direction(road(0, 1000), { id: 'east', route: train('LRT-1') }),
+  ];
+  const r = checkMapData(under);
+  assert.equal(r.warnings.length, 1);
+  assert.match(r.warnings[0], unused);
+  assert.doesNotMatch(r.notes.join('\n'), /Mid/);
+});
+
+test('a place is not lost where another of its boxes is linked, where it is an end, or where it is owed', () => {
+  const isLost = (m) => /stop at no other box of it/.test(checkMapData(m).notes.join('\n'));
+  const other = stop('Mid B', 'hintuan', 500, -26, { informal: 'Mid' });
+  assert.equal(isLost(bounded('Westbound')), true);
+  assert.equal(isLost(bounded('Westbound', { more: [other], links: ['Mid B'] })), false);
+  assert.equal(isLost(bounded('Westbound', { more: [other] })), false, 'owed: a warning, once');
+  const atTheEnd = stop('East B', 'hintuan', 900, 0, { informal: 'East', bound: 'Westbound' });
+  assert.equal(isLost(bounded(null, { more: [atTheEnd], links: ['Mid'] })), false);
+});
+
+test('a box the line skips cuts no ride for the other box of its place', () => {
+  // Mid B is 5.2 m off on the left: near enough to link, too far to cut a ride at.
+  const other = stop('Mid B', 'hintuan', 500, 20.2, { informal: 'Mid' });
+  const uncutWith = (bound, links) => {
+    const m = bounded(bound, { more: [other], links });
+    const { hotspots } = asModel(m);
+    const { pass, passKey } = linePass(toDirection(m.variants[0]), passBoxes(hotspots));
+    m.variants[0] = { ...m.variants[0], pass, passKey };
+    return checkMapData(m).warnings.filter((w) => /linked to "Mid".*prices no ride to it/.test(w));
+  };
+  assert.equal(uncutWith('Westbound', ['Mid B']).length, 1);
+  assert.equal(uncutWith('Eastbound', ['Mid', 'Mid B']).length, 0);
+});
+
+test('an entry point of a bound its box cannot have is a warning', () => {
+  const warned = (line, bound) => {
+    const m = good();
+    const entry_points = [{ bound, at: at(700, 500) }];
+    m.stops.push(stop('EDSA', 'hintuan', 700, 500, { line, entry_points }));
+    return checkMapData(m).warnings.filter((w) => w.includes(`entry point 1 says ${bound}`)).length;
+  };
+  assert.deepEqual(
+    [
+      warned('LRT-1', 'Upbound'),
+      warned('LRT-1', 'Eastbound'),
+      warned('PRFS', 'Northbound'),
+      warned(null, 'Both'),
+    ],
+    [1, 1, 1, 1],
+  );
+  assert.deepEqual([warned('LRT-1', 'Northbound'), warned('PRFS', 'Both')], [0, 0]);
 });

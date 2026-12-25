@@ -1,5 +1,7 @@
 import { ringCentroid } from '@/features/routes/geo/box-centre';
 import { ringToPolygon, type Ring } from '@/features/routes/geo/ring';
+import type { Bounded } from '@/features/routes/model/bound-rule';
+import type { EntryPoint } from '@/features/routes/model/hotspot-schema';
 import {
   normaliseName,
   type PointGeoJSON,
@@ -30,6 +32,12 @@ export interface SaveHotspotInput {
   directions: DirectionRow[];
   /** Its station line, as the panel set it (an EDSA Carousel station's); absent keeps the one it has. */
   line?: string | null;
+  /** The one way of travel the box serves, null for every way (ADR 0021); absent keeps the one it has. */
+  bound?: Bounded['bound'];
+  /** A station's entry points, in order, all of them; absent keeps those it has. */
+  entryPoints?: EntryPoint[];
+  /** Those the form opened on, for a save that has some to be refused over another editor's. */
+  openedEntryPoints?: EntryPoint[];
   /** Every saved hotspot: a hintuan is also linked to the road directions it stands beside (linksThrough). */
   hotspots: readonly Hotspot[];
 }
@@ -88,15 +96,17 @@ export function placeBoxOf(
  * hintuan, chosen for a terminal, except that an ikot's are computed for both
  * (terminalLinks). Either way the sequence is where the direction first meets
  * the outline (0 when a ticked terminal route never actually enters it — still
- * a valid, ordered link).
+ * a valid, ordered link). `bound` is the box's own as it will be saved: the
+ * directions going the other way are left out (ADR 0021).
  */
 export function hotspotLinks(
   input: SaveHotspotInput,
   ring: Ring,
   line: string | null,
+  bound: Bounded['bound'] = null,
 ): { directionId: string; sequence: number }[] {
   const beside = { box: placeBoxOf(input), hotspots: input.hotspots };
   return input.kind === 'hintuan'
-    ? linksThrough(ring, input.directions, line, beside)
-    : terminalLinks(ring, input.directionIds ?? [], input.directions);
+    ? linksThrough(ring, input.directions, line, beside, bound)
+    : terminalLinks(ring, input.directionIds ?? [], input.directions, bound);
 }

@@ -11,7 +11,12 @@ export const NEAR_MAX_DISTANCE_M = 1000;
 export interface CommuterWhere {
   at: LngLat;
   accuracyM: number;
+  /** The phone had given no fix for a while before it, so the place before may be long out of date. */
+  isAfterQuiet?: boolean;
 }
+
+/** Too vague a fix to say which place is nearest, or where a ride should start. */
+export const isVague = ({ accuracyM }: CommuterWhere): boolean => accuracyM > NEAR_MAX_ACCURACY_M;
 
 /**
  * The commuter's place, if it can choose a loop's tip (timeline.ts, loopTip):
@@ -19,7 +24,7 @@ export interface CommuterWhere {
  * null, and the tip is the first place the loop's line passes.
  */
 export function usableNear(along: readonly Hotspot[], where: CommuterWhere | null): LngLat | null {
-  if (!where || where.accuracyM > NEAR_MAX_ACCURACY_M) return null;
+  if (!where || isVague(where)) return null;
   const isInReach = along.some(
     (s) => haversine(s.point.coordinates, where.at) <= NEAR_MAX_DISTANCE_M,
   );

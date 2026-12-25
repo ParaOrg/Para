@@ -32,6 +32,9 @@ The goals: a codebase that is easy to review, work that scales, and an app whose
 - One browser suite at a time in a container.
 - Local e2e batches: one dev server per worktree, on its own port, with `PARA_BASE` set. A suite prints, as it starts, the folder and commit the server serves beside its own, and warns when they differ.
 - Testing follows the size of the change. A simple change (copy, a token, a class, a one-line fix) is pushed without running the checks; CI still runs on its pull request. A medium or hard change, or any change the owner asks to be tested, runs `npm run check` and the browser suites it reaches before pushing.
+- While building, run only the browser suites the change can affect. The merge queue runs every suite, side by side, before anything reaches `staging`, so a full run here first only repeats it.
+- Before queueing a change that adds code to a page, build it both ways the merge queue does: for Para's own tiles and for OpenFreeMap. The size limits are checked in both, and one can fail alone.
+- Review and test side by side: the reviewer starts on a commit while its suites run, and a second review covers only what changed since the first.
 
 ## How work lands
 
@@ -39,6 +42,7 @@ The goals: a codebase that is easy to review, work that scales, and an app whose
 - **Don't sign in to the studio or the contributor page on a branch preview address** (`<branch>-para…workers.dev`). Its code hasn't been reviewed and it talks to the live database. Test signed-in work on staging or locally. The lasting fix is `.scratch/staging-backend/spec.md`.
 - The owner reviews the screens. The coordinator and an Opus review cover the code.
 - The small pull requests stay underneath, one purpose each, so the history stays readable.
+- Send finished work to `staging` as soon as it passes. Don't hold it for the rest of a batch: a big pull request makes every fix cost a full check again.
 - `staging` is always kept up to date with finished work.
 - **Where `staging` has a merge queue** (`staging-protection.md`), a pull request runs the build job and the unit job alone: formatting, lint, the build and its guards, and the unit checks. `gh pr merge <number>` puts it in the queue, which runs every browser suite and Storybook on the commit the merge would make, and lands it only if they pass. To have the suites' answer before queueing, run the ones the change reaches locally (`tests/e2e/README.md`), or CI's "Run workflow" on the branch.
 - **To stop a queued pull request, remove it from the merge queue and confirm it is out.** Turning off auto-merge isn't enough: the queue still lands it.

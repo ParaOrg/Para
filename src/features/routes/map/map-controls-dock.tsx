@@ -18,7 +18,9 @@ interface MapControlsDockProps {
  * bottom left, 16 in and `--dock-gap` over the card's sheet, a column from the sheet up, 12 apart.
  * They follow it up to the middle (FRAMED_SHARE) and stay there, the sheet sliding over them
  * higher, as the locate-me column does (4885:41761, "The Button Stays in the middle"). Where the card docks on the left of
- * a wide map (`@float:`), they stand in a row at the map's top, 16 down and 16 right of the card.
+ * a wide map (`@float:`), they stand in a row at the map's top, 16 down and 16 right of the card;
+ * a trip's back button, where the page has one, stands first there, and they make room for it
+ * (`--trip-back`, `--trip-drop`).
  */
 export function MapControlsDock({
   children,
@@ -52,7 +54,7 @@ export function MapControlsDock({
           isBesideCredits
             ? 'left-[calc(3.25rem+env(safe-area-inset-left))]'
             : 'left-[calc(1rem+env(safe-area-inset-left))]',
-          '@float:top-[calc(1rem+env(safe-area-inset-top))] @float:bottom-auto @float:left-100 @float:mb-0 @float:flex-row',
+          '@float:top-[calc(1rem+env(safe-area-inset-top)+var(--trip-drop,0rem))] @float:bottom-auto @float:left-[calc(--spacing(100)+var(--trip-back,0rem))] @float:mb-0 @float:flex-row',
         )}
       >
         {children}

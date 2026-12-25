@@ -53,14 +53,17 @@ export function withoutLoops({ variants, stops, links }) {
 const isBuswayRow = (row) =>
   BUSWAY.modes.includes(row.route?.mode) || BUSWAY.lines.includes(row.line);
 
+/** A stop without its bound and its entrances (ADR 0021), which only shape 6 carries. */
+const withoutBounds = ({ bound, entry_points, ...stop }) => stop;
+
 /**
  * Every shape's rows from the whole map: shape 6 all of it, shape 5 without the EDSA Carousel
- * (BUSWAY), shape 4 without the loops too. Throws if any of shapes 1 to 4 would still hold a loop,
+ * (BUSWAY) and the boxes' bounds and entrances (withoutBounds), shape 4 without the loops too. Throws if any of shapes 1 to 4 would still hold a loop,
  * or any of shapes 1 to 5 the Carousel: an installed app reading one would refuse the whole map
  * (the same row, in a file it has no schema for).
  */
 export function shapesOf(all) {
-  const v5 = withoutLines(all, BUSWAY);
+  const v5 = withoutLines({ ...all, stops: all.stops.map(withoutBounds) }, BUSWAY);
   const v4 = withoutLoops(v5);
   const v3 = withoutLines(v4, FERRY);
   const old = withoutLines(v4, EVERY_LINE);

@@ -1,8 +1,9 @@
 // The studio's database in memory, for the suites that need an editor reading
-// and writing: PostgREST's filters (eq, in, is, not.is, gte, lte), the embeds
-// the studio asks for (`route:route(*)`, `route_variant(…)`), inserts, patches,
+// and writing: PostgREST's filters (eq, in, is, not.is, gte, lte, or), the embeds
+// the studio asks for (`route:route(*)`, `route_variant(…)`, `contribution_use(…)`), inserts, patches,
 // deletes, an upsert that ignores duplicates, a HEAD count, and the two phone
-// block functions. A table the suite does not seed is empty. Every request to
+// block functions. A table the suite does not seed is empty; the signboard
+// library's are not there at all (fake-signboards.mjs). Every request to
 // /rest/v1/ lands here, so no suite reaches the live project. Any other
 // function fails the run with "unknown rpc <name>", rather than being
 // answered as something it is not.
@@ -25,12 +26,16 @@
 // submit_draft with approve_reviewed_draft (or approve_draft), apply a draft
 // as private.apply_draft does, refusing as it does (subject_exists,
 // subject_gone, conflict); a link written bumps its route's and hotspot's
-// revisions. unpublish takes a row down and leaves a draft of it (or keeps,
+// revisions. A hotspot's bound and entry points go with it, a key left out of
+// the payload leaving what is stored. unpublish takes a row down and leaves a draft of it (or keeps,
 // rebased, the one there); take_down and put_back flip a row's status.
 // db.approve(id) applies a draft without the calls or the checks, for a
 // suite that needs the map to move on before its next step. A direct update
 // of a draft changes it only for its maker, as draft_update does (RLS hides
 // the row, so the update matches none).
+import { isDeepStrictEqual } from 'node:util';
+
+import { saveSignboard, SIGNBOARD_TABLES, tableNotThere } from './fake-signboards.mjs';
 
 const TABLES = [
   'contribution',
@@ -42,11 +47,16 @@ const TABLES = [
   'route_variant',
   'route_stop',
   'stop',
+  'stop_entry_point',
   'draft',
   'editor_name',
 ];
 const SKIPPED = ['select', 'order', 'offset', 'limit', 'columns', 'on_conflict'];
 const now = '2026-10-22T00:00:00+00:00';
+
+/** The time a draft or a use is stamped with: later each time, as the database's clock is. */
+let ticks = 0;
+const nextMoment = () => new Date(Date.parse(now) + ++ticks).toISOString().replace('Z', '+00:00');
 
 /** Split a select on its top-level commas: `id,route_variant(id,reversed)`. */
 const splitTop = (s) => {
@@ -77,7 +87,9 @@ const callerOf = (req) => {
 
 export async function fakeStudioDb(page, seed = {}, shared = null) {
   const db = shared ?? {
-    tables: Object.fromEntries(TABLES.map((t) => [t, [...(seed[t] ?? [])]])),
+    tables: Object.fromEntries(
+      [...TABLES, ...SIGNBOARD_TABLES.filter((t) => seed[t])].map((t) => [t, [...(seed[t] ?? [])]]),
+    ),
     log: [],
     fault: null,
     seq: 0,
@@ -86,11 +98,17 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
   const { tables } = db;
   const newId = () => `00000000-0000-4000-8000-${String(++db.seq).padStart(12, '0')}`;
 
+  const recordingOf = (use) => tables.contribution.find((c) => c.id === use.contribution_id);
+
   const shape = (table, row, select) => {
     if (!select || select === '*') return { ...row };
     const out = {};
     for (const item of splitTop(select)) {
-      const emb = item.match(/^(?:(\w+):)?(\w+)\((.*)\)$/);
+      if (item === '*') {
+        Object.assign(out, row);
+        continue;
+      }
+      const emb = item.match(/^(?:(\w+):)?(\w+)(?:!inner)?\((.*)\)$/);
       if (!emb) {
         if (item in row) out[item] = row[item];
         continue;
@@ -103,6 +121,16 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
         out[alias ?? rel] = tables.route_variant
           .filter((v) => v.route_id === row.id)
           .map((v) => shape('route_variant', v, inner));
+      } else if (table === 'stop' && rel === 'stop_entry_point') {
+        out[alias ?? rel] = tables.stop_entry_point
+          .filter((e) => e.stop_id === row.id)
+          .map((e) => shape('stop_entry_point', e, inner));
+      } else if (table === 'contribution' && rel === 'contribution_use') {
+        out[alias ?? rel] = tables.contribution_use
+          .filter((use) => use.contribution_id === row.id)
+          .map((use) => shape('contribution_use', use, inner));
+      } else if (table === 'contribution_use' && item.startsWith('contribution!inner(')) {
+        out.contribution = shape('contribution', recordingOf(row), item.slice(19, -1));
       }
     }
     return out;
@@ -112,10 +140,26 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
     const [a, b] = typeof val === 'number' ? [val, Number(arg)] : [String(val), arg];
     return op === 'gte' ? a >= b : op === 'lte' ? a <= b : op === 'gt' ? a > b : a < b;
   };
+  /** `(and(a.eq.1,b.eq.2),and(…))`: any of the groups, each of whose filters holds. */
+  const anyOf = (row, groups) =>
+    splitTop(groups.slice(1, -1)).some((group) => {
+      const filters = splitTop(group.replace(/^and\((.*)\)$/, '$1'));
+      return matches(
+        row,
+        filters.map((f) => [f.slice(0, f.indexOf('.')), f.slice(f.indexOf('.') + 1)]),
+      );
+    });
   const matches = (row, params) => {
     for (const [k, v] of params) {
       if (SKIPPED.includes(k)) continue;
-      const val = row[k];
+      if (k === 'or') {
+        if (!anyOf(row, v)) return false;
+        continue;
+      }
+      // Of an inner embed, a use's recording: one deleted took its uses with it.
+      const embedded = k.startsWith('contribution.');
+      if (embedded && !recordingOf(row)) return false;
+      const val = embedded ? recordingOf(row)[k.slice('contribution.'.length)] : row[k];
       const op = v.slice(0, v.indexOf('.'));
       const arg = v.slice(v.indexOf('.') + 1);
       if (op === 'eq') {
@@ -182,6 +226,7 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
         updated_at: now,
         ...r,
       };
+    if (table === 'contribution_use') return { ...base, created_at: nextMoment(), ...r };
     if (table === 'stop') return { ...base, informal: null, aliases: [], note: null, ...r };
     return { ...base, ...r };
   };
@@ -197,6 +242,7 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
     // 20261030090000: about the caller alone; no account, no.
     if (name === 'am_i_editor')
       return { status: 200, body: caller !== null && !db.notEditors.has(caller) };
+    if (name === 'save_signboard') return saveSignboard(tables, body, { newId, now });
     const answered = drafts.rpc(name, body, caller);
     if (answered) return answered;
     if (name !== 'block_contributor' && name !== 'unblock_contributor')
@@ -250,6 +296,7 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
             };
       return { status: method === 'POST' ? 201 : 200, body: rows };
     };
+    if (!tables[table] && SIGNBOARD_TABLES.includes(table)) return tableNotThere(table);
     const all = tables[table].filter((r) => matches(r, params));
     if (method === 'GET' || method === 'HEAD') {
       const rows = sorted(all, u.searchParams.get('order'));
@@ -283,6 +330,11 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
           x.subject_id === row.subject_id;
         if (tables[table].some(same)) continue;
       }
+      // 20261223090000's contribution_use_not_withdrawn: left out for a hintuan, else refused.
+      if (table === 'contribution_use' && recordingOf(row)?.consent_withdrawn_at) {
+        if (row.kind === 'hintuan') continue;
+        return { status: 400, body: { code: 'P0001', message: 'ride_withdrawn: nothing new' } };
+      }
       tables[table].push(row);
       made.push(row);
     }
@@ -306,9 +358,17 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
   return db;
 }
 
+/** The bounds each line's entry points may have (private.entry_bound_fits). */
+const ENTRY_BOUNDS = {
+  'LRT-1': ['Northbound', 'Southbound', 'Both'],
+  'MRT-3': ['Northbound', 'Southbound', 'Both'],
+  'LRT-2': ['Eastbound', 'Westbound', 'Both'],
+  PRFS: ['Both'],
+};
+
 /**
  * The review workflow's calls, answered as 0022 answers them, over `tables`
- * (route, route_variant, stop, route_stop, draft): claim_draft, discard_draft,
+ * (route, route_variant, stop, stop_entry_point, route_stop, draft): claim_draft, discard_draft,
  * submit_draft, approve_reviewed_draft (or approve_draft), take_down and
  * put_back. `approve(draft)` applies a draft without the calls or the checks.
  * Shared by fakeStudioDb and the save suites' own stand-in (save-studio.mjs).
@@ -317,6 +377,7 @@ export async function fakeStudioDb(page, seed = {}, shared = null) {
  *   drafts.rpc(name, body, caller)   { status, body }, or null for a call it does not know
  */
 export function draftWorkflow(tables, { newId, fill, now }) {
+  tables.stop_entry_point ??= [];
   /**
    * A draft approved as approve_draft applies it (0022): the subject's row,
    * each direction of a route with its whole link set, or a hotspot with its
@@ -364,18 +425,78 @@ export function draftWorkflow(tables, { newId, fill, now }) {
       const drawn = tables.route_variant.some((v) => v.route_id === d.subject_id && v.shape);
       if (!drawn) tables.route.find((x) => x.id === d.subject_id).status = 'taken_down';
     } else {
-      const { stop, links } = d.payload;
+      const { stop, links, entry_points: points } = d.payload;
       const row = tables.stop.find((x) => x.id === d.subject_id);
-      if (row) bump(Object.assign(row, stop));
+      // A column the payload leaves out is cleared; only the bound stays.
+      const columns = { line: null, note: null, informal: null, area: null, ...stop };
+      if (row) bump(Object.assign(row, columns));
       else
         tables.stop.push(
-          fill('stop', { id: d.subject_id, ...stop, status: 'approved', revision: 1 }),
+          fill('stop', { id: d.subject_id, ...columns, status: 'approved', revision: 1 }),
         );
+      // 20261223100000: left out, they stay, as a bound left out of `stop` does above.
+      if (points)
+        tables.stop_entry_point = tables.stop_entry_point
+          .filter((e) => e.stop_id !== d.subject_id)
+          .concat(points.map((e, i) => ({ stop_id: d.subject_id, position: i + 1, ...e })));
       const fresh = links.map((l) => ({ ...l, stop_id: d.subject_id }));
       bumpLinked([...tables.route_stop.filter((l) => l.stop_id === d.subject_id), ...fresh]);
       tables.route_stop = tables.route_stop.filter((l) => l.stop_id !== d.subject_id).concat(fresh);
     }
     tables.draft = tables.draft.filter((x) => x !== d);
+  };
+
+  /** A station's stored entry points, in order. */
+  const entryPointsOf = (stopId) =>
+    tables.stop_entry_point
+      .filter((e) => e.stop_id === stopId)
+      .sort((a, b) => a.position - b.position);
+
+  /**
+   * Whether applying a hotspot's draft would break one of 20261223100000's rules, which the
+   * database answers `refused`: a train's or the ferry's station takes no bound, and an entry
+   * point's bound is one its line has.
+   */
+  const isRefused = ({ kind, subject_id: id, payload }) => {
+    if (kind !== 'hotspot') return false;
+    const { stop, entry_points: points } = payload;
+    const live = tables.stop.find((x) => x.id === id);
+    const line = stop.line ?? null;
+    const bound = 'bound' in stop ? stop.bound : live?.bound;
+    if (bound && line !== null && line !== 'EDSA-C') return true;
+    const fits = ENTRY_BOUNDS[line] ?? [];
+    return (points ?? entryPointsOf(id)).some((e) => !fits.includes(e.bound));
+  };
+
+  /** Whether a route's draft would leave it with two directions the one way (route_variant_one_per_direction). */
+  const isClash = ({ kind, subject_id: id, payload }) => {
+    if (kind !== 'route') return false;
+    const drafted = new Map(payload.directions.map((d) => [d.id, d.reversed]));
+    const live = tables.route_variant.filter((v) => v.route_id === id && !drafted.has(v.id));
+    const ways = [...drafted.values(), ...live.map((v) => v.reversed)];
+    return new Set(ways).size < ways.length;
+  };
+
+  /**
+   * The links Keep my draft leaves a hotspot's draft with (20261223100000's refresh_draft_base):
+   * the box's as they are now where its outline, line and bound are the draft's too, a terminal's
+   * ticks staying the draft's own; else the draft's.
+   */
+  const keptLinksOf = ({ payload: { stop, links } }, live) => {
+    const isSame =
+      isDeepStrictEqual(stop.area ?? null, live.area ?? null) &&
+      (stop.line ?? null) === (live.line ?? null) &&
+      (!('bound' in stop) || (stop.bound ?? null) === (live.bound ?? null));
+    if (!isSame) return links;
+    const isIkot = ({ route_variant_id: id }) => {
+      const direction = tables.route_variant.find((v) => v.id === id);
+      return tables.route.find((r) => r.id === direction?.route_id)?.is_loop === true;
+    };
+    const now = tables.route_stop
+      .filter((l) => l.stop_id === live.id)
+      .map(({ route_variant_id, stop_sequence }) => ({ route_variant_id, stop_sequence }));
+    if (stop.kind !== 'terminal') return now;
+    return [...links.filter((l) => !isIkot(l)), ...now.filter(isIkot)];
   };
 
   /** A row's whole state as a draft's payload v1, as draft_published's private.payload_of builds it. */
@@ -397,7 +518,7 @@ export function draftWorkflow(tables, { newId, fill, now }) {
         directions,
       };
     }
-    const { name: stopName, informal, aliases, kind: stopKind, note, area, point, line } = row;
+    const { name: stopName, informal, aliases, kind: stopKind, note, area, point } = row;
     return {
       version: 1,
       stop: {
@@ -408,8 +529,10 @@ export function draftWorkflow(tables, { newId, fill, now }) {
         note,
         area,
         point,
-        line: line ?? null,
+        line: row.line ?? null,
+        bound: row.bound ?? null,
       },
+      entry_points: entryPointsOf(row.id).map(({ bound, point: at }) => ({ bound, point: at })),
       links: tables.route_stop
         .filter((l) => l.stop_id === row.id)
         .map(({ route_variant_id, stop_sequence }) => ({ route_variant_id, stop_sequence })),
@@ -432,7 +555,7 @@ export function draftWorkflow(tables, { newId, fill, now }) {
         payload: body.p_payload,
         note: body.p_note ?? null,
         editor_id: caller,
-        created_at: now,
+        created_at: nextMoment(),
         updated_at: new Date().toISOString(),
         submitted_at: null,
       };
@@ -473,6 +596,15 @@ export function draftWorkflow(tables, { newId, fill, now }) {
           status: 200,
           body: { code: 'revision_mismatch', current_revision: kept.revision },
         };
+      if (kept.is_new) return { status: 200, body: { code: 'subject_exists' } };
+      const live = (kept.kind === 'route' ? tables.route : tables.stop).find(
+        (x) => x.id === kept.subject_id,
+      );
+      if (!live) return { status: 200, body: { code: 'subject_gone' } };
+      if (live.revision !== body.p_base_revision)
+        return { status: 200, body: { code: 'conflict', current_revision: live.revision } };
+      if (kept.kind === 'hotspot')
+        kept.payload = { ...kept.payload, links: keptLinksOf(kept, live) };
       Object.assign(kept, {
         base_revision: body.p_base_revision,
         revision: kept.revision + 1,
@@ -534,6 +666,8 @@ export function draftWorkflow(tables, { newId, fill, now }) {
       if (!kept.is_new && !live) return { status: 200, body: { code: 'subject_gone' } };
       if (!kept.is_new && live.revision !== kept.base_revision)
         return { status: 200, body: { code: 'conflict', current_revision: live.revision } };
+      if (isRefused(kept)) return { status: 200, body: { code: 'refused' } };
+      if (isClash(kept)) return { status: 200, body: { code: 'direction_clash' } };
       apply(kept);
       return { status: 200, body: { code: 'approved' } };
     }
@@ -563,7 +697,7 @@ export function draftWorkflow(tables, { newId, fill, now }) {
           payload: payloadOf(body.p_kind, row),
           note: null,
           editor_id: caller,
-          created_at: now,
+          created_at: nextMoment(),
           updated_at: now,
           submitted_at: null,
         };

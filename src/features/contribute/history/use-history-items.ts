@@ -2,14 +2,15 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useMemo } from 'react';
 
 import { historyKeys } from './history-keys';
-import { rideFactsOf, storedFactsOf, type RideFacts } from './ride-facts';
+import { rideFactsOf } from './ride-facts';
+import { storedFactsOf, type RideFacts } from './stored-facts';
 import { useMergedHistory } from './use-merged-history';
 import { accountKeys } from '../api/account-keys';
 import { UploadError } from '../api/upload-problem';
 import { useAccountUploadsQuery } from '../api/use-account-uploads-query';
 import { useMyUsesQuery } from '../api/use-my-uses-query';
 import { askAgain, useLoadGiveUp } from '../common/use-load-give-up';
-import { fixOfRow } from '../recorder/recording-fixes';
+import { fixesOfRide } from '../recorder/recording-fixes';
 import type { Recording } from '../storage/recording-schema';
 import { loadFixes, updateRecording } from '../storage/recording-store';
 import type { UploadStatus } from '../uploads/upload-state';
@@ -64,7 +65,7 @@ const loadMessageOf = (error: unknown): string =>
  * distance is written back, so the next opening need not read the fixes for it.
  */
 async function factsFromFixes(recording: Recording): Promise<RideFacts> {
-  const facts = rideFactsOf(recording, (await loadFixes(recording.id)).map(fixOfRow));
+  const facts = rideFactsOf(recording, fixesOfRide(recording, await loadFixes(recording.id)));
   if (recording.distanceM === undefined && Number.isFinite(facts.distanceM)) {
     updateRecording(recording.id, (stored) => ({ ...stored, distanceM: facts.distanceM })).catch(
       (error: unknown) => {

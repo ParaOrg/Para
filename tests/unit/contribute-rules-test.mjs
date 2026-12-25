@@ -8,11 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  MODE_LABEL,
-  OTHER_MODE,
-  trailOf,
-} from '../../src/features/contribute/recorder/recording-rules.ts';
+import { MODE_LABEL } from '../../src/features/contribute/common/mode-label.ts';
+import { OTHER_MODE, trailOf } from '../../src/features/contribute/recorder/recording-rules.ts';
 import {
   distanceFigure,
   kilometresText,
@@ -52,6 +49,14 @@ test('the trail is a walked line, a ridden line joined to it at the switch, and 
 test('the start leaves no dot, and neither does a recording with no modes', () => {
   assert.equal(trailOf([fix(1, 0), fix(10, 100)], [{ time: T0, to: 'walk' }]).markers.length, 0);
   assert.equal(trailOf([fix(0, 0), fix(10, 100)], []).markers.length, 0);
+});
+
+test('the trail says where the ride began and ended, and a ride with no fix yet has neither', () => {
+  const kept = [fix(1, 0), fix(10, 100), fix(20, 200)];
+  const trail = trailOf(kept, [{ time: T0, to: 'walk' }]);
+  assert.deepEqual([trail.startAt, trail.endAt], [kept[0].at, kept[2].at]);
+  const empty = trailOf([], [], [{ time: T0 }]);
+  assert.deepEqual([empty.startAt, empty.endAt], [null, null]);
 });
 
 test('the recording card says seconds under a minute, then minutes, as the frames read "42 sec"', () => {

@@ -1,3 +1,4 @@
+import { SearchKeyHints } from '@/features/routes/search/search-key-hints';
 import type { SearchRow } from '@/features/routes/search/search-rows';
 import { SearchSourceNotes } from '@/features/routes/search/search-source-notes';
 import type { SpotSource } from '@/features/routes/search/spot-source';
@@ -13,7 +14,6 @@ import {
   type SearchGroupKind,
   type SearchScope,
 } from './search-groups';
-import { SearchKeyHints } from './search-key-hints';
 import { SearchLookUp } from './search-look-up';
 import { SearchScopeChips } from './search-scope-chips';
 import { StudioSearchRecents } from './studio-search-recents';

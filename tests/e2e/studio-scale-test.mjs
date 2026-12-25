@@ -186,9 +186,9 @@ console.log(
 );
 
 // ---------------------------------------------------------- the stand-in
-/** The columns a select asks for, or null for all of them. `route:route(*)` is the column `route`. */
+/** The columns a select asks for, or null for all of them. `route:route(*)` is the column `route`; the embed beside a `*`, a station's entry points, is left out, as for a map with none. */
 const columnsOf = (select) =>
-  !select || select === '*'
+  !select || select.split(',').includes('*')
     ? null
     : select.split(',').map((c) => c.trim().split(':')[0].split('(')[0]);
 const pick = (row, cols) =>
@@ -587,6 +587,8 @@ check(
       north: y + 0.0008,
       hidden_at: i % 20 === 7 ? new Date(received).toISOString() : null,
       hidden_note: null,
+      consent_withdrawn_at: null,
+      fare_php: null,
     };
   });
   const expected = (days, showHidden) =>
@@ -609,7 +611,8 @@ check(
   const reader = await fakeStudioDb(cpage, { contribution: uploads });
   await cpage.addInitScript(countLongTasks);
 
-  const listed = () => cpage.getByRole('list', { name: 'Uploads' }).getByRole('listitem').count();
+  const listed = () =>
+    cpage.getByRole('list', { name: 'Recordings' }).getByRole('listitem').count();
   const drawn = () =>
     cpage.evaluate(async () => (await window.__src('studio-contributions'))?.features?.length ?? 0);
   /** Until the list and the map both hold `n` uploads: how long it took, or null. */
@@ -627,7 +630,7 @@ check(
   const opened = await agree(expected(30, false), CONTRIBUTORS_WITHIN_S * 1000 + 30_000);
   const sinceStart = Date.now() - from;
   check(
-    `the Contributors map opens within ${CONTRIBUTORS_WITHIN_S} s, its list and its lines the same ${expected(30, false)} uploads`,
+    `the Contributors map opens within ${CONTRIBUTORS_WITHIN_S} s, its list and its lines the same ${expected(30, false)} recordings`,
     opened !== null && sinceStart < CONTRIBUTORS_WITHIN_S * 1000,
     `${s(sinceStart)}; ${await listed()} listed, ${await drawn()} on the map`,
   );
@@ -640,11 +643,12 @@ check(
     asked[0]?.query.slice(0, 120),
   );
 
-  // Each choice: the period, and Show hidden.
+  // Each choice: the period, and Hidden.
   const choose = async (days, showHidden) => {
-    await cpage.getByLabel('Uploaded in the last').selectOption(String(days));
-    const box = cpage.getByLabel('Show hidden');
-    if ((await box.isChecked()) !== showHidden) await box.setChecked(showHidden);
+    await cpage.getByLabel('Received in').selectOption(String(days));
+    const hidden = cpage.getByRole('switch', { name: 'Hidden' });
+    if (((await hidden.getAttribute('aria-checked')) === 'true') !== showHidden)
+      await hidden.click();
     const took = await agree(expected(days, showHidden), FILTER_WITHIN_S * 1000 + 5_000);
     return took;
   };
@@ -666,7 +670,7 @@ check(
   check(
     'the cut says so: the newest 500 of the period',
     (await cpage.locator('body').innerText()).includes(
-      `The newest ${LIMIT} uploads of the last 90 days`,
+      `The newest ${LIMIT} recordings of the last 90 days`,
     ),
   );
 

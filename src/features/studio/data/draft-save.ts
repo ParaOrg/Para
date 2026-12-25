@@ -2,24 +2,23 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { directionRows } from './direction-rows';
-import { hotspotDraftBase, routeDraftState, stateForNewLine } from './draft-reads';
+import { routeDraftState, stateForNewLine } from './draft-reads';
 import { claimDraft, saveDraft, type DraftKind, type ReviewResult } from './drafts';
+import { forgetLineBefore, rememberSave } from './drawn-anew';
 import { hintuanLinksFor } from './hintuan-links';
-import { hotspotPayloadOf } from './hotspot-draft-state';
+import { hotspotDraftBase } from './hotspot-draft-base';
+import { hotspotPayloadOf, isOverOthersEntryPoints, NOTHING_KEPT } from './hotspot-draft-state';
 import type { SaveHotspotInput } from './hotspot-save-input';
 import { withDirectionEmptied, withDirectionSaved, withSignboards } from './route-draft-edits';
 import { routePayloadOf, servedRouteOf, type DraftBase } from './route-draft-state';
+import { savedAgain, type LastRouteSave, type RouteSaveIds } from './route-save-again';
 import type { SaveInput } from './route-save-input';
 import { routeTravelEnds } from './route-travel-ends';
 
-// The studio's saves as drafts (0022): each builds the subject's whole state —
-// a route with every direction and each direction's complete link set, or a
-// hotspot with all its links — and stores it in `draft`. Nothing here writes
-// route, route_variant, stop or route_stop: only approve_draft does, in one
-// transaction, after checking nobody changed the approved rows since
-// `base_revision` was read. The state is read in draft-reads.ts and built by
-// the pure functions in route-draft-state.ts, route-draft-edits.ts and
-// hotspot-draft-state.ts.
+// The studio's saves as drafts (0022): each builds the subject's whole state (a route with every
+// direction and its links, or a hotspot with its own) and stores it in `draft`, never in the
+// published rows: only publish_draft does. The state is read in draft-reads.ts and
+// hotspot-draft-base.ts, and built by the pure functions beside them.
 
 /**
  * The draft stored: a first one claimed with its base, a kept one replaced if
@@ -44,30 +43,33 @@ async function storeDraft(
   return claimed;
 }
 
-export interface RouteDraftSaved {
-  result: ReviewResult;
-  routeId: string;
-  directionId: string;
-}
-
 /** A direction's save, as a draft of its whole route. */
 export async function saveRouteDraft(
-  input: SaveInput,
+  asked: SaveInput,
   hotspots: readonly HotspotRow[],
   /** A new route's id, kept by the form across retries. */
   newRouteId: string = crypto.randomUUID(),
-): Promise<RouteDraftSaved> {
-  const state = input.routeId
-    ? await routeDraftState(input.routeId)
-    : await stateForNewLine(input, newRouteId);
+  /** What the form's last save of each direction was to write, kept across retries too. */
+  saved: { current: readonly LastRouteSave[] } = { current: [] },
+  /** Hears what the draft is about to be sent with: its answer may be lost. */
+  onSending?: (ids: RouteSaveIds) => void,
+): Promise<RouteSaveIds & { result: ReviewResult }> {
+  const kept = asked.routeId
+    ? await routeDraftState(asked.routeId)
+    : await stateForNewLine(asked, newRouteId);
+  const { state, input, makeId } = savedAgain(kept, asked, saved.current);
   const loop = state.directions.length === 0 ? input.isLoop : state.route.is_loop;
   const { shape } = directionRows({ ...input, isLoop: loop }, state.subjectId);
   const route = servedRouteOf(state, input);
   const ends = loop ? undefined : routeTravelEnds(state, input, hotspots);
   const links = hintuanLinksFor(shape.coordinates, hotspots, route, ends);
-  const next = withDirectionSaved(state, input, links);
+  const next = withDirectionSaved(state, input, links, makeId);
+  const ids = { routeId: state.subjectId, directionId: next.directionId };
+  const saving = rememberSave(saved, state, ids);
+  onSending?.(ids);
   const result = await storeDraft('route', next.state, routePayloadOf(next.state));
-  return { result, routeId: state.subjectId, directionId: next.directionId };
+  await forgetLineBefore(result, next.state, saving);
+  return { result, ...ids };
 }
 
 /** A direction's delete, as a draft of its route with that direction emptied. */
@@ -77,22 +79,25 @@ export async function deleteDirectionDraft(direction: DirectionRow): Promise<Rev
 }
 
 /**
- * A direction's signboard list, as a draft of its route. The files themselves
- * are uploaded as before (signboards.ts): a file only the draft lists is in
- * the bucket but unlisted, which the publish never copies.
+ * A direction's signboard list, as a draft of its route: `listOf` of the list the draft holds now, or
+ * the approved one. A file only the draft lists is in the bucket but unlisted, so never published.
  */
 export async function signboardsDraft(
   direction: Pick<DirectionRow, 'id' | 'routeId'>,
-  names: readonly string[],
+  listOf: (listed: readonly string[]) => readonly string[],
 ): Promise<ReviewResult> {
-  const state = withSignboards(await routeDraftState(direction.routeId), direction.id, names);
+  const now = await routeDraftState(direction.routeId);
+  const listed = now.directions.find((d) => d.id === direction.id)?.signboards ?? [];
+  const state = withSignboards(now, direction.id, listOf(listed));
   return storeDraft('route', state, routePayloadOf(state));
 }
 
 /**
  * A hotspot's save, as a draft of the hotspot with all its links. A new
- * hotspot gets its id here; its station line is the input's, or, when the
- * input has none, carried from the draft kept for it or the approved row.
+ * hotspot gets its id here; its station line, bound and entry points are the
+ * input's, or, where the input has none, those it has (hotspotDraftBase).
+ * Entry points that would go over others published since the form opened are
+ * not stored: it answers `conflict` (isOverOthersEntryPoints).
  */
 export async function saveHotspotDraft(
   input: SaveHotspotInput,
@@ -104,13 +109,13 @@ export async function saveHotspotDraft(
     const result = await storeDraft(
       'hotspot',
       { subjectId: hotspotId, isNew: true, baseRevision: null, draft: null },
-      hotspotPayloadOf(input, input.line ?? null),
+      hotspotPayloadOf(input, NOTHING_KEPT),
     );
     return { result, hotspotId };
   }
   const hotspotId = input.hotspotId;
-  const { base, line } = await hotspotDraftBase(hotspotId);
-  const kept = input.line === undefined ? line : input.line;
+  const { base, kept } = await hotspotDraftBase(hotspotId);
+  if (isOverOthersEntryPoints(input, kept)) return { result: { code: 'conflict' }, hotspotId };
   const result = await storeDraft('hotspot', base, hotspotPayloadOf(input, kept));
   return { result, hotspotId };
 }

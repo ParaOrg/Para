@@ -6,6 +6,7 @@ import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 import type { ModesAround } from './draw-gestures';
 import type { AreaTarget, Borrow, FollowOffer, PendingOut, Picking } from './drawing-types';
 import type { Snapshot } from './history';
+import type { StationEntryPoints } from './station-entry-points';
 import type { ReadHotspots } from './tap-point';
 
 /**
@@ -53,8 +54,14 @@ export interface DrawRefs {
   moving: RefObject<boolean>;
   /** The handle the last point, placed smooth, sends the stretch still to come (curves.ts, outHandle). */
   pendingOut: RefObject<PendingOut | null>;
+  /** The station whose box is open, with its entry points; null for any other drawing. */
+  station: RefObject<StationEntryPoints | null>;
+  /** The entry point selected, by its id: then no point is. */
+  entryPoint: RefObject<string | null>;
   /** Whether a press holds the drawing (grab): Undo and Redo wait until it lets go. */
   holding: RefObject<boolean>;
+  /** Whether the line runs the other way round from how it began (use-line-turns.ts, reverse). */
+  turned: RefObject<boolean>;
 }
 
 /** What the pointer does to the drawing. */

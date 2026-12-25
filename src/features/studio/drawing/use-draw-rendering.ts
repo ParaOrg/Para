@@ -12,9 +12,11 @@ import {
   pointFeatures,
   uTurnFeatures,
 } from './draw-features';
-import { AREA_SRC, BORROW_SRC, LINE_SRC, POINT_SRC, UTURN_SRC, isGeoJSON } from './draw-layers';
+import { AREA_SRC, BORROW_SRC, LINE_SRC, UTURN_SRC, isGeoJSON } from './draw-layers';
+import { POINT_SRC } from './draw-point-layers';
 import type { AreaTarget, PendingOut, Picking } from './drawing-types';
 import { drawHandles } from './held-handle';
+import { useDrawColours } from './use-draw-colours';
 import type { UTurn } from './uturns';
 
 interface DrawRenderingState {
@@ -23,7 +25,7 @@ interface DrawRenderingState {
   area: AreaTarget | null;
   uTurns: UTurn[];
   picking: Picking | null;
-  /** The points selected, each ringed. */
+  /** The points selected, each lit. */
   selected: readonly number[];
   /** The point the mouse selected, whose handles show beside the last two's; none in Snap. */
   handlesAt: number | null;
@@ -35,7 +37,7 @@ interface DrawRenderingState {
 /**
  * The drawing on the map: its segments (routed and freehand), points, a
  * hotspot's fill and closing edge, the U-turns ringed, the line being picked
- * for Extend, the selected points ringed, and the handles of the
+ * for Extend, the selected points lit, and the handles of the
  * last two points and the one the mouse selected, in Draw. What each source holds is draw-features.ts'.
  */
 export function useDrawRendering(
@@ -52,6 +54,8 @@ export function useDrawRendering(
     pendingOut,
   }: DrawRenderingState,
 ): void {
+  useDrawColours(map, area !== null);
+
   useEffect(() => {
     if (!map) return;
     const lineSrc = map.getSource(LINE_SRC);

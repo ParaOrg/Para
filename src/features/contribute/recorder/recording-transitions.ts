@@ -1,12 +1,15 @@
-import type { GapReason } from '@/features/routes/model/ride-recording';
+import type { Fix, GapReason } from '@/features/routes/model/ride-recording';
 
 import { OTHER_MODE, currentMode, type Mode } from './recording-rules';
 import type { Phase, RecordingDetails } from './recording-state';
-import { CONSENT_VERSION } from '../consent/consent-version';
+import { rideLimitAt, withinRideLimit } from './ride-limit';
 import { RECORDING_VERSION, type FixRow, type Recording } from '../storage/recording-schema';
 
-/** A recording that starts now, on walk, with nothing in it yet. */
-export function newRecording(id: string, startedAt: number): Recording {
+/**
+ * A recording that starts now, on walk, with nothing in it yet, under the terms its account has
+ * agreed to (`consentVersion`), whatever is in force by the time it is sent.
+ */
+export function newRecording(id: string, startedAt: number, consentVersion: number): Recording {
   return {
     version: RECORDING_VERSION,
     id,
@@ -21,22 +24,28 @@ export function newRecording(id: string, startedAt: number): Recording {
     endPointName: '',
     description: '',
     rideKind: null,
-    consentVersion: CONSENT_VERSION,
+    consentVersion,
   };
 }
 
-/** The recording stopped at `at`, carrying the fix writes the phone could not keep. */
+/**
+ * The recording stopped at `at`, carrying the fix writes the phone could not keep. Never stopped
+ * past the ride's limit: one stopped later (the page or the app's notification slept through it)
+ * ends at the limit, with what it held by then as its `fixes` show it.
+ */
 export function stoppedRecording(
   recording: Recording,
   at: number,
   failedFixWrites: number,
+  fixes: readonly Fix[],
 ): Recording {
-  return {
+  const stopped: Recording = {
     ...recording,
     status: 'stopped',
-    stoppedAt: at,
+    stoppedAt: Math.min(at, rideLimitAt(recording.startedAt)),
     ...(failedFixWrites > 0 && { failedFixWrites }),
   };
+  return withinRideLimit(stopped, fixes);
 }
 
 /**

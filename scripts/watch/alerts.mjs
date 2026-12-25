@@ -4,6 +4,10 @@
 // One problem is one issue. The issue carries its problem's key in a hidden marker, so a
 // later run finds it again whatever the title says, and never opens a second one.
 
+import { alertBody, readMarker } from './alert-body.mjs';
+
+export { readMarker };
+
 export const ALERT_LABEL = 'alert';
 
 // A problem that comes back within a day reopens its old issue instead of opening a new
@@ -17,8 +21,6 @@ const RUNBOOKS = 'https://github.com/ParaOrg/Para/blob/main/docs/operations.md';
 export function runbookLink(anchor) {
   return `${RUNBOOKS}#${anchor}`;
 }
-
-const MARKER = /<!-- alert: (\S+) since=(\S+) failures=(\d+) -->/;
 
 /**
  * @typedef {object} CheckResult
@@ -38,38 +40,24 @@ const MARKER = /<!-- alert: (\S+) since=(\S+) failures=(\d+) -->/;
  * @property {'open' | 'closed'} state
  * @property {string} body
  * @property {string | null} closedAt
+ * @property {string[]} [labels]
  */
 
-/** The key, start and failure count an alert issue's body carries, or null for none. */
-export function readMarker(body) {
-  const match = MARKER.exec(body ?? '');
-  if (!match) return null;
-  return { key: match[1], since: match[2], failures: Number(match[3]) };
-}
+/**
+ * @typedef {object} PlanOptions How another set of issues differs from the watch's.
+ * @property {string} [mutedLabel] A closed issue with it is never reopened or opened again.
+ * @property {number} [maxOpens] The most issues opened, new or again, in one run; the rest wait.
+ * @property {number} [reopenWithinMs] How long after closing an issue is opened again, not a new one.
+ * @property {Partial<typeof WATCH_WORDING>} [wording]
+ */
 
-/** The body of an alert issue: what failed, since when, the answer and the first thing to try. */
-export function alertBody(result, since, failures, now) {
-  const checks = failures === 1 ? '1 check' : `${failures} checks in a row`;
-  return [
-    `**What failed:** ${result.title}`,
-    '',
-    `**Since:** ${since} (${checks})`,
-    `**Last failed:** ${now}`,
-    '',
-    '**The answer received:**',
-    '',
-    '```',
-    result.answer ?? '(none)',
-    '```',
-    '',
-    `**First thing to try:** ${result.hint ?? 'Open the run linked above and read its log.'}`,
-    '',
-    ...(result.runbook ? [`**Runbook:** ${result.runbook}`, ''] : []),
-    '_Kept by the watch (`.github/workflows/watch.yml`). It closes this issue itself when the check passes again._',
-    '',
-    `<!-- alert: ${result.key} since=${since} failures=${failures} -->`,
-  ].join('\n');
-}
+const WATCH_WORDING = {
+  body: alertBody,
+  passing: (now) => `Passing again at ${now}.`,
+  failingAgain: (now) => `Failing again at ${now}, within a day of passing.`,
+  /** Added to the last issue opened, when there were more than `maxOpens`. */
+  leftOver: (results) => `Waiting for the next run: ${results.map(({ key }) => key).join(', ')}`,
+};
 
 function findIssue(issues, key, state) {
   return issues
@@ -88,41 +76,57 @@ function lastClosed(issues, key) {
  * (a check skipped this run) leaves its issue as it is.
  *
  * @param {CheckResult[]} results
- * @param {AlertIssue[]} issues Every issue labelled `alert`, open or recently closed.
+ * @param {AlertIssue[]} issues Every issue of the label, open or recently closed.
  * @param {string} now ISO time of this run.
+ * @param {PlanOptions} [options]
  */
-export function planAlerts(results, issues, now) {
+export function planAlerts(results, issues, now, options = {}) {
+  const { mutedLabel, maxOpens = Infinity, reopenWithinMs = REOPEN_WITHIN_MS } = options;
+  const wording = { ...WATCH_WORDING, ...options.wording };
+  const isMuted = (key) =>
+    issues.some(
+      ({ state, body, labels }) =>
+        state === 'closed' && labels?.includes(mutedLabel) && readMarker(body)?.key === key,
+    );
   const actions = [];
+  const opened = [];
+  const leftOver = [];
   for (const result of results) {
     const open = findIssue(issues, result.key, 'open');
     if (result.ok) {
       if (open) {
-        actions.push({ type: 'close', number: open.number, comment: `Passing again at ${now}.` });
+        actions.push({ type: 'close', number: open.number, comment: wording.passing(now) });
       }
       continue;
     }
     if (open) {
       const marker = readMarker(open.body);
       const failures = (marker?.failures ?? 0) + 1;
-      const body = alertBody(result, marker?.since ?? now, failures, now);
+      const body = wording.body(result, marker?.since ?? now, failures, now);
       const comment = result.isEvent ? `Failed again at ${now}: ${result.answer}` : undefined;
       actions.push({ type: 'update', number: open.number, body, comment });
       continue;
     }
-    const closed = lastClosed(issues, result.key);
-    const closedAgo = closed ? Date.parse(now) - Date.parse(closed.closedAt ?? '') : Infinity;
-    if (closed && closedAgo <= REOPEN_WITHIN_MS) {
-      const body = alertBody(result, now, 1, now);
-      const comment = `Failing again at ${now}, within a day of passing.`;
-      actions.push({ type: 'reopen', number: closed.number, body, comment });
+    if (isMuted(result.key)) continue;
+    if (opened.length >= maxOpens) {
+      leftOver.push(result);
       continue;
     }
-    actions.push({
-      type: 'create',
-      title: result.title,
-      body: alertBody(result, now, 1, now),
-      ...(result.labels && { labels: result.labels }),
-    });
+    const closed = lastClosed(issues, result.key);
+    const closedAgo = closed ? Date.parse(now) - Date.parse(closed.closedAt ?? '') : Infinity;
+    const body = wording.body(result, now, 1, now);
+    if (closed && closedAgo <= reopenWithinMs) {
+      const comment = wording.failingAgain(now);
+      opened.push({ type: 'reopen', number: closed.number, body, comment });
+    } else {
+      const labels = result.labels && { labels: result.labels };
+      opened.push({ type: 'create', title: result.title, body, ...labels });
+    }
+    actions.push(opened.at(-1));
+  }
+  const last = opened.at(-1);
+  if (last && leftOver.length > 0) {
+    last.comment = [last.comment, wording.leftOver(leftOver)].filter(Boolean).join('\n\n');
   }
   return actions;
 }

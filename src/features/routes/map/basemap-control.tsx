@@ -87,7 +87,7 @@ export function BasemapControl({
     select,
     toggleLabels,
     letGo,
-  } = useMapStyleCard(map, initial, 'down', labelsPlace);
+  } = useMapStyleCard(map, basemaps, 'down', labelsPlace, initial);
   const isOpen = card === 'open';
   // The card's code, fetched once the map (and so this control) is up: here by the first press.
   useEffect(() => {

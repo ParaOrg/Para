@@ -32,9 +32,16 @@ const PULL_REQUESTS_ONLY = "${{ github.event_name == 'pull_request' }}";
 
 test('the workflows that run on a push are the ones this check knows', () => {
   const onPush = WORKFLOWS.filter(([, text]) => runsOnPush(text)).map(([name]) => name);
-  for (const name of ['ci.yml', 'codeql.yml', 'contributor-app.yml', 'security.yml']) {
+  for (const name of ['ci.yml', 'codeql.yml', 'security.yml']) {
     assert.ok(onPush.includes(name), `${name} runs on a push`);
   }
+});
+
+test("the contributor app's workflow runs only by hand while the app is shelved (ADR 0019)", () => {
+  const [, text] = WORKFLOWS.find(([name]) => name === 'contributor-app.yml') ?? [];
+  const triggers = /^on:\n((?: .*\n|\n)*?)(?=\S)/m.exec(text ?? '')?.[1] ?? '';
+  const names = [...triggers.matchAll(/^ {2}([\w-]+):/gm)].map((match) => match[1]);
+  assert.deepEqual(names, ['workflow_dispatch']);
 });
 
 test('a workflow that runs on a push cancels a run in progress for a pull request only', () => {

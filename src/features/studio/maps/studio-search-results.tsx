@@ -1,9 +1,9 @@
 import { useId } from 'react';
 
+import { SearchResultRow } from '@/features/routes/search/search-result-row';
 import { rowKey, type SearchRow } from '@/features/routes/search/search-rows';
 
 import { GROUP_TITLE, type SearchGroup, type SearchGroupKind } from './search-groups';
-import { SearchResultRow } from './search-result-row';
 import { searchRowFacts } from './search-row-facts';
 
 interface StudioSearchResultsProps {

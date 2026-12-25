@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 
 import { hotspotRefusal, type HotspotCheck } from './hotspot-checks';
+import { notPublished } from './not-published';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
+import { SaveSourceContext, type DraftUse } from './save-source';
+import { useLostPublish } from './use-lost-publish';
 import { draftRefusal, saveHotspotDraft } from '../data/draft-save';
 import type { SaveHotspotInput } from '../data/hotspot-save-input';
-import { reviewMessage } from '../data/review-commands';
 import { useReviewMutation } from '../data/use-review-query';
 
 interface UseHotspotSaveOptions {
@@ -12,6 +14,8 @@ interface UseHotspotSaveOptions {
   onDrafted?: (hotspotId: string) => void;
   /** Hears the hotspot a publish made published: the map has changed. */
   onPublished?: (hotspotId: string) => void;
+  /** The hotspot was published anew since the form opened: reads the map's own list again. */
+  onConflict?: () => Promise<void>;
 }
 
 /**
@@ -19,18 +23,25 @@ interface UseHotspotSaveOptions {
  * its approval in the same press; busy with what was asked while it runs, its error in the
  * panel's words.
  */
-export function useHotspotSave({ onDrafted, onPublished }: UseHotspotSaveOptions) {
+export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspotSaveOptions) {
   const [busy, setBusy] = useState<SaveIntent | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A new hotspot's id for its draft, the same on every retry (useRouteSave's newRouteId).
   const newHotspotId = useRef<string | null>(null);
+  const remembered = useRef<readonly DraftUse[]>([]);
+  const lostPublish = useLostPublish('hotspot');
   const review = useReviewMutation();
+  const source = useContext(SaveSourceContext);
 
-  /** Saves the form, `check` the refusal's view of it, `input` what is written, as `intent` asks. */
+  /**
+   * Saves the form, `check` the refusal's view of it, `input` what is written, as `intent` asks.
+   * `onStored` hears that the draft has the input, or may have: never after a refusal.
+   */
   async function save(
     check: HotspotCheck,
     input: Omit<SaveHotspotInput, 'hotspotId' | 'hotspots'>,
     intent: SaveIntent,
+    onStored: () => void,
   ) {
     setError(null);
     const refusal = hotspotRefusal(check);
@@ -40,19 +51,36 @@ export function useHotspotSave({ onDrafted, onPublished }: UseHotspotSaveOptions
     }
     setBusy(intent);
     try {
+      await source?.check();
       newHotspotId.current ??= crypto.randomUUID();
+      if (!check.hotspotId) await lostPublish.check(newHotspotId.current);
+      const id = check.hotspotId ?? newHotspotId.current;
+      const sourced = { subjectId: id, draftOf: id, remembered };
+      source?.remember(sourced);
       const { result, hotspotId } = await saveHotspotDraft(
         { hotspotId: check.hotspotId, hotspots: check.hotspots, ...input },
         newHotspotId.current,
-      );
+      ).catch((err: unknown) => {
+        // The answer may be all that was lost, and the draft stored.
+        onStored();
+        throw err;
+      });
+      // Read again before the refusal lets go of the form: opened again, it shows what is published.
+      if (result.code === 'conflict') await onConflict?.();
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
+      onStored();
+      const { draft } = result;
+      await source?.record({ ...sourced, intent, draft });
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
-        if (!result.draft) throw new Error(NOT_PUBLISHED);
-        const published = await review.mutateAsync({ action: 'publish', draft: result.draft });
-        if (published.code !== 'approved')
-          throw new Error(`${NOT_PUBLISHED} ${reviewMessage(published)}`);
+        if (!draft) throw new Error(NOT_PUBLISHED);
+        const published = await review
+          .mutateAsync({ action: 'publish', draft })
+          .catch((err: unknown) => {
+            throw lostPublish.failed(err);
+          });
+        if (published.code !== 'approved') throw new Error(notPublished(published));
         if (onPublished) onPublished(hotspotId);
         else setBusy(null);
         return;

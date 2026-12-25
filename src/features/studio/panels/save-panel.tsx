@@ -1,48 +1,51 @@
-import { memo, useId, useState, type FormEvent } from 'react';
+import { memo, useId, useRef, useState, type FormEvent } from 'react';
 
 import { hotspotLabel } from '@/features/routes/model/hotspots';
 import { isLineMode } from '@/features/routes/model/routes';
 
+import { BabaanGuide } from './babaan-guide';
 import { DraftAlert } from './draft-alert';
-import { DraftSignboards } from './draft-signboards';
-import { IkotNameField } from './ikot-name-field';
+import { DrawnLineSections, type DrawnLine } from './drawn-line-sections';
+import { EditRouteSignboards } from './edit-route-signboards';
+import { areFactsAsStored, isLineAsStored } from './is-as-stored';
 import { LineDetail } from './line-detail';
-import { LoopToggle } from './loop-toggle';
-import { ModeField } from './mode-field';
+import { RouteFields } from './route-fields';
 import { RouteInfoHeading } from './route-info-heading';
-import { SaveEndsFields } from './save-ends-fields';
 import { SaveError } from './save-error';
 import { SaveFooter } from './save-footer';
 import { SaveNotices } from './save-notices';
 import { SaveTimeline } from './save-timeline';
 import { BESIDE_BODY } from './sheet';
+import type { OtherStart } from './start-choices';
 import { useLineStamps } from './use-line-stamps';
+import { useNextStepFocus } from './use-next-step-focus';
 import { useSavePanel, type UseSavePanelOptions } from './use-save-panel';
 import { useStoredDraft } from './use-stored-draft';
 import { useUnpublish } from './use-unpublish';
-import { ViaField } from './via-field';
+import { useStoredDrawing } from '../data/use-stored-drawing';
+import { LeaveDialog } from '../drawing/leave-dialog';
+import { leaveWords } from '../drawing/leave-words';
+import type { Drawing } from '../drawing/use-drawing';
 
-// The fields that read none of the line: each point added or undone re-renders the panel, and
-// they keep their render unless their own value changes.
+// Reads none of the line, and each point added or undone re-renders the panel.
 const MemoizedRouteInfoHeading = memo(RouteInfoHeading);
-const MemoizedLoopToggle = memo(LoopToggle);
-const MemoizedViaField = memo(ViaField);
-const MemoizedModeField = memo(ModeField);
 
 interface SavePanelProps extends UseSavePanelOptions {
+  draw: UseSavePanelOptions['draw'] &
+    DrawnLine &
+    Pick<Drawing, 'area' | 'target' | 'finishedCount'>;
+  /** Starts the route from another line instead, offered while nothing is drawn. */
+  onStartFrom?: (start: OtherStart) => void;
   /** Why a save can't go yet, said under the form; null when it can. Beside the map only. */
   saveBlocked?: string | null;
   /** Back to the map, when the form covers it. Absent beside the map, where Exit ends the drawing. */
   onCancel?: () => void;
-  /**
-   * The route as it stands is published, has no draft and its line is as it opened (the caller
-   * knows the line from before this form): Published until a field changes too.
-   */
+  /** The route is published and has no draft: Published until its line or a field changes. */
   isPublished?: boolean;
   /** The published route came off the map (Unpublish). */
   onUnpublished?: () => void;
   /** The editor's own draft of the route was dropped (Discard draft). */
-  onDiscarded?: () => void;
+  onDiscarded?: (said: string) => void;
 }
 
 /**
@@ -50,13 +53,13 @@ interface SavePanelProps extends UseSavePanelOptions {
  * a route is drawn, filling itself in as the line reaches places; narrower, it covers the map at
  * Done. Which is the caller's: it wraps the form in SaveBesideFrame or SaveSheetFrame.
  *
- * Route Information asks for a route's two ends, its Origin and Destination, not its name: the
- * name is generated from them and cannot be typed over, so a hotspot renamed once fixes every
- * route through it. An ikot has no ends: it is named by its Ikot name (ADR 0005).
+ * It asks for a route's two ends, on its points list, not its name: the name is generated from
+ * them and cannot be typed over, so a hotspot renamed once fixes every route through it. An ikot
+ * has no ends: it is named by its Ikot name (ADR 0005).
  *
- * Its state and its submit are `useSavePanel`; its pieces live beside it: the ends
- * (`SaveEndsFields`), the route's facts (`IkotNameField`, `ViaField`, `ModeField`), the notices
- * (`SaveNotices`), what the line passes (`SaveTimeline`) and the footer (`SaveFooter`).
+ * Its state and its submit are `useSavePanel`; its pieces live beside it: the points and how the
+ * line runs (`DrawnLineSections`), the route's facts (`RouteFields`), the notices (`SaveNotices`),
+ * what the line passes (`SaveTimeline`) and the footer (`SaveFooter`).
  */
 export function SavePanel({
   saveBlocked = null,
@@ -64,29 +67,27 @@ export function SavePanel({
   isPublished = false,
   onUnpublished,
   onDiscarded,
+  onStartFrom,
   ...options
 }: SavePanelProps) {
   const headingId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [isLeaving, setIsLeaving] = useState(false);
   const { draw, existing, directions = [] } = options;
   const panel = useSavePanel(options);
   const { ends, facts, isLoop, routeLocked } = panel;
   const modeLocked = routeLocked || isLineMode(existing?.route.mode); // a saved line stays one
-  const { hotspots, head, tail } = ends;
+  const { hotspots, head, tail, headId, tailId } = ends;
   const { reversed, direction } = facts;
   const isBeside = !onCancel;
 
-  // What Exit would lose: the line or a field changed since the sidebar opened.
-  const fields = JSON.stringify([
-    panel.signboard,
-    panel.mode,
-    panel.via,
-    ends.headId,
-    ends.tailId,
-    isLoop,
-  ]);
-  const line = JSON.stringify(draw.controlPoints);
-  const [opened] = useState({ fields, line });
-  const isChanged = fields !== opened.fields || line !== opened.line;
+  // What Exit would lose, and Approve would leave out: anything that is not in the stored draft, or
+  // in the approved route. Until that is read, the line counts as changed.
+  const storedDrawing = useStoredDrawing(existing);
+  const isChanged =
+    !storedDrawing ||
+    !isLineAsStored(draw, storedDrawing) ||
+    !areFactsAsStored({ ...panel, headId, tailId }, panel.parent);
   const stored = useStoredDraft({
     kind: 'route',
     subjectId: panel.parent?.id ?? null,
@@ -98,7 +99,7 @@ export function SavePanel({
   // Draft only when one is stored; published and as it was, Published; else nothing saved yet.
   const status = stored.footer.hasDraft
     ? 'draft'
-    : isPublished && fields === opened.fields
+    : isPublished && !isChanged
       ? 'published'
       : 'unsaved';
   const stamps = useLineStamps('route', panel.parent?.id ?? null);
@@ -112,70 +113,54 @@ export function SavePanel({
     e.preventDefault();
     void panel.submit('draft');
   };
-  const handleExit = () => {
-    if (isChanged && !window.confirm('Discard your changes?')) return;
-    draw.cancel();
+  const handleExit = () => (isChanged ? setIsLeaving(true) : draw.cancel());
+  const handleSaveInstead = () => {
+    setIsLeaving(false);
+    void panel.submit('draft');
   };
+  useNextStepFocus(draw.finishedCount, {
+    formRef,
+    openPickers: isLoop
+      ? []
+      : [
+          ...(ends.start.isSettled ? [] : [ends.startSelect]),
+          ...(ends.end.isSettled ? [] : [ends.endSelect]),
+        ],
+    isNameMissing: isLoop && panel.signboard.trim() === '',
+  });
 
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       aria-labelledby={headingId}
       data-testid="route-panel"
       className={isBeside ? 'flex min-h-0 flex-1 flex-col' : undefined}
     >
       <div className={isBeside ? BESIDE_BODY : 'flex flex-col gap-5'}>
-        <section className="flex flex-col gap-3">
-          <MemoizedRouteInfoHeading
-            id={headingId}
-            hasDraft={stored.footer.hasDraft}
-            isEdit={!!existing}
-            isReturnTrip={!!options.route}
-            isLoop={isLoop}
-            isRouteLocked={routeLocked}
-          />
-          <MemoizedLoopToggle
-            isLoop={isLoop}
-            isLocked={panel.loopLocked}
-            onChange={panel.setIsLoop}
-          />
-          {isLoop ? (
-            <IkotNameField
-              value={panel.signboard}
-              isLocked={routeLocked}
-              onChange={panel.setSignboard}
-            />
-          ) : (
-            <SaveEndsFields
-              places={ends.places}
-              headChoice={ends.headChoice}
-              tailChoice={ends.tailChoice}
-              making={ends.making}
-              nearHead={ends.nearHead}
-              nearTail={ends.nearTail}
-              hotspots={hotspots}
-              directions={directions}
-              isLocked={routeLocked}
-              isNewRoute={!panel.parent}
-              headRef={ends.headSelect}
-              tailRef={ends.tailSelect}
-              onHeadChange={ends.pickHead}
-              onTailChange={ends.pickTail}
-              onPlaceSaved={ends.handlePlaceSaved}
-              onPlaceCancel={ends.closeMaking}
-            />
-          )}
-          <MemoizedViaField
-            value={panel.via}
-            isLoop={isLoop}
-            isLocked={routeLocked}
-            onChange={panel.setVia}
-          />
-          <MemoizedModeField mode={panel.mode} isLocked={modeLocked} onChange={panel.setMode} />
-        </section>
+        <MemoizedRouteInfoHeading
+          id={headingId}
+          status={status}
+          isEdit={!!existing}
+          isReturnTrip={!!options.route}
+          isLoop={isLoop}
+          isRouteLocked={routeLocked}
+        />
+        <DrawnLineSections
+          draw={draw}
+          panel={panel}
+          directions={directions}
+          isEdit={!!existing}
+          onStartFrom={onStartFrom}
+          onShowMap={onCancel}
+        />
+        <RouteFields panel={panel} isModeLocked={modeLocked} />
+        {/* A new route only: elsewhere an end changed is the route's, for both its directions, and a
+            new place's box would stand at the line's start on the way back. */}
+        {!isLoop && !panel.parent && <BabaanGuide />}
 
         {/* Add signboard, beside the map on an existing direction: a placeholder until it is drawn. */}
-        {isBeside && existing && <DraftSignboards direction={existing} />}
+        {isBeside && existing && <EditRouteSignboards direction={existing} />}
 
         {(isLoop || (head && tail)) && (
           <SaveTimeline
@@ -216,7 +201,7 @@ export function SavePanel({
           direction={direction}
         />
 
-        {panel.error && <SaveError message={panel.error} />}
+        {panel.error && <SaveError message={panel.error} hasDraft={stored.footer.hasDraft} />}
         <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
 
         {saveBlocked && <p className="text-sm text-content-quaternary">{saveBlocked}</p>}
@@ -232,6 +217,15 @@ export function SavePanel({
         onCancel={onCancel}
         {...stored.footer}
       />
+
+      {isLeaving && (
+        <LeaveDialog
+          words={leaveWords(draw)}
+          onSave={saveBlocked === null ? handleSaveInstead : undefined}
+          onKeep={() => setIsLeaving(false)}
+          onDiscard={draw.cancel}
+        />
+      )}
     </form>
   );
 }

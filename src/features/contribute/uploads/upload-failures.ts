@@ -31,7 +31,7 @@ export const FAILED: Record<UploadProblem | PackRefusal, UploadFailure> = {
     willRetry: false,
   },
   'check-failed': {
-    message: 'The check that you are a person did not pass. Try again.',
+    message: 'Para couldn’t check that you are a person. The recording is safe on this phone.',
     brief: 'Person check not passed',
     willRetry: false,
   },

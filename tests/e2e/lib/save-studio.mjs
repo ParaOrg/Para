@@ -18,6 +18,7 @@ import { readPublished } from './big-map.mjs';
 import { BASE, bareStyle, harness, waitFor } from './harness.mjs';
 import { fakeTurnstile } from './fake-turnstile.mjs';
 import { draftWorkflow } from './fake-studio-db.mjs';
+import { SIGNBOARD_TABLES, tableNotThere } from './fake-signboards.mjs';
 
 /** The project ref in VITE_SUPABASE_URL, which names the storage key. */
 const PROJECT_REF = 'smzwbqxttdyvohuizynl';
@@ -96,6 +97,7 @@ export const tables = {
     stop_id: l.stop_id,
     stop_sequence: l.stop_sequence,
   })),
+  stop_entry_point: [],
   draft: [],
   editor_name: [],
   // Read by the studio only with uploads on (VITE_CONTRIBUTIONS=1, as profile-test runs the dev
@@ -186,11 +188,15 @@ const splitTop = (s) => {
   if (cur) out.push(cur);
   return out;
 };
-/** A row as a select asks for it, embedding `route:route(*)` and `route_variant(…)`. */
+/** A row as a select asks for it, embedding `route:route(*)`, `route_variant(…)` and `stop_entry_point(…)`. */
 const shapeRow = (table, row, select) => {
   if (!select || select === '*') return { ...row };
   const out = {};
   for (const item of splitTop(select)) {
+    if (item === '*') {
+      Object.assign(out, row);
+      continue;
+    }
     const emb = item.match(/^(?:(\w+):)?(\w+)\((.*)\)$/);
     if (!emb) {
       if (item in row) out[item] = row[item];
@@ -204,6 +210,10 @@ const shapeRow = (table, row, select) => {
       out[alias ?? rel] = tables.route_variant
         .filter((v) => v.route_id === row.id)
         .map((v) => shapeRow('route_variant', v, inner));
+    } else if (table === 'stop' && rel === 'stop_entry_point') {
+      out[alias ?? rel] = tables.stop_entry_point
+        .filter((e) => e.stop_id === row.id)
+        .map((e) => shapeRow('stop_entry_point', e, inner));
     }
   }
   return out;
@@ -326,6 +336,7 @@ export const remove = (table, rows) => {
   if (table === 'stop') {
     const ids = new Set(rows.map((r) => r.id));
     tables.route_stop = tables.route_stop.filter((l) => !ids.has(l.stop_id));
+    tables.stop_entry_point = tables.stop_entry_point.filter((e) => !ids.has(e.stop_id));
   }
   return null;
 };
@@ -445,6 +456,8 @@ const serve = async (req) => {
   const select = u.searchParams.get('select');
   const one = /vnd\.pgrst\.object/.test(req.headers().accept ?? '');
   const prefer = req.headers().prefer ?? '';
+  // No library here: these suites keep to the signboards of a database without one.
+  if (SIGNBOARD_TABLES.includes(table)) return tableNotThere(table);
   if (!Object.hasOwn(tables, table)) throw new Error(`the stand-in has no table ${table}`);
   const rows = tables[table].filter((r) => matches(r, params));
   const answer = (out) => {

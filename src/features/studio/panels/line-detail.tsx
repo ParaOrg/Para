@@ -8,7 +8,8 @@ import { cn } from '@/shared/utils/cn';
  */
 export type LineStatus = 'draft' | 'published' | 'unsaved';
 
-const STATUS_LABEL = {
+/** The status in words, on the pill beside the heading too (StatusPill). */
+export const STATUS_LABEL = {
   draft: 'Draft',
   published: 'Published',
   unsaved: 'Not saved',

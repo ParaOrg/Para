@@ -23,6 +23,7 @@ import {
   tilesCheck,
   withRetries,
 } from './checks.mjs';
+import { errorReportsAlert } from './error-reports-alert.mjs';
 import { FAILED_RUN_WORKFLOWS } from './failed-run.mjs';
 import { gitHub } from './github.mjs';
 import { siteAlerts } from './site-alerts.mjs';
@@ -90,6 +91,7 @@ const checks = [
         now,
       ),
   },
+  errorReportsAlert(github, now),
   {
     key: 'watch-gap',
     title: 'Alert: the watch missed its own runs',

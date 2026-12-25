@@ -1,5 +1,5 @@
-import type { SearchRowFacts } from './search-row-facts';
-import { SearchTypeIcon } from './search-type-icon';
+import type { SearchRowFacts } from '@/features/routes/search/search-row-facts-type';
+import { SearchTypeIcon } from '@/features/routes/search/search-type-icon';
 
 interface SearchPickedCardProps {
   facts: SearchRowFacts;

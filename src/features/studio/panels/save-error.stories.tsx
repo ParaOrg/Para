@@ -13,7 +13,10 @@ const meta = {
       </div>
     ),
   ],
-  args: { message: 'Pick the place at each end. The route is named after them.' },
+  args: {
+    message: 'Pick the place at each end. The route is named after them.',
+    hasDraft: false,
+  },
 } satisfies Meta<typeof SaveError>;
 
 export default meta;
@@ -24,6 +27,20 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(
       'Pick the place at each end. The route is named after them.',
+    );
+  },
+};
+
+/** With a draft stored the footer has Approve in Publish's place, and the words name it. */
+export const DraftStored: Story = {
+  args: {
+    message:
+      'Saved as a draft. Para could not say whether it was published (no signal). Check the map before you press Publish again: it may be there already.',
+    hasDraft: true,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(
+      'before you press Approve again',
     );
   },
 };

@@ -16,11 +16,14 @@ import {
   MAP_COLOURS as MAP_COLOURS_ALONE,
   MAP_PAINT,
   MODE_COLOURS,
+  TEXT_COLOURS,
 } from '../../src/design-system/foundation/map-colours.ts';
 import {
   MONOCHROME_LEAN,
   MONOCHROME_PAINT,
 } from '../../src/design-system/foundation/monochrome-colours.ts';
+import { STUDIO_PAINT } from '../../src/design-system/foundation/studio-map-colours.ts';
+import { WARM_PAINT } from '../../src/design-system/foundation/warm-colours.ts';
 
 /** Every Map/… hex: map-colours.ts's, and the establishments' and the basemap's, each in a file of its own. */
 const MAP_COLOURS = { ...MAP_COLOURS_ALONE, ...ESTABLISHMENT_COLOURS, ...BASEMAP_COLOURS };
@@ -120,6 +123,19 @@ test('each mode colour is the primitive its Card/<Mode>/… token aliases', () =
   }
 });
 
+test('each text colour is the primitive its text/… token aliases', () => {
+  assert.ok(Object.keys(TEXT_COLOURS).length > 0, 'no text/… colours');
+  for (const [figma, hex] of Object.entries(TEXT_COLOURS)) {
+    const css = cssName(figma);
+    const primitive = tokens.match(
+      new RegExp(`^\\s*--${css}:\\s*var\\(--color-([a-z0-9-]+)\\);`, 'm'),
+    )?.[1];
+    assert.ok(primitive, `no --${css} in tokens.css`);
+    const want = primitiveHex(primitive);
+    assert.ok(near(hex, want), `${figma} is ${hex}, but --${css} is ${primitive}, ${want}`);
+  }
+});
+
 test('the converter lands on hexes the Figma file holds', () => {
   assert.ok(near(oklchHex('88.2% 0.059 254.128'), '#bedbff')); // blue/200
   assert.ok(near(oklchHex('48.8% 0.243 264.376'), '#1447e6')); // blue/700
@@ -188,8 +204,62 @@ test("Monochrome's lean is parabrand/600, as tokens.css has it", () => {
   assert.equal(MONOCHROME_LEAN.brand, primitiveHex('parabrand-600'));
 });
 
-test('every MAP_PAINT and MONOCHROME_PAINT colour is one MapLibre reads: a hex, or rgb()', () => {
-  for (const [name, colour] of Object.entries({ ...MAP_PAINT, ...MONOCHROME_PAINT })) {
+/** The primitive each of Warm's colours is, as the Figma table names it (its steps 1 to 15). */
+const WARM_PRIMITIVES = {
+  land: 'olive-100',
+  building: 'olive-200',
+  street: 'white',
+  'street-edge': 'olive-300',
+  road: 'amber-100',
+  'road-edge': 'amber-300',
+  water: 'sky-200',
+  park: 'lime-100',
+  'road-name': 'mauve-700',
+  'area-name': 'mauve-600',
+  'park-name': 'green-700',
+  halo: 'white',
+  'building-edge': 'olive-300',
+  'road-far': 'amber-100',
+  // No primitive: halfway between the two, with no Figma variable yet.
+  'road-soft': ['amber-50', 'amber-100'],
+  tunnel: 'amber-50',
+  'bridge-edge': 'olive-400',
+  'skyway-edge': 'olive-500',
+  path: 'olive-400',
+  rail: 'olive-400',
+  'city-name': 'mauve-800',
+  'house-number': 'mauve-500',
+  'water-name': 'sky-700',
+};
+
+/** The colour halfway between two hexes. */
+const halfway = (a, b) =>
+  '#' +
+  [1, 3, 5]
+    .map((i) => (parseInt(a.slice(i, i + 2), 16) + parseInt(b.slice(i, i + 2), 16)) / 2)
+    .map((c) => Math.round(c).toString(16).padStart(2, '0'))
+    .join('');
+
+test("each of Warm's colours is the primitive the design names", () => {
+  assert.deepEqual(
+    Object.keys(WARM_PAINT),
+    Object.keys(WARM_PRIMITIVES).map((name) => `Paint/warm-${name}`),
+  );
+  for (const [name, primitive] of Object.entries(WARM_PRIMITIVES)) {
+    const hex = WARM_PAINT[`Paint/warm-${name}`];
+    const want = Array.isArray(primitive)
+      ? halfway(...primitive.map(primitiveHex))
+      : primitiveHex(primitive);
+    assert.ok(near(hex, want), `${name} is ${hex}, but ${primitive} is ${want}`);
+  }
+});
+
+test('every MAP_PAINT, STUDIO_PAINT and MONOCHROME_PAINT colour is one MapLibre reads: a hex, or rgb()', () => {
+  for (const [name, colour] of Object.entries({
+    ...MAP_PAINT,
+    ...STUDIO_PAINT,
+    ...MONOCHROME_PAINT,
+  })) {
     assert.match(colour, /^(#[0-9a-f]{6}|rgb\(\d{1,3}, \d{1,3}, \d{1,3}\))$/i, name);
   }
 });

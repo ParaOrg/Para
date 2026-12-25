@@ -1,8 +1,7 @@
 import type { Ref } from 'react';
 
+import { MagnifierIcon } from '@/features/routes/search/magnifier-icon';
 import { cn } from '@/shared/utils/cn';
-
-import { MagnifierIcon } from './search-icons';
 
 interface SearchOpenerProps {
   ref: Ref<HTMLButtonElement>;

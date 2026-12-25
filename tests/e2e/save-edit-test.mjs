@@ -20,9 +20,13 @@
 // route, one draft however many Enters, none before the lines are read, a
 // retry storing the same place's draft, a name already a place refused);
 // the drawing keys alive after signing in from Done (9); a line back to its
-// start; the save panel and the toast on a phone with a notch and a home bar;
+// start; the save panel and the toast on a phone with a notch and a home bar; Approve
+// publishing an edit made before the form opened, on a phone and after a
+// reload, of a new route's draft and an approved one's; a phone's form keeping what was typed while
+// the map is looked at;
 // no React warnings (the duplicate key).
-import { waitFor } from './lib/harness.mjs';
+import { discardDrawing } from './lib/discard-drawing.mjs';
+import { comeBackTo, waitFor } from './lib/harness.mjs';
 import {
   approveAll,
   approvedWrites,
@@ -56,6 +60,8 @@ import {
   tables,
   VIA,
   writesSince,
+  publishedRoutes,
+  remove,
 } from './lib/save-studio.mjs';
 
 // The ground: the two hintuans, the route between them drawn both ways, and a
@@ -128,6 +134,19 @@ check(
   !!aTerminal && editedLinks.some((l) => l.stop_id === aTerminal.id),
   JSON.stringify(editedLinks),
 );
+// The draft opened again: the marks on the map stand by its ends, as the form's pickers do.
+await openCard(OUT[1]);
+await page.getByRole('button', { name: 'Edit route' }).click();
+await waitFor(async () => (await pointsShown()) > 0);
+const startMark = page.locator('[data-testid="drawing-end"][data-end="start"]');
+await waitFor(async () => (await startMark.getAttribute('data-name')) === 'Stand-in Phase');
+check(
+  '  opened again, A on the map is named by the draft, not by the approved route',
+  (await startMark.getAttribute('data-name')) === 'Stand-in Phase' &&
+    (await page.getByTestId('save-head').inputValue()) !== '',
+  await startMark.getAttribute('data-name'),
+);
+await discardDrawing(page);
 await approveAll();
 const edited = tables.route.find((r) => r.id === outRoute?.id);
 check(
@@ -200,7 +219,7 @@ check(
 );
 check('  and nothing is written', writesSince(n).length === 0, said(writesSince(n)));
 await backToMap();
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await page.waitForTimeout(300);
 
 // ---- 10b. The Studio bar, and a card left open under another map
@@ -582,7 +601,7 @@ await page.waitForTimeout(300);
   ])
     tables.draft = tables.draft.filter((d) => !stopsNamed(name).includes(d));
   await backToMap();
-  await page.getByTitle('Discard this route').click();
+  await discardDrawing(page);
   await page.waitForTimeout(300);
 }
 
@@ -669,7 +688,7 @@ check(
       (await page.getByTestId('save-tail').inputValue()),
 );
 await backToMap();
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await page.waitForTimeout(300);
 // ---- 11b. Unpublish: a published route opened with Edit route, unchanged, offers it in the saves' place
 {
@@ -713,7 +732,7 @@ const overlap = (a, z) =>
   z.y < a.y + a.height;
 const phoneInfo = await rect(phone.getByRole('button', { name: 'Map data sources' }));
 check(
-  "phone: the map's ⓘ sits at the bottom left, as on the public map, just clear of the home bar",
+  "phone: the map's ⓘ sits at the bottom left, just clear of the home bar",
   !!phoneInfo &&
     Math.abs(phoneInfo.x - 12) < 1 &&
     Math.abs(844 - (phoneInfo.y + phoneInfo.height) - 34) < 1 &&
@@ -853,5 +872,228 @@ check(
   'phone: nothing scrolls sideways',
   await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
 );
+
+// ---- 13. Approve publishes what is on screen, not the draft the drawing was opened from
+/** The points of a route drawn `lat` north of the ground's middle, between the two hintuans. */
+const pointsAt = (lat) => [P1, at(-0.002, lat), at(0.002, lat), P2];
+/** A draft to edit: of a new route, or of an approved one whose via the editor has changed. */
+async function keepDraft({ isNew, lat, via }) {
+  await drawLine(pointsAt(lat));
+  await page.getByLabel('Via (if applicable)').fill(isNew ? via : `${via} before`);
+  await saveButton().click();
+  await drafted();
+  if (isNew) return;
+  await approveAll();
+  await openToEdit(page, lat);
+  await page.getByLabel('Via (if applicable)').fill(via);
+  await saveButton().click();
+  await drafted();
+}
+const placeOn = async (p, ll) => {
+  await p.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 });
+  const canvas = await p.locator('canvas.maplibregl-canvas').boundingBox();
+  const [x, y] = await p.evaluate((c) => {
+    const q = window.__map.project(c);
+    return [q.x, q.y];
+  }, ll);
+  return [canvas.x + x, canvas.y + y];
+};
+const pressAt = async (p, ll) => {
+  const [x, y] = await placeOn(p, ll);
+  if (p === page) await p.mouse.click(x, y);
+  else await p.touchscreen.tap(x, y);
+  await p.waitForTimeout(400);
+};
+const pointsOn = (p) =>
+  p.evaluate(async () => (await window.__src('draw-points'))?.features.length ?? 0);
+/** Edit route on the editor's own draft: from its card, or at once for a new route on a phone. */
+async function openToEdit(p, lat) {
+  await p.evaluate(
+    (c) => {
+      window.__map.jumpTo({ center: c, zoom: 14.5 });
+    },
+    at(0, 0),
+  );
+  await p.waitForTimeout(400);
+  await pressAt(p, at(0, lat));
+  const edit = p.getByRole('button', { name: 'Edit route' });
+  await waitFor(async () => (await edit.count()) > 0 || (await pointsOn(p)) > 0);
+  if (await edit.count()) await edit.press('Enter');
+  await waitFor(async () => (await pointsOn(p)) > 0);
+  await p.waitForTimeout(600);
+}
+/** Approve on the page's form; the route as it is published then, and its line. */
+async function approveOn(p, via) {
+  await p.getByRole('button', { name: 'Approve', exact: true }).press('Enter');
+  const routeNow = () => tables.route.find((r) => r.via === via && r.status === 'approved');
+  await waitFor(async () => !!routeNow() && !subjectDraft('route', routeNow().id));
+  // The drawing ends with it, and the one kept on the device with the drawing.
+  await p.getByTestId('draw-toolbar').waitFor({ state: 'detached', timeout: 5000 });
+  return { route: routeNow(), line: directionsOf(routeNow()?.id).find((v) => v.shape) };
+}
+const DRAFT_KINDS = [
+  { isNew: false, name: 'a draft of an approved route', lat: 0.0042 },
+  { isNew: true, name: 'a draft of a new route', lat: -0.0042 },
+];
+for (const { isNew, name, lat } of DRAFT_KINDS) {
+  const via = isNew ? 'New Reload Road' : 'Reload Road';
+  await approveAll();
+  await keepDraft({ isNew, lat, via });
+  await openToEdit(page, lat);
+  await pressAt(page, pointsAt(lat)[1]);
+  await page.keyboard.press('Delete');
+  await waitFor(async () => (await pointsOn(page)) === 3);
+  await page.reload({ waitUntil: 'load' });
+  await waitFor(async () => (await pointsOn(page)) === 3);
+  await waitFor(async () => (await saveButton().count()) > 0);
+  const { line } = await approveOn(page, via);
+  check(
+    `${name}, a point deleted and the page reloaded: Approve publishes the line without it`,
+    line?.control_points.length === 3,
+    `${line?.control_points.length} points published`,
+  );
+}
+for (const { isNew, name, lat } of DRAFT_KINDS) {
+  const via = isNew ? 'New Phone Edit Road' : 'Phone Edit Road';
+  const farLat = lat * 1.3;
+  await approveAll();
+  await keepDraft({ isNew, lat: farLat, via });
+  const handset = await open(true, '/studio/', true);
+  await openToEdit(handset, farLat);
+  await pressAt(handset, pointsAt(farLat)[1]);
+  await handset.getByRole('button', { name: /^Delete/ }).tap();
+  await waitFor(async () => (await pointsOn(handset)) === 3);
+  await handset.getByRole('button', { name: /Done/ }).tap();
+  const { line } = await approveOn(handset, via);
+  check(
+    `phone: ${name}, a point deleted before Done: Approve publishes the line without it`,
+    line?.control_points.length === 3,
+    `${line?.control_points.length} points published`,
+  );
+  await handset.close();
+}
+for (const { isNew, name, lat } of DRAFT_KINDS) {
+  const via = isNew ? 'New Other End Road' : 'Other End Road';
+  const farLat = lat * 1.3;
+  await approveAll();
+  await keepDraft({ isNew, lat: farLat, via });
+  const handset = await open(true, '/studio/', true);
+  await openToEdit(handset, farLat);
+  await handset.getByRole('button', { name: /Done/ }).tap();
+  const arrivesAt = handset.getByTestId('save-tail');
+  const other = (await arrivesAt.locator('option').allTextContents()).find((o) =>
+    o.includes('Stand-in Phase'),
+  );
+  await arrivesAt.selectOption({ label: other });
+  await handset.getByRole('button', { name: /^Point 2:/ }).tap();
+  await arrivesAt.waitFor({ state: 'hidden' });
+  await handset.getByRole('button', { name: /Done/ }).tap();
+  const { route } = await approveOn(handset, via);
+  check(
+    `phone: ${name}, another B picked and a point looked at: Approve publishes that B`,
+    !!phase && route?.tail_stop_id === phase.id,
+    `${tables.stop.find((s) => s.id === route?.tail_stop_id)?.name}`,
+  );
+  await handset.close();
+}
+
+// ---- 14. On a phone, the map looked at from the form gives back what was typed
+{
+  const handset = await open(true, '/studio/', true);
+  await handset.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
+  await handset.getByRole('menuitem', { name: /Routes/ }).tap();
+  await handset.evaluate(
+    (c) => {
+      window.__map.jumpTo({ center: c, zoom: 14.5 });
+    },
+    at(0, 0),
+  );
+  await handset.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).tap();
+  for (const ll of pointsAt(0.0065).slice(0, 3)) await pressAt(handset, ll);
+  const form = handset.getByTestId('route-panel');
+  const showForm = async () => {
+    await handset.getByRole('button', { name: /Done/ }).tap();
+    await form.waitFor({ timeout: 5000 });
+  };
+  await showForm();
+  await handset.getByTestId('save-loop-toggle').check();
+  await handset.getByLabel('Ikot name').fill('Typed Ikot');
+  await handset.getByLabel('Via (if applicable)').fill('Typed Road');
+  await handset.getByLabel('Transportation mode').selectOption({ index: 1 });
+  const typed = async () =>
+    JSON.stringify([
+      await handset.getByTestId('save-loop-toggle').isChecked(),
+      await handset.getByLabel('Ikot name').inputValue(),
+      await handset.getByLabel('Via (if applicable)').inputValue(),
+      await handset.getByLabel('Transportation mode').inputValue(),
+    ]);
+  const before = await typed();
+  for (const name of [/^Point 2:/, 'Show on route']) {
+    await form.getByRole('button', { name }).tap();
+    await form.waitFor({ state: 'hidden', timeout: 5000 });
+    await showForm();
+    check(
+      `phone: ${name === 'Show on route' ? name : 'a point of the list'} shows the map, and Done brings the form back as it was filled in`,
+      (await typed()) === before && before.includes('Typed Road'),
+      `${before} then ${await typed()}`,
+    );
+  }
+  // By the keyboard, the row picked goes out of sight with the form: the map has the focus.
+  await form.getByRole('button', { name: /^Point 2:/ }).press('Enter');
+  await form.waitFor({ state: 'hidden', timeout: 5000 });
+  await waitFor(async () => handset.getByTestId('point-bar').isVisible());
+  const holder = await handset.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  check(
+    '  a row picked by the keyboard leaves the focus on the map',
+    holder === 'Map',
+    `${holder}`,
+  );
+  await showForm();
+  // The next line's form is a new one.
+  await form.getByRole('button', { name: 'Back to map' }).tap();
+  await discardDrawing(handset);
+  await handset.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
+  await handset.getByRole('menuitem', { name: /Routes/ }).tap();
+  for (const ll of pointsAt(0.0065).slice(0, 3)) await pressAt(handset, ll);
+  await showForm();
+  check(
+    '  and the next route starts with nothing filled in',
+    (await handset.getByLabel('Via (if applicable)').inputValue()) === '' &&
+      !(await handset.getByTestId('save-loop-toggle').isChecked()),
+  );
+  await handset.close();
+}
+
+// ---- 15. A read of the draft that fails on coming back to the tab leaves what was typed
+// The page's own last: its drawing is left as it is.
+for (const isPhone of [true, false]) {
+  const lat = 0.0042;
+  // The routes drawn before leave the ground, so a press on this one's line meets no other.
+  tables.draft = [];
+  remove(
+    'route',
+    tables.route.filter((r) => !publishedRoutes.has(r.id)),
+  );
+  await approveAll();
+  await keepDraft({ isNew: false, lat, via: isPhone ? 'Phone Read Road' : 'Read Road' });
+  const editor = isPhone ? await open(true, '/studio/', true) : page;
+  await openToEdit(editor, lat);
+  if (isPhone) await editor.getByRole('button', { name: /Done/ }).tap();
+  const via = editor.getByLabel('Via (if applicable)');
+  await via.fill('Typed Road');
+  stub.fault = (method, table, url) =>
+    method === 'GET' && table === 'draft' && url.search.includes('subject_id=eq');
+  const isReadFailed = await comeBackTo(editor, () => stub.fault === null);
+  await editor.waitForTimeout(500);
+  const kept = await via.inputValue();
+  check(
+    `${isPhone ? 'phone: ' : ''}a read of the draft that fails on coming back to the tab leaves what was typed, and the form says nothing of it`,
+    isReadFailed &&
+      kept === 'Typed Road' &&
+      !(await editor.locator('body').innerText()).includes('read your draft of this route'),
+    `"${kept}"`,
+  );
+  if (isPhone) await editor.close();
+}
 
 await finish('save-edit-test.png');
