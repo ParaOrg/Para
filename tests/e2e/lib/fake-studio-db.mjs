@@ -451,6 +451,15 @@ export function draftWorkflow(tables, { newId, fill, now }) {
     return (points ?? entryPointsOf(id)).some((e) => !fits.includes(e.bound));
   };
 
+  /** Whether a route's draft would leave it with two directions the one way (route_variant_one_per_direction). */
+  const isClash = ({ kind, subject_id: id, payload }) => {
+    if (kind !== 'route') return false;
+    const drafted = new Map(payload.directions.map((d) => [d.id, d.reversed]));
+    const live = tables.route_variant.filter((v) => v.route_id === id && !drafted.has(v.id));
+    const ways = [...drafted.values(), ...live.map((v) => v.reversed)];
+    return new Set(ways).size < ways.length;
+  };
+
   /**
    * The links Keep my draft leaves a hotspot's draft with (20261223100000's refresh_draft_base):
    * the box's as they are now where its outline, line and bound are the draft's too, a terminal's
@@ -641,6 +650,7 @@ export function draftWorkflow(tables, { newId, fill, now }) {
       if (!kept.is_new && live.revision !== kept.base_revision)
         return { status: 200, body: { code: 'conflict', current_revision: live.revision } };
       if (isRefused(kept)) return { status: 200, body: { code: 'refused' } };
+      if (isClash(kept)) return { status: 200, body: { code: 'direction_clash' } };
       apply(kept);
       return { status: 200, body: { code: 'approved' } };
     }

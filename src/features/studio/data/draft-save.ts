@@ -55,10 +55,10 @@ export async function saveRouteDraft(
   /** What the form's last save was to write, kept by the form across retries too. */
   last: { current: RouteSaveIds | null } = { current: null },
 ): Promise<RouteSaveIds & { result: ReviewResult }> {
-  const state = asked.routeId
+  const kept = asked.routeId
     ? await routeDraftState(asked.routeId)
     : await stateForNewLine(asked, newRouteId);
-  const { input, makeId } = savedAgain(state, asked, last.current);
+  const { state, input, makeId } = savedAgain(kept, asked, last.current);
   const loop = state.directions.length === 0 ? input.isLoop : state.route.is_loop;
   const { shape } = directionRows({ ...input, isLoop: loop }, state.subjectId);
   const route = servedRouteOf(state, input);

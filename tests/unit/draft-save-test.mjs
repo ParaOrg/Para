@@ -646,7 +646,7 @@ function draftTable(approved) {
   const kept = { row: null };
   fake({
     draft: () => ({ data: kept.row }),
-    route: () => ({ data: approved ? approved.route : null }),
+    route: (q) => ({ data: approved?.route ?? (q.maybeSingle ? null : []) }),
     route_variant: () => ({ data: approved?.directions ?? [] }),
     route_stop: () => ({ data: [], count: 0 }),
     rpc: (q) => {
@@ -686,6 +686,75 @@ test('a save pressed again writes the direction it did, on a new route or a way 
       assert.equal(again.directionId, first.id, when);
       assert.equal(kept.row.payload.directions.length, 2, when);
     }
+  }
+});
+
+test('a line turned round between two presses never takes the draft’s other way with it', async () => {
+  const ways = () => {
+    const { directions } = kept.row.payload;
+    return directions.map((d) => [d.id, d.reversed, d.shape !== null]);
+  };
+  const out = variant({});
+  const { kept } = draftTable({
+    route: routeRow,
+    directions: [out, variant({ id: 'back', reversed: true, shape: null, overview: null })],
+  });
+  const last = { current: null };
+  const save = (reversed) => saveRouteDraft({ ...input, reversed }, [], 'new-r', last);
+  await save(true);
+  const stored = kept.row;
+  assert.deepEqual(ways(), [
+    [out.id, false, true],
+    ['back', true, true],
+  ]);
+  await assert.rejects(save(false), /already/, 'the way out is drawn');
+  assert.equal(kept.row, stored, 'and the draft is as it was');
+  assert.equal((await save(true)).directionId, 'back', 'turned back, it is saved again');
+});
+
+test('a line turned round onto a way still empty moves there, and leaves none behind', async () => {
+  const { kept } = draftTable({
+    route: routeRow,
+    directions: [
+      variant({ shape: null, overview: null }),
+      variant({ id: 'back', reversed: true, shape: null, overview: null }),
+    ],
+  });
+  const last = { current: null };
+  for (const reversed of [true, false, true]) {
+    await saveRouteDraft({ ...input, reversed }, [], 'new-r', last);
+    assert.deepEqual(
+      kept.row.payload.directions.map((d) => [d.reversed, d.shape !== null]),
+      [
+        [false, !reversed],
+        [true, reversed],
+      ],
+    );
+  }
+});
+
+test('a new route changed between two presses stays one draft with one line', async () => {
+  const { kept } = draftTable(null);
+  const last = { current: null };
+  const changes = [
+    { reversed: true },
+    { headHotspotId: 'fairview', tailHotspotId: 'tala' },
+    { mode: 'bus' },
+    { isLoop: true, headHotspotId: null, tailHotspotId: null },
+    {},
+  ];
+  await saveRouteDraft(input, [], 'new-r', last);
+  const { id } = kept.row.payload.directions[0];
+  for (const change of changes) {
+    const { routeId } = await saveRouteDraft({ ...input, ...change }, [], 'new-r', last);
+    assert.equal(routeId, 'new-r');
+    const { directions } = kept.row.payload;
+    assert.deepEqual(
+      directions.filter((d) => d.shape).map((d) => d.id),
+      [id],
+      JSON.stringify(change),
+    );
+    assert.equal(new Set(directions.map((d) => d.reversed)).size, directions.length);
   }
 });
 
