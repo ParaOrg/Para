@@ -136,7 +136,7 @@ export const Lit: Story = {
     await expect(args.lit.get()).toBe(1);
     args.lit.set(3);
     await expect(await canvas.findByRole('button', { name: /^Point 4/ })).toHaveClass(
-      'bg-parabrand-100',
+      'bg-para-surface-hover',
     );
   },
 };
