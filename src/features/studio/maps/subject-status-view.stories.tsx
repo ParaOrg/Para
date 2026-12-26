@@ -24,10 +24,10 @@ const MATCHES = [
 const meta = {
   title: 'Features/Studio/SubjectStatusView',
   component: SubjectStatusView,
-  // Under the studio search's results, 296 across inside its 12 each side.
+  // Under the studio search's results, 384 across inside its card's 8 each side.
   decorators: [
     (Story) => (
-      <div className="w-80 bg-surface-quaternary p-3 font-sn-pro">
+      <div className="w-100 bg-para-surface-raised p-2 font-sn-pro">
         <Story />
       </div>
     ),
@@ -37,7 +37,7 @@ const meta = {
     state: 'ready',
     matches: MATCHES,
     notice: null,
-    isBusy: false,
+    tileKindOf: (subject) => (subject.kind === 'route' ? 'route' : 'terminal'),
     onPress: fn(),
     onRetry: fn(),
   },
@@ -51,13 +51,13 @@ export const Matches: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('listitem')).toHaveLength(3);
-    await expect(canvas.getByText('Route · Taken down')).toBeVisible();
+    await expect(canvas.getByText('Taken down')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Put back' }));
     await expect(args.onPress).toHaveBeenCalledWith(MATCHES[1]);
   },
 };
 
-/** A long name keeps one line, cut short, beside its button. */
+/** A long name is shown whole beside its button. */
 export const LongName: Story = {
   args: {
     matches: [
@@ -69,7 +69,7 @@ export const LongName: Story = {
   },
 };
 
-/** Taken down: what it did, said above the list, which now offers Put back. */
+/** Taken down: what it did, said under the list, which now offers Put back. */
 export const TakenDown: Story = {
   args: {
     matches: [subject({ status: 'taken_down' })],
@@ -79,28 +79,6 @@ export const TakenDown: Story = {
     await expect(within(canvasElement).getByRole('status')).toHaveTextContent(
       reviewMessage({ code: 'taken_down' }),
     );
-  },
-};
-
-/** Refused: a route still ends at the place. */
-export const Blocked: Story = {
-  args: {
-    matches: [subject({ kind: 'hotspot', label: 'Tala Terminal' })],
-    notice: 'A route still ends here. Change or take down that route first.',
-  },
-};
-
-/** The change did not reach the database: plain words, never the raw error. */
-export const NotSent: Story = {
-  args: { notice: 'Couldn’t change it. Check your connection and try again.' },
-};
-
-/** A change under way: no button can start a second. */
-export const Busy: Story = {
-  args: { isBusy: true },
-  play: async ({ canvasElement }) => {
-    for (const button of within(canvasElement).getAllByRole('button'))
-      await expect(button).toBeDisabled();
   },
 };
 

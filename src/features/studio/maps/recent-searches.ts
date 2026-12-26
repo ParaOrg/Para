@@ -13,7 +13,7 @@ import {
 import { searchIconKindSchema } from '@/features/routes/search/search-row-facts-type';
 import { boxToOpen, rowKey, type SearchRow } from '@/features/routes/search/search-rows';
 
-import { searchRowFacts } from './search-row-facts';
+import { isPastedSpot, pickedFacts } from './search-row-facts';
 
 /** The most recent searches kept for an editor: a short list, the newest first. */
 export const MAX_RECENT_SEARCHES = 8;
@@ -82,11 +82,11 @@ export function withoutRecentSearch(recents: readonly RecentSearch[], key: strin
   return withoutKept(recents, key);
 }
 
-/** A picked row as a recent search; null for pasted coordinates, which are not searched again. */
-export function recentSearchOf(row: SearchRow): RecentSearch | null {
-  const { icon, label, detail, line } = searchRowFacts(row);
-  if (icon === 'pin') return null;
-  const facts = { key: rowKey(row), icon, label, detail, line };
+/** A picked row as a recent search. A pasted spot is kept by its coordinates, each spot its own. */
+export function recentSearchOf(row: SearchRow): RecentSearch {
+  const { icon, label, detail, line } = pickedFacts(row);
+  const key = isPastedSpot(row) ? `pasted:${label}` : rowKey(row);
+  const facts = { key, icon, label, detail, line };
   if (row.type === 'place') {
     const box = boxToOpen(row.match);
     const target = { type: 'hotspot', hotspotId: box.id } as const;
