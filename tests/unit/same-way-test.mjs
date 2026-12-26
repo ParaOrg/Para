@@ -1,6 +1,6 @@
 // A line picked for a route's empty slot, against the route's drawn direction
 // (src/features/studio/drawing/same-way.ts, src/features/studio/panels/return-trip-notes.ts), and
-// "+ Add route"'s menu (src/features/studio/panels/add-way.ts).
+// what its tab offers (src/features/studio/panels/add-way.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/same-way-test.mjs
 import { test } from 'node:test';
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 import { runsSameWay } from '../../src/features/studio/drawing/same-way.ts';
 import { sameWayNotice } from '../../src/features/studio/panels/return-trip-notes.ts';
-import { ADD_WAY_CHOICES, addWayOf } from '../../src/features/studio/panels/add-way.ts';
+import { ADD_WAY_CHOICES } from '../../src/features/studio/panels/add-way.ts';
 
 /** A point `east` metres east and `north` metres north of Tala. */
 const at = (east = 0, north = 0) => [121.04 + east / 107_500, 14.7 + north / 111_195];
@@ -65,12 +65,9 @@ test('a drawn way stored the other way round is compared in travel order', () =>
   assert.equal(sameWayNotice(back, 'r1', HOTSPOTS, [...fromTail].reverse()), null);
 });
 
-test('"+ Add route" offers drawing first, then the two pickers, and reads its ids back', () => {
+test('an undrawn way offers drawing first, then the two pickers', () => {
   assert.deepEqual(
     ADD_WAY_CHOICES.map((choice) => choice.label),
-    ['Draw it', 'Start from an OSM route', 'Start from an old Para route'],
+    ['Draw the return trip', 'Start from an OSM route', 'Start from an old Para route'],
   );
-  assert.equal(addWayOf('osm'), 'osm');
-  assert.equal(addWayOf('old-para'), 'old-para');
-  assert.equal(addWayOf('delete'), null);
 });
