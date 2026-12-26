@@ -1,36 +1,36 @@
-import { useId } from 'react';
-
 import { Button } from '@/design-system/primitives/button';
 import { ButtonLink } from '@/design-system/primitives/button-link';
-import { FieldError } from '@/design-system/primitives/field-error';
 import { PasswordField } from '@/design-system/primitives/password-field';
-import { TextField } from '@/design-system/primitives/text-field';
-import { coarse } from '@/features/routes/map/map-view';
 
 import { AuthCard } from './auth-card';
+import { AuthNotice } from './auth-notice';
+import type { AuthProblem } from './auth-problem';
 import { AuthSubmit } from './auth-submit';
 import { CheckEmailCard } from './check-email-card';
+import { EmailField } from './email-field';
+import { ForgotPasswordCard } from './forgot-password-card';
+import { ProblemNotice } from './problem-notice';
 import type { Captcha } from './use-captcha';
 import type { SignInMode } from './use-sign-in';
 
-const SUBTITLE = 'Login your admin account';
+/** A reason written to follow a colon, as the workshop's toast says it, on a line of its own. */
+const asSentence = (reason: string) => reason.charAt(0).toUpperCase() + reason.slice(1);
 
 interface SignInCardProps {
   /** Heading while signing in. */
   title: string;
+  /** The line under it. */
+  detail?: string;
   mode: SignInMode;
   email: string;
   password: string;
   isBusy: boolean;
   /** The reset link went: the card says to check the email. */
   isSent: boolean;
-  /** One line about the last try, or null. */
-  error: string | null;
-  /**
-   * A message the card opens with, such as why a reset link was refused: in the error's place
-   * under Password, with neither field marked wrong.
-   */
-  notice?: string | null;
+  /** What stopped the last try, or null. */
+  problem: AuthProblem | null;
+  /** Why a reset link was refused, said as the card opens: a new one is a press away. */
+  linkProblem?: string | null;
   captcha: Captcha;
   onEmailChange: (email: string) => void;
   onPasswordChange: (password: string) => void;
@@ -47,19 +47,21 @@ interface SignInCardProps {
 }
 
 /**
- * The sign-in card (Figma 4618:10356, its error state 4618:10526): email and password, Turnstile,
+ * The sign-in card (Figma 63:6 and 63:223, its states 63:132): email and password, the bot check,
  * Sign in, the way out and Forgot password. Its Forgot password asks for the email a reset link
- * goes to (4618:10369, in the link flow's words), then says to check it.
+ * goes to (63:530), then says to check it. Only a problem about what was typed turns a field red;
+ * any other has a line of its own.
  */
 export function SignInCard({
   title,
+  detail,
   mode,
   email,
   password,
   isBusy,
   isSent,
-  error,
-  notice = null,
+  problem,
+  linkProblem = null,
   captcha,
   onEmailChange,
   onPasswordChange,
@@ -68,7 +70,8 @@ export function SignInCard({
   onSentDone,
   onDismiss,
 }: SignInCardProps) {
-  const noticeId = useId();
+  const isDoor = !onDismiss;
+  const refused = problem?.kind === 'refused' ? problem.message : undefined;
   const leave = onDismiss ? (
     <Button variant="secondary" label="Cancel" onClick={onDismiss} />
   ) : (
@@ -77,43 +80,18 @@ export function SignInCard({
 
   if (isSent) return <CheckEmailCard email={email} onDone={onSentDone} onDismiss={onDismiss} />;
 
-  const emailField = (
-    <TextField
-      label="Email"
-      type="email"
-      onClear={() => onEmailChange('')}
-      required
-      // eslint-disable-next-line jsx-a11y/no-autofocus -- this overlay opens for typing, so its first field takes focus; not on touch, where it would open the keyboard unasked
-      autoFocus={!coarse}
-      autoComplete="email"
-      value={email}
-      onChange={(event) => onEmailChange(event.target.value)}
-      // Signing in, a failure is about the pair: both fields turn red, the one message under Password.
-      isInvalid={mode === 'signin' && !!error}
-      error={mode === 'forgot' ? (error ?? undefined) : undefined}
-    />
-  );
-
   if (mode === 'forgot') {
     return (
-      <AuthCard
-        title="Forgot password"
-        onDismiss={onDismiss}
-        fields={emailField}
+      <ForgotPasswordCard
+        email={email}
+        isBusy={isBusy}
+        problem={problem}
         captcha={captcha}
+        leave={leave}
+        onEmailChange={onEmailChange}
+        onBack={() => onModeChange('signin')}
         onSubmit={onSubmit}
-        actions={
-          <>
-            <AuthSubmit
-              isBusy={isBusy}
-              isReady={captcha.isReady}
-              label="Send reset link"
-              busyLabel="Sending…"
-            />
-            {leave}
-            <Button variant="plain" label="Sign in" onClick={() => onModeChange('signin')} />
-          </>
-        }
+        onDismiss={onDismiss}
       />
     );
   }
@@ -121,26 +99,34 @@ export function SignInCard({
   return (
     <AuthCard
       title={title}
-      subtitle={SUBTITLE}
-      hasLogo
+      detail={detail}
+      isDoor={isDoor}
       onDismiss={onDismiss}
       fields={
         <>
-          {emailField}
-          {/* The field's own gap to its message, so a notice sits where an error would. */}
-          <div className="flex flex-col gap-1.5">
-            <PasswordField
-              label="Password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => onPasswordChange(event.target.value)}
-              error={error ?? undefined}
-              aria-describedby={notice && !error ? noticeId : undefined}
-            />
-            {notice && !error && <FieldError id={noticeId} message={notice} />}
-          </div>
+          {/* A refusal is about the pair: both fields turn red, the one message under Password. */}
+          <EmailField value={email} onChange={onEmailChange} isInvalid={!!refused} />
+          <PasswordField
+            label="Password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => onPasswordChange(event.target.value)}
+            error={refused}
+          />
         </>
+      }
+      notice={
+        linkProblem && !problem ? (
+          <AuthNotice
+            sign="clock"
+            title="Reset link problem"
+            message={asSentence(linkProblem)}
+            action={{ label: 'Forgot password', onPress: () => onModeChange('forgot') }}
+          />
+        ) : (
+          <ProblemNotice problem={problem} />
+        )
       }
       captcha={captcha}
       onSubmit={onSubmit}

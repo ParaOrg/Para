@@ -4,8 +4,10 @@ import { useSignIn } from './use-sign-in';
 interface SignInProps {
   /** Heading while signing in. */
   title?: string;
-  /** A message to open with, such as why a reset link was refused. */
-  notice?: string | null;
+  /** The line under it. */
+  detail?: string;
+  /** Why a reset link was refused, for the card to open with. */
+  linkProblem?: string | null;
   /** Closes the card; without it the card is the studio's front door. */
   onDismiss?: () => void;
 }
@@ -17,19 +19,25 @@ interface SignInProps {
  * There is no sign-up. Only accounts on the editor list may write (migration
  * 0005), and sign-ups are off in the Supabase dashboard.
  */
-export function SignIn({ title = 'Sign in to save', notice = null, onDismiss }: SignInProps) {
-  const form = useSignIn(notice);
+export function SignIn({
+  title = 'Sign in to save',
+  detail,
+  linkProblem = null,
+  onDismiss,
+}: SignInProps) {
+  const form = useSignIn(linkProblem);
 
   return (
     <SignInCard
       title={title}
+      detail={detail}
       mode={form.mode}
       email={form.email}
       password={form.password}
       isBusy={form.isBusy}
       isSent={form.isSent}
-      error={form.error}
-      notice={form.notice}
+      problem={form.problem}
+      linkProblem={form.linkProblem}
       captcha={form.captcha}
       onEmailChange={form.setEmail}
       onPasswordChange={form.setPassword}

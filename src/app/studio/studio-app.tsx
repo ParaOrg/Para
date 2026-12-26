@@ -2,7 +2,9 @@ import { useState } from 'react';
 
 import {
   NotEditor,
+  SessionLoading,
   SignIn,
+  StudioDoor,
   StudioSessionProvider,
   skipSignInForTests,
   useEditorSession,
@@ -43,24 +45,19 @@ export function StudioApp() {
   const screen = studioScreenOf(session, admitted);
 
   // Still restoring a saved session: show nothing rather than flash the door.
-  if (screen === 'loading') {
-    return (
-      <div className="grid h-full place-items-center bg-para-surface-page">
-        <p className="text-sm text-para-text-secondary">Loading…</p>
-      </div>
-    );
-  }
+  if (screen === 'loading') return <SessionLoading />;
 
   if (screen === 'door') {
     return (
-      <div className="relative h-full w-full bg-surface">
+      <StudioDoor>
         {notice ?? (
           <SignIn
             title="Studio sign in"
-            notice={recovery.error ? `Reset link problem: ${recovery.error}` : null}
+            detail="For the editors who draw Para’s routes."
+            linkProblem={recovery.error}
           />
         )}
-      </div>
+      </StudioDoor>
     );
   }
 

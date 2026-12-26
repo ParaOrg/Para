@@ -1,4 +1,4 @@
-import type { setPasswordErrorMessage } from './password-rule';
+import { LINK_ACCOUNT_GONE, type setPasswordProblem } from './password-rule';
 import type { StudioClient } from '../data/supabase';
 
 /** Where the page stands with a password-reset link, or an invite (use-password-recovery.ts). */
@@ -28,10 +28,10 @@ export function recoveryAfter(
   return { ...recovery, accountId };
 }
 
-type SetPasswordFailure = Parameters<typeof setPasswordErrorMessage>[0];
+type SetPasswordFailure = Parameters<typeof setPasswordProblem>[0];
 
 /**
- * Sets `accountId`'s password, or answers why not (setPasswordErrorMessage says it). Supabase sets
+ * Sets `accountId`'s password, or answers why not (setPasswordProblem says it). Supabase sets
  * it for whoever is signed in, so nothing is sent once that is another account, or none.
  */
 export async function setPasswordOf(
@@ -42,7 +42,10 @@ export async function setPasswordOf(
   const { data, error: sessionError } = await client.auth.getSession();
   if (sessionError) return sessionError;
   if (data.session?.user.id !== accountId) {
-    return { message: "The link's account is not signed in any more." };
+    return {
+      code: LINK_ACCOUNT_GONE,
+      message: "The link's account is not signed in any more.",
+    };
   }
   const { error } = await client.auth.updateUser({ password });
   return error;

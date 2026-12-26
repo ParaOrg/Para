@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
+import type { AuthProblem } from './auth-problem';
 import { setPasswordOf } from './password-recovery';
-import { meetsPasswordRule, PASSWORD_RULE_ERROR, setPasswordErrorMessage } from './password-rule';
+import { meetsPasswordRule, PASSWORD_RULE_ERROR, setPasswordProblem } from './password-rule';
 import { ResetPasswordCard, type ResetError } from './reset-password-card';
 import { getSupabase, supabaseConfigError } from '../data/supabase';
 
@@ -26,9 +27,11 @@ export function ResetPassword({ accountId, onDone, isInvite = false }: ResetPass
   const [confirm, setConfirm] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<ResetError | null>(null);
+  const [problem, setProblem] = useState<AuthProblem | null>(null);
 
   async function submit() {
     setError(null);
+    setProblem(null);
 
     if (!meetsPasswordRule(password)) {
       setError({ field: 'password', message: PASSWORD_RULE_ERROR });
@@ -41,14 +44,16 @@ export function ResetPassword({ accountId, onDone, isInvite = false }: ResetPass
 
     const supabase = getSupabase();
     if (!supabase) {
-      setError(supabaseConfigError ? { field: 'confirm', message: supabaseConfigError } : null);
+      setProblem(supabaseConfigError ? { kind: 'other', message: supabaseConfigError } : null);
       return;
     }
 
     setIsBusy(true);
     const failure = await setPasswordOf(supabase, accountId, password);
     if (failure) {
-      setError({ field: 'confirm', message: setPasswordErrorMessage(failure) });
+      const refusal = setPasswordProblem(failure);
+      if (refusal.kind === 'refused') setError({ field: 'password', message: refusal.message });
+      else setProblem(refusal);
       setIsBusy(false);
       return;
     }
@@ -62,6 +67,7 @@ export function ResetPassword({ accountId, onDone, isInvite = false }: ResetPass
       confirm={confirm}
       isBusy={isBusy}
       error={error}
+      problem={problem}
       onPasswordChange={setPassword}
       onConfirmChange={setConfirm}
       onSubmit={submit}

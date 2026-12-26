@@ -8,6 +8,8 @@ export { skipSignInForTests } from './auth/test-bypass';
 export { useAuthFlow } from './auth/use-auth-flow';
 export { usePasswordRecovery } from './auth/use-password-recovery';
 export { StudioSessionProvider } from './auth/studio-session-provider';
+export { SessionLoading } from './auth/session-loading';
+export { StudioDoor } from './auth/studio-door';
 export { useEditorSession } from './auth/use-editor-session';
 export { pickBasemap, setLabelsShown, useMapLook } from './common/map-look';
 export { loadHotspotsFromSupabase } from './data/hotspots-read';
