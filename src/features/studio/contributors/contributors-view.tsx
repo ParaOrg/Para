@@ -11,6 +11,7 @@ import { ON_THE_MAP_AT_FIRST } from './on-the-map';
 import { OpenedView } from './opened-view';
 import { RecordingsListView } from './recordings-list-view';
 import { StaleNotice } from './stale-notice';
+import { staleWords } from './stale-words';
 import { useContributionLayers } from './use-contribution-layers';
 import { useListedPins } from './use-listed-pins';
 import { useOpenedRecording } from './use-opened-recording';
@@ -42,9 +43,12 @@ export function ContributorsView({
   const [shown, setShown] = useState(ON_THE_MAP_AT_FIRST);
   const { panel, isStripAtFoot } = usePanelPlace();
   const list = useContributionsQuery(filters.days, filters.showHidden, isSignedIn);
-  // What was read before stands while reading it again fails. Signed out, nothing of it does.
-  const hasList = isSignedIn && !!list.data;
-  const all = hasList ? list.data.contributions : NONE;
+  const { standIn } = list;
+  // What was read before stands while reading it again fails. Signed out, nothing of it does, nor
+  // does a stand-in with nothing in it, which would say there is none of what was not read.
+  const held = isSignedIn && !(standIn && list.data?.contributions.length === 0) ? list.data : null;
+  const hasList = !!held;
+  const all = held?.contributions ?? NONE;
   // Memoized: the map draws the list again whenever its rows are not the same ones.
   const rows = useMemo(
     () => rowsOf(all, filters.tab, filters.ride),
@@ -76,7 +80,9 @@ export function ContributorsView({
     },
     notice,
   );
-  const isStale = hasList && (list.isError || (recording.hasFailed && recording.detail !== null));
+  const isStale =
+    hasList &&
+    (standIn !== null || list.isError || (recording.hasFailed && recording.detail !== null));
 
   useOwnRoutes(map, shown.routes);
   useContributionLayers(map, {
@@ -93,7 +99,13 @@ export function ContributorsView({
     onOpen: recording.isTakingPart ? noop : handleOpen,
   });
   const beside = panel === 'beside' ? leftPanel : null;
-  const stale = isStale && <StaleNotice isReading={list.isFetching} onRetry={handleRetry} />;
+  const stale = isStale && (
+    <StaleNotice
+      words={staleWords(filters, standIn)}
+      isReading={list.isFetching}
+      onRetry={handleRetry}
+    />
+  );
 
   return (
     <>
@@ -120,13 +132,14 @@ export function ContributorsView({
             isSignedIn={isSignedIn}
             onSignIn={onSignIn}
             onOpenPlayground={onOpenPlayground}
-            isLoading={list.isPending}
+            isLoading={list.isPending && !hasList}
             hasFailed={list.isError && !hasList}
             onRetry={() => void list.refetch()}
             filters={filters}
+            listedDays={standIn?.days ?? filters.days}
             rows={rows}
             countRead={all.length}
-            isCut={list.data?.isCut ?? false}
+            isCut={held?.isCut ?? false}
             onOpen={handleOpen}
             onPoint={setPointedId}
           />

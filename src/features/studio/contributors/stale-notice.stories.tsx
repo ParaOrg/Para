@@ -7,7 +7,11 @@ import { StaleNotice } from './stale-notice';
 const meta = {
   title: 'Features/Studio/RecordingsStaleNotice',
   component: StaleNotice,
-  args: { isReading: false, onRetry: fn() },
+  args: {
+    words: 'Reading this again failed, so it may be out of date.',
+    isReading: false,
+    onRetry: fn(),
+  },
   decorators: [
     (Story) => (
       <div className="flex w-96 flex-col bg-bg-surface font-sn-pro">

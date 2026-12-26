@@ -34,6 +34,7 @@ function ListStory({
       filters={filters}
       counts={isRead ? tabCounts(contributions, filters.ride) : null}
       rows={rowsOf(contributions, filters.tab, filters.ride)}
+      listedDays={filters.days}
       countRead={contributions.length}
       isSignedIn={isSignedIn}
       isLoading={isLoading}

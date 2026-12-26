@@ -180,7 +180,7 @@ test('a ride read before it was withdrawn or deleted begins no drawing, and the 
   // An answer that never came is not a yes.
   ride.error = { message: 'no signal' };
   await pressBoth();
-  const UNKNOWN = 'The recording could not be checked: no signal';
+  const UNKNOWN = 'The recording could not be checked: no signal. Try again.';
   assert.deepEqual([begun, refused], [[], [UNKNOWN, UNKNOWN]]);
   // Offline too it is said at once: no drawing is left to begin when the signal returns.
   onlineManager.setOnline(false);
@@ -304,7 +304,12 @@ test('a drawing whose ride is withdrawn meanwhile is not saved, even once said n
   assert.equal(seen.isRefusalKept(), true);
   // A check that was never answered is not a yes.
   Object.assign(ride, { withdrawnAt: null, error: { message: 'no signal' } });
-  await assertHeldBack(seen, log, 'The recording could not be checked: no signal', 'no answer');
+  await assertHeldBack(
+    seen,
+    log,
+    'The recording could not be checked: no signal. Try again.',
+    'no answer',
+  );
   await unmount();
 });
 

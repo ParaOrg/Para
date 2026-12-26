@@ -7,7 +7,7 @@ import { ListLoading } from './list-loading';
 import { ListMessage } from './list-message';
 import { RecordIcon } from './recording-icons';
 import type { RecordingsFilters } from './use-recordings-filters';
-import type { Contribution } from '../data/contributions-read';
+import type { Contribution, ContributionPeriod } from '../data/contributions-read';
 
 interface ContributorsPanelBodyProps {
   isSignedIn: boolean;
@@ -17,6 +17,8 @@ interface ContributorsPanelBodyProps {
   hasFailed: boolean;
   onRetry: () => void;
   filters: RecordingsFilters;
+  /** The period the rows are of: a shorter one than chosen while another list stands in for it. */
+  listedDays: ContributionPeriod;
   /** The recordings the filters leave, in order. */
   rows: readonly Contribution[];
   /** How many the period holds before the ride and the view narrow them. */
@@ -38,6 +40,7 @@ export function ContributorsPanelBody({
   hasFailed,
   onRetry,
   filters,
+  listedDays,
   rows,
   countRead,
   isCut,
@@ -66,14 +69,19 @@ export function ContributorsPanelBody({
     );
   }
   if (rows.length === 0) {
-    return <ListMessage icon={<RecordIcon />} {...emptyWords(filters, countRead, isCut)} />;
+    return (
+      <ListMessage
+        icon={<RecordIcon />}
+        {...emptyWords({ ...filters, days: listedDays }, countRead, isCut)}
+      />
+    );
   }
   return (
     <>
       <p role="status" className={NOTE}>
         {rows.length} {rows.length === 1 ? 'recording' : 'recordings'}, newest first
       </p>
-      {isCut && <p className={NOTE}>{cutWords(filters.days)}</p>}
+      {isCut && <p className={NOTE}>{cutWords(listedDays)}</p>}
       <ContributionList contributions={rows} onOpen={onOpen} onPoint={onPoint} />
     </>
   );

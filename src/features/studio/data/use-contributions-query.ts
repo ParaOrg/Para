@@ -5,7 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { contributionKeys } from './contribution-keys';
 import {
@@ -26,6 +26,7 @@ import {
   type Unavailable,
 } from './unavailable-recordings';
 import { isUploadAvailable } from './upload-available';
+import { useStandInList } from './use-stand-in-list';
 
 /*
  * The recordings as the studio may show them. What is read goes through `hear`, and what is given
@@ -57,7 +58,9 @@ export const listNow = (
   contributions: list.contributions.flatMap((c): Contribution[] => {
     const kept = unavailable[c.id];
     if (kept?.how === 'gone' || (c.hiddenAt !== null && !showHidden)) return [];
-    return [kept ? { ...c, isAvailable: false, line: null, box: null } : c];
+    if (!kept) return [c];
+    const isWithdrawn = c.isWithdrawn || kept.how === 'withdrawn';
+    return [{ ...c, isAvailable: false, isWithdrawn, line: null, box: null }];
   }),
 });
 
@@ -66,7 +69,11 @@ const listedSoFar = (client: QueryClient): Contribution[] =>
     .getQueriesData<ContributionList>({ queryKey: contributionKeys.lists() })
     .flatMap(([, list]) => list?.contributions ?? []);
 
-/** Asked only when signed in: row security answers no one else, and an empty list would mislead. */
+/**
+ * The recordings of a period. While that list was never read, for a read still out or one that
+ * failed, what is already held stands in for it, and `standIn` says what that is a list of.
+ * Asked only when signed in: row security answers no one else, and an empty list would mislead.
+ */
 export function useContributionsQuery(
   days: ContributionPeriod,
   showHidden: boolean,
@@ -74,7 +81,7 @@ export function useContributionsQuery(
 ) {
   const client = useQueryClient();
   const unavailable = useUnavailable();
-  return useQuery({
+  const read = useQuery({
     queryKey: contributionKeys.list(days, showHidden),
     queryFn: () => {
       const known = listedSoFar(client);
@@ -85,11 +92,22 @@ export function useContributionsQuery(
       });
     },
     enabled: isSignedIn,
-    select: useCallback(
-      (list: ContributionList) => listNow(list, unavailable, showHidden),
-      [unavailable, showHidden],
-    ),
   });
+  const held = useStandInList({ days, showHidden }, isSignedIn && !read.data);
+  const list = read.data ?? held?.list;
+  const { isPending, isError, isFetching, refetch } = read;
+  return {
+    // Memoized: the map draws the list again whenever its rows are not the same ones.
+    data: useMemo(
+      () => list && listNow(list, unavailable, showHidden),
+      [list, unavailable, showHidden],
+    ),
+    standIn: held?.asked ?? null,
+    isPending,
+    isError,
+    isFetching,
+    refetch,
+  };
 }
 
 /** One recording read whole; null once its contributor withdrew their consent, or it is deleted. */
