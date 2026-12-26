@@ -2,29 +2,41 @@ import type { ComponentPropsWithoutRef, Ref } from 'react';
 
 import { CrossIcon } from '@/features/routes/search/cross-icon';
 import { MagnifierIcon } from '@/features/routes/search/magnifier-icon';
-import { SearchKeycap } from '@/features/routes/search/search-keycap';
+import { cn } from '@/shared/utils/cn';
 
 type StudioSearchFieldProps = Omit<
   ComponentPropsWithoutRef<'input'>,
   'className' | 'style' | 'type' | 'value' | 'children'
 > & {
   value: string;
+  /** Opened from the magnifier, across the bar: larger, its placeholder in full. */
+  isSpread: boolean;
   /** ✕, shown once something is typed: the caller clears the search; the caret stays. */
   onClear: () => void;
   ref?: Ref<HTMLInputElement>;
 };
 
 /**
- * The studio search's field, inset in the Studio bar (StudioBarSearchField, Figma 5300:3116): a
- * magnifier, the text, and "/" at rest (the key that focuses it) or ✕ once something is typed. A
- * grey pill at rest; white with the brand-coloured border while it has focus, which is how focus
- * shows. The placeholder ends in "…" as the field narrows. Named "Search places" for a screen
- * reader; the placeholder says what it looks through.
+ * The studio search's field, inset in the Studio bar (Figma 66:4930 and, spread, 66:6709): a
+ * magnifier, the text, and ✕ once something is typed. Grey at rest; white with the violet border
+ * while it has focus, which is how focus shows. Named "Search places" for a screen reader; "/"
+ * puts the caret in it.
  */
-export function StudioSearchField({ value, onClear, ref, ...input }: StudioSearchFieldProps) {
+export function StudioSearchField({
+  value,
+  isSpread,
+  onClear,
+  ref,
+  ...input
+}: StudioSearchFieldProps) {
   return (
-    <div className="flex h-10 w-full items-center gap-2 rounded-xl border border-transparent bg-para-surface-sunken pr-2 pl-3.5 focus-within:border-para-border-focus focus-within:bg-para-surface-default focus-within:inset-ring focus-within:inset-ring-para-border-focus">
-      <span aria-hidden className="block size-5 shrink-0 text-text-primary *:size-full">
+    <div
+      className={cn(
+        'flex w-full items-center gap-2 rounded-xl border border-transparent bg-para-surface-sunken pr-1 pl-2.75 focus-within:border-para-border-focus focus-within:bg-para-surface-default focus-within:inset-ring focus-within:inset-ring-para-border-focus',
+        isSpread ? 'h-10' : 'h-9',
+      )}
+    >
+      <span aria-hidden className="block size-4.5 shrink-0 text-para-icon-secondary *:size-full">
         <MagnifierIcon />
       </span>
       <input
@@ -33,21 +45,21 @@ export function StudioSearchField({ value, onClear, ref, ...input }: StudioSearc
         type="text"
         value={value}
         aria-label="Search places"
-        placeholder="Search transit, areas, places, streets"
-        className="min-w-0 flex-1 bg-transparent text-base/6 text-ellipsis text-text-primary outline-none placeholder:text-text-tertiary"
+        placeholder={isSpread ? 'Search transit, areas, places, streets' : 'Search a place'}
+        className={cn(
+          'min-w-0 flex-1 bg-transparent text-ellipsis text-para-text-primary outline-none placeholder:text-para-text-secondary',
+          // Under 16 a phone zooms the page as the caret comes.
+          isSpread ? 'text-base/6' : 'text-sm/5',
+        )}
       />
-      {value === '' ? (
-        <span className="flex pr-1">
-          <SearchKeycap label="/" />
-        </span>
-      ) : (
+      {value !== '' && (
         <button
           type="button"
           aria-label="Clear search"
           title="Clear search"
           onMouseDown={(event) => event.preventDefault()}
           onClick={onClear}
-          className="block size-8 shrink-0 rounded-lg p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-para-border-focus"
+          className="block size-7 shrink-0 rounded-lg p-1 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-para-border-focus"
         >
           <CrossIcon />
         </button>

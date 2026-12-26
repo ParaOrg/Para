@@ -105,13 +105,13 @@ export const SignedOut: Story = {
   args: { account: <AccountMenu {...ACCOUNT_ARGS} email={null} /> },
 };
 
-/** A 390 px phone: "Studio", the views menu beside it, the account; 52 under the status bar. */
+/** A 390 px phone: "Studio", the views menu beside it, the account; 48 under the status bar. */
 export const Phone: Story = {
   parameters: { phone: 'w-97.5' },
   globals: { viewport: { value: 'mobile2', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('banner').getBoundingClientRect().height).toBe(52);
+    await expect(canvas.getByRole('banner').getBoundingClientRect().height).toBe(48);
     await expect(canvas.getByRole('button', { name: 'Studio view, Playground' })).toBeVisible();
     await expect(canvas.queryByRole('radiogroup')).toBeNull();
   },
@@ -158,10 +158,10 @@ async function playFitsTheBar(canvasElement: HTMLElement) {
   const account = canvas
     .getByRole('button', { name: 'Account, villanueva.sam@example.com' })
     .getBoundingClientRect();
-  await expect(brand.left).toBeGreaterThanOrEqual(bar.left + 16);
+  await expect(brand.left).toBeGreaterThanOrEqual(bar.left + 8);
   await expect(views.left).toBeGreaterThanOrEqual(brand.right);
   await expect(account.left).toBeGreaterThanOrEqual(views.right);
-  await expect(account.right).toBeLessThanOrEqual(bar.right - 16);
+  await expect(account.right).toBeLessThanOrEqual(bar.right - 8);
 }
 
 // Storybook's own phones are 320 and 414 wide: a 360 one for this story.
@@ -242,11 +242,11 @@ const magnifierOf = (canvasElement: HTMLElement) =>
   within(canvasElement).getByTitle('Search places');
 
 /**
- * The search in the bar at rest (option A, Figma 5300:3191): a grey pill 40 tall, 24 after
- * "Para Studio", at most 360 wide, the switch still centred.
+ * The search in the bar at rest (Figma 66:4930): a grey field 260 by 36, 12 after "Para Studio",
+ * the switch still centred.
  */
 export const Search: Story = {
-  // The design's 1440 window: Storybook's checks run in a 1024 one, where the field folds.
+  // Wider than the 1024 window Storybook's checks run in, where the field folds.
   parameters: { phone: 'w-360' },
   render: (args) => <BarWithSearch {...args} />,
   play: async ({ canvasElement }) => {
@@ -256,9 +256,9 @@ export const Search: Story = {
     const pill = field(canvasElement).parentElement?.getBoundingClientRect();
     const group = canvas.getByRole('radiogroup', { name: 'Studio view' }).getBoundingClientRect();
     await expect(bar.height).toBe(56);
-    await expect(pill?.height).toBe(40);
-    await expect(Math.round((pill?.left ?? 0) - brand.right)).toBe(24);
-    await expect(pill?.width).toBeLessThanOrEqual(360);
+    await expect(pill?.height).toBe(36);
+    await expect(Math.round((pill?.left ?? 0) - brand.right)).toBe(12);
+    await expect(pill?.width).toBe(260);
     await expect(Math.round(group.left - (pill?.right ?? 0))).toBeGreaterThanOrEqual(24);
     await expect(Math.abs(group.left + group.width / 2 - (bar.left + bar.width / 2))).toBeLessThan(
       1,
@@ -268,7 +268,7 @@ export const Search: Story = {
 };
 
 /**
- * Typing (5300:3256): white with the brand border, the results the approved list, 384 wide,
+ * Typing: white with the violet border, the results the approved list, 384 wide,
  * hung 8 under the bar from the field's left edge.
  */
 export const SearchTyping: Story = {
@@ -302,8 +302,8 @@ export const SearchOnOsmRoutes: Story = {
 };
 
 /**
- * A 1024 window (5301:3663): too little room beside the switch, so the field folds into a
- * magnifier after the name. "/" spreads it across the bar, the switch stepping aside, the caret in
+ * A 1024 window: too little room beside the switch, so the field folds into a magnifier beside
+ * the account. "/" spreads it across the bar, the switch stepping aside, the caret in
  * it; Esc folds it back, the focus on the magnifier.
  */
 export const SearchFolded: Story = {
@@ -312,9 +312,9 @@ export const SearchFolded: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const magnifier = magnifierOf(canvasElement);
-    const brand = canvas.getByRole('link', { name: 'Para Studio' }).getBoundingClientRect();
+    const account = canvas.getByRole('button', { name: /^Account, / }).getBoundingClientRect();
     await expect(magnifier).toBeVisible();
-    await expect(Math.round(magnifier.getBoundingClientRect().left - brand.right)).toBe(24);
+    await expect(Math.round(account.left - magnifier.getBoundingClientRect().right)).toBe(12);
     await expect(field(canvasElement)).not.toBeVisible();
     // "/" is heard from an effect: pressed again until the field has the caret (SlashFocuses).
     await waitFor(async () => {
@@ -324,9 +324,8 @@ export const SearchFolded: Story = {
     await expect(
       canvas.getByRole('radiogroup', { name: 'Studio view', hidden: true }),
     ).not.toBeVisible();
-    const account = canvas.getByRole('button', { name: /^Account, / }).getBoundingClientRect();
     const pill = field(canvasElement).parentElement?.getBoundingClientRect();
-    await expect(Math.round(account.left - (pill?.right ?? 0))).toBe(24);
+    await expect(Math.round(account.left - (pill?.right ?? 0))).toBe(12);
     await userEvent.keyboard('{Escape}');
     await expect(magnifier).toHaveFocus();
     await expect(canvas.getByRole('radiogroup', { name: 'Studio view' })).toBeVisible();
@@ -346,7 +345,7 @@ export const SearchFoldedTyping: Story = {
   },
 };
 
-/** A phone (5301:3744): the magnifier beside the account, 8 from it. */
+/** A phone (66:6527): the magnifier beside the account, 8 from it. */
 export const PhoneSearch: Story = {
   parameters: { phone: 'w-97.5' },
   globals: { viewport: { value: 'mobile2', isRotated: false } },
@@ -361,7 +360,7 @@ export const PhoneSearch: Story = {
 };
 
 /**
- * A phone, the search open and typed in (5301:3788): the field across the bar behind a back arrow,
+ * A phone, the search open and typed in (66:6709): the field across the bar behind a back arrow,
  * the name, the views menu and the account stepped aside; the results fill the screen under the
  * bar. The back arrow closes it all, the focus back on the magnifier.
  */
@@ -491,7 +490,7 @@ export const SearchAt768: Story = {
   },
 };
 
-/** An 832 window, the narrowest with the switch: the magnifier 24 or more before it. */
+/** An 832 window, the narrowest with the switch: it clears the name and the magnifier. */
 export const SearchAt832: Story = {
   parameters: { phone: 'w-208' },
   render: (args) => <BarWithSearch {...args} />,
@@ -500,7 +499,7 @@ export const SearchAt832: Story = {
     const brand = canvas.getByRole('link', { name: 'Para Studio' }).getBoundingClientRect();
     const magnifier = magnifierOf(canvasElement).getBoundingClientRect();
     const group = canvas.getByRole('radiogroup', { name: 'Studio view' }).getBoundingClientRect();
-    await expect(Math.round(magnifier.left - brand.right)).toBe(24);
-    await expect(magnifier.right + 24).toBeLessThanOrEqual(group.left);
+    await expect(group.left).toBeGreaterThanOrEqual(brand.right + 24);
+    await expect(magnifier.left).toBeGreaterThanOrEqual(group.right + 24);
   },
 };

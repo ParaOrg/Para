@@ -19,7 +19,7 @@ interface StudioSearchDropProps {
  * What hangs from the Studio bar's search while its list is open: the list, and signed in on the
  * workshop the routes and places to take down. On a computer it is the list's own 384 wide, 8
  * under the bar from the field's left edge, as the account menu hangs (Figma 5300:3319); on a
- * phone it fills the screen under the bar (5301:3863), less its 52 and the status bar.
+ * phone it fills the screen under the bar (5301:3863), less its 48 and the status bar.
  */
 export function StudioSearchDrop({
   search,
@@ -29,7 +29,7 @@ export function StudioSearchDrop({
   onSubjectChanged,
 }: StudioSearchDropProps) {
   return (
-    <div className="absolute inset-x-0 top-full z-10 flex h-[calc(100dvh-3.25rem-env(safe-area-inset-top))] flex-col bg-bg-surface @bar-wide/bar:right-auto @bar-wide/bar:mt-2 @bar-wide/bar:h-auto @bar-wide/bar:w-96 @bar-wide/bar:gap-2 @bar-wide/bar:bg-transparent">
+    <div className="absolute inset-x-0 top-full z-10 flex h-[calc(100dvh-3rem-env(safe-area-inset-top))] flex-col bg-bg-surface @bar-wide/bar:right-auto @bar-wide/bar:mt-2 @bar-wide/bar:h-auto @bar-wide/bar:w-96 @bar-wide/bar:gap-2 @bar-wide/bar:bg-transparent">
       <StudioSearchPanel
         listId={search.listId}
         query={search.query}
