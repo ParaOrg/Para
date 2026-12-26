@@ -157,11 +157,28 @@ export const SidesCross: Story = {
   },
 };
 
+/** A station's entry point dragged too far off while its box is drawn: put back, and said. */
+export const EntryPointTooFar: Story = {
+  args: {
+    step: 'drawing',
+    draw: {
+      ...outline('hintuan', 's-boni'),
+      entryPoints: sampleEntryPoints({
+        station: sampleStation('MRT-3', [['Northbound', 48, 0]]),
+        refusal: { kind: 'move', metres: 460 },
+      }),
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent('It stays where it was.');
+  },
+};
+
 /** A stop name other boxes have: this one joins them. */
 export const SharesAName: Story = {
   args: { draw: outline('terminal') },
   play: async ({ canvas }) => {
-    await userEvent.type(canvas.getByRole('textbox', { name: /^Stop name/ }), 'sm fairview');
+    await userEvent.type(canvas.getByRole('combobox', { name: /^Stop name/ }), 'sm fairview');
     await expect(canvas.getByText('SM Fairview has 1 terminal. This box joins it.')).toBeVisible();
   },
 };

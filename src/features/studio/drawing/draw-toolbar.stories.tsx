@@ -719,40 +719,12 @@ export const EntryPointFocused: Story = {
   },
 };
 
-/** An entry point being placed on a phone, its form out of the way: what to do, and Cancel. */
-export const PlacingOnAPhone: Story = {
-  parameters: { phone: true },
-  args: { draw: stationBox({ isPlacing: true }) },
-  play: async ({ args, canvas }) => {
-    await expect(canvas.getByText('Tap the map to place it.')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
-    await expect(args.draw.entryPoints.stopPlacing).toHaveBeenCalledOnce();
-  },
-};
-
-/** On a phone, a tap too far from the station: said over the map. */
-export const PlacedTooFarOnAPhone: Story = {
-  parameters: { phone: true },
-  args: { draw: stationBox({ isPlacing: true, refusal: { kind: 'place', metres: 460 } }) },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Tap the map again, or cancel.');
-  },
-};
-
-/** On a phone, a drag let go too far from the station: said until the next edit or selection. */
-export const MovedTooFarOnAPhone: Story = {
-  parameters: { phone: true },
-  args: { draw: stationBox({ selectedId: '1', refusal: { kind: 'move', metres: 460 } }) },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('alert')).toHaveTextContent(
-      'That spot is 460 m from the station. Keep it within 400 m.It stays where it was.',
-    );
-  },
-};
-
-/** The form beside the map says all of it itself: nothing more over the map. */
+/** The form says all of it itself, on every screen: nothing more over the map. */
 export const PlacingBesideTheForm: Story = {
-  args: { ...PlacedTooFarOnAPhone.args, onDone: undefined, isBeside: true },
+  args: {
+    draw: stationBox({ isPlacing: true, refusal: { kind: 'place', metres: 460 } }),
+    isBeside: true,
+  },
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole('alert')).toBeNull();
     await expect(canvas.queryByRole('button', { name: 'Cancel' })).toBeNull();

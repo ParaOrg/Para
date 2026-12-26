@@ -56,7 +56,7 @@ type Story = StoryObj<typeof meta>;
 export const SomeTicked: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    const [tala, novaliches] = canvas.getAllByRole('checkbox', { name: 'To SM Fairview' });
+    const [novaliches, tala] = canvas.getAllByRole('checkbox', { name: 'To SM Fairview' });
     await expect(tala).toBeChecked();
     await expect(canvas.getByRole('checkbox', { name: 'To Tala' })).not.toBeChecked();
     await userEvent.click(novaliches);

@@ -8,6 +8,8 @@ import { HotspotFormHeader } from './hotspot-form-header';
 import type { LineStatus } from './line-detail';
 import { RouteStatusPill } from './route-status-pill';
 import { PanelNote } from '../common/panel-note';
+import { EntryPointRefusal } from '../drawing/entry-point-refusal';
+import type { Refusal } from '../drawing/entry-point-words';
 
 interface BoxDrawingStepProps {
   /** The heading's id: the form is named by it. */
@@ -16,6 +18,8 @@ interface BoxDrawingStepProps {
   /** It is saved already, and its box is being changed. */
   isEdit: boolean;
   ring: LngLat[];
+  /** An entry point of its station dragged too far away: its signs are on the map in this step too. */
+  refusal: Refusal | null;
   status: LineStatus;
   isPhone: boolean;
   /** Why the box can't go on to its details yet; null when it can. */
@@ -34,6 +38,7 @@ export function BoxDrawingStep({
   kind,
   isEdit,
   ring,
+  refusal,
   status,
   isPhone,
   nextBlocked,
@@ -55,7 +60,11 @@ export function BoxDrawingStep({
           <RouteStatusPill status={status} />
           <p className="text-sm/5 text-para-text-secondary">{cornersWords(ring.length)}</p>
         </div>
-        <PanelNote tone={note.tone}>{note.text}</PanelNote>
+        {refusal ? (
+          <EntryPointRefusal refusal={refusal} />
+        ) : (
+          <PanelNote tone={note.tone}>{note.text}</PanelNote>
+        )}
         <div className="flex gap-2 *:flex-1">
           <Button variant="secondary" label="Discard" onClick={onLeave} />
           <Button

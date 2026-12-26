@@ -94,6 +94,7 @@ export function HotspotPanel({
           kind={kind}
           isEdit={existing !== null}
           ring={draw.controlPoints}
+          refusal={draw.entryPoints.refusal}
           status={status}
           isPhone={isPhone}
           nextBlocked={tooFew}
