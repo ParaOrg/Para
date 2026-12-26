@@ -74,6 +74,16 @@ export const Refused: Story = {
   },
 };
 
+/** A stored draft as it is, which the form would now refuse: only the database judges its Approve. */
+export const RefusedStored: Story = {
+  args: { ...Refused.args, hasDraft: true, isPublishStored: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Save as draft' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  },
+};
+
 /** An ikot whose line is still open: the way back to close it. */
 export const OpenIkot: Story = {
   args: {

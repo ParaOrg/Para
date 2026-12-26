@@ -1,3 +1,4 @@
+import type { MapLibreMap } from 'maplibre-gl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 
 import type { DrawStep } from './draw-step';
@@ -7,7 +8,7 @@ import { RouteDetailsStep } from './route-details-step';
 import type { SaveToast } from './save-toast';
 import type { OtherStart } from './start-choices';
 import { useLineStamps } from './use-line-stamps';
-import { useNextStepFocus } from './use-next-step-focus';
+import { openPickersOf, useNextStepFocus } from './use-next-step-focus';
 import { useRouteChanged } from './use-route-changed';
 import { useSavePanel, type UseSavePanelOptions } from './use-save-panel';
 import { useStoredDraft } from './use-stored-draft';
@@ -20,6 +21,7 @@ import type { Drawing } from '../drawing/use-drawing';
 const linkedToNone = (): readonly string[] => [];
 
 interface SavePanelProps extends UseSavePanelOptions {
+  map?: MapLibreMap | null;
   draw: UseSavePanelOptions['draw'] &
     DrawnLine &
     Pick<Drawing, 'area' | 'target' | 'finishedCount' | 'snapping' | 'unresolved'>;
@@ -69,6 +71,7 @@ export function SavePanel({
   onDiscarded,
   onStartFrom,
   linkedTo = linkedToNone,
+  map = null,
   ...options
 }: SavePanelProps) {
   const headingId = useId();
@@ -76,7 +79,6 @@ export function SavePanel({
   const [isLeaving, setIsLeaving] = useState(false);
   const { draw, existing, directions = [] } = options;
   const panel = useSavePanel(options);
-  const { ends, isLoop } = panel;
   const isDrawingStep = step === 'drawing';
 
   const isChanged = useRouteChanged(draw, existing, panel);
@@ -114,13 +116,8 @@ export function SavePanel({
   };
   useNextStepFocus(draw.finishedCount, {
     formRef,
-    openPickers: isLoop
-      ? []
-      : [
-          ...(ends.start.isSettled ? [] : [ends.startSelect]),
-          ...(ends.end.isSettled ? [] : [ends.endSelect]),
-        ],
-    isNameMissing: isLoop && panel.signboard.trim() === '',
+    openPickers: panel.isLoop ? [] : openPickersOf(panel.ends),
+    isNameMissing: panel.isLoop && panel.signboard.trim() === '',
   });
 
   return (
@@ -148,6 +145,7 @@ export function SavePanel({
       ) : (
         <RouteDetailsStep
           headingId={headingId}
+          map={map}
           draw={draw}
           panel={panel}
           existing={existing}

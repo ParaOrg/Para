@@ -398,7 +398,7 @@ for (const [name, kind] of Object.entries(KINDS)) {
       .getByRole('button', { name: who ? /^Discard…$/ : /^Discard( draft)?$/ })
       .first()
       .click();
-    await answerQuestion(on, 'Discard');
+    await answerQuestion(on, 'Discard draft');
     check(
       `  a draft discarded${whose} takes the recording’s use back with it`,
       (await waitFor(

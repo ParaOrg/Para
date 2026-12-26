@@ -91,6 +91,7 @@ export function useStoredDraft({
       ? reviewMessage(result)
       : null;
   const approve = () => void run('publish');
+  const isPublishStored = (isFormsDraft && !isChanged) || !publishForm;
   const discard = () => void run('discard');
   // An approval refused as stale names the approved revision now: the maker may keep the draft
   // on it (refresh_draft_base) and approve again.
@@ -138,7 +139,8 @@ export function useStoredDraft({
     footer: {
       hasDraft: isFormsDraft,
       draftBusy: mutation.isPending ? mutation.variables.action : null,
-      onPublish: (isFormsDraft && !isChanged) || !publishForm ? approve : publishForm,
+      onPublish: isPublishStored ? approve : publishForm,
+      isPublishStored,
       onDiscard: isOwn && onDiscarded ? discard : undefined,
     },
   };

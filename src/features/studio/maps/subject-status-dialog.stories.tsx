@@ -27,7 +27,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Taking a route down: what it does, Cancel first with the focus, then the act, in red. */
+/** Taking a route down: what it does, Cancel first with the focus, then the act. */
 export const TakeDown: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);

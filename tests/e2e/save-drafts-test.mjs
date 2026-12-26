@@ -878,6 +878,62 @@ check(
 tables.draft = tables.draft.filter((d) => d.subject_id !== route?.id);
 await load();
 
+// ---- 4c. Another editor's line published over the editor's own draft: both on the map to choose from
+{
+  await openCard(OUT[1]);
+  await page.getByRole('button', { name: 'Edit route' }).click();
+  await waitFor(async () => (await pointsShown()) > 0);
+  await done();
+  await viaField().fill('Behind Road');
+  await saveButton().click();
+  await drafted();
+  await load();
+  await openCard(OUT[1]);
+  await draftDetail.getByRole('button', { name: 'Edit route' }).click();
+  await waitFor(async () => (await pointsShown()) > 0);
+  await done();
+  const row = tables.route_variant.find((v) => v.id === outV?.id);
+  const before = row.shape;
+  const revised = tables.route.find((r) => r.id === route?.id);
+  row.shape = { type: 'LineString', coordinates: [P1, at(0, 0.004), P2] };
+  revised.revision += 1;
+  const panel = page.getByTestId('route-panel');
+  await panel.getByRole('button', { name: 'Approve' }).click();
+  await panel.getByRole('button', { name: 'Keep my draft' }).waitFor({ timeout: 10000 });
+  const tags = await waitFor(
+    async () =>
+      (await page.getByText('Published now', { exact: true }).isVisible()) &&
+      (await page.getByText('Your draft', { exact: true }).isVisible()),
+  );
+  const drawn = await page.evaluate(() => window.__src('draw-published-line'));
+  check(
+    'a draft another editor published past: their line shows beside it, each line named',
+    tags && drawn?.geometry.coordinates.length === 3,
+    JSON.stringify(drawn),
+  );
+  check(
+    '  the only ways on are to keep the draft or discard it',
+    (await panel.getByRole('button', { name: 'Discard my draft' }).isVisible()) &&
+      (await panel.getByRole('button', { name: 'Approve' }).count()) === 0 &&
+      (await saveButton().count()) === 0,
+  );
+  n = log.length;
+  await panel.getByRole('button', { name: 'Discard my draft' }).click();
+  await answerQuestion(page, 'Discard draft');
+  await waitFor(async () => (await body()).includes('Draft discarded. What is published is'));
+  w = writesSince(n);
+  check(
+    '  discarded, their line goes from the map with it, and nothing else is written',
+    rpcs(w, 'discard_draft').length === 1 &&
+      w.length === 1 &&
+      !draftOf('route', route?.id) &&
+      (await page.getByText('Published now', { exact: true }).count()) === 0,
+    said(w),
+  );
+  row.shape = before;
+  await load();
+}
+
 // ---- 5. Delete a direction: a draft approved in the same press
 await openCard(OUT[1]);
 n = log.length;

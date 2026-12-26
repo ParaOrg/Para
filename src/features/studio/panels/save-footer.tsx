@@ -21,6 +21,8 @@ interface SaveFooterProps {
   /** The way to put the refusal right, where the line and not a field has it. */
   onFixLine?: () => void;
   onPublish: () => void;
+  /** Publish sends the draft as it is stored, not the form: a refusal of the form is not its. */
+  isPublishStored?: boolean;
   /** A draft is stored for it: Publish reads Approve, which publishes that draft. */
   hasDraft?: boolean;
   /** The editor's own stored draft: Discard, which drops it. */
@@ -43,6 +45,7 @@ export function SaveFooter({
   refusal = null,
   onFixLine,
   onPublish,
+  isPublishStored = false,
   hasDraft = false,
   onDiscard,
   draftBusy = null,
@@ -103,8 +106,8 @@ export function SaveFooter({
               type="button"
               label={publishLabel(hasDraft, isPublishing)}
               onClick={onPublish}
-              disabled={isOff}
-              title={title}
+              disabled={isPublishStored ? isBusy || saveBlocked !== null : isOff}
+              title={isPublishStored ? (saveBlocked ?? undefined) : title}
             />
           </>
         )}

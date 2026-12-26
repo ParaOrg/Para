@@ -27,7 +27,8 @@ const withoutCause = (text: string): string => text.replace(/ \(.*\)(?=[.,] )/, 
 const withoutRetry = (text: string): string => text.replace(/ Try again\.$/, '');
 
 /** Whether the device has no connection, as far as the browser knows. */
-export const isOffline = (): boolean => typeof navigator !== 'undefined' && navigator.onLine === false;
+export const isOffline = (): boolean =>
+  typeof navigator !== 'undefined' && navigator.onLine === false;
 
 /**
  * A save's error in the editor's words, with what to press next. Only one pressed with no connection

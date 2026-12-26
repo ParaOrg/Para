@@ -19,8 +19,7 @@ export function ConflictFooter({ onKeep, isKeeping, onDiscard, draftBusy }: Conf
   return (
     <div className="flex shrink-0 flex-wrap gap-2 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] *:flex-1 *:whitespace-nowrap sm:pb-4 lg:px-5 lg:pb-5">
       <Button
-        variant="plain"
-        tone="error"
+        variant="secondary"
         label={draftBusy === 'discard' ? 'Discarding…' : 'Discard my draft'}
         onClick={onDiscard}
         disabled={isBusy}

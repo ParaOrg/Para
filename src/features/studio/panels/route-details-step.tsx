@@ -1,3 +1,5 @@
+import type { MapLibreMap } from 'maplibre-gl';
+
 import { isLineMode, type DirectionRow } from '@/features/routes/model/routes';
 
 import { BabaanGuide } from './babaan-guide';
@@ -8,10 +10,10 @@ import { EndChooser } from './end-chooser';
 import { EndsSection } from './ends-section';
 import { FormFacts } from './form-facts';
 import { FormHeader } from './form-header';
-import { FormMessages } from './form-messages';
 import { LineDetail, type LineStatus } from './line-detail';
 import { RouteDetailsFoot } from './route-details-foot';
 import { RouteFields } from './route-fields';
+import { RouteMessages } from './route-messages';
 import { RouteStatusPill } from './route-status-pill';
 import { SaveTimeline } from './save-timeline';
 import { StreetLine } from './street-line';
@@ -21,18 +23,19 @@ import type { useSavePanel, UseSavePanelOptions } from './use-save-panel';
 import type { useStoredDraft } from './use-stored-draft';
 import type { useUnpublish } from './use-unpublish';
 import { directionTitle } from '../common/direction-title';
-import { kmWords } from '../common/direction-words';
+import { sizeWords } from '../common/direction-words';
 
 interface RouteDetailsStepProps {
   /** The heading's id: the form is named by it. */
   headingId: string;
+  /** For the published line beside a draft it overtook. */
+  map: MapLibreMap | null;
   draw: UseSavePanelOptions['draw'] & DrawnLine;
   panel: ReturnType<typeof useSavePanel>;
   existing: DirectionRow | null;
   directions: DirectionRow[];
   /** The directions linked to a box, by its id. */
   linkedTo: (boxId: string) => readonly string[];
-  /** The form is a phone's sheet; else it stands over the map's side. */
   isPhone: boolean;
   status: LineStatus;
   /** The line or a field is not as it is stored. */
@@ -52,6 +55,7 @@ interface RouteDetailsStepProps {
  */
 export function RouteDetailsStep({
   headingId,
+  map,
   draw,
   panel,
   existing,
@@ -83,7 +87,7 @@ export function RouteDetailsStep({
   }
 
   const points = draw.controlPoints.length;
-  const counted = `${points} ${points === 1 ? 'point' : 'points'}`;
+  const newTitle = panel.parent ? 'Return trip details' : 'Route details';
   const pill = <RouteStatusPill status={status} publishedWord="Published" />;
   // Approve would only be refused again. With something changed, a save is a way on too.
   const isConflict = !!stored.keeping.onKeep && !!stored.footer.onDiscard && !isChanged;
@@ -91,7 +95,7 @@ export function RouteDetailsStep({
     <>
       <FormHeader
         id={headingId}
-        title={existing ? directionTitle(existing) : 'Route details'}
+        title={existing ? directionTitle(existing) : newTitle}
         backLabel="Back to the line"
         onBack={onBack}
         isDisabled={panel.busy !== null}
@@ -99,13 +103,12 @@ export function RouteDetailsStep({
         pill={pill}
       />
       <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-4 pt-3 pb-1 *:shrink-0 lg:px-5 lg:pt-4">
-        {!isPhone && <FormFacts pill={pill}>{`${counted} · ${kmWords(draw.metres)}`}</FormFacts>}
-        <FormMessages
-          failure={panel.error}
-          onTryAgain={panel.tryAgain}
-          stored={stored}
+        {!isPhone && <FormFacts pill={pill}>{sizeWords(points, draw.metres)}</FormFacts>}
+        <RouteMessages
+          {...{ map, panel, existing, stored }}
+          line={draw.line}
           unpublishError={unpublishing.error}
-          onKeep={isConflict ? undefined : stored.keeping.onKeep}
+          isKeepAtFoot={isConflict}
         />
         <RouteFields
           panel={panel}
@@ -125,8 +128,7 @@ export function RouteDetailsStep({
         )}
         <StreetLine segments={draw.segments} />
         {!isPhone && existing && <EditRouteSignboards direction={existing} />}
-        {/* A new route only: elsewhere an end changed is the route's, for both its directions, and a
-            new place's box would stand at the line's start on the way back. */}
+        {/* A new route only: on the way back a new place's box would stand at the line's start. */}
         {!isLoop && !panel.parent && <BabaanGuide />}
         {existing && (
           <LineDetail points={points} metres={draw.metres} status={status} {...stamps} />

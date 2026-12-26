@@ -149,7 +149,8 @@ let drawn;
   n = log.length;
   check(
     'without an Ikot name the saves are off, and the reason stands over them',
-    /An ikot is called by its Ikot name/.test(await page.getByTestId('save-reason').innerText()) &&
+    /An ikot is called by its Ikot name/.test(await page.getByTestId('route-panel').innerText()) &&
+      /Fix the Ikot name/.test(await page.getByTestId('save-reason').innerText()) &&
       (await saveButton().isDisabled()),
     await page.getByTestId('save-reason').innerText(),
   );

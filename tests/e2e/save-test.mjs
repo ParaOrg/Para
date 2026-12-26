@@ -976,8 +976,9 @@ check(
 );
 await done();
 check(
-  'the return trip opens as "Draw the return trip"',
-  (await body()).includes('Draw the return trip'),
+  "the return trip's details say what they are of",
+  (await detailsTitle()) === 'Return trip details',
+  await detailsTitle(),
 );
 {
   const notes = await page.getByTestId('save-loop').allInnerTexts();

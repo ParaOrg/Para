@@ -239,6 +239,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
           {/* On a computer the left panel area, under the bar, read first; outside the map's column, so a phone's full-screen panel covers the bar too. All of it out of sight and reach under the OSM routes page; the bar stays (StudioPages). */}
           <PlaygroundSaveSheets
             isPlayground={isPlayground}
+            map={map}
             panels={panels}
             draw={draw}
             saved={saved}

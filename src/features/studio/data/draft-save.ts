@@ -134,7 +134,7 @@ export function draftRefusal(r: ReviewResult): string | null {
     case 'subject_gone':
       return 'This was deleted since you opened it.';
     case 'blocked':
-      return 'A route still ends here, so it cannot come off the map.';
+      return 'A route still ends here, so it can’t come off the map.';
     case 'busy':
       return SAVE_BUSY;
     case 'bad_payload':

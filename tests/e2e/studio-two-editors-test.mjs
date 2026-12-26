@@ -405,7 +405,7 @@ check(
 // lands while B's confirm is open, after the click: made before it, a refetch as the card settles
 // (staleTime 0) can read the fresh date first and rightly take Discard… away mid-click.
 await b.page.getByRole('button', { name: 'Discard…' }).click();
-const question = await answerQuestion(b.page, 'Discard', () => {
+const question = await answerQuestion(b.page, 'Discard draft', () => {
   db.tables.draft[0].updated_at = new Date().toISOString();
 });
 await b.page
@@ -425,7 +425,7 @@ db.tables.draft[0].updated_at = DAYS_8_AGO();
 await load(b.page);
 await openRouteFromPlace(b.page);
 await b.page.getByRole('button', { name: 'Discard…' }).click();
-await answerQuestion(b.page, 'Discard');
+await answerQuestion(b.page, 'Discard draft');
 await b.page.getByRole('button', { name: 'Edit route' }).waitFor({ timeout: 10000 });
 check(
   "B discards A's old draft after confirming: it is gone, and the card offers Edit route",
@@ -454,7 +454,7 @@ check(
     (await aPanel.getByRole('button', { name: 'Approve', exact: true }).isVisible()),
 );
 await aPanel.getByRole('button', { name: 'Discard', exact: true }).click();
-await answerQuestion(a.page, 'Discard');
+await answerQuestion(a.page, 'Discard draft');
 await a.page.getByText('Draft discarded').first().waitFor();
 check('A discards: no draft is left', db.tables.draft.length === 0);
 

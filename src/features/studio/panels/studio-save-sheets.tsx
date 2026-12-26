@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import type { MapLibreMap } from 'maplibre-gl';
 
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
@@ -26,6 +27,7 @@ type Saved = ReturnType<typeof useSavedRoutes<DirectionRow>>;
 type Hotspots = ReturnType<typeof useSavedHotspots<HotspotRow>>;
 
 interface StudioSaveSheetsProps {
+  map: MapLibreMap | null;
   /** Where the drawing's form stands, and the way to a route's details and back. */
   panels: DrawPanels;
   draw: Drawing;
@@ -53,6 +55,7 @@ interface StudioSaveSheetsProps {
  * (HotspotFormFrame) is drawn, in its two steps.
  */
 export function StudioSaveSheets({
+  map,
   panels,
   draw,
   saved,
@@ -71,22 +74,18 @@ export function StudioSaveSheets({
   const approvedHotspot = draw.area?.hotspotId
     ? ([...hotspots.hotspots, ...draftHotspots].find((s) => s.id === draw.area?.hotspotId) ?? null)
     : null;
-  // As the editor's own draft has it, when there is one: what the save builds on. The card's
-  // Edit read it fresh into the cache just before, so it is here from the first render.
+  // As the editor's own draft has it, if any. The card's Edit read it fresh into the cache just before.
   const toEdit = useHotspotToEditQuery(approvedHotspot);
   const editingHotspot = toEdit.data?.hotspot ?? approvedHotspot;
 
-  // The route's facts as the editor's own draft has them, when there is one: a save builds on
-  // the draft, so the form must start from it (route-to-edit.ts).
+  // As the editor's own draft has it, if any: a save builds on it, so the form starts from it.
   const approvedRoute = target.editing?.route ?? target.parentRoute;
   const routeToEdit = useRouteToEditQuery(approvedRoute);
   const draftedRoute = routeToEdit.data ?? approvedRoute;
   // By what has ever been read: a later read that fails leaves the form and what was typed alone.
-  const isRouteRead = routeToEdit.data !== undefined;
-  const isHotspotRead = toEdit.data !== undefined;
-  // A direction of a published route with no draft of the editor's own, read in the same cached
-  // read routeToEdit made: what the sidebar opened on is published. Another editor's draft
-  // leaves it published: the sidebar is theirs to change, not this editor's.
+  const [isRouteRead, isHotspotRead] = [routeToEdit, toEdit].map((read) => read.data !== undefined);
+  // A published route's direction with no draft of the editor's own, by the cached read routeToEdit
+  // made. Another editor's draft leaves it published: the form is theirs to change.
   const client = useQueryClient();
   const userId = useStudioSession()?.user.id ?? null;
   const routeDraft = approvedRoute
@@ -180,6 +179,7 @@ export function StudioSaveSheets({
             step={step}
             isPhone={isPhone}
             isPublished={isPublished}
+            map={map}
             linkedTo={hotspots.linkedDirectionIds}
             saveBlocked={draftNotRead ?? whyCannotSave(draw)}
             onNext={onDone}

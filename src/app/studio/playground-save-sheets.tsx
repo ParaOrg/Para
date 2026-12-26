@@ -1,3 +1,5 @@
+import type { MapLibreMap } from 'maplibre-gl';
+
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
@@ -16,6 +18,7 @@ import {
 
 interface PlaygroundSaveSheetsProps {
   isPlayground: boolean;
+  map: MapLibreMap | null;
   /** Where the drawing's form stands (StudioSaveSheets). */
   panels: DrawPanels;
   draw: ReturnType<typeof useDrawing>;
@@ -37,6 +40,7 @@ interface PlaygroundSaveSheetsProps {
  */
 export function PlaygroundSaveSheets({
   isPlayground,
+  map,
   panels,
   draw,
   saved,
@@ -56,6 +60,7 @@ export function PlaygroundSaveSheets({
           <ExtendPanel draw={draw} ends={target.extendEnds} isPhone={panels.isPhone} />
         )}
         <StudioSaveSheets
+          map={map}
           panels={panels}
           draw={draw}
           saved={saved}

@@ -5,9 +5,6 @@ import { DRAFTED } from '../data/draft-words';
 import { reviewMessage } from '../data/review-commands';
 import { subscribePublishUnanswered } from '../data/review-events';
 
-/** What the toast says once a route is unpublished. */
-const UNPUBLISHED = 'Unpublished. It leaves the public map at the next publish.';
-
 interface UseSaveFlowOptions {
   /** Whether a line or an area is being drawn: a save panel belongs to one. */
   isDrawing: boolean;
@@ -77,7 +74,7 @@ export function useSaveFlow({
     cancelDrawing();
     void reloadRoutes();
     void reloadHotspots();
-    setNotice({ kind: 'success', text: UNPUBLISHED });
+    setNotice({ kind: 'success', text: reviewMessage({ code: 'unpublished' }) });
   };
 
   // A draft discarded: what is published is unchanged, so nothing on the map is read again.

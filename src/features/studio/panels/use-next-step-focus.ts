@@ -2,6 +2,8 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 import { coarsePointer } from '@/features/routes/map/tap';
 
+import type { useSaveEnds } from './use-save-ends';
+
 interface NextStep {
   /** The panel's form: its submit is the last step. */
   formRef: RefObject<HTMLFormElement | null>;
@@ -10,6 +12,17 @@ interface NextStep {
   /** An ikot still without its Ikot name. */
   isNameMissing: boolean;
 }
+
+/** The pickers of a route's ends whose place is still to be picked, or only guessed from far off. */
+export const openPickersOf = ({
+  start,
+  end,
+  startSelect,
+  endSelect,
+}: ReturnType<typeof useSaveEnds>): NextStep['openPickers'] => [
+  ...(start.isSettled ? [] : [startSelect]),
+  ...(end.isSettled ? [] : [endSelect]),
+];
 
 /**
  * Done finished the line: the focus moves into the panel beside it, to the next thing to do there.

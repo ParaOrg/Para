@@ -722,7 +722,7 @@ await page.waitForTimeout(300);
   const m = log.length;
   await panel.getByRole('button', { name: 'Unpublish' }).click();
   await answerQuestion(page, 'Unpublish');
-  await waitFor(async () => (await body()).includes('Unpublished. It leaves the public map'));
+  await waitFor(async () => (await body()).includes('Unpublished. It is a draft again'));
   check(
     '  Unpublish takes the route down, leaves it a draft, and closes the sidebar',
     writesSince(m).some((x) => x.table === 'rpc/unpublish') &&

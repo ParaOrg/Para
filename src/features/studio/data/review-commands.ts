@@ -71,9 +71,9 @@ export function reviewMessage(result: ReviewResult): string {
     case 'draft_too_recent':
       return discardTooRecentMessage(result);
     case 'ends_taken':
-      return 'Another approved route already uses these ends and via. Change them in the sidebar and save, or discard this draft.';
+      return 'Another approved route already uses these ends and via. Change them and save, or discard this draft.';
     case 'loop_taken':
-      return 'An approved loop already uses this signboard and via. Change them in the sidebar and save, or discard this draft.';
+      return 'An approved loop already uses this signboard and via. Change them and save, or discard this draft.';
     case 'bad_payload':
     case 'payload_incomplete':
       return 'The draft is incomplete. Nothing was published. Discard it and draw it again.';

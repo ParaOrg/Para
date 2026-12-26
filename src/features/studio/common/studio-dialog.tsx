@@ -10,17 +10,25 @@ import { coarse } from '@/features/routes/map/map-view';
 import { useModalDialog } from '@/shared/hooks/use-modal-dialog';
 import { cn } from '@/shared/utils/cn';
 
+import { usePressOutside } from './use-press-outside';
+
+/** On a phone a window is a sheet along the foot of the screen. */
+const SHEET =
+  'mx-0 mt-auto mb-0 max-h-[calc(100dvh-1.5rem)] w-full max-w-none rounded-t-3xl px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:rounded-2xl';
+
 /**
  * Where a window stands on a computer or a tablet, and how wide: in the middle, or `beside` the
- * button that opened it, whose place it is given in variables (use-beside-button.ts).
+ * button that opened it, whose place it is given in variables (use-beside-button.ts). A `question`
+ * is a card in the middle of a phone too.
  */
 const PLACE = {
-  card: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-100 sm:p-6',
-  confirm: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-112 sm:p-5',
-  question: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-112 sm:p-6',
-  settings: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-120 sm:p-6',
+  card: SHEET + ' sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-100 sm:p-6',
+  question:
+    'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-3rem)] max-w-112 rounded-2xl p-6 sm:w-112',
+  settings: SHEET + ' sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-120 sm:p-6',
   beside:
-    'sm:top-auto sm:right-(--beside-right) sm:bottom-(--beside-bottom) sm:left-(--beside-left) sm:m-0 sm:max-h-(--beside-room) sm:w-90 sm:p-4',
+    SHEET +
+    ' sm:top-auto sm:right-(--beside-right) sm:bottom-(--beside-bottom) sm:left-(--beside-left) sm:m-0 sm:max-h-(--beside-room) sm:w-90 sm:p-4',
 } satisfies Record<string, string>;
 
 interface StudioDialogProps {
@@ -28,7 +36,10 @@ interface StudioDialogProps {
   labelledBy: string;
   /** The id of the words read with the name, where the dialog only says something. */
   describedBy?: string;
-  /** What Escape does; without it, Escape leaves the dialog open (a sign-in the page needs). */
+  /**
+   * What Escape does, and a press outside a question; without it, Escape leaves the dialog open (a
+   * sign-in the page needs).
+   */
   onDismiss?: () => void;
   place?: keyof typeof PLACE;
   /** Whether the page behind is dimmed: not at the studio's front door, where the map is shown. */
@@ -41,7 +52,7 @@ interface StudioDialogProps {
 
 /**
  * The studio's window (Figma 63:6, 82:1193): a card in the middle of a computer or a tablet, a
- * sheet at the foot of a phone, with the handle a sheet is known by. A modal dialog: the page
+ * sheet at the foot of a phone, with the handle a sheet is known by, unless it asks a question. A modal dialog: the page
  * behind is inert, so Tab stays in it, and focus goes back to where it was when it closes.
  */
 export function StudioDialog({
@@ -61,10 +72,17 @@ export function StudioDialog({
   // After useModalDialog's, which opens the dialog: nothing in a shut one takes the focus.
   useEffect(() => startsAtRef?.current?.focus(), [startsAtRef]);
 
+  usePressOutside(dialogRef, place === 'question' ? onDismiss : undefined);
+
   // Escape is the dialog's own cancel: the panel decides whether it closes.
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     event.preventDefault();
     onDismiss?.();
+  };
+  // Closed by the browser with no cancel asked, as a phone's second Back in a row may do; the page's
+  // own closing takes the dialog off it.
+  const handleClose = ({ currentTarget: dialog }: SyntheticEvent<HTMLDialogElement>) => {
+    if (!dialog.open && dialog.isConnected) onDismiss?.();
   };
   // The key itself goes no further, so a card behind, which closes on Escape too, stays open.
   const handleKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
@@ -79,18 +97,20 @@ export function StudioDialog({
       tabIndex={-1}
       data-testid={testId}
       onCancel={handleCancel}
+      onClose={handleClose}
       onKeyDown={handleKeyDown}
       className={cn(
-        'mx-0 mt-auto mb-0 max-h-[calc(100dvh-1.5rem)] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl bg-para-surface-default px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] font-sn-pro text-para-text-primary shadow-large outline-none',
-        'sm:rounded-2xl',
+        'overflow-y-auto overscroll-contain bg-para-surface-default font-sn-pro text-para-text-primary shadow-large outline-none',
         isDimmed ? 'backdrop:bg-para-surface-scrim/50' : 'backdrop:bg-transparent',
         PLACE[place],
       )}
     >
-      <span
-        aria-hidden
-        className="mx-auto mb-4 block h-1 w-10 rounded-full bg-para-border-strong sm:hidden"
-      />
+      {place !== 'question' && (
+        <span
+          aria-hidden
+          className="mx-auto mb-4 block h-1 w-10 rounded-full bg-para-border-strong sm:hidden"
+        />
+      )}
       {children}
     </dialog>
   );
