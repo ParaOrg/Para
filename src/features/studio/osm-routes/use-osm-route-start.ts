@@ -68,7 +68,7 @@ export function useOsmRouteStart({
       });
       return;
     }
-    fitToLine(map, part.line);
+    fitToLine(map, part.line, { isSheetOpen: true });
     setIsPickerOpen(false);
     setStart({ route, part });
     draw.startWithPoints(seedPoints(part), slot?.routeId ?? null);
@@ -88,7 +88,7 @@ export function useOsmRouteStart({
       // The drawing is saved: only where it came from is missing.
       setNotice({
         kind: 'problem',
-        text: `Saved, but its link to OSM route ${id} was not recorded${why}, so the OSM routes page won’t show it as in Para.`,
+        text: `The route is saved, but not that it came from OSM${why}.`,
       });
     }
   };

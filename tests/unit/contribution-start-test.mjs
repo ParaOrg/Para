@@ -13,8 +13,20 @@ import {
   boxAround,
   controlPointsOf,
 } from '../../src/features/studio/contributors/actions/contribution-start.ts';
+import {
+  lineStart,
+  marksOnRide,
+} from '../../src/features/studio/contributors/actions/line-start.ts';
+import {
+  MARKS,
+  addMarks,
+  setMarks,
+} from '../../src/features/studio/contributors/actions/marks-layer.ts';
+import { modeHint, modeOfRide } from '../../src/features/studio/contributors/actions/ride-mode.ts';
 import { useAvailableStart } from '../../src/features/studio/contributors/actions/use-available-start.ts';
 import { useContributionStart } from '../../src/features/studio/contributors/actions/use-contribution-start.ts';
+import { alongTheWay } from '../../src/features/studio/contributors/along-the-way.ts';
+import { stretchesOf } from '../../src/features/studio/contributors/recording-stretches.ts';
 import { ANSWER_LIMIT_MS } from '../../src/features/studio/data/answer-limit.ts';
 import { contributionKeys } from '../../src/features/studio/data/contribution-keys.ts';
 import { runReviewCommand } from '../../src/features/studio/data/review-commands.ts';
@@ -25,6 +37,7 @@ import { SaveSourceContext } from '../../src/features/studio/panels/save-source.
 import { useHotspotSave } from '../../src/features/studio/panels/use-hotspot-save.ts';
 import { useNewPlaceSave } from '../../src/features/studio/panels/use-new-place-save.ts';
 import { useRouteSave } from '../../src/features/studio/panels/use-route-save.ts';
+import { POINT_LAYER } from '../../src/features/studio/drawing/draw-point-layers.ts';
 import { pointInRing } from '../../src/features/routes/geo/ring.ts';
 import { createQueryClient } from '../../src/shared/lib/query-client.ts';
 import { fakeSupabase } from './fixtures/fake-supabase.mjs';
@@ -101,6 +114,9 @@ const fromRide = {
   points: LINE,
   startName: '',
   endName: '',
+  ride: null,
+  marks: [],
+  leftBehind: [],
 };
 const fromHinto = { kind: 'hintuan', contributionId: RIDE, ring: boxAround(LINE[0]) };
 const WITHDRAWN_AT = '2026-12-23T08:00:00+00:00';
@@ -180,7 +196,7 @@ test('a ride read before it was withdrawn or deleted begins no drawing, and the 
   // An answer that never came is not a yes.
   ride.error = { message: 'no signal' };
   await pressBoth();
-  const UNKNOWN = 'The recording could not be checked: no signal';
+  const UNKNOWN = 'The recording could not be checked: no signal. Try again.';
   assert.deepEqual([begun, refused], [[], [UNKNOWN, UNKNOWN]]);
   // Offline too it is said at once: no drawing is left to begin when the signal returns.
   onlineManager.setOnline(false);
@@ -307,7 +323,12 @@ test('a drawing whose ride is withdrawn meanwhile is not saved, even once said n
   assert.equal(seen.isRefusalKept(), true);
   // A check that was never answered is not a yes.
   Object.assign(ride, { withdrawnAt: null, error: { message: 'no signal' } });
-  await assertHeldBack(seen, log, 'The recording could not be checked: no signal', 'no answer');
+  await assertHeldBack(
+    seen,
+    log,
+    'The recording could not be checked: no signal. Try again.',
+    'no answer',
+  );
   await unmount();
 });
 
@@ -323,7 +344,12 @@ test('a reload brings the drawing back with its ride: its save asks, and its use
     await before.unmount();
     const { seen, unmount } = await playground();
     assert.equal(seen.draw.upload.id, RIDE, kind);
-    assert.deepEqual(seen.source.source, { kind, names: null });
+    // Its names, its ride and what stood beside the line were the page's alone.
+    const nothingElse = { names: null, ride: null, marks: [], leftBehind: [] };
+    assert.deepEqual(
+      seen.source.source,
+      kind === 'direction' ? { kind, ...nothingElse } : { kind },
+    );
     if (kind === 'direction') {
       await act(async () => seen.source.saveSource.record(SAVED));
       assert.deepEqual(
@@ -1013,4 +1039,153 @@ test('whatever is pressed and whatever fails, a draft with a withdrawn ride’s 
     assert.ok(published === null || db.published !== null, why());
     await unmount();
   }
+});
+
+// ------------------------------------------- what comes along with the line, to look at only
+const MIN = 60_000;
+const BEGAN = Date.UTC(2026, 0, 25);
+const at = (minute) => BEGAN + minute * MIN;
+/** Written nowhere but in the recording, so that finding one anywhere says it was carried there. */
+const PRIVATE = {
+  flagNote: 'Tawid dito, sa may botika',
+  note: 'Umaga, puno sa Philcoa',
+  flagAt: [121.0512345, 14.7054321],
+  hintoAt: [121.0523456, 14.7076543],
+};
+/** Walked for ten minutes, then ridden for thirty, two stops flagged and one hinto on the ride. */
+const RIDDEN = {
+  ...{ id: RIDE, startedAt: at(0), endedAt: at(40), vehicle: 'bus', farePhp: 15 },
+  ...{ startName: 'Bahay', endName: 'Terminal', description: PRIVATE.note, lostSeconds: 0 },
+};
+const TRAIL = {
+  trail: [
+    { time: at(0), at: [121.05, 14.69], accuracyM: 6 },
+    { time: at(10), at: LINE[0], accuracyM: 6 },
+    { time: at(20), at: PRIVATE.flagAt, accuracyM: 6 },
+    { time: at(40), at: LINE[1], accuracyM: 6 },
+  ],
+  marks: [
+    { at: at(5), note: 'habang naglalakad' },
+    { at: at(20), note: PRIVATE.flagNote },
+  ],
+  hintos: [{ seq: 0, startedAt: at(25), seconds: 120, at: PRIVATE.hintoAt }],
+  parts: [
+    { mode: 'walk', from: at(0), to: at(10) },
+    { mode: 'ride', from: at(10), to: at(40) },
+  ],
+};
+const WAY = alongTheWay(RIDDEN, TRAIL);
+const STRETCHES = stretchesOf(RIDDEN, TRAIL);
+const [, RIDE_STRETCH] = STRETCHES;
+const startOf = (over = {}) =>
+  lineStart(RIDDEN, {
+    line: LINE,
+    stretches: STRETCHES,
+    marks: marksOnRide(WAY, RIDE_STRETCH),
+    ...over,
+  });
+
+test('a line comes with its names, its ride and what was marked on it; the rest is said to be left', () => {
+  const whole = startOf();
+  assert.deepEqual(whole.marks, ['flag-1', 'hinto-0'], 'nothing marked while walking');
+  assert.deepEqual([whole.startName, whole.endName, whole.ride], ['Bahay', 'Terminal', 'bus']);
+  assert.deepEqual(whole.leftBehind, ['the walk', 'the fare', 'the times', 'the note']);
+  const part = startOf({ marks: ['hinto-0'], isPart: true });
+  assert.deepEqual([part.startName, part.endName], ['', ''], 'the ends of a part have no names');
+  assert.equal(part.leftBehind[0], 'the rest of the ride');
+});
+
+test('each ride opens the form on its own mode, and says where that came from', () => {
+  const modes = {
+    ...{ jeep: 'jeepney', e_jeep: 'e_jeepney', uv_express: 'uv_express', bus: 'bus' },
+    ...{ tricycle: 'tricycle', train: null, ferry: null, other: null, padyak: null },
+  };
+  for (const [ride, mode] of Object.entries(modes)) {
+    assert.equal(modeOfRide(ride), mode, ride);
+    if (mode === null) assert.match(modeHint(ride, 'jeepney'), /Choose the one you know\.$/, ride);
+    else assert.equal(modeHint(ride, mode), 'From the recording. You can change it.', ride);
+  }
+  assert.equal(modeOfRide(null), null);
+  assert.equal(modeHint(null, 'jeepney'), 'The recording does not say. Choose the one you know.');
+  assert.equal(modeHint('bus', 'jeepney'), undefined, 'changed by the editor');
+});
+
+/** Every number and word a mark or a note would be found by, in whatever is written out. */
+const assertCarriesNone = (written, where) => {
+  const text = JSON.stringify(written);
+  for (const word of [PRIVATE.flagNote, PRIVATE.note, 'habang naglalakad', 'flag-1', 'hinto-0'])
+    assert.ok(!text.includes(word), `${word} is in ${where}`);
+  for (const place of [PRIVATE.flagAt, PRIVATE.hintoAt])
+    for (const degrees of place)
+      assert.ok(!text.includes(String(degrees).slice(0, 8)), `${degrees} is in ${where}`);
+};
+
+test('what was marked stands beside the line, and no draft, publish or stored drawing carries it', async () => {
+  for (const intent of ['draft', 'publish']) {
+    freshStorage();
+    const kept = [];
+    const { setItem } = globalThis.localStorage;
+    globalThis.localStorage.setItem = (key, value) => (kept.push(value), setItem(key, value));
+    const db = wholeDatabase();
+    const { seen, client, unmount } = await playground();
+    client.setQueryDefaults(contributionKeys.detail(RIDE), { staleTime: Infinity });
+    client.setQueryData(contributionKeys.detail(RIDE), TRAIL);
+    await act(async () => seen.source.begin(startOf()));
+    // They did come along, or none of this would say anything.
+    assert.deepEqual(
+      seen.source.source.marks.map(({ key, note }) => [key, note]),
+      [
+        ['flag-1', PRIVATE.flagNote],
+        ['hinto-0', null],
+      ],
+    );
+    assert.deepEqual(seen.draw.controlPoints, LINE, 'the drawing is the line, and no more');
+    assertCarriesNone([seen.draw.controlPoints, seen.draw.segments], 'the drawing');
+    await act(() => FROM.direction[2](seen, intent));
+    assert.equal(seen.route.error, null);
+    assert.ok(intent === 'draft' ? db.drafts.length === 1 : db.published);
+    assertCarriesNone([db.drafts, db.published, db.directions(), [...db.uses]], intent);
+    await act(async () => new Promise((done) => setTimeout(done, 400)));
+    assert.ok(kept.length > 0, 'the drawing is kept on the device');
+    assertCarriesNone(kept, 'what the device keeps');
+    await leave(seen, unmount);
+  }
+});
+
+test('any no about the recording takes what stood beside its line off at once', async () => {
+  freshStorage();
+  const { ride, log } = rideDatabase();
+  const { seen, client, unmount } = await playground();
+  client.setQueryDefaults(contributionKeys.detail(RIDE), { staleTime: Infinity });
+  client.setQueryData(contributionKeys.detail(RIDE), TRAIL);
+  await act(async () => seen.source.begin(startOf()));
+  assert.equal(seen.source.source.marks.length, 2);
+  ride.withdrawnAt = WITHDRAWN_AT;
+  await assertHeldBack(seen, log, NOT_SAVED, 'withdrawn');
+  await until(() => seen.source.source.marks.length === 0);
+  await leave(seen, unmount);
+});
+
+test('the map holds them in a source and a layer of their own, under the drawing’s points', () => {
+  const sources = new Map();
+  const layers = [];
+  const map = {
+    hasImage: () => true,
+    getLayer: (id) => id === POINT_LAYER,
+    addLayer: (layer, before) => layers.push([layer.id, layer.source, before]),
+    addSource: (id, { data }) => sources.set(id, data),
+    getSource: (id) => ({ setData: (data) => sources.set(id, data) }),
+  };
+  addMarks(map);
+  setMarks(
+    map,
+    WAY.filter(({ kind }) => kind === 'hinto'),
+  );
+  assert.deepEqual(layers, [[MARKS, MARKS, POINT_LAYER]]);
+  assert.deepEqual([...sources.keys()], [MARKS]);
+  // What it is and where: neither its note nor its time goes onto the map.
+  assert.deepEqual(
+    sources.get(MARKS).features.map((f) => [f.properties, f.geometry.coordinates]),
+    [[{ kind: 'hinto' }, PRIVATE.hintoAt]],
+  );
 });

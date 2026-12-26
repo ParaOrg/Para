@@ -41,6 +41,8 @@ interface StudioDialogProps {
    * sign-in the page needs).
    */
   onDismiss?: () => void;
+  /** Told once it is shut, however it was: a second Escape in a row shuts it unasked. */
+  onClosed?: (dialog: HTMLDialogElement) => void;
   place?: keyof typeof PLACE;
   /** Whether the page behind is dimmed: not at the studio's front door, where the map is shown. */
   isDimmed?: boolean;
@@ -60,6 +62,7 @@ export function StudioDialog({
   labelledBy,
   describedBy,
   onDismiss,
+  onClosed,
   place = 'card',
   isDimmed = true,
   startsAtRef,
@@ -80,10 +83,12 @@ export function StudioDialog({
     event.preventDefault();
     onDismiss?.();
   };
-  // Closed by the browser with no cancel asked, as a phone's second Back in a row may do; the page's
-  // own closing takes the dialog off it.
+  // Closed by the browser with no cancel asked, as a second Escape or a phone's second Back in a row
+  // may do; the page's own closing takes the dialog off it.
   const handleClose = ({ currentTarget: dialog }: SyntheticEvent<HTMLDialogElement>) => {
-    if (!dialog.open && dialog.isConnected) onDismiss?.();
+    if (dialog.open) return;
+    if (onClosed) onClosed(dialog);
+    else if (dialog.isConnected) onDismiss?.();
   };
   // The key itself goes no further, so a card behind, which closes on Escape too, stays open.
   const handleKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {

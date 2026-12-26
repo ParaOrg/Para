@@ -215,7 +215,7 @@ const begin = async (kind, seed) => {
   await startOver(seed);
   const list = page.getByRole('list', { name: 'Recordings' });
   await list.getByRole('button', { name: /^SM Fairview to Cubao/ }).click();
-  await page.getByRole('list', { name: 'Along the way' }).waitFor({ timeout: 15_000 });
+  await page.getByRole('list', { name: 'Flags and hintos' }).waitFor({ timeout: 15_000 });
   await kind.begin();
 };
 /** Publish pressed: the draft is stored, its recording kept, and the last step fails. */
@@ -328,12 +328,12 @@ for (const [name, kind] of Object.entries(KINDS)) {
   await page.getByText('Contributors', { exact: true }).click();
   await page.getByRole('button', { name: /^All \d/ }).click();
   check(
-    '  what the refusal learned is kept: the recording is withdrawn, the list not to be read',
+    '  what the refusal learned is kept: the recording is no longer available, the list not to be read',
     await waitFor(() =>
       page
         .getByRole('list', { name: 'Recordings' })
         .getByRole('button', { name: /^SM Fairview/ })
-        .getByText('Withdrawn', { exact: true })
+        .getByText('No longer available', { exact: true })
         .isVisible(),
     ),
   );

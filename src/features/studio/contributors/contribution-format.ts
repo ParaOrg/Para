@@ -91,8 +91,12 @@ const VEHICLE: Record<ContributionVehicle, string> = {
 export const isContributionVehicle = (vehicle: string): vehicle is ContributionVehicle =>
   Object.hasOwn(VEHICLE, vehicle);
 
+/** Whether its contributor said what they rode. */
+export const isRideSaid = (vehicle: string | null): vehicle is string =>
+  vehicle !== null && vehicle !== '';
+
 /** A vehicle as the studio names it; a kind it does not know shows as stored. */
 export const vehicleName = (vehicle: string | null): string => {
-  if (vehicle === null || vehicle === '') return 'Not said';
+  if (!isRideSaid(vehicle)) return 'Not said';
   return isContributionVehicle(vehicle) ? VEHICLE[vehicle] : vehicle;
 };

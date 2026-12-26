@@ -52,7 +52,10 @@ export { AccountMenu } from './panels/account-menu';
 export { StudioBrand } from './panels/studio-brand';
 export { NewMenu } from './panels/new-menu';
 export { StartHere } from './panels/start-here';
+export { DrawnFrom } from './panels/drawn-from';
+export { LineSourceContext } from './panels/line-source-context';
 export { SaveSourceContext } from './panels/save-source';
+export { LINE_SOURCE_HINT } from './drawing/draw-toolbar-look';
 export { saveMessage } from './panels/save-toast';
 export { StudioMessages } from './panels/studio-messages';
 export { StudioHotspotCard } from './panels/studio-hotspot-card';
@@ -78,6 +81,7 @@ export { useSignboardLibrary, type SignboardLibraryDoor } from './signboards/use
 export { StudioPublicView } from './public-view/studio-public-view';
 export { StudioContributors } from './contributors/studio-contributors';
 export { ContributionHint } from './contributors/actions/contribution-hint';
+export { DrawnFromRecordingForm } from './contributors/actions/drawn-from-recording';
 export { useContributionStart } from './contributors/actions/use-contribution-start';
 export type { ContributionStart } from './contributors/actions/contribution-start';
 export { CONTRIBUTIONS } from './data/env';

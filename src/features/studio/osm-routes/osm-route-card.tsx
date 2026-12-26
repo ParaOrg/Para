@@ -1,62 +1,75 @@
-import { Button } from '@/design-system/primitives/button';
-
-import type { OsmRoute } from './osm-route-schema';
-import { splitAtTurnaround, turnaroundIndex, type RouteLine } from './seed-points';
+import { formatDay } from './osm-dates';
+import { MODE_LABELS } from './osm-route-modes';
+import type { OsmRoute, OsmRouteSummary } from './osm-route-schema';
+import { gapsText, gapWidths, osmRouteName } from './osm-route-words';
+import type { RouteLine } from './seed-points';
+import { StartDrawingButtons } from './start-drawing-buttons';
+import { StartPickerTitle } from './start-picker-title';
+import { StartReadFailed } from './start-read-failed';
 import { useOsmRouteQuery } from './use-osm-route-query';
+import { PanelNote } from '../common/panel-note';
 
 /** A route with more gaps than this, or one wider than TOO_WIDE_M, is better traced by hand. */
 const MANY_GAPS = 3;
 const TOO_WIDE_M = 500;
 
 interface OsmRouteCardProps {
-  id: number;
+  /** The chosen route as the index has it, said while its own file is read. */
+  summary: OsmRouteSummary;
   onStart: (route: OsmRoute, part: RouteLine) => void;
   onBack: () => void;
 }
 
+/** "8 stops · 1 gap of 40 m", and that it was clipped, if it was. */
+function lineFacts({ stops, gaps, isClipped }: OsmRoute): string {
+  return [
+    `${stops.length} ${stops.length === 1 ? 'stop' : 'stops'}`,
+    gaps.length === 0 ? 'No gaps' : `${gapsText(gaps.length)} of ${gapWidths(gaps)}`,
+    isClipped && 'clipped to the map’s area',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 /**
- * A chosen OSM route before its drawing starts: what it is and where it comes from (its relation,
- * version, last edit and the mapper's own source tags), so the editor knows what they start from.
+ * A chosen OSM route before its drawing starts (Figma 72:531): what it is and where it comes from
+ * (its relation, version, last edit and the mapper's own source tags), so the editor knows what
+ * they start from.
  */
-export function OsmRouteCard({ id, onStart, onBack }: OsmRouteCardProps) {
+export function OsmRouteCard({ summary, onStart, onBack }: OsmRouteCardProps) {
+  const { id, kind, ref, network, operator } = summary;
   const read = useOsmRouteQuery(id);
-  const back = (
-    <Button variant="secondary" size="small" label="Back to the list" onClick={onBack} />
-  );
-
-  if (read.status === 'pending') return <p>Reading relation {id}…</p>;
-  if (read.status === 'error')
-    return (
-      <>
-        <p>Relation {id} didn’t load.</p>
-        <Button
-          variant="secondary"
-          size="small"
-          label="Try again"
-          onClick={() => void read.refetch()}
-        />
-        {back}
-      </>
-    );
-
-  const route = read.data;
-  const turn = turnaroundIndex(route);
-  const halves = turn === null ? null : splitAtTurnaround(route, turn);
-  const isTooBroken =
-    route.gaps.length > MANY_GAPS || route.gaps.some(({ metres }) => metres > TOO_WIDE_M);
-
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <h3 className="font-semibold text-content-primary">
-          {route.name || `Relation ${route.id}`}
-        </h3>
-        {(route.from || route.to) && (
-          <p>
-            {route.from || '?'} → {route.to || '?'}
-          </p>
-        )}
-        <p className="text-xs">
+      <StartPickerTitle
+        kind={kind}
+        name={osmRouteName(summary)}
+        detail={[MODE_LABELS[kind], ref, network, operator].filter(Boolean).join(' · ')}
+      />
+      {read.status === 'pending' && <PanelNote tone="busy">Reading relation {id}…</PanelNote>}
+      {read.status === 'error' && (
+        <StartReadFailed onRetry={() => void read.refetch()} onBack={onBack}>
+          {`Relation ${id} didn’t load.`}
+        </StartReadFailed>
+      )}
+      {read.data && <OsmRouteStart route={read.data} onStart={onStart} />}
+    </>
+  );
+}
+
+interface OsmRouteStartProps {
+  route: OsmRoute;
+  onStart: (route: OsmRoute, part: RouteLine) => void;
+}
+
+/** The rest of the card, once the route's file is read: its provenance, and the ways to start. */
+function OsmRouteStart({ route, onStart }: OsmRouteStartProps) {
+  const isTooBroken =
+    route.gaps.length > MANY_GAPS || route.gaps.some(({ metres }) => metres > TOO_WIDE_M);
+  return (
+    <>
+      <div className="flex flex-col gap-1 text-sm/5 wrap-anywhere text-para-text-primary">
+        <p>
           <a
             href={`https://www.openstreetmap.org/relation/${route.id}/history`}
             target="_blank"
@@ -65,43 +78,24 @@ export function OsmRouteCard({ id, onStart, onBack }: OsmRouteCardProps) {
           >
             Relation {route.id}
           </a>
-          , version {route.version}, last edited {route.lastEdit}
+          , version {route.version}, last edited {formatDay(route.lastEdit)}
         </p>
-        <p className="text-xs">
-          {[route.network, route.operator].filter(Boolean).join(' · ') || 'No network named'}
-        </p>
-        <p className="text-xs">
-          {route.gaps.length} gaps · {route.stops.length} stops mapped
-          {route.isClipped && ' · clipped to the map’s area'}
-        </p>
+        <p>{lineFacts(route)}</p>
         {Object.entries(route.provenance).map(([key, value]) => (
-          <p key={key} className="text-xs">
+          <p key={key} className="text-xs/4 text-para-text-secondary">
             {key}: {value}
           </p>
         ))}
-        <p className="text-xs text-content-tertiary">
-          Hand-mapped by OSM volunteers. Check it on the ground before approving.{' '}
-          {route.attribution}, ODbL.
-        </p>
       </div>
-      {isTooBroken && <p>Too broken to seed well: tracing by hand may be quicker.</p>}
-      {halves ? (
-        <>
-          <Button
-            variant="primary"
-            label="Draw the way out"
-            onClick={() => onStart(route, halves[0])}
-          />
-          <Button
-            variant="primary"
-            label="Draw the way back"
-            onClick={() => onStart(route, halves[1])}
-          />
-        </>
-      ) : (
-        <Button variant="primary" label="Start drawing" onClick={() => onStart(route, route)} />
+      <p className="text-sm/5 text-para-text-secondary">
+        Hand-mapped by OSM volunteers. Check it on the ground before approving.
+      </p>
+      {isTooBroken && (
+        <PanelNote tone="warning">
+          Too broken to seed well: tracing by hand may be quicker.
+        </PanelNote>
       )}
-      {back}
+      <StartDrawingButtons route={route} isDiscouraged={isTooBroken} onStart={onStart} />
     </>
   );
 }

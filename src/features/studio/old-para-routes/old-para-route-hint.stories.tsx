@@ -9,7 +9,7 @@ const meta = {
   component: OldParaRouteHint,
   decorators: [
     (Story) => (
-      <div className="relative h-[28rem] w-[22rem] bg-surface-quaternary font-sn-pro">
+      <div className="w-96 bg-para-surface-raised p-5">
         <Story />
       </div>
     ),
@@ -33,7 +33,7 @@ type Story = StoryObj<typeof meta>;
 export const FromLine: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('2 places to check')).toBeVisible();
+    await expect(canvas.getByRole('list', { name: 'Places to check · 2' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: /60 m gap in the old route’s line/ }));
     await expect(args.onLookAt).toHaveBeenCalledWith(at(-3000, -1000));
   },

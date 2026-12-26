@@ -1,4 +1,4 @@
-import { Button } from '@/design-system/primitives/button';
+import type { ReactNode } from 'react';
 
 import { OsmFacetChip } from './osm-facet-chip';
 import type { FacetCounts, InParaCounts } from './osm-facet-counts';
@@ -27,6 +27,8 @@ interface OsmFilterBarProps {
   onChange: (next: OsmTableQuery) => void;
   /** Typing in the search: one step in the history for all of it, not one a letter. */
   onSearch: (search: string) => void;
+  /** The sort, on the search's row. */
+  children?: ReactNode;
 }
 
 /** A facet's chip words, or null when it is not in use. */
@@ -56,7 +58,10 @@ function withoutFacet(facet: Facet, query: OsmTableQuery): OsmTableQuery {
   return { ...cleared, networks: [] };
 }
 
-/** The search, Filter, a chip per facet, and Clear filters while any is in use (4997:2760). */
+/**
+ * The search, Filter and what stands beside them, then a chip for each filter in use with Clear
+ * filters after them (Figma 71:9, 71:815).
+ */
 export function OsmFilterBar({
   query,
   counts,
@@ -64,47 +69,56 @@ export function OsmFilterBar({
   today,
   onChange,
   onSearch,
+  children,
 }: OsmFilterBarProps) {
+  const chips = FACETS.flatMap((facet) => {
+    const value = valueOf(facet, query);
+    return value === null ? [] : [{ facet, value }];
+  });
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <OsmSearchField value={query.search} onChange={onSearch} />
-      <OsmFilterMenu
-        query={query}
-        counts={counts}
-        inParaCounts={inParaCounts}
-        today={today}
-        onChange={onChange}
-      />
-      {/* The facets in use first, as Linear lists them; each once. */}
-      {[...FACETS]
-        .sort((a, b) => Number(valueOf(b, query) !== null) - Number(valueOf(a, query) !== null))
-        .map((facet) => (
-          <OsmFacetChip
-            key={facet}
-            facet={FACET_LABELS[facet]}
-            value={valueOf(facet, query)}
-            onRemove={() => onChange(withoutFacet(facet, query))}
-          >
-            {(close) => (
-              <OsmFacetEditor
-                facet={facet}
-                query={query}
-                counts={counts}
-                inParaCounts={inParaCounts}
-                today={today}
-                onChange={onChange}
-                onApplied={close}
-              />
-            )}
-          </OsmFacetChip>
-        ))}
-      {hasFilters(query) && (
-        <Button
-          variant="plain"
-          size="small"
-          label="Clear filters"
-          onClick={() => onChange(withoutFilters(query))}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <OsmSearchField value={query.search} onChange={onSearch} />
+        <OsmFilterMenu
+          query={query}
+          counts={counts}
+          inParaCounts={inParaCounts}
+          today={today}
+          onChange={onChange}
         />
+        {children}
+      </div>
+      {hasFilters(query) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {chips.map(({ facet, value }) => (
+            <OsmFacetChip
+              key={facet}
+              facet={FACET_LABELS[facet]}
+              // A date says for itself that it is when the route was edited.
+              words={facet === 'edited' ? value : `${FACET_LABELS[facet]}: ${value}`}
+              onRemove={() => onChange(withoutFacet(facet, query))}
+            >
+              {(close) => (
+                <OsmFacetEditor
+                  facet={facet}
+                  query={query}
+                  counts={counts}
+                  inParaCounts={inParaCounts}
+                  today={today}
+                  onChange={onChange}
+                  onApplied={close}
+                />
+              )}
+            </OsmFacetChip>
+          ))}
+          <button
+            type="button"
+            onClick={() => onChange(withoutFilters(query))}
+            className="rounded-sm text-sm/5 font-semibold text-para-text-action hover:underline"
+          >
+            Clear filters
+          </button>
+        </div>
       )}
     </div>
   );

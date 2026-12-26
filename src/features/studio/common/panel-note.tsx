@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 
-import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
+import { AlertCircleIcon, EyeClosedIcon } from '@/design-system/primitives/field-icons';
 import { InformationIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
@@ -8,31 +8,49 @@ import { BusySpinner } from './busy-spinner';
 import { StudioIcon } from './studio-icon';
 
 type NoteTone =
-  'problem' | 'locked' | 'busy' | 'warning' | 'passed' | 'info' | 'mind' | 'tap' | 'offline';
+  | 'problem'
+  | 'locked'
+  | 'busy'
+  | 'warning'
+  | 'passed'
+  | 'info'
+  | 'mind'
+  | 'offline'
+  | 'unsent'
+  | 'tap'
+  | 'cut'
+  | 'hidden';
 
 const SIGN = {
   problem: AlertCircleIcon,
   warning: () => <StudioIcon sign="warning" />,
   info: InformationIcon,
+  offline: () => <StudioIcon sign="offline" />,
+  // The offline sign in the warning's colour: what was pressed has still to be done.
+  unsent: () => <StudioIcon sign="offline" />,
   // An i in the warning's colour: nothing is wrong, but it decides what to do next.
   mind: InformationIcon,
   tap: () => <StudioIcon sign="tap" />,
   locked: () => <StudioIcon sign="lock" />,
   passed: () => <StudioIcon sign="passed" />,
   busy: BusySpinner,
-  offline: () => <StudioIcon sign="offline" />,
+  cut: () => <StudioIcon sign="scissors" />,
+  hidden: EyeClosedIcon,
 } satisfies Record<NoteTone, ComponentType>;
 
 const COLOUR = {
   problem: 'text-para-icon-danger',
   warning: 'text-para-icon-warning',
   info: 'text-para-text-info',
+  offline: 'text-para-icon-secondary',
+  unsent: 'text-para-icon-warning',
   mind: 'text-para-icon-warning',
   tap: 'text-para-text-action',
   locked: 'text-para-icon-secondary',
   passed: 'text-para-icon-success',
   busy: 'text-para-icon-secondary',
-  offline: 'text-para-icon-warning',
+  cut: 'text-para-icon-secondary',
+  hidden: 'text-para-icon-secondary',
 } satisfies Record<NoteTone, string>;
 
 interface PanelNoteProps {

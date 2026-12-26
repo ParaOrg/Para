@@ -1,5 +1,6 @@
-import { memo, useEffect, useRef, type ReactNode } from 'react';
+import { memo, use, useEffect, useRef, type ReactNode } from 'react';
 
+import { DrawingOriginContext } from './drawing-origin';
 import { IkotNameField } from './ikot-name-field';
 import { LoopToggle } from './loop-toggle';
 import { ModeField } from './mode-field';
@@ -28,7 +29,8 @@ interface RouteFieldsProps {
  * is an ikot, which is asked first once it is one, over its name.
  */
 export function RouteFields({ panel, isModeLocked, isEdit, ends }: RouteFieldsProps) {
-  const { isLoop, routeLocked, refusal } = panel;
+  const { isLoop, routeLocked, refusal, parent, mode } = panel;
+  const origin = use(DrawingOriginContext);
   const toggleRef = useRef<HTMLDivElement>(null);
   const wasLoop = useRef(isLoop);
   // Ticked or unticked, the box moves to the other end of the fields, and its focus with it.
@@ -71,13 +73,19 @@ export function RouteFields({ panel, isModeLocked, isEdit, ends }: RouteFieldsPr
         error={errorAt('via')}
         onChange={panel.setVia}
       />
-      <MemoizedModeField mode={panel.mode} isLocked={isModeLocked} onChange={panel.setMode} />
+      <MemoizedModeField
+        mode={mode}
+        isLocked={isModeLocked}
+        onChange={panel.setMode}
+        hint={parent ? undefined : origin?.hintOf(mode)}
+      />
       {!isLoop && toggle}
       {isEdit && !isLoop && (
         <p className="text-sm/5 text-para-text-secondary">
           These are the route’s: a change here changes both its directions.
         </p>
       )}
+      {origin?.section}
     </section>
   );
 }

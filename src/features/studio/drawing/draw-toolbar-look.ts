@@ -35,7 +35,7 @@ export const NOTE_ACTION =
 
 /**
  * The hint over the map while a drawing came from another line (an OSM route's, an old Para
- * route's, an upload's), at the map's top left, past the drawing's panel. The strip and its note
+ * route's while there is no panel to say it in, an upload's), at the map's top left, past the drawing's panel. The strip and its note
  * stand over the top too, in the middle: the hint goes under them where the map is too narrow for
  * both, and on a phone, whose strip is at the foot, back up.
  */

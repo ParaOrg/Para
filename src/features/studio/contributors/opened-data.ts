@@ -1,26 +1,44 @@
 import type { LngLat } from '@/shared/utils/geo';
 
 import { placeMark } from './mark-placement';
+import type { RecordingGap } from './recording-gaps';
 import { splitTrail } from './trail-parts';
 import type { ContributionDetail } from '../data/contributions-read';
 
-/** The opened recording's line in its walk and ride parts, each with which part it is. */
-export function openedData(detail: ContributionDetail | null) {
-  const pieces = detail ? splitTrail(detail.trail, detail.parts) : [];
+/** No walk or ride is this one: a place the phone was lost in is no part of the trail. */
+const NO_PIECE = -2;
+
+const lineFeature = (mode: string, piece: number, points: readonly { at: LngLat }[]) =>
+  points.length < 2
+    ? []
+    : [
+        {
+          type: 'Feature' as const,
+          properties: { mode, piece },
+          geometry: { type: 'LineString' as const, coordinates: points.map(({ at }) => [...at]) },
+        },
+      ];
+
+/**
+ * The opened recording's line in its walk and ride parts, each with which part it is, and over them
+ * where the phone lost its place: a guess from the last fix before to the first one after.
+ */
+export function openedData(detail: ContributionDetail | null, gaps: readonly RecordingGap[] = []) {
+  const { trail, parts } = detail ?? { trail: [], parts: [] };
   return {
     type: 'FeatureCollection' as const,
-    features: pieces.flatMap((piece, index) => {
-      const line = piece.points.map((p) => [...p.at]);
-      return line.length >= 2
-        ? [
-            {
-              type: 'Feature' as const,
-              properties: { mode: piece.mode, piece: index },
-              geometry: { type: 'LineString' as const, coordinates: line },
-            },
-          ]
-        : [];
-    }),
+    features: [
+      ...splitTrail(trail, parts).flatMap(({ mode, points }, piece) =>
+        lineFeature(mode, piece, points),
+      ),
+      ...gaps.flatMap(({ from, to }) =>
+        lineFeature(
+          'gap',
+          NO_PIECE,
+          trail.filter(({ time }) => time === from || time === to),
+        ),
+      ),
+    ],
   };
 }
 

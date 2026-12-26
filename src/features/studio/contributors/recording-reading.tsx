@@ -1,10 +1,8 @@
-import { Button } from '@/design-system/primitives/button';
-
 import { manilaTime } from './contribution-format';
 import type { OpenedRecordingState } from './use-opened-recording';
+import { BusySpinner } from '../common/busy-spinner';
+import { PanelNote } from '../common/panel-note';
 import { UPLOAD_UNAVAILABLE } from '../data/upload-available';
-
-const NOTE = 'text-sm/5 text-text-secondary';
 
 interface RecordingReadingProps {
   recording: Pick<
@@ -22,28 +20,33 @@ export function RecordingReading({ recording, withdrawnAt, noLine }: RecordingRe
   const { detail, isAvailable, isReading, hasFailed, retry } = recording;
   if (!isAvailable) {
     return (
-      <p role="status" className={NOTE}>
+      <PanelNote tone="locked">
         {withdrawnAt !== null && `Consent withdrawn ${manilaTime(withdrawnAt)}. `}
         {UPLOAD_UNAVAILABLE}
-      </p>
+      </PanelNote>
     );
   }
   return (
     <>
       {isReading && (
-        <p role="status" className={NOTE}>
+        <p
+          role="status"
+          className="flex items-center gap-2 text-sm/5 text-para-text-secondary *:first:size-4"
+        >
+          <span aria-hidden className="*:size-full">
+            <BusySpinner />
+          </span>
           Reading its line…
         </p>
       )}
       {hasFailed && !detail && (
-        <div role="alert" className="flex flex-col items-start gap-2">
-          <p className={NOTE}>
-            Its line could not be read whole, so its rides, stops and hintos are not shown.
-          </p>
-          <Button variant="secondary" size="small" label="Try again" onClick={retry} />
-        </div>
+        <PanelNote tone="problem" action={{ label: 'Try again', onPress: retry }}>
+          Its line could not be read whole, so its rides, stops and hintos are not shown.
+        </PanelNote>
       )}
-      {(detail !== null || hasFailed) && noLine !== null && <p className={NOTE}>{noLine}</p>}
+      {(detail !== null || hasFailed) && noLine !== null && (
+        <PanelNote tone="info">{noLine}</PanelNote>
+      )}
     </>
   );
 }

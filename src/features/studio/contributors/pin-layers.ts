@@ -65,7 +65,7 @@ export function addPins(map: MapLibreMap): void {
     source,
     filter: isKind('hinto'),
     layout: {
-      'icon-image': named(HINTO_IMAGE),
+      'icon-image': HINTO_IMAGE,
       'icon-padding': SHAPE_ONLY,
       // Zoomed out, where they crowd, the longest are the ones shown; the list has every one.
       'symbol-sort-key': LONGEST_FIRST,

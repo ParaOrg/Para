@@ -8,7 +8,7 @@ export type WayOn = 'try-again' | 'check-map';
 /** Why a form's save did nothing, or may have, as its note says it (SaveNote). */
 export interface SaveFailure {
   text: string;
-  tone: 'problem' | 'warning' | 'info' | 'offline';
+  tone: 'problem' | 'warning' | 'info' | 'unsent';
   wayOn: WayOn | null;
 }
 
@@ -44,7 +44,7 @@ export function saveFailure(reason: unknown, wasOffline = false): SaveFailure {
   if (text === SAVE_BUSY) return { text: withoutRetry(text), tone: 'warning', wayOn: 'try-again' };
   if (NO_CONNECTION.test(text))
     return wasOffline
-      ? { text: OFFLINE, tone: 'offline', wayOn: 'try-again' }
+      ? { text: OFFLINE, tone: 'unsent', wayOn: 'try-again' }
       : { text: NO_ANSWER, tone: 'warning', wayOn: 'try-again' };
   return { text, tone: 'problem', wayOn: null };
 }

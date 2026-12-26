@@ -16,6 +16,8 @@ export const FOOT_ROOM = '--dock-foot';
 const PANEL_WIDTH = '--draw-panel-width';
 /** A phone's sheet over its summary, with the strip over it. */
 const PHONE_FOOT_PX = 236;
+/** The same with the sheet open, or with the card of what came from a recording in it. */
+const PHONE_OPEN_FOOT_PX = 460;
 
 /** MapLibre's fit padding, a side at a time. */
 interface FitPadding {
@@ -31,8 +33,21 @@ const pxOf = (map: MapLibreMap, name: string): number =>
 /** How much of the map's left the drawing's panel stands over, in pixels. */
 export const panelRoom = (map: MapLibreMap): number => pxOf(map, PANEL_ROOM);
 
-/** Room for a drawn line whole, `margin` clear of the map's edges and of the drawing's panel. */
-export function drawingPadding(map: MapLibreMap, margin: number): FitPadding {
+/** How much of the map's foot something stands over, in pixels. */
+export const footRoom = (map: MapLibreMap): number => pxOf(map, FOOT_ROOM);
+
+/** How far from the map's middle the middle of what the drawing's panel leaves of it is. */
+export const roomOffset = (map: MapLibreMap): [number, number] => [
+  panelRoom(map) / 2,
+  -footRoom(map) / 2,
+];
+
+/**
+ * Room for a drawn line whole, `margin` clear of the map's edges and of the drawing's panel.
+ * `isSheetOpen`: on a phone its sheet opens with the drawing.
+ */
+export function drawingPadding(map: MapLibreMap, margin: number, isSheetOpen = false): FitPadding {
+  const phoneFoot = isSheetOpen ? PHONE_OPEN_FOOT_PX : PHONE_FOOT_PX;
   const { clientWidth, clientHeight } = map.getContainer();
   const width = pxOf(map, PANEL_WIDTH);
   // Its own width where it is not on the page yet: the camera moves as the drawing begins.
@@ -45,6 +60,6 @@ export function drawingPadding(map: MapLibreMap, margin: number): FitPadding {
     top: margin,
     right: margin,
     left: Math.min(margin + panel, Math.max(margin, clientWidth - 2 * margin)),
-    bottom: isPhone ? Math.min(PHONE_FOOT_PX, Math.max(margin, clientHeight / 2)) : margin,
+    bottom: isPhone ? Math.min(phoneFoot, Math.max(margin, clientHeight - 2.5 * margin)) : margin,
   };
 }

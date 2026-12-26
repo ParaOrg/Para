@@ -232,3 +232,13 @@ test('the opened map draws each part as its own line, joined to the next', () =>
     'an upload without mode events draws as one ride, as before',
   );
 });
+
+test('where the signal was lost, the opened map draws the gap apart from the line', () => {
+  const gap = { from: s(120), to: s(180) };
+  const features = openedData({ trail, hintos: [], marks: [], parts: walkRideWalk }, [
+    gap,
+  ]).features;
+  const gaps = features.filter((f) => f.properties.mode === 'gap');
+  assert.equal(gaps.length, 1);
+  assert.deepEqual(secondsOf(gaps[0].geometry.coordinates), [120, 180]);
+});

@@ -26,8 +26,11 @@ export interface Told {
 export type Tell = (told: Told) => void;
 
 interface Kept {
-  /** A gone recording leaves the list; a withdrawn one stays and says so. */
-  how: 'withdrawn' | 'gone';
+  /**
+   * A gone recording leaves the list; a withdrawn one stays and says so. A refused one stays too,
+   * saying only that it is no longer available: its contributor withdrew, or it is deleted.
+   */
+  how: 'withdrawn' | 'refused' | 'gone';
   /** The turn it was last said in. */
   turn: number;
 }
@@ -62,7 +65,7 @@ export function remember(
       no.delete(id);
       yes.set(id, heard);
     }
-  for (const id of refused) no.set(id, { how: no.get(id)?.how ?? 'withdrawn', turn: heard });
+  for (const id of refused) no.set(id, { how: no.get(id)?.how ?? 'refused', turn: heard });
   for (const id of withdrawn) no.set(id, { how: 'withdrawn', turn: heard });
   for (const id of missing)
     if ((yes.get(id) ?? 0) < begun) no.set(id, { how: 'gone', turn: heard });

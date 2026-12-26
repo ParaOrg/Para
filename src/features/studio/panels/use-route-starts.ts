@@ -1,9 +1,13 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
+import { lookAt } from '@/features/routes/map/look-at';
+import type { LngLat } from '@/shared/utils/geo';
+
 import type { AddWay } from './add-way';
 import type { SaveToast } from './save-toast';
 import type { OtherStart } from './start-choices';
 import type { SaveTarget } from './use-save-target';
+import { roomOffset } from '../common/draw-room';
 import type { Drawing } from '../drawing/use-drawing';
 import { useOldParaRouteStart } from '../old-para-routes/use-old-para-route-start';
 import { useOsmRouteStart, type StartableDrawing } from '../osm-routes/use-osm-route-start';
@@ -65,7 +69,12 @@ export function useRouteStarts({
   // has said the drawing is not from is still where its line came from.
   const isWhole = osm.route !== null || !!oldPara.start?.part || draw.upload !== null;
 
-  return { osm, oldPara, addOtherWay, startInstead, isWhole };
+  /** The drawing was seeded from an OSM or an old Para route. */
+  const isFromRoute = osm.route !== null || oldPara.start !== null;
+  /** Takes the camera to a place to check, clear of the drawing's panel. */
+  const lookAtPlace = (at: LngLat) => lookAt(map, at, map ? roomOffset(map) : undefined);
+
+  return { osm, oldPara, addOtherWay, startInstead, isWhole, isFromRoute, lookAt: lookAtPlace };
 }
 
 export type RouteStarts = ReturnType<typeof useRouteStarts>;

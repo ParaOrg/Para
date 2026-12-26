@@ -6,12 +6,14 @@ import { CASING_EXTRA, litWidth } from '@/features/routes/map/line-style';
 import { FEET_LAYOUT, WALK_DASH } from '@/features/routes/map/walk-foot';
 
 import { openedData } from './opened-data';
+import type { RecordingGap } from './recording-gaps';
 import { ARROW_IMAGE } from './recording-images';
 import type { ContributionDetail } from '../data/contributions-read';
 
 /*
  * The opened recording's line (6b, 5455:8547), as the phone drew it: riding solid green, walking
- * dashed blue with a foot along it, on a white rim, with arrows the way it ran.
+ * dashed blue with a foot along it, on a white rim, with arrows the way it ran, and red dots where
+ * the phone lost its place.
  */
 
 export const OPENED_SRC = 'studio-contribution-opened';
@@ -20,6 +22,8 @@ const CASING = 'studio-contribution-casing';
 const LINE = 'studio-contribution-line';
 const WALK = 'studio-contribution-walk';
 const FEET = 'studio-contribution-walk-feet';
+const GAP_GROUND = 'studio-contribution-gap-ground';
+const GAP = 'studio-contribution-gap';
 export const ARROWS_LAYOUT = {
   'symbol-placement': 'line',
   'symbol-spacing': 200,
@@ -28,16 +32,21 @@ export const ARROWS_LAYOUT = {
   'icon-keep-upright': false,
 } as const;
 const ARROWS = 'studio-contribution-arrows';
-const LAYERS = [ARROWS, FEET, WALK, LINE, CASING, HALO] as const;
+const LAYERS = [ARROWS, FEET, GAP, GAP_GROUND, WALK, LINE, CASING, HALO] as const;
 
 /** How far the band under a ride shows past its line, both sides together, in pixels. */
-export const HALO_EXTRA = 14;
+const HALO_EXTRA = 14;
 /** How strong the other rides stay while one is pointed at. */
 const OTHER_RIDES = 0.45;
+
+/** Where the phone lost its place: dots, a little thinner than the line. */
+const GAP_THINNER = -1;
+const GAP_DASH = [0, 2];
 
 const ROUND = { 'line-cap': 'round', 'line-join': 'round' } as const;
 const isWalk: ExpressionSpecification = ['==', ['get', 'mode'], 'walk'];
 const isRide: ExpressionSpecification = ['==', ['get', 'mode'], 'ride'];
+const isGap: ExpressionSpecification = ['==', ['get', 'mode'], 'gap'];
 const isPiece = (piece: number | null): ExpressionSpecification => [
   '==',
   ['get', 'piece'],
@@ -78,6 +87,15 @@ export function addOpened(map: MapLibreMap, before: string | undefined): void {
     'line-width': litWidth(),
     'line-dasharray': WALK_DASH,
   });
+  line(GAP_GROUND, isGap, {
+    'line-color': MAP_PAINT['Paint/casing'],
+    'line-width': litWidth(CASING_EXTRA),
+  });
+  line(GAP, isGap, {
+    'line-color': STUDIO_PAINT['Paint/recording-lost'],
+    'line-width': litWidth(GAP_THINNER),
+    'line-dasharray': GAP_DASH,
+  });
   map.addLayer({ id: FEET, type: 'symbol', source, filter: isWalk, layout: FEET_LAYOUT });
   map.addLayer({
     id: ARROWS,
@@ -88,8 +106,12 @@ export function addOpened(map: MapLibreMap, before: string | undefined): void {
   });
 }
 
-export function setOpened(map: MapLibreMap, detail: ContributionDetail | null): void {
-  map.getSource<GeoJSONSource>(OPENED_SRC)?.setData(openedData(detail));
+export function setOpened(
+  map: MapLibreMap,
+  detail: ContributionDetail | null,
+  gaps: readonly RecordingGap[],
+): void {
+  map.getSource<GeoJSONSource>(OPENED_SRC)?.setData(openedData(detail, gaps));
 }
 
 /** Lights one ride by its trail part: a band under it, the other rides stepping back. Null for none. */
@@ -102,19 +124,17 @@ export function setRideHighlight(map: MapLibreMap, piece: number | null): void {
   map.setPaintProperty(ARROWS, 'icon-opacity', opacity);
 }
 
-/** How strong the line stays under a part taken of it, and how much thinner, in pixels. */
-const LEFT_OUT = 0.45;
-const LEFT_OUT_THINNER = -2;
+/** How strong the feet along a walk stay while a part is taken of the ride. */
+const LEFT_OUT_FEET = 0.45;
 
-/** The whole line pale and thin, for the part taken of it to stand out over. */
-export function setOpenedPale(map: MapLibreMap, isPale: boolean): void {
+/** The whole line grey, for the part taken of it to stand out over. */
+export function setOpenedLeftOut(map: MapLibreMap, isLeftOut: boolean): void {
   if (!map.getLayer(LINE)) return;
-  for (const id of [LINE, WALK]) {
-    map.setPaintProperty(id, 'line-opacity', isPale ? LEFT_OUT : 1);
-    map.setPaintProperty(id, 'line-width', litWidth(isPale ? LEFT_OUT_THINNER : 0));
-  }
-  map.setPaintProperty(FEET, 'icon-opacity', isPale ? LEFT_OUT : 1);
-  map.setPaintProperty(ARROWS, 'icon-opacity', isPale ? 0 : 1);
+  const grey = STUDIO_PAINT['Paint/recording-left-out'];
+  map.setPaintProperty(LINE, 'line-color', isLeftOut ? grey : MAP_COLOURS['Map/Trail/sakay']);
+  map.setPaintProperty(WALK, 'line-color', isLeftOut ? grey : MAP_COLOURS['Map/Trail/lakad']);
+  map.setPaintProperty(FEET, 'icon-opacity', isLeftOut ? LEFT_OUT_FEET : 1);
+  map.setPaintProperty(ARROWS, 'icon-opacity', isLeftOut ? 0 : 1);
 }
 
 /** Takes the opened recording off the map again. */

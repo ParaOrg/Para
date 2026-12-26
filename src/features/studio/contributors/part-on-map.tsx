@@ -24,7 +24,7 @@ interface PartOnMapProps {
   taken: TakenPart;
 }
 
-/** The part on the recording's own line (5459:8983), a handle on either end of it. */
+/** The part on the recording's own line (the studio's Figma, J5), a handle on either end of it. */
 export function PartOnMap({ map, taken }: PartOnMapProps) {
   const { line, part, inside } = taken;
   const drawn = useMemo(() => sliceLine(line, part.fromM, part.toM), [line, part]);
@@ -84,11 +84,11 @@ function EndOnMap({ map, taken, end, at, isLabelBelow }: EndOnMapProps) {
       <span
         aria-hidden
         className={cn(
-          'absolute left-1/2 -translate-x-1/2 rounded-lg bg-bg-fill-inverse px-2 py-1 font-sn-pro text-xs/4 font-semibold whitespace-nowrap text-text-on-fill',
+          'absolute left-1/2 -translate-x-1/2 rounded-lg bg-para-surface-inverse px-2 py-1 font-sn-pro text-xs/4 font-bold whitespace-nowrap text-para-text-inverse',
           isLabelBelow ? 'top-full mt-1.5' : 'bottom-full mb-1.5',
         )}
       >
-        {exactKilometres(metres)}
+        {end === 'from' ? 'From' : 'To'} {exactKilometres(metres)}
       </span>
     </div>,
     el,

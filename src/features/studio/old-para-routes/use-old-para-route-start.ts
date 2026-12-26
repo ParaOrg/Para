@@ -56,7 +56,7 @@ export function useOldParaRouteStart({ map, draw, setNotice }: UseOldParaRouteSt
   /** Begins the drawing from a route's line, or one half of one that goes out and back. */
   const beginFromLine = (route: OldParaRoute, part: RouteLine = route) => {
     if (!canBegin()) return;
-    fitToLine(map, part.line);
+    fitToLine(map, part.line, { isSheetOpen: true });
     setIsPickerOpen(false);
     setStart({ paraId: route.paraId, name: route.name, part, end: null });
     draw.startWithPoints(seedPoints(part), slot?.routeId ?? null);
@@ -68,6 +68,7 @@ export function useOldParaRouteStart({ map, draw, setNotice }: UseOldParaRouteSt
     fitToLine(
       map,
       [route.start, route.end].filter((end) => end !== null),
+      { isSheetOpen: true },
     );
     setIsPickerOpen(false);
     setStart({ paraId: route.paraId, name: route.name, part: null, end: route.end });

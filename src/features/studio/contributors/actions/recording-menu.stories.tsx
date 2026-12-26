@@ -28,7 +28,7 @@ const meta = {
   args: { isHidden: false, phone: { code: 'a697d4', read: READ }, onChoose: fn() },
   decorators: [
     (Story) => (
-      <div className="flex h-60 w-96 justify-end bg-bg-surface p-4 font-sn-pro">
+      <div className="flex h-60 w-96 justify-end bg-para-surface-raised p-4 font-sn-pro">
         <Story />
       </div>
     ),
@@ -43,7 +43,7 @@ export const Default: Story = {
   play: async (context) => {
     await open(context);
     const canvas = within(context.canvasElement);
-    await expect(canvas.getByRole('menuitem', { name: 'Hide' })).toHaveFocus();
+    await expect(canvas.getByRole('menuitem', { name: 'Hide this recording' })).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');
     await expect(canvas.getByRole('menuitem', { name: /^Block phone a697d4/ })).toHaveFocus();
   },

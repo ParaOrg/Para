@@ -3,65 +3,45 @@ import type { ReactNode } from 'react';
 import { CloseIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
-import { POPOVER_PANEL } from './osm-page-look';
-import { PlusIcon } from './osm-table-icons';
+import { FILTER_PANEL, POPOVER_PANEL } from './osm-page-look';
 import { usePopover } from './use-popover';
 
 interface OsmFacetChipProps {
   /** The facet's name: "Network". */
   facet: string;
-  /** What is chosen, as the chip says it ("Last 90 days"); null while the facet is not in use. */
-  value: string | null;
+  /** What the chip says: "Network: LTFRB", "Last 90 days". */
+  words: string;
   onRemove: () => void;
   /** The facet's editor, in the chip's popover; given `close` for an editor that applies. */
   children: (close: () => void) => ReactNode;
 }
 
-/**
- * A facet's chip (Figma's FilterChip, 4995:2729, Linear's): dashed "+ Network" while it is not in
- * use, "Network: LTFRB" with ✕ once it is. Either opens the facet's editor under it; ✕ takes the
- * facet off.
- */
-export function OsmFacetChip({ facet, value, onRemove, children }: OsmFacetChipProps) {
+/** A filter in use (Figma 71:815): its words open its editor under it, and ✕ takes it off. */
+export function OsmFacetChip({ facet, words, onRemove, children }: OsmFacetChipProps) {
   const { isOpen, anchorRef, toggle, close } = usePopover();
-  const isApplied = value !== null;
   return (
-    <div ref={anchorRef} className="relative">
-      <div
-        className={cn(
-          'flex h-7 items-center gap-1 rounded-lg border text-sm/5 font-medium',
-          isApplied
-            ? 'border-transparent bg-para-surface-selected pr-1.5 pl-2 text-para-text-action'
-            : 'border-para-border-default bg-para-surface-default px-2 text-para-text-primary hover:bg-para-surface-hover',
-        )}
-      >
+    <div ref={anchorRef} className="relative max-w-full">
+      <div className="flex items-center gap-1 rounded-lg bg-para-surface-selected px-2.5 py-1.25 text-sm/5 font-medium text-para-text-action hover:bg-para-surface-selected-hover">
         <button
           type="button"
           aria-expanded={isOpen}
           onClick={toggle}
-          className="flex items-center gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-para-border-focus"
+          className="min-w-0 truncate rounded-sm"
         >
-          {!isApplied && (
-            <span aria-hidden className="size-3.5 text-text-primary *:size-full">
-              <PlusIcon />
-            </span>
-          )}
-          {isApplied ? `${facet}: ${value}` : facet}
+          {words}
         </button>
-        {isApplied && (
-          <button
-            type="button"
-            aria-label={`Remove the ${facet} filter`}
-            title={`Remove the ${facet} filter`}
-            onClick={onRemove}
-            className="size-3.5 rounded-full text-text-primary *:size-full focus-visible:outline-2 focus-visible:outline-para-border-focus"
-          >
-            <CloseIcon />
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label={`Remove the ${facet} filter`}
+          title={`Remove the ${facet} filter`}
+          onClick={onRemove}
+          className="size-3.5 shrink-0 rounded-sm *:size-full"
+        >
+          <CloseIcon />
+        </button>
       </div>
       {isOpen && (
-        <div tabIndex={-1} className={POPOVER_PANEL}>
+        <div tabIndex={-1} className={cn(POPOVER_PANEL, FILTER_PANEL)}>
           {children(close)}
         </div>
       )}

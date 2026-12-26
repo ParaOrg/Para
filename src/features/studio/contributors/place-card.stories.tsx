@@ -11,11 +11,11 @@ const [start, , , philcoa, hinto, unnamed] = way;
 const meta = {
   title: 'Features/Studio/PlaceCard',
   component: PlaceCard,
-  // On its pin it stands 304 wide (AnchoredCard).
+  // On its pin it stands 300 wide (AnchoredCard).
   decorators: [
     (Story) => (
       <div className="bg-surface-quaternary p-6">
-        <div className="w-76 rounded-2xl bg-bg-surface shadow-large">
+        <div className="w-75 rounded-2xl bg-para-surface-raised shadow-large">
           <Story />
         </div>
       </div>

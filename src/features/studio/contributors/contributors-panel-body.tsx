@@ -1,13 +1,14 @@
 import { Button } from '@/design-system/primitives/button';
-import { InformationIcon } from '@/shared/ui/route-icons';
+import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
 
 import { ContributionList } from './contribution-list';
 import { cutWords, emptyWords } from './empty-words';
 import { ListLoading } from './list-loading';
-import { ListMessage } from './list-message';
 import { RecordIcon } from './recording-icons';
 import type { RecordingsFilters } from './use-recordings-filters';
-import type { Contribution } from '../data/contributions-read';
+import { PanelEmpty } from '../common/panel-empty';
+import { PanelNote } from '../common/panel-note';
+import type { Contribution, ContributionPeriod } from '../data/contributions-read';
 
 interface ContributorsPanelBodyProps {
   isSignedIn: boolean;
@@ -17,6 +18,8 @@ interface ContributorsPanelBodyProps {
   hasFailed: boolean;
   onRetry: () => void;
   filters: RecordingsFilters;
+  /** The period the rows are of: a shorter one than chosen while another list stands in for it. */
+  listedDays: ContributionPeriod;
   /** The recordings the filters leave, in order. */
   rows: readonly Contribution[];
   /** How many the period holds before the ride and the view narrow them. */
@@ -27,8 +30,6 @@ interface ContributorsPanelBodyProps {
   onPoint: (id: string | null) => void;
 }
 
-const NOTE = 'px-4 pt-2.5 pb-1.5 text-xs/4 text-text-tertiary';
-
 /** The list under its header: sign in, reading, failed, none, or the recordings. */
 export function ContributorsPanelBody({
   isSignedIn,
@@ -38,6 +39,7 @@ export function ContributorsPanelBody({
   hasFailed,
   onRetry,
   filters,
+  listedDays,
   rows,
   countRead,
   isCut,
@@ -46,7 +48,7 @@ export function ContributorsPanelBody({
 }: ContributorsPanelBodyProps) {
   if (!isSignedIn) {
     return (
-      <div className="flex flex-col gap-3 p-4 text-sm/5 text-text-secondary">
+      <div className="flex flex-col gap-3 text-sm/5 text-para-text-primary">
         <p>Recordings are private: sign in as an editor to see them.</p>
         <Button variant="primary" label="Sign in" onClick={onSignIn} />
         <Button variant="secondary" label="Back to the Playground" onClick={onOpenPlayground} />
@@ -56,25 +58,36 @@ export function ContributorsPanelBody({
   if (isLoading) return <ListLoading />;
   if (hasFailed) {
     return (
-      <ListMessage
-        icon={<InformationIcon />}
-        isError
+      <PanelEmpty
+        icon={<AlertCircleIcon />}
+        tone="danger"
         title="The recordings could not be read"
         detail="Check your connection, then try again. Nothing was lost."
-        action={{ label: 'Try again', onAction: onRetry }}
+        action={{ label: 'Try again', onPress: onRetry }}
       />
     );
   }
   if (rows.length === 0) {
-    return <ListMessage icon={<RecordIcon />} {...emptyWords(filters, countRead, isCut)} />;
+    return (
+      <PanelEmpty
+        icon={<RecordIcon />}
+        {...emptyWords({ ...filters, days: listedDays }, countRead, isCut)}
+      />
+    );
   }
   return (
-    <>
-      <p role="status" className={NOTE}>
+    <div className="flex flex-col gap-3">
+      {/* Said to everyone, and written where there is room for it. */}
+      <p role="status" className="text-sm/5 text-para-text-secondary max-sm:sr-only">
         {rows.length} {rows.length === 1 ? 'recording' : 'recordings'}, newest first
       </p>
-      {isCut && <p className={NOTE}>{cutWords(filters.days)}</p>}
-      <ContributionList contributions={rows} onOpen={onOpen} onPoint={onPoint} />
-    </>
+      {isCut && <PanelNote tone="info">{cutWords(listedDays)}</PanelNote>}
+      <ContributionList
+        contributions={rows}
+        areStatesSaid={filters.tab === 'all'}
+        onOpen={onOpen}
+        onPoint={onPoint}
+      />
+    </div>
   );
 }

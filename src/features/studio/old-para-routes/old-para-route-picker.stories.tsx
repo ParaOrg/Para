@@ -14,14 +14,17 @@ const INDEX: OldParaRouteSummary[] = [IKOT, NO_LINE, NO_ENDS];
 
 /** A client that already holds `index`, or none: the fetch stand-in then answers. */
 const withIndex =
-  (index: OldParaRouteSummary[] | null, width = 'w-[24rem]') =>
+  (index: OldParaRouteSummary[] | null, width = 'w-full') =>
   (Story: () => React.JSX.Element): React.JSX.Element => {
     const client = createQueryClient();
     client.setQueryDefaults(oldParaRouteKeys.all, { staleTime: Infinity, retry: false });
     if (index) client.setQueryData(oldParaRouteKeys.index(), index);
     return (
       <QueryClientProvider client={client}>
-        <div className={cn('relative h-[40rem] bg-surface-quaternary font-sn-pro', width)}>
+        <div
+          data-map-box
+          className={cn('@container relative h-160 bg-para-surface-page font-sn-pro', width)}
+        >
           <Story />
         </div>
       </QueryClientProvider>
@@ -34,8 +37,9 @@ const meta = {
   title: 'Features/Studio/OldParaRoutePicker',
   component: OldParaRoutePicker,
   decorators: [withIndex(INDEX)],
-  parameters: { layout: 'padded' },
+  parameters: { layout: 'fullscreen' },
   args: {
+    map: null,
     // On the Ikot's loop: the routes with no line are never near anything.
     mapCentre: () => at(2000, 500),
     onStartFromLine: fn(),
@@ -52,7 +56,6 @@ export const NothingAsked: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/Type a route’s name, a place on it/)).toBeVisible();
-    await expect(canvas.getByText('Placeholder look')).toBeVisible();
   },
 };
 
@@ -77,14 +80,14 @@ export const ByParaId: Story = {
   },
 };
 
-/** On a phone, 360 px wide: the panel keeps 1rem from each side. */
+/** On a phone, 360 px wide: a sheet along the foot, as wide as the screen. */
 export const OnAPhone: Story = {
   decorators: [withIndex(INDEX, 'w-[360px]')],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByLabelText(FIELD), 'lagro');
-    const panel = canvas.getByRole('region', { name: 'Start from an old Para route' });
-    await expect(panel.getBoundingClientRect().width).toBeLessThanOrEqual(328);
+    const panel = canvas.getByRole('dialog', { name: 'Start from an old Para route' });
+    await expect(panel.getBoundingClientRect().width).toBe(360);
   },
 };
 
@@ -116,7 +119,7 @@ export const NoMatch: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByLabelText(FIELD), 'zzzzqx');
-    await expect(canvas.getByText('No old Para route matches.')).toBeVisible();
+    await expect(canvas.getByText('No old Para route matches')).toBeVisible();
   },
 };
 

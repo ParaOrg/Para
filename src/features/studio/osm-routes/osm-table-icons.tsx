@@ -1,8 +1,7 @@
 /*
  * The OSM routes page's icons, each in currentColor; the size is the caller's. Plus, check,
  * calendar and the sort arrows are the design system's own paths in Figma (4995:2708), not yet
- * in code. Search is Figma's drafted search icon. Clipped is drawn in the search icon's style:
- * the design draws no icon for the row's flag.
+ * in code. Search is Figma's drafted search icon.
  */
 
 /** Figma's search, 16 across. */
@@ -67,16 +66,6 @@ export function CalendarIcon() {
   );
 }
 
-/** Drafted: a route cut at the map's edge, a line stopping short of a dashed edge. */
-export function ClippedIcon() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.33} aria-hidden>
-      <path d="M2.67 8h6" strokeLinecap="round" />
-      <path d="M12 2.67v2M12 7v2M12 11.33v2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /** Figma's InParaBadge check (4995:2755), 12 across: a stroked tick, unlike the menus' check. */
 export function InParaCheckIcon() {
   return (
@@ -87,6 +76,15 @@ export function InParaCheckIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+/** A short line, 12 across, in the tick's place on a route that is not in Para. */
+export function NotInParaIcon() {
+  return (
+    <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" aria-hidden>
+      <path d="M2.5 6h7" strokeWidth={1.5} strokeLinecap="round" />
     </svg>
   );
 }
