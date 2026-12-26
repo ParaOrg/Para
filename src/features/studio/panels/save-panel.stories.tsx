@@ -674,7 +674,9 @@ export const DrawingALine: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('draw-facts')).toHaveTextContent('Points3');
-    await userEvent.click(canvas.getByRole('button', { name: /^Remove point 2/ }));
+    // The ✕ comes with the row pointed at.
+    await userEvent.hover(canvas.getByRole('button', { name: /^Point 2/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^Remove point 2/ }));
     await expect(args.draw.deleteSelected).toHaveBeenCalled();
     await userEvent.click(canvas.getByRole('button', { name: 'Next: details' }));
     await expect(args.onNext).toHaveBeenCalled();
