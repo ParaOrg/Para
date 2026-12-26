@@ -17,6 +17,7 @@ const ROUTE_SPRITE_VIEW_BOX = {
   ikot: '0 0 16 16',
   'switch-vertical': '0 0 24 24',
   'circle-arrow-right': '0 0 24 24',
+  'arrow-right': '0 0 20 20',
   filter: '0 0 24 24',
   overview: '0 0 20 20',
 } as const;

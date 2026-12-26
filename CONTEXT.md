@@ -389,14 +389,15 @@ drawn, outbound first.
 With no card open, the routes a commuter can catch within 400 m, in a straight
 line, of their own place while the camera is on them, or of the middle in sight
 once they have moved the map (the locate button brings their own place back).
-Every one, nearest place to board first, each route once: at a place both its
-directions board, the one the page's lists show by default. A route that stops
+Every one, nearest first, a card a route with both its directions on it where
+both can be caught: each from where it is boarded, with how far off that is when
+the two differ, and its fare from there. A direction that ends where they stand
+is left out while the other leaves from there. A route that stops
 anywhere counts too when its line passes within 400 m, though its places are
-further: it is offered at its nearest place to board, in order of how near its
-line passes. Shown as plain
-RouteCards in the route list's own sheet, resting at the middle as the list
+further: its card then names no place. Shown in the route list's own sheet,
+resting at the middle as the list
 opens, with Help make Para better last and no title or walk of their own. It
-rests on the map: nothing closes it, and it lights no routes; a card tapped
+rests on the map: nothing closes it, and it lights no routes; a direction tapped
 opens its trip from where the list was measured: a walk in footprints, with
 its time at 80 m a minute, to a ring where it is boarded, the line ahead of
 there in the card's colour and behind it in a paler shade of that colour, the

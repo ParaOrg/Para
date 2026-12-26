@@ -123,6 +123,11 @@ export function UvExpressIcon() {
   return <SpriteIcon id="uv-express" />;
 }
 
+/** The arrow before each way a route goes, on the card that lists both, 20 across. */
+export function ArrowRightIcon() {
+  return <RouteSpriteIcon id="arrow-right" />;
+}
+
 /** Figma's circle-arrow-right (3632:1755), drawn at 20: the destination row's arrow. */
 export function CircleArrowRightIcon() {
   return <RouteSpriteIcon id="circle-arrow-right" />;

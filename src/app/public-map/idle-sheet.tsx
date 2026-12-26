@@ -5,11 +5,10 @@ import { LocatorEyes } from '@/features/locator';
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import { MiddleInSight } from '@/features/routes/map/middle-in-sight';
 import { useFromYouCamera } from '@/features/routes/map/use-from-you-camera';
-import type { WayRule } from '@/features/routes/model/departures';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Livery } from '@/features/routes/model/liveries';
 import type { Direction } from '@/features/routes/model/routes';
-import type { NearbyPlace } from '@/features/routes/model/routes-nearby';
+import type { NearRoute } from '@/features/routes/model/routes-nearby';
 import { isPlaceSearchShown } from '@/shared/config/env';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 
@@ -24,10 +23,8 @@ import type { SearchField } from './use-search-field';
 interface IdleSheetProps {
   map: MapLibreMap | null;
   near: RoutesNear;
-  /** The routes near to offer (routesNearOf), kept while a card is up. */
-  places: readonly NearbyPlace<Direction>[];
-  /** The page's way round (useNearerWay), as its lists go. */
-  way: WayRule;
+  /** The routes near to offer (useNearRoutes), kept while a card is up. */
+  routes: readonly NearRoute<Direction>[];
   /** Whether a route list, a hotspot's card or a trip is up, its height, and the one cards open at. */
   cards: { open: boolean; snap: Snap; setIdleSnap: (snap: Snap) => void };
   /** The cards' camera (usePublicRouteCards): a route near's trip (useFromYou), the sheet on show. */
@@ -53,24 +50,15 @@ interface IdleSheetProps {
  * boarded (WalkToBoard) and the camera on both (useFromYouCamera), until the cards close and the
  * camera goes back.
  */
-export function IdleSheet({
-  map,
-  near,
-  places,
-  way,
-  cards,
-  camera,
-  onLocate,
-  search,
-}: IdleSheetProps) {
+export function IdleSheet({ map, near, routes, cards, camera, onLocate, search }: IdleSheetProps) {
   // Whole on a first visit, then Low once a card has opened: back from a card, Low.
   const [rest, setRest] = useState<ExploreRest>('open');
   if (cards.open && rest === 'open') setRest('low');
   const [nearSnap, setNearSnap] = useState<Snap>(TRIP_OPENS_AT);
   // Which first card shows; kept while the field is raised or focused, so routes near coming or
   // going never take the field away mid-search (the focus and a phone's keyboard with it).
-  const [first, setFirst] = useState(places.length > 0 ? 'near' : 'explore');
-  const wanted = places.length > 0 ? 'near' : 'explore';
+  const [first, setFirst] = useState(routes.length > 0 ? 'near' : 'explore');
+  const wanted = routes.length > 0 ? 'near' : 'explore';
   if (first !== wanted && !search.isHeld) setFirst(wanted);
   const isNearShown = !cards.open && first === 'near';
   const { setIdleSnap } = cards;
@@ -97,8 +85,8 @@ export function IdleSheet({
   };
   return (
     <>
-      {/* For the suites: how many places routes near lists now, the card held or not (phone-test). */}
-      <span hidden data-testid="routes-near-count" data-count={places.length} />
+      {/* For the suites: how many routes near are listed now, the card held or not (phone-test). */}
+      <span hidden data-testid="routes-near-count" data-count={routes.length} />
       <MiddleInSight
         map={map}
         isUsed={isGhostOut(near, cards)}
@@ -124,9 +112,8 @@ export function IdleSheet({
       {first === 'near' && (
         <NearbySheet
           hidden={cards.open}
-          places={places}
+          routes={routes}
           isFromMiddle={near.isListedFromMiddle}
-          way={way}
           height={nearHeight}
           onRoute={handleRoute}
           search={sheetSearch}

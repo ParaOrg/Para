@@ -2,11 +2,10 @@ import { useEffect, useRef } from 'react';
 
 import { NearbyRoutes } from '@/features/routes/cards/nearby-routes';
 import { ROUTE_SHEET_SHAPE } from '@/features/routes/cards/route-sheet-shape';
-import type { WayRule } from '@/features/routes/model/departures';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Livery } from '@/features/routes/model/liveries';
 import type { Direction } from '@/features/routes/model/routes';
-import type { NearbyPlace } from '@/features/routes/model/routes-nearby';
+import type { NearRoute } from '@/features/routes/model/routes-nearby';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import { DonationCard } from './donation-card';
@@ -15,12 +14,10 @@ import type { ExploreSearch } from './explore-cards';
 interface NearbySheetProps {
   /** Behind a card: kept, as the route list is behind its trip. */
   hidden: boolean;
-  /** Where to board, nearest first, and the routes offered there (routesNearby). */
-  places: readonly NearbyPlace<Direction>[];
-  /** Found round the middle of the map in sight, not the commuter: said, for a screen reader. */
+  /** The routes near, nearest first, each with the ways it can be caught (routesNearby). */
+  routes: readonly NearRoute<Direction>[];
+  /** Found round the middle of the map in sight, not the commuter: the cards say so, and a screen reader is told. */
   isFromMiddle: boolean;
-  /** The page's way round (useNearerWay), as its lists go. */
-  way: WayRule;
   /** Where it rests, kept by the page: the height the next card opens at too (useCardStack). */
   height: SheetHeight;
   /** A route picked: its trip from the place it is boarded (useFromYou). */
@@ -38,9 +35,8 @@ interface NearbySheetProps {
  */
 export function NearbySheet({
   hidden,
-  places,
+  routes,
   isFromMiddle,
-  way,
   height,
   onRoute,
   search,
@@ -82,7 +78,7 @@ export function NearbySheet({
         <p data-testid="near-from" aria-live="polite" className="sr-only">
           {isFromMiddle ? 'Routes near the middle of the map' : 'Routes near you'}
         </p>
-        <NearbyRoutes places={places} way={way} onRoute={handleRoute} />
+        <NearbyRoutes routes={routes} isFromMiddle={isFromMiddle} onRoute={handleRoute} />
         <DonationCard isListEnd />
       </div>
     </BottomSheet>
