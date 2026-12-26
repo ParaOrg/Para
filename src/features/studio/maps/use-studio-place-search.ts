@@ -82,12 +82,6 @@ export function useStudioPlaceSearch({
     onPickRecent(entry);
   };
 
-  // The field keeps focus (aria-activedescendant), so the browser would not scroll the row in.
-  const moveTo = (index: number) => {
-    setActiveIndex(index);
-    document.getElementById(optionId(listId, index))?.scrollIntoView({ block: 'nearest' });
-  };
-
   /** True when the key picked a row. */
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): boolean => {
     const state = { isOpen, count, activeIndex: active, hasText, canForget: isRecent };
@@ -96,8 +90,11 @@ export function useStudioPlaceSearch({
     // The field's own key: taken here, so the card behind the field does not act on it too.
     event.preventDefault();
     if (action.type === 'open') setIsDismissed(false);
-    else if (action.type === 'move') moveTo(action.index);
-    else if (action.type === 'close') show(query, false);
+    else if (action.type === 'move') {
+      setActiveIndex(action.index);
+      // The field keeps focus (aria-activedescendant), so the browser would not scroll the row in.
+      document.getElementById(optionId(listId, action.index))?.scrollIntoView({ block: 'nearest' });
+    } else if (action.type === 'close') show(query, false);
     else if (action.type === 'clear') clear(false);
     else if (action.type === 'forget') recent.forget(recents[action.index]);
     else if (isTyping) pickRow(results.rows[action.index]);

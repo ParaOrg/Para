@@ -5,18 +5,15 @@ import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
 import type { StreetLoaders } from '@/features/routes/search/street-files';
-import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
-import type { AreaLoaders, AreaSource } from '@/features/routes/search/use-areas';
+import type { AreaLoaders } from '@/features/routes/search/use-areas';
 import type { LoadLandmarks } from '@/features/routes/search/use-landmarks';
 
 import type { PickedCardPlace } from './search-picked-card';
 import { StudioSearchView } from './studio-search-view';
 import { SubjectStatusList } from './subject-status-list';
-import { useSearchPicks } from './use-search-picks';
+import { useSearchOnMap } from './use-search-on-map';
 import { useSlashToFocus } from './use-slash-to-focus';
-import { useStoreSpots } from './use-store-spots';
 import type { LoadStores } from './use-stores';
-import { useStreetLine } from './use-street-line';
 import { useStudioPlaceSearch } from './use-studio-place-search';
 import type { DraftRow } from '../data/review-schema';
 import { searchableHotspots } from '../data/search-hotspots';
@@ -89,30 +86,7 @@ export function StudioSearch({
     [searchable.draftIds],
   );
 
-  const picks = useSearchPicks({ map, searchable, ...props });
-  useStreetLine(map, picks.street);
-  const area = useAreaBoundary({ map, onMark: picks.showMark, load: props.loadAreas });
-  const { spots, statusFor } = useStoreSpots(
-    map,
-    picks.showMark,
-    props.loadStores,
-    props.loadStreets,
-  );
-
-  // A barangay is outlined here as a city is (Figma 65:1704), its dot left out.
-  const areas: AreaSource = {
-    ...area.areas,
-    onPick: (picked) => {
-      area.areas.onPick(picked);
-      if (picked.kind !== 'barangay') return;
-      picks.dropMark();
-      area.show(picked);
-    },
-  };
-
-  const hideBoundary = () => {
-    if (area.boundary) area.control.onHide();
-  };
+  const onMap = useSearchOnMap({ map, searchable, ...props });
 
   const search = useStudioPlaceSearch({
     hotspots: searchable.hotspots,
@@ -121,23 +95,10 @@ export function StudioSearch({
     whereNow: () => (map ? [map.getCenter().lng, map.getCenter().lat] : null),
     noteOf,
     loadLandmarks: props.loadLandmarks,
-    areas: area.areas,
-    spots,
+    areas: onMap.area.areas,
+    spots: onMap.spots,
     editorId: isSignedIn ? editorId : undefined,
-    // An outline stays only while it is what was picked: the next area takes its place itself.
-    onPickRow: (row) => {
-      if (row.type !== 'area') hideBoundary();
-      picks.pickRow(row, areas, spots);
-    },
-    onPickRecent: (recent) => {
-      if (recent.target.type !== 'area') hideBoundary();
-      picks.pickRecent(recent, areas);
-    },
-    onRestart: picks.forget,
-    onClear: () => {
-      picks.forget();
-      hideBoundary();
-    },
+    ...onMap.handlers,
   });
 
   let place: PickedCardPlace = 'workshop';
@@ -151,11 +112,11 @@ export function StudioSearch({
       search={search}
       fieldRef={fieldRef}
       openerRef={openerRef}
-      area={area}
-      spots={{ ...spots, ...statusFor(search.query) }}
-      picked={picks.picked}
+      area={onMap.area}
+      spots={{ ...onMap.spots, ...onMap.statusFor(search.query) }}
+      picked={onMap.picked}
       place={place}
-      mark={picks.mark}
+      mark={onMap.mark}
       onFocus={search.ask}
       subjects={
         isSignedIn &&
