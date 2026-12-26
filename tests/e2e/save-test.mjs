@@ -366,7 +366,7 @@ check(
         labels.filter(filled).length === 1 &&
         getComputedStyle(current[0]).fontWeight === '600' &&
         labels.filter((l) => getComputedStyle(l).fontWeight === '600').length === 1 &&
-        labels.every((l) => l.querySelectorAll('svg').length === 1)
+        labels.every((l) => l.querySelectorAll('svg').length === 0)
       );
     }),
   );

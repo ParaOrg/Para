@@ -741,14 +741,14 @@ check(
     !(await phone.locator('.maplibregl-ctrl-attrib').isVisible()),
   JSON.stringify(phoneInfo),
 );
-// The Studio bar clears the notch itself, 52 under it, so the map's own offsets must not add it
+// The Studio bar clears the notch itself, 48 under it, so the map's own offsets must not add it
 // again; on a phone its views fold into one menu button beside "Studio".
 const bandBox = await rect(phone.getByTestId('studio-top-bar'));
 const accountBox = await rect(phone.getByRole('button', { name: /^Account, / }));
 const ctrlBox = await rect(phone.getByRole('button', { name: 'Turn on my location' }));
 check(
   'phone: the account button is in the Studio bar, below the notch',
-  !!accountBox && accountBox.y >= 47 && accountBox.y + accountBox.height <= 99,
+  !!accountBox && accountBox.y >= 47 && accountBox.y + accountBox.height <= 95,
   JSON.stringify(accountBox),
 );
 check(
@@ -757,12 +757,12 @@ check(
     (await phone.getByRole('radiogroup', { name: 'Studio view' }).count()) === 0,
 );
 check(
-  'phone: the notch is paid once — the bar ends 52 under it, the map tools within 16 px of it',
+  'phone: the notch is paid once — the bar ends 48 under it, the map tools within 16 px of it',
   !!bandBox &&
     !!ctrlBox &&
-    bandBox.y + bandBox.height === 99 &&
-    ctrlBox.y - 99 >= 0 &&
-    ctrlBox.y - 99 <= 16,
+    bandBox.y + bandBox.height === 95 &&
+    ctrlBox.y - 95 >= 0 &&
+    ctrlBox.y - 95 <= 16,
   JSON.stringify({ bandBox, ctrlBox }),
 );
 const newPlus = await rect(phone.getByRole('button', { name: 'New route, terminal or hintuan' }));
