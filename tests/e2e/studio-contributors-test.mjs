@@ -1323,8 +1323,8 @@ check(
 await useLine.click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 await openDetails(page);
-await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
-await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
+await pickEnd(page, 'save-head', 'Fairview Terminal');
+await pickEnd(page, 'save-tail', 'Cubao Terminal');
 unanswered = await holdUploadCheck();
 const saveDraft = page.getByRole('button', { name: 'Save as draft', exact: true });
 await saveDraft.click();
