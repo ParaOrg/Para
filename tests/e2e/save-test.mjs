@@ -642,12 +642,12 @@ check(
   const step = {
     isFocusIn: await panel.evaluate((e) => e.contains(document.activeElement)),
     isForm: await page.getByRole('form', { name: 'Route Information' }).isVisible(),
-    strips: await page.getByTestId('draw-toolbar').count(),
+    isStripShown: await page.getByTestId('draw-toolbar').isVisible(),
     points: await pointsShown(),
   };
   check(
     "  Done goes on to the route's details, in the same form: the line kept, the strip away",
-    step.isFocusIn && step.isForm && step.strips === 0 && step.points === OUT.length,
+    step.isFocusIn && step.isForm && !step.isStripShown && step.points === OUT.length,
     JSON.stringify(step),
   );
   check(
@@ -1231,6 +1231,7 @@ check(
   `${leftInDraft} in the draft; ${await page.getByTestId('trip-signboard').count()} board(s) on the detail`,
 );
 await page.getByRole('button', { name: 'Edit route' }).click();
+await done();
 await waitFor(async () => (await editor.count()) === 1);
 
 // Removing the last two boards: a list of directions read meanwhile and answering late (held
