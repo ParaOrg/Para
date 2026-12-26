@@ -1,14 +1,15 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
-import { AreaBoundary } from '@/features/routes/search/area-boundary';
 import type { SearchRowFacts } from '@/features/routes/search/search-row-facts-type';
 import type { SpotSource } from '@/features/routes/search/spot-source';
 import type { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
 
+import { boundaryWords } from './boundary-words';
+import { SearchBoundary } from './search-boundary';
 import { SearchMark } from './search-mark';
-import { SearchPickedCard } from './search-picked-card';
+import { SearchPickedCard, type PickedCardPlace } from './search-picked-card';
 import { StudioBarSearch } from './studio-bar-search';
 import type { SearchMarkAt } from './use-search-picks';
 import type { useStudioPlaceSearch } from './use-studio-place-search';
@@ -24,21 +25,19 @@ interface StudioSearchViewProps {
   spots: SpotSource;
   /** The last pick with no card of its own: said on the map while the list is closed. */
   picked: SearchRowFacts | null;
+  /** What else stands on the map, for its card to stand clear of. */
+  place: PickedCardPlace;
   mark: SearchMarkAt | null;
   /** Focus came into the search: the stores start reading, often ready by the first letter. */
   onFocus: () => void;
-  /** Given signed in on the workshop: the routes and places to take down are listed. */
-  onSubjectChanged?: () => void;
+  /** What is found to take down or put back, under the results: signed in, on the workshop. */
+  subjects: ReactNode;
 }
 
 /**
  * What StudioSearch draws: in the Studio bar, the field and its list (StudioBarSearch); on the map,
- * the search's dot, a city's "Hide boundary" and, on a wide map, the card for the last pick. There
- * they stay in sight while the list is closed. From @float they stand at the map's top, 16 right
- * of the panels at its left (the route list, a hotspot's card, the Contributors panel: 16 in, 384
- * wide); on a narrower map at its top right, where nothing else stands, the top left being the
- * route list's controls' (MapControlsDock) and the drawing hints'. Hung from the field in the bar,
- * they would cover one.
+ * while the list is closed, the card for the last pick, its pin, and an area's outline with "Hide
+ * boundary".
  */
 export function StudioSearchView({
   map,
@@ -49,16 +48,19 @@ export function StudioSearchView({
   area,
   spots,
   picked,
+  place,
   mark,
   onFocus,
-  onSubjectChanged,
+  subjects,
 }: StudioSearchViewProps) {
   const isOpen = search.isTyping || search.isRecent;
-  // After a button there that goes as it is pressed: the field, or the magnifier it is folded into.
-  const focusSearch = () => {
+  // After a button that goes as it is pressed: the field, or the magnifier it is folded into.
+  const thenFocusSearch = (act: () => void) => () => {
+    act();
     fieldRef.current?.focus();
     if (document.activeElement !== fieldRef.current) openerRef.current?.focus();
   };
+  const hasFailed = area.boundary?.outline === 'failed';
 
   return (
     <>
@@ -71,23 +73,35 @@ export function StudioSearchView({
             areas={area.areas}
             spots={spots}
             onFocus={onFocus}
-            onSubjectChanged={onSubjectChanged}
+            subjects={subjects}
           />,
           barSlot,
         )}
-      {/* Presses through its empty part reach the map; clear of the map tools; under the route list's controls' z-[5]. */}
-      <div
-        data-testid="search-corner"
-        className="pointer-events-none absolute top-4 right-19 z-[4] flex w-96 max-w-[calc(100%-5.75rem)] flex-col items-end gap-2 *:pointer-events-auto @float:right-auto @float:left-104 @float:items-start"
-      >
-        {!isOpen && picked && (
-          <div className="hidden w-full @float:block">
-            <SearchPickedCard facts={picked} />
-          </div>
-        )}
-        <AreaBoundary map={map} {...area.control} onReturnFocus={focusSearch} />
-      </div>
-      {map && mark && <SearchMark key={mark.id} map={map} at={mark.at} />}
+      {!isOpen && picked && (
+        <SearchPickedCard
+          facts={picked}
+          place={place}
+          problem={
+            hasFailed
+              ? {
+                  text: boundaryWords(area.boundary),
+                  onRetry: thenFocusSearch(area.control.onRetry),
+                }
+              : undefined
+          }
+          onClose={thenFocusSearch(search.handleDismiss)}
+        />
+      )}
+      <SearchBoundary
+        map={map}
+        boundary={area.boundary}
+        isUnderCard={!isOpen && picked !== null && place !== 'workshop'}
+        announcement={area.control.announcement}
+        onHide={thenFocusSearch(area.control.onHide)}
+      />
+      {map && mark && picked && (
+        <SearchMark key={mark.id} map={map} at={mark.at} label={picked.label} />
+      )}
     </>
   );
 }

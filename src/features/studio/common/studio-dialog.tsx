@@ -1,4 +1,10 @@
-import { useEffect, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
+import {
+  useEffect,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  type SyntheticEvent,
+} from 'react';
 
 import { coarse } from '@/features/routes/map/map-view';
 import { useModalDialog } from '@/shared/hooks/use-modal-dialog';
@@ -10,6 +16,7 @@ import { cn } from '@/shared/utils/cn';
  */
 const PLACE = {
   card: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-100 sm:p-6',
+  confirm: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-112 sm:p-5',
   question: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-112 sm:p-6',
   settings: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-120 sm:p-6',
   beside:
@@ -28,6 +35,7 @@ interface StudioDialogProps {
   isDimmed?: boolean;
   /** What takes the focus on opening; without it the first control does, or on touch the dialog. */
   startsAtRef?: RefObject<HTMLElement | null>;
+  testId?: string;
   children: ReactNode;
 }
 
@@ -43,6 +51,7 @@ export function StudioDialog({
   place = 'card',
   isDimmed = true,
   startsAtRef,
+  testId,
   children,
 }: StudioDialogProps) {
   // showModal focuses the first field, which on touch would open the keyboard unasked: there the
@@ -57,6 +66,10 @@ export function StudioDialog({
     event.preventDefault();
     onDismiss?.();
   };
+  // The key itself goes no further, so a card behind, which closes on Escape too, stays open.
+  const handleKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key === 'Escape') event.stopPropagation();
+  };
 
   return (
     <dialog
@@ -64,7 +77,9 @@ export function StudioDialog({
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       tabIndex={-1}
+      data-testid={testId}
       onCancel={handleCancel}
+      onKeyDown={handleKeyDown}
       className={cn(
         'mx-0 mt-auto mb-0 max-h-[calc(100dvh-1.5rem)] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl bg-para-surface-default px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] font-sn-pro text-para-text-primary shadow-large outline-none',
         'sm:rounded-2xl',

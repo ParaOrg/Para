@@ -1,42 +1,45 @@
-import type { RefObject } from 'react';
+import type { ComponentProps, KeyboardEvent, RefObject } from 'react';
 
-import { IconButton } from '@/design-system/primitives/icon-button';
-import type { SpotSource } from '@/features/routes/search/spot-source';
-import type { AreaSource } from '@/features/routes/search/use-areas';
 import { ArrowLeftIcon } from '@/shared/ui/arrow-left-icon';
 import { cn } from '@/shared/utils/cn';
 
+import { optionId } from './option-id';
 import { SearchOpener } from './search-opener';
-import { StudioSearchDrop } from './studio-search-drop';
 import { StudioSearchField } from './studio-search-field';
-import { optionId } from './studio-search-results';
+import { StudioSearchPanel } from './studio-search-panel';
 import { useSearchFold } from './use-search-fold';
-import type { useStudioPlaceSearch } from './use-studio-place-search';
-
-interface StudioBarSearchProps {
-  search: ReturnType<typeof useStudioPlaceSearch>;
-  fieldRef: RefObject<HTMLInputElement | null>;
-  openerRef: RefObject<HTMLButtonElement | null>;
-  areas: AreaSource;
-  spots: SpotSource;
-  /** Focus came into the field or its list: the stores start reading, often ready by the first letter. */
-  onFocus: () => void;
-  /** Given signed in on the workshop: the routes and places to take down are listed. */
-  onSubjectChanged?: () => void;
-}
 
 /**
- * The studio search in the Studio bar (Figma 66:4930): the field after "Para Studio", 260 wide.
- * In a bar with no room for it (under `--container-bar-search`) it folds into a magnifier at the
- * bar's right; pressed, or "/", the field spreads across the bar (useSearchFold), on a phone with
- * a back arrow in front (66:6709). Its list hangs from it (StudioSearchDrop).
+ * The search open: on a phone the whole screen, over the bar (Figma 65:250); else a card 400 wide
+ * over the bar's foot, its field where the resting one stands (65:6).
+ */
+const OPEN =
+  'absolute inset-x-0 top-0 z-10 flex h-[calc(100dvh-env(safe-area-inset-top))] flex-col gap-2 bg-para-surface-raised px-3 py-2 font-sn-pro ' +
+  '@bar-wide/bar:inset-x-auto @bar-wide/bar:top-1.5 @bar-wide/bar:-left-2 @bar-wide/bar:h-auto @bar-wide/bar:max-h-[calc(100dvh-1.5rem)] @bar-wide/bar:w-100 @bar-wide/bar:rounded-2xl @bar-wide/bar:p-2 @bar-wide/bar:shadow-large';
+
+type StudioBarSearchProps = Omit<
+  ComponentProps<typeof StudioSearchPanel>,
+  'onPicked' | 'onReturnFocus'
+> & {
+  fieldRef: RefObject<HTMLInputElement | null>;
+  openerRef: RefObject<HTMLButtonElement | null>;
+  /** Focus came into the field or its list: the stores start reading, often ready by the first letter. */
+  onFocus: () => void;
+};
+
+/**
+ * The studio search in the Studio bar (Figma 66:4930): the field after "Para Studio", 260 wide,
+ * which opens into a card with its list. In a bar with no room for the field (under
+ * `--container-bar-search`) it folds into a magnifier at the bar's right; pressed, or "/", the
+ * search opens (useSearchFold): the same card on a tablet, the whole screen on a phone, with a
+ * back arrow in front. There Esc and a pick fold it again.
  */
 export function StudioBarSearch({
   search,
   fieldRef,
   openerRef,
   onFocus,
-  ...drop
+  ...panel
 }: StudioBarSearchProps) {
   const { rootRef, isSpread, spread, foldBack, handleBlur } = useSearchFold({
     fieldRef,
@@ -44,8 +47,23 @@ export function StudioBarSearch({
     onSpread: search.handleFieldClick,
     onFold: search.handleClose,
   });
-  const isOpen = search.isTyping || search.isRecent;
-  const hasList = search.isTyping ? search.groups.length > 0 : isOpen && search.recents.length > 0;
+  const isListOpen = search.isTyping || search.isRecent;
+  const isOpen = isListOpen || isSpread;
+  const hasList = search.isTyping
+    ? search.groups.length > 0
+    : search.isRecent && search.recents.length > 0;
+  const returnFocus = () => fieldRef.current?.focus();
+  // Picked: the map is what to look at, so a search that covers the bar gives it back.
+  const handlePicked = () => {
+    if (isSpread) foldBack();
+  };
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Opened from the magnifier, Esc folds it back, what is typed left as it is (✕ clears it).
+    if (isSpread && event.key === 'Escape') {
+      event.preventDefault();
+      foldBack();
+    } else if (search.handleKeyDown(event)) handlePicked();
+  };
 
   return (
     <div
@@ -63,47 +81,41 @@ export function StudioBarSearch({
         search.handleBlur(event);
         handleBlur(event);
       }}
-      className="flex min-w-0 flex-1 items-center gap-1 @bar-wide/bar:relative"
+      className="flex min-w-11 flex-1 items-center justify-end @bar-wide/bar:relative @bar-search/bar:justify-start"
     >
-      {isSpread && (
-        <span className="flex @bar-wide/bar:hidden">
-          <IconButton
-            variant="plain"
-            size="small"
-            icon={<ArrowLeftIcon />}
-            label="Close search"
-            tooltip="top"
-            onClick={foldBack}
-          />
-        </span>
-      )}
-      <div className="flex min-w-11 flex-1 items-center justify-end @bar-search/bar:justify-start">
-        <SearchOpener ref={openerRef} isSpread={isSpread} onOpen={spread} />
-        <div
-          className={cn(
-            'min-w-0 flex-1',
-            isSpread ? 'block' : 'hidden max-w-65 @bar-search/bar:block',
+      <SearchOpener ref={openerRef} isSpread={isSpread} onOpen={spread} />
+      {/* The field stays the same element open and at rest, so the caret stays in it. */}
+      <div
+        data-testid="studio-search-stage"
+        className={cn(
+          isOpen ? OPEN : 'max-w-65 min-w-0 flex-1',
+          !isSpread && 'hidden @bar-search/bar:block',
+          !isSpread && isOpen && '@bar-search/bar:flex',
+        )}
+      >
+        <div className="flex shrink-0 items-center gap-1">
+          {isSpread && (
+            <button
+              type="button"
+              aria-label="Close search"
+              title="Close search"
+              onClick={foldBack}
+              className="size-11 shrink-0 rounded-lg p-3 text-para-icon-primary outline-none *:size-full hover:bg-para-surface-hover focus-visible:ring-2 focus-visible:ring-para-border-focus active:bg-para-surface-pressed @bar-wide/bar:hidden"
+            >
+              <ArrowLeftIcon />
+            </button>
           )}
-        >
           <StudioSearchField
             ref={fieldRef}
-            isSpread={isSpread}
+            isOpen={isOpen}
             value={search.query}
             onChange={(event) => search.handleQueryChange(event.target.value)}
             onClear={() => {
               search.handleClear();
               // The ✕ goes once the field is empty: focus must not go with it.
-              fieldRef.current?.focus();
+              returnFocus();
             }}
-            onKeyDown={(event) => {
-              // Opened from the magnifier, Esc never clears (✕ does): it closes the list, then
-              // folds the field, the last pick left as it is.
-              const isFoldingEscape = isSpread && event.key === 'Escape';
-              if (!isFoldingEscape || isOpen) search.handleKeyDown(event);
-              if (!isFoldingEscape || event.defaultPrevented) return;
-              event.preventDefault();
-              foldBack();
-            }}
+            onKeyDown={handleKeyDown}
             onClick={search.handleFieldClick}
             role="combobox"
             aria-expanded={hasList}
@@ -117,14 +129,15 @@ export function StudioBarSearch({
             spellCheck={false}
           />
         </div>
+        {isListOpen && (
+          <StudioSearchPanel
+            search={search}
+            {...panel}
+            onPicked={handlePicked}
+            onReturnFocus={returnFocus}
+          />
+        )}
       </div>
-      {isOpen && (
-        <StudioSearchDrop
-          search={search}
-          {...drop}
-          onRecentsCleared={() => fieldRef.current?.focus()}
-        />
-      )}
       {/* Mounted for as long as the search is, so a screen reader hears its text change. */}
       <p role="status" className="sr-only">
         {search.announcement}
