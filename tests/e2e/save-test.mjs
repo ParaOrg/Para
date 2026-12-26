@@ -638,12 +638,17 @@ check(
     facts,
   );
   await page.getByRole('button', { name: 'Done' }).click();
+  await page.waitForTimeout(300);
+  const step = {
+    isFocusIn: await panel.evaluate((e) => e.contains(document.activeElement)),
+    isForm: await page.getByRole('form', { name: 'Route Information' }).isVisible(),
+    strips: await page.getByTestId('draw-toolbar').count(),
+    points: await pointsShown(),
+  };
   check(
     "  Done goes on to the route's details, in the same form: the line kept, the strip away",
-    (await panel.evaluate((e) => e.contains(document.activeElement))) &&
-      (await page.getByRole('form', { name: 'Route Information' }).isVisible()) &&
-      (await page.getByTestId('draw-toolbar').count()) === 0 &&
-      (await pointsShown()) === OUT.length,
+    step.isFocusIn && step.isForm && step.strips === 0 && step.points === OUT.length,
+    JSON.stringify(step),
   );
   check(
     '  Line detail says a new route is Not saved',
@@ -935,6 +940,8 @@ check(
 );
 await backToMap();
 await page.waitForTimeout(300);
+// Back on the line it is Move that is picked, whose clicks place nothing: Snap again.
+await page.getByRole('button', { name: 'Snap' }).click();
 // A click by the connect badge closes the loop, on the outbound line's start exactly.
 {
   const [sx, sy] = await px(outLine[0]);
@@ -1176,6 +1183,7 @@ check(
     ),
 );
 await page.getByRole('button', { name: 'Edit route' }).click();
+await done();
 await waitFor(async () => (await items().count()) === 1);
 await upload(
   'second.svg',

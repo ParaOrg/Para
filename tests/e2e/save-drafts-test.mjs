@@ -29,6 +29,7 @@ import { readPublished } from './lib/big-map.mjs';
 import { BASE, bareStyle, harness, waitFor, waitForSource } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
+import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
 const { check, tally } = harness();
@@ -260,11 +261,9 @@ const countIn = (text) => {
   return Number(detail?.[1] ?? toolbar?.[1] ?? 0);
 };
 const pointsShown = async () => countIn(await body());
-// On a computer the sidebar already stands beside the map, a route's or a hotspot's; narrower, Done.
 const done = async () => {
   await idle();
-  if (!(await page.getByTestId('sidebar').isVisible()))
-    await page.getByRole('button', { name: /Done/ }).click();
+  await openDetails(page);
   await page.waitForTimeout(600);
 };
 const saveButton = () => page.getByRole('button', { name: 'Save as draft', exact: true });

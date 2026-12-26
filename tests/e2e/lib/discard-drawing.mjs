@@ -12,11 +12,12 @@ export async function discardDrawing(page) {
   await page.waitForFunction(
     () =>
       document.querySelector('[data-testid="leave-dialog"]') ||
-      !document.querySelector('[data-testid="draw-toolbar"]'),
+      !document.querySelector('[data-testid="draw-toolbar"], [data-testid="route-panel"]'),
     null,
     { timeout: 5000 },
   );
   if (await question.count())
     await question.getByRole('button', { name: 'Discard', exact: true }).click();
-  await page.getByTestId('draw-toolbar').waitFor({ state: 'detached', timeout: 5000 });
+  for (const id of ['draw-toolbar', 'route-panel'])
+    await page.getByTestId(id).waitFor({ state: 'detached', timeout: 5000 });
 }

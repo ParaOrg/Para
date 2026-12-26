@@ -926,6 +926,9 @@ async function openToEdit(p, lat) {
 }
 /** Approve on the page's form; the route as it is published then, and its line. */
 async function approveOn(p, via) {
+  // On a computer the line comes first, the form with Approve after its Next.
+  const next = p.getByRole('button', { name: 'Next: details' });
+  if (await next.isVisible()) await next.click();
   await p.getByRole('button', { name: 'Approve', exact: true }).press('Enter');
   const routeNow = () => tables.route.find((r) => r.via === via && r.status === 'approved');
   await waitFor(async () => !!routeNow() && !subjectDraft('route', routeNow().id));
@@ -947,7 +950,7 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   await waitFor(async () => (await pointsOn(page)) === 3);
   await page.reload({ waitUntil: 'load' });
   await waitFor(async () => (await pointsOn(page)) === 3);
-  await waitFor(async () => (await saveButton().count()) > 0);
+  await page.getByRole('button', { name: 'Next: details' }).waitFor();
   const { line } = await approveOn(page, via);
   check(
     `${name}, a point deleted and the page reloaded: Approve publishes the line without it`,

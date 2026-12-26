@@ -20,6 +20,7 @@ import { BASE, bareStyle, harness, waitFor } from './harness.mjs';
 import { fakeTurnstile } from './fake-turnstile.mjs';
 import { draftWorkflow } from './fake-studio-db.mjs';
 import { SIGNBOARD_TABLES, tableNotThere } from './fake-signboards.mjs';
+import { openDetails } from './open-details.mjs';
 
 /** The project ref in VITE_SUPABASE_URL, which names the storage key. */
 const PROJECT_REF = 'smzwbqxttdyvohuizynl';
@@ -774,17 +775,10 @@ const countIn = (text) => {
   return Number(detail?.[1] ?? toolbar?.[1] ?? 0);
 };
 export const pointsShown = async () => countIn(await body());
-/**
- * On to what is saved: a route's panel stands over the map from the first point, and its Next goes
- * to the route's details; a hotspot's sidebar already stands beside a computer's map, whose saves
- * are Done; elsewhere the toolbar's Done opens the form.
- */
+/** On to what is saved, once the line has settled. */
 export const done = async () => {
   await idle();
-  const next = page.getByRole('button', { name: 'Next: details' });
-  if (await next.isVisible()) await next.click();
-  else if (!(await page.getByTestId('sidebar').isVisible()))
-    await page.getByRole('button', { name: /Done/ }).click();
+  await openDetails(page);
   await page.waitForTimeout(600);
 };
 export const routePanel = () => page.getByTestId('route-panel');

@@ -184,7 +184,7 @@ check(
     (await page.getByTestId('old-para-end').count()) === 1 &&
     (await page.evaluate(() => window.__src('draw-outbound')))?.features.length === 3 &&
     (await page.getByText('Draw the return trip').count()) > 0 &&
-    !(await page.getByTestId('toast').allInnerTexts()).join(' ').includes('same way'),
+    (await page.getByTestId('draw-same-way').count()) === 0,
   `${await pointsShown()} points`,
 );
 // A second point, by hand, on the way back: south of the drawn line.

@@ -141,6 +141,7 @@ for (let tries = 0; tries < 3 && !isConflictSeen; tries++) {
   // The route line detail first; its Edit Route opens the draft in its sidebar.
   await page.getByTestId('route-line-detail').getByRole('button', { name: 'Edit route' }).click();
   await routePanel.waitFor();
+  await routePanel.getByRole('button', { name: 'Next: details' }).click();
   await routePanel.getByRole('button', { name: 'Approve', exact: true }).waitFor();
   await routePanel.getByRole('button', { name: 'Approve', exact: true }).click();
   const outcome = await Promise.race([

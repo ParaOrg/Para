@@ -34,6 +34,7 @@ import { chromium } from 'playwright';
 import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, bareStyle, harness, waitFor } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
+import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
 const { check, tally } = harness();
@@ -535,9 +536,7 @@ check(
   /Start: Cubao/.test(turnedHint) && /End: SM Fairview/.test(turnedHint),
   turnedHint.replace(/\s+/g, ' '),
 );
-// On a computer the route's form already stands beside the map; narrower, Done opens it.
-if (!(await page.getByTestId('sidebar').isVisible()))
-  await page.getByRole('button', { name: /Done/ }).click();
+await openDetails(page);
 await page.getByTestId('save-head').waitFor({ timeout: 10000 });
 await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
 await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
@@ -588,9 +587,7 @@ check(
   /Shape the box/.test(await page.getByRole('region', { name: 'From a recording' }).innerText()),
 );
 await shot('4-draw-a-hintuan');
-// On a computer the hotspot's sidebar already stands beside the map; narrower, Done opens it.
-if (!(await page.getByTestId('sidebar').isVisible()))
-  await page.getByRole('button', { name: /Done/ }).click();
+await openDetails(page);
 await page.getByPlaceholder('SM Fairview Ilalim').fill('Mid-route Hintuan');
 await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
 await waitFor(() => db.tables.contribution_use.length > 1);
@@ -854,8 +851,7 @@ await (await placeCard(/^Hinto, 4 min/)).getByRole('button', drawHere).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 /** Names the hintuan drawn and saves it: whether the page says its upload is no longer available. */
 const isSaveRefused = async () => {
-  if (!(await page.getByTestId('sidebar').isVisible()))
-    await page.getByRole('button', { name: /Done/ }).click();
+  await openDetails(page);
   await page.getByPlaceholder('SM Fairview Ilalim').fill('Withdrawn Hintuan');
   await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
   return waitFor(async () =>
