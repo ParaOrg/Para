@@ -27,12 +27,12 @@ test('one skipped file is named', () => {
   assert.deepEqual(svgs, [a]);
   assert.equal(
     notice,
-    'Only SVG files can be signboards — skipped photo.png. Export it as SVG and try again.',
+    'Only SVG files can be signboards. Skipped photo.png. Export it as SVG and try again.',
   );
 });
 
 test('several skipped files: the first, and how many more', () => {
   const { svgs, notice } = pickSvgs([file('a.png'), file('b.jpg'), file('c.gif')]);
   assert.deepEqual(svgs, []);
-  assert.match(notice, /skipped a\.png \+2 more\./);
+  assert.match(notice, /Skipped a\.png \+2 more\./);
 });
