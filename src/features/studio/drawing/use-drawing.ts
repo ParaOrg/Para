@@ -428,8 +428,7 @@ export function useDrawing(
     [begin],
   );
 
-  // Extend's keep of one side of the picked spot, and a right-click's join.
-  const { keep, joinGate, connect } = useLineBorrowing(drawRefs, {
+  const { keep, showPart, joinGate, connect } = useLineBorrowing(drawRefs, {
     writePoints,
     writeSegments,
     resolveGaps,
@@ -622,6 +621,7 @@ export function useDrawing(
     picking,
     startExtend,
     keep,
+    showPart,
     joinGate,
     connect,
     /** What the line is, read off it (use-line-reads.ts). */

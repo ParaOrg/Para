@@ -25,7 +25,7 @@ export function DetailsNotices({ segments, panel }: DetailsNoticesProps) {
   return (
     <SaveNotices
       segments={segments}
-      loop={panel.loop}
+      loop={panel.otherWay.loop}
       hotspotsCount={hotspots.length}
       isLoop={isLoop}
       passedTwice={isLoop ? facts.placesPassedTwice : []}

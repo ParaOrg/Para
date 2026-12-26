@@ -3,6 +3,7 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
+  ExtendPanel,
   SaveSourceContext,
   StudioSaveSheets,
   type DrawPanels,
@@ -51,6 +52,9 @@ export function PlaygroundSaveSheets({
   return (
     <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
       <SaveSourceContext value={contribution.saveSource}>
+        {panels.isExtending && (
+          <ExtendPanel draw={draw} ends={target.extendEnds} isPhone={panels.isPhone} />
+        )}
         <StudioSaveSheets
           panels={panels}
           draw={draw}

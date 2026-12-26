@@ -14,12 +14,16 @@ import type { SaveTarget } from './use-save-target';
 import { useRouteToEditQuery } from '../data/use-route-to-edit-query';
 import { EndMark, type EndMarkKind } from '../drawing/end-mark';
 import { EntryPointMarks } from '../drawing/entry-point-marks';
+import { LineJoinsOnMap, type LineJoins } from '../drawing/line-joins-on-map';
 import { LitPointMark } from '../drawing/lit-point-mark';
+import { PickedSpot } from '../drawing/picked-spot';
 import { pointNumbers } from '../drawing/point-numbers';
 import { pointFacts } from '../drawing/point-rows';
 import { SelectionCard } from '../drawing/selection-card';
 import type { Drawing } from '../drawing/use-drawing';
 import { usePointNumbers } from '../drawing/use-point-numbers';
+
+const NO_ENDS = { start: null, end: null };
 
 interface DrawingOnMapProps {
   map: MapLibreMap | null;
@@ -30,6 +34,8 @@ interface DrawingOnMapProps {
   starts: Pick<RouteStarts, 'osm' | 'isWhole'>;
   /** What the drawing saves into: a route that has ends names them and says which way it runs. */
   target: Pick<SaveTarget, 'editing' | 'parentRoute' | 'slotReversed'>;
+  /** What the line may join: its own start, or the route's other way (useLoopClosing). */
+  joins: LineJoins;
 }
 
 /**
@@ -39,6 +45,8 @@ interface DrawingOnMapProps {
  */
 export function DrawingOnMap({ map, draw, ...reads }: DrawingOnMapProps) {
   if (!map || !draw.drawing) return null;
+  const spot = draw.picking?.spot;
+  if (draw.picking) return spot ? <PickedSpot map={map} spot={spot} /> : null;
   if (draw.area) return <CornersOnMap map={map} draw={draw} />;
   return <LineOnMap map={map} draw={draw} {...reads} />;
 }
@@ -64,12 +72,14 @@ function LineOnMap({
   hotspots: { hotspots },
   starts,
   target: { editing, parentRoute, slotReversed },
+  joins,
 }: DrawingOnMapProps & { map: MapLibreMap }) {
   const { controlPoints, segments, pickedEnds } = draw;
   const places = useMemo(() => groupPlaces(hotspots), [hotspots]);
   // As the editor's own draft of the route has it, when there is one, which the form shows too.
   const approvedRoute = editing?.route ?? parentRoute;
   const route = useRouteToEditQuery(approvedRoute).data ?? approvedRoute;
+  const isLoop = isIkotLine(route, draw.pickedLoop, draw.line);
   const ends = lineEnds({
     places,
     hotspots,
@@ -80,13 +90,14 @@ function LineOnMap({
     isReversed: editing?.reversed ?? slotReversed ?? false,
     isEdit: editing !== null,
     isWhole: starts.isWhole,
-    isLoop: isIkotLine(route, draw.pickedLoop, draw.line),
+    isLoop,
   });
-  const { start, end } = endMarks(ends, starts.osm.likelyEnds);
+  // An ikot goes round: it has neither.
+  const { start, end } = isLoop ? NO_ENDS : endMarks(ends, starts.osm.likelyEnds);
   const { isBackward, isEndReached } = ends;
   const points = useMemo(
-    () => pointFacts(controlPoints, segments, { isBackward, isEndReached }),
-    [controlPoints, segments, isBackward, isEndReached],
+    () => pointFacts(controlPoints, segments, { isBackward, isEndReached, isLoop }),
+    [controlPoints, segments, isBackward, isEndReached, isLoop],
   );
   // A and B have their letter where they stand; every other point its number.
   const startIndex = start ? points.at(0)?.index : undefined;
@@ -110,6 +121,7 @@ function LineOnMap({
         controlPoints={controlPoints}
         lettered={lettered}
       />
+      <LineJoinsOnMap map={map} draw={draw} joins={joins} hasEnd={isEndReached} />
       {start && <EndMarker map={map} kind="start" end={start} />}
       {end && <EndMarker map={map} kind="end" end={end} />}
       <SelectionCard map={map} draw={draw} points={points} />

@@ -193,7 +193,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   });
 
   // A return trip starts at its first tap, shows the other way faintly, and can close the loop.
-  const { startReturnTrip } = useLoopClosing(
+  const joins = useLoopClosing(
     map,
     draw,
     target.editing ? null : (target.parentRoute?.id ?? null),
@@ -202,7 +202,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     hotspots.hotspots,
   );
   // The New +'s and "+ Add route"'s pickers: from an OSM route, or an old Para route.
-  const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip, target });
+  const starts = useRouteStarts({ map, draw, setNotice, target, ...joins });
 
   // Where the drawing's form stands, and Done's way to it.
   const panels = useDrawPanels({ draw, isSignedIn, isSaving, setIsSaving, openSignIn });
@@ -370,7 +370,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 onNewMenuOpenChange={setIsNewMenuOpen}
                 panels={panels}
               />
-              <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target }} />
+              <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target, joins }} />
             </div>
           </div>
         </div>

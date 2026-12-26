@@ -3,13 +3,8 @@ import { useEffect, type RefObject } from 'react';
 
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
-import {
-  areaFeatures,
-  borrowFeatures,
-  lineFeatures,
-  pointFeatures,
-  uTurnFeatures,
-} from './draw-features';
+import { borrowFeatures } from './borrow-features';
+import { areaFeatures, lineFeatures, pointFeatures, uTurnFeatures } from './draw-features';
 import { AREA_SRC, BORROW_SRC, LINE_SRC, UTURN_SRC, isGeoJSON } from './draw-layers';
 import { POINT_SRC } from './draw-point-layers';
 import type { AreaTarget, PendingOut, Picking } from './drawing-types';

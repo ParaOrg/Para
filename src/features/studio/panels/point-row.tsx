@@ -52,7 +52,8 @@ export function PointRow({
         <PointMark label={label} />
       </span>
       <span className={`pointer-events-none relative ${ROW_NAME}`}>{name}</span>
-      <span className={pointDistanceClasses(isSelected || isLit)}>{distance}</span>
+      {/* The first is where the line begins: none of it is behind it yet. */}
+      {label !== 1 && <span className={pointDistanceClasses(isSelected || isLit)}>{distance}</span>}
       <RemovePointButton
         point={`${label}: ${name}`}
         isInHand={isSelected || isLit}

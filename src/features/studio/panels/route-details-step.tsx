@@ -1,6 +1,6 @@
 import { memo } from 'react';
 
-import { isLineMode, type DirectionRow } from '@/features/routes/model/routes';
+import { LOOP_CLOSED_M, isLineMode, type DirectionRow } from '@/features/routes/model/routes';
 
 import { BabaanGuide } from './babaan-guide';
 import { DetailsNotices } from './details-notices';
@@ -9,6 +9,7 @@ import type { DrawnLine } from './drawn-line-sections';
 import { EditRouteSignboards } from './edit-route-signboards';
 import { EndsSection } from './ends-section';
 import { LineDetail, type LineStatus } from './line-detail';
+import { LineNotice } from './line-notice';
 import { RouteFields } from './route-fields';
 import { RouteInfoHeading } from './route-info-heading';
 import { SaveError } from './save-error';
@@ -110,6 +111,14 @@ export function RouteDetailsStep({
         />
 
         <DetailsNotices segments={draw.segments} panel={panel} />
+        {isLoop && facts.loopGapM > LOOP_CLOSED_M && (
+          <LineNotice
+            kind="warning"
+            text={`An ikot ends where it began. This line ends ${Math.round(facts.loopGapM)} m from its start.`}
+            action={onBack && { label: 'Go back and close it', onClick: onBack }}
+            testId="ikot-open"
+          />
+        )}
 
         {panel.error && <SaveError message={panel.error} hasDraft={stored.footer.hasDraft} />}
         <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />

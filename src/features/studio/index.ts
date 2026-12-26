@@ -54,6 +54,7 @@ export { SaveSourceContext } from './panels/save-source';
 export { saveMessage } from './panels/save-toast';
 export { StudioMessages } from './panels/studio-messages';
 export { StudioHotspotCard } from './panels/studio-hotspot-card';
+export { ExtendPanel } from './panels/extend-panel';
 export { StudioSaveSheets } from './panels/studio-save-sheets';
 export { useDrawPanels, type DrawPanels } from './panels/use-draw-panels';
 export { StudioRouteLineDetail } from './panels/studio-route-line-detail';

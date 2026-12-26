@@ -16,7 +16,7 @@ interface EndsSectionProps {
 /** The route's two ends among its details, each with the place it is picked from. */
 export function EndsSection({ draw, panel, directions, onShowMap }: EndsSectionProps) {
   const { ends, routeLocked } = panel;
-  const points = useLinePoints(draw, ends);
+  const points = useLinePoints(draw, panel);
   const handlePick = (index: number, isAdding: boolean) => {
     if (isAdding) draw.toggleSelect(index);
     else draw.select(index);

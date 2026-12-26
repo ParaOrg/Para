@@ -10,12 +10,16 @@ import {
   loopClosingPoint,
   loopGaps,
   loopNotices,
-  outboundFeatures,
+  openGaps,
   outboundFor,
   returnTripNotices,
   returnTripStart,
-  whyCannotCloseLoop,
 } from '../../src/features/studio/drawing/loop-closing.ts';
+import {
+  isBackNearStart,
+  whyCannotCloseLoop,
+} from '../../src/features/studio/drawing/close-ikot.ts';
+import { outboundFeatures } from '../../src/features/studio/drawing/outbound-layers.ts';
 import { otherWayName } from '../../src/features/studio/panels/direction-tabs.ts';
 import { returnTripNotes } from '../../src/features/studio/panels/return-trip-notes.ts';
 
@@ -154,6 +158,27 @@ test('the faint outbound is its line with a ring at its start and a dot at its e
   assert.deepEqual(fc.features[2].geometry.coordinates, END);
   assert.deepEqual(outboundFeatures(null).features, []);
   assert.deepEqual(outboundFeatures([START]).features, []);
+});
+
+test('a gap is where a drawn end stops short of the other way, its end only once it has one', () => {
+  const drawn = [at(900, 580), at(500, 700), at(0, 60)];
+  const [start, end] = openGaps(OUTBOUND, drawn);
+  assert.deepEqual([start.end, start.from, start.to], ['start', END, drawn[0]]);
+  assert.equal(Math.round(start.metres), 180);
+  assert.deepEqual([end.end, end.from, end.to], ['end', START, drawn[2]]);
+  assert.deepEqual(
+    openGaps(OUTBOUND, drawn, false).map((gap) => gap.end),
+    ['start'],
+  );
+  assert.deepEqual(openGaps(OUTBOUND, [END, at(500, 700), START]), []);
+});
+
+test('a line is back near its start by its own length, once it has three points', () => {
+  const round = [at(0, 0), at(1000, 0), at(1000, 1000), at(0, 1000), at(0, 300)];
+  assert.equal(isBackNearStart(round, 3700), true);
+  assert.equal(isBackNearStart(round.slice(0, 4), 3000), false, 'a third of its length away');
+  assert.equal(isBackNearStart([at(0, 0), at(5, 0)], 5000), false, 'two points go nowhere round');
+  assert.equal(isBackNearStart([], 0), false);
 });
 
 test('closing the loop says why not: no point yet, or the loop is already closed', () => {

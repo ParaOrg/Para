@@ -8,6 +8,8 @@ import { DrawHeader } from './draw-header';
 import { DrawSummary } from './draw-summary';
 import { drawingTitle, lineBetween } from './drawing-title';
 import { DrawnLineSections, type DrawnLine } from './drawn-line-sections';
+import { IkotFields } from './ikot-fields';
+import { LineNotices } from './line-notices';
 import { SheetToggle } from './sheet-toggle';
 import type { OtherStart } from './start-choices';
 import { useLinePoints } from './use-line-points';
@@ -59,7 +61,7 @@ export function DrawingStep({
   // A phone's card of what is selected stands over the sheet, which is low under it.
   const isOpen = (openChoice ?? points === 0) && !(isPhone && draw.selected.length > 0);
   const isListShown = !isPhone || isOpen;
-  const facts = useLinePoints(draw, ends);
+  const facts = useLinePoints(draw, panel);
   const start = ends.start.place?.label ?? facts.at(0)?.name ?? null;
   const end = ends.end.place?.label ?? null;
 
@@ -78,6 +80,7 @@ export function DrawingStep({
         title={drawingTitle({ isEdit, isReturnTrip, isLoop, ikotName: signboard, isPhone })}
         length={points > 1 ? distanceAlong(draw.metres) : null}
         isPhone={isPhone}
+        isReturnTrip={isReturnTrip}
         onClose={onLeave}
       />
       {isListShown ? (
@@ -90,7 +93,12 @@ export function DrawingStep({
           onStartFrom={onStartFrom}
           isPhone={isPhone}
           onShowMap={isPhone ? () => setIsOpen(false) : undefined}
-        />
+        >
+          {isLoop && <IkotFields panel={panel} />}
+          <LineNotices panel={panel} />
+        </DrawnLineSections>
+      ) : isLoop ? (
+        <IkotFields panel={panel} />
       ) : (
         <DrawSummary
           title={countedPoints(points)}
@@ -98,6 +106,7 @@ export function DrawingStep({
           onOpen={() => setIsOpen(true)}
         />
       )}
+      {!isListShown && <LineNotices panel={panel} />}
       {children}
       {points > 0 && (
         <div className="flex shrink-0 gap-2 *:flex-1 [&>*]:w-full">

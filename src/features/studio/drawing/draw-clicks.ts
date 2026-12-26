@@ -42,11 +42,11 @@ export function clickHandlers(ctx: DrawContext) {
   };
 
   /**
-   * After a finger adds a point on a saved line, while drawing a route that
+   * After a click adds a point on a saved line, while drawing a route that
    * has a point before it and follows no line yet: offer to follow that one.
    */
   const offerFollow = (e: MapMouseEvent, point: LngLat) => {
-    if (!fromFinger(ctx) || refs.area.current || refs.join.current || refs.borrow.current) return;
+    if (refs.area.current || refs.join.current || refs.borrow.current) return;
     if (refs.points.current.length < 2 || !map.getLayer(ROUTES_HIT_LAYER)) return;
     const ids = featureIds(
       map.queryRenderedFeatures(tapBox(e.point, e.originalEvent), { layers: [ROUTES_HIT_LAYER] }),
@@ -70,7 +70,7 @@ export function clickHandlers(ctx: DrawContext) {
     if (!p || !spot) return;
     const px = map.project(spot.point);
     if (Math.hypot(px.x - e.point.x, px.y - e.point.y) > PICK_PX) return;
-    const next = { direction: p.direction, spot };
+    const next = { ...p, spot };
     refs.picking.current = next;
     setPicking(next);
   };

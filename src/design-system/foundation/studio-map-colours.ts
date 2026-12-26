@@ -14,7 +14,9 @@ export const STUDIO_PAINT = {
   'Paint/draw-handle-arm': '#5d00f1', // color/parabrand/10: a curve's handle line
   'Paint/draw-handle-dot': '#5d00f1', // color/parabrand/10: the diamond at a handle's end, what a drag holds
   'Paint/draw-uturn': '#f59e0b', // amber/500: a join that turns back
-  'Paint/draw-borrow': '#c1bfff', // parabrand/300: the stretch an Extend borrows
+  'Paint/draw-other-way': '#abab9c', // color/olive/7: the route's other way, faint under a return trip
+  'Paint/draw-gap': '#f59e0b', // amber/500: from where that way ends to where the return trip starts, dotted
+  'Paint/draw-borrow': '#4900be', // color/parabrand/11: the line an Extend borrows from
   'Paint/recording-label-border': '#d4d4d4', // neutral/300: a ride's name on its line
   'Paint/recording-ride-halo': '#c1bfff', // parabrand/300: under the ride whose row is pointed at
   'Paint/recording-cut': '#fef3c6', // color/amber/3: where a recording may have been cut

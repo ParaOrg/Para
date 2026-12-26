@@ -129,6 +129,7 @@ export function DrawnLineSections({
           metres={draw.metres}
           points={controlPoints.length}
           straightM={lineRuns(segments).byHandM}
+          sharedM={panel.facts.borrowedM}
         />
       )}
     </>

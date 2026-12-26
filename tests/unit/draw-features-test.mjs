@@ -9,13 +9,14 @@ import assert from 'node:assert/strict';
 
 import {
   areaFeatures,
-  borrowFeatures,
   lineFeatures,
   pointFeatures,
   uTurnFeatures,
 } from '../../src/features/studio/drawing/draw-features.ts';
 import { handleFeatures, handlePoints } from '../../src/features/studio/drawing/handle-features.ts';
 import { NUMBERED_POINTS } from '../../src/features/studio/drawing/draw-point-layers.ts';
+import { borrowFeatures } from '../../src/features/studio/drawing/borrow-features.ts';
+import { haversine } from '../../src/shared/utils/geo.ts';
 import { CLOSING } from '../../src/features/studio/drawing/draw-layers.ts';
 
 const A = [121.0, 14.7];
@@ -106,6 +107,14 @@ test('Extend: nothing while not picking; the line, then its spot once one is pic
     ['LineString', 'Point'],
   );
   assert.deepEqual(spotted.features[1].geometry.coordinates, B);
+  // The part a Keep button would keep, apart from the rest of the line.
+  const spot = { point: B, metres: haversine(A, B) };
+  const leftOut = (shownPart) =>
+    borrowFeatures({ direction, spot, shownPart }).features.map(
+      (f) => f.properties.isLeftOut ?? false,
+    );
+  assert.deepEqual(leftOut('start'), [false, true, false]);
+  assert.deepEqual(leftOut('end'), [true, false, false]);
 });
 
 test("handles: the shown points' own, the one in and the one out; none for a hotspot", () => {

@@ -2,6 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import { lineLength, type LngLat, type Segment } from '@/shared/utils/geo';
 
+import { MAP_LABEL } from './map-label';
 import { distanceAlong, stretchMetres } from './point-places';
 
 /** Clear of the cursor, up and to its right; and to its left once the map ends there. */
@@ -10,8 +11,7 @@ const EDGE_ROOM_PX = 84;
 
 const DOT =
   'pointer-events-none absolute top-0 left-0 size-3.5 rounded-full border-2 border-para-border-focus bg-para-surface-default';
-const LABEL =
-  'pointer-events-none absolute top-0 left-0 rounded-md bg-para-surface-inverse px-2 py-1 font-sn-pro text-xs/4 font-bold whitespace-nowrap text-para-text-inverse';
+const LABEL = `pointer-events-none absolute top-0 left-0 ${MAP_LABEL}`;
 
 /** How long the line is with the stretch a click would add, beside the cursor. */
 export interface CursorLength {

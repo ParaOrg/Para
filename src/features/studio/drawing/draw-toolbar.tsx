@@ -5,13 +5,15 @@ import { CloseIcon } from '@/shared/ui/route-icons';
 
 import { DrawCount } from './draw-count';
 import { ICON_TOOL, STRIP, STRIP_PLACE, STRIP_RULE } from './draw-toolbar-look';
+import type { ExtendEnds } from './extend-words';
 import { LeaveDialog } from './leave-dialog';
 import { leaveWords } from './leave-words';
 import { PickBar } from './pick-bar';
+import { PickHint } from './pick-hint';
 import { SnapDraw } from './snap-draw';
 import { StripNote } from './strip-note';
 import { StripTool } from './strip-tool';
-import { commandKeys, whyCannotSave, type ExtendEnds } from './toolbar-text';
+import { commandKeys, whyCannotSave } from './toolbar-text';
 import { UndoRedo } from './undo-redo';
 import { useDrawKeys } from './use-draw-keys';
 import type { Drawing } from './use-drawing';
@@ -39,11 +41,11 @@ interface DrawToolbarProps {
 
 /**
  * The drawing's strip (the studio's Figma, D2), over the top of the map: Undo, Redo | Move, Snap, Draw |
- * Done, and under it the hint for the picked tool. On a phone it stands over the sheet at the
- * foot, where a thumb is. What is drawn so far is read out to a screen reader (draw-count.tsx).
+ * Done, and under it the hint for the picked tool; on a phone over the sheet at the foot, where a
+ * thumb is. While Extend has a spot to pick there is only the hint.
  *
- * Serves both a route trace and a hotspot outline. The outline needs three corners, has no router
- * to wait for, and has no tools because every edge is already straight.
+ * Serves both a route trace and a hotspot outline, which needs three corners and has no tools,
+ * because every edge is already straight.
  *
  * The buttons answer to keys as well (use-draw-keys.ts), but only while `keys` is true: the
  * studio turns them off the moment a panel opens, so Enter in the save form submits the form and
@@ -51,7 +53,9 @@ interface DrawToolbarProps {
  * cancels, because cancel discards the whole trace, and that should not be one stray key away.
  */
 export function DrawToolbar({ ends = null, ...strip }: DrawToolbarProps) {
-  if (strip.draw.picking) return <PickBar draw={strip.draw} ends={ends} />;
+  const { picking } = strip.draw;
+  if (picking && !strip.isBeside) return <PickBar draw={strip.draw} ends={ends} />;
+  if (picking) return <PickHint spot={picking.spot} />;
   return <Strip {...strip} />;
 }
 

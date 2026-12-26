@@ -57,6 +57,7 @@ export function sampleDrawing(state: Partial<Drawing> = {}): Drawing {
     picking: null,
     startExtend: fn(),
     keep: fn(),
+    showPart: fn(),
     joinGate: fn(),
     connect: fn(),
     lineNow: fn(() => []),

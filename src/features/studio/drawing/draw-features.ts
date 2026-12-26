@@ -1,9 +1,8 @@
-import { directionLine } from '@/features/routes/model/routes';
 import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 
 import { CLOSING } from './draw-layers';
 import { NUMBERED_POINTS } from './draw-point-layers';
-import type { AreaTarget, Picking } from './drawing-types';
+import type { AreaTarget } from './drawing-types';
 import type { UTurn } from './uturns';
 
 /**
@@ -137,22 +136,4 @@ export function uTurnFeatures(
       geometry: { type: 'Point' as const, coordinates: controlPoints[u.point] },
     }));
   return { type: 'FeatureCollection', features: [...stubs, ...rings] };
-}
-
-/** The borrow source: the line being picked for Extend, and the spot picked on it; else nothing. */
-export function borrowFeatures(
-  picking: Picking | null,
-): FeatureCollection<Feature<LineString | Point, Record<string, never>>> {
-  if (!picking) return { type: 'FeatureCollection', features: [] };
-  const line = {
-    type: 'Feature' as const,
-    properties: {},
-    geometry: { type: 'LineString' as const, coordinates: directionLine(picking.direction) },
-  };
-  const spot = picking.spot && {
-    type: 'Feature' as const,
-    properties: {},
-    geometry: { type: 'Point' as const, coordinates: picking.spot.point },
-  };
-  return { type: 'FeatureCollection', features: spot ? [line, spot] : [line] };
 }

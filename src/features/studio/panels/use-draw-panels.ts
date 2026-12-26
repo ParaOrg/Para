@@ -26,8 +26,8 @@ interface UseDrawPanelsOptions {
 /**
  * Where a drawing's form stands. A signed-in editor's route has its panel the whole time it is
  * drawn, over the map's side or along a phone's foot, and Done goes on to its details; a hotspot's
- * stands beside the map on a computer and covers it at Done elsewhere. None while Extend is still
- * choosing where to leave a line: there is none yet.
+ * stands beside the map on a computer and covers it at Done elsewhere. While Extend
+ * is still choosing where to leave a line there is no form yet, and a panel asks for that.
  */
 export function useDrawPanels({
   draw,
@@ -41,7 +41,9 @@ export function useDrawPanels({
   const isDrawn = isSignedIn && draw.drawing && !draw.picking;
   const hasRoutePanel = isDrawn && !draw.area;
   const hasHotspotPanel = isDrawn && !!draw.area && isWideScreen;
-  const hasPanel = hasRoutePanel || hasHotspotPanel;
+  const isExtending = isSignedIn && draw.drawing && !!draw.picking;
+  const hasPanel = hasRoutePanel || hasHotspotPanel || isExtending;
+  const isOverRoute = hasRoutePanel || isExtending;
   const step: DrawStep = isSaving ? 'details' : 'drawing';
   const isOverMap = hasRoutePanel ? isPhone : !hasPanel;
 
@@ -67,8 +69,10 @@ export function useDrawPanels({
     isPhone,
     hasRoutePanel,
     hasHotspotPanel,
+    /** Extend is choosing where to leave a line, in a panel of its own. */
+    isExtending,
     /** What of the map a route's form stands over: a phone, which takes the whole screen for it, gives it the foot. */
-    routeOver: hasRoutePanel ? (isPhone ? ('foot' as const) : ('side' as const)) : undefined,
+    routeOver: isOverRoute ? (isPhone ? ('foot' as const) : ('side' as const)) : undefined,
     /** A phone's card of the selected points stands over the sheet: out of reach until it goes. */
     isUnderCard: isPhone && !isSaving && draw.selected.length > 0,
     /** The form is up while the line is drawn, and its ✕ is the way out: the strip has none. */
