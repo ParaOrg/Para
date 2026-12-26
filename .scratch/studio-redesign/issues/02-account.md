@@ -25,11 +25,11 @@ How signing in, resetting and the editor check work is unchanged: the same reque
 - **A sign-out everywhere that failed is said in the question itself**, which stays open to try again. Figma draws a message over the map with Try again.
 - **On a tablet the map's sources stand over their button,** as on a computer. Figma draws no tablet.
 - **The handle on a phone's sheet is only drawn.** The ✕, Escape and Cancel close a sheet; it isn't dragged.
+- **Sign out in the menu signs out this device only,** the owner's call (2026-12-26). Every device is Settings' row, which asks first.
 - **Keyboard shortcuts are left out on a phone,** as in Figma.
 
 ## Left out, for the owner
 
-- **Sign out in the menu still signs out on every device**, as it always has, so it and Settings' row do the same thing. Only the row asks first. Whether the menu's should be this device alone is the owner's to say.
 - **"No connection while checking the account"** (A3): today an editor whose check gets no answer is let in, and the database refuses what they may not write. The state Figma draws would change that rule.
 - **A Sign in link on a reset link whose account is no longer signed in** (A5): it would have to sign another account out first. The line says to ask for a new link.
 - **The street names on the front door's map** are the drawing's, not real places.
