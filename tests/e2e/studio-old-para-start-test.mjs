@@ -90,7 +90,7 @@ await page.route(/\/data\/old-para-routes\/v1\//, (route) => {
 const openPicker = async () => {
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
   await page.getByRole('menuitem', { name: /Route from old Para/ }).click();
-  const picker = page.getByRole('region', { name: 'Start from an old Para route' });
+  const picker = page.getByRole('dialog', { name: 'Start from an old Para route' });
   await picker.waitFor();
   return picker;
 };
@@ -98,8 +98,10 @@ const openPicker = async () => {
 // ---- 1. The picker
 const picker = await openPicker();
 check(
-  '"Route from old Para" opens the picker, marked as a placeholder, reading the index once',
-  (await picker.getByText('Placeholder look').isVisible()) &&
+  '"Route from old Para" opens the picker, its search ready to type in, reading the index once',
+  (await picker
+    .getByLabel('Name, place or Para ID')
+    .evaluate((input) => input === document.activeElement)) &&
     asked.filter((n) => n === 'index.json').length === 1,
 );
 const field = picker.getByLabel('Name, place or Para ID');
@@ -123,6 +125,11 @@ await field.fill('Philcoa');
 await result.first().click();
 await picker.getByRole('button', { name: 'Start drawing' }).waitFor();
 check('the card reads the route’s own file', asked.includes('para-9001.json'));
+check(
+  '  and the chosen route shows its line on the map before the start',
+  ((await page.evaluate(() => window.__src('line-preview')))?.geometry?.coordinates.length ?? 0) >
+    1,
+);
 const beforeDrawing = log.length;
 await picker.getByRole('button', { name: 'Start drawing' }).click();
 const hint = page.getByRole('region', { name: 'From an old Para route' });
@@ -167,7 +174,7 @@ const detail = page.getByTestId('route-line-detail');
 await detail.waitFor();
 await detail.getByRole('tab', { name: /^To / }).click();
 await detail.getByRole('button', { name: 'Start from an old Para route' }).click();
-const forSlot = page.getByRole('region', { name: 'Start from an old Para route' });
+const forSlot = page.getByRole('dialog', { name: 'Start from an old Para route' });
 await forSlot.waitFor();
 check(
   "the undrawn way's tab → Start from an old Para route opens the same picker, the detail closed",

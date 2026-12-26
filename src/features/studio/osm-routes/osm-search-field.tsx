@@ -1,7 +1,4 @@
-import { cn } from '@/shared/utils/cn';
-
-import { SearchIcon } from './osm-table-icons';
-import { FIELD_BOX } from '../common/field-look';
+import { SearchBox } from './search-box';
 import { useIsPhoneScreen } from '../common/use-is-phone-screen';
 
 interface OsmSearchFieldProps {
@@ -13,24 +10,14 @@ interface OsmSearchFieldProps {
 export function OsmSearchField({ value, onChange }: OsmSearchFieldProps) {
   const isPhone = useIsPhoneScreen();
   return (
-    <div
-      className={cn(
-        FIELD_BOX,
-        'flex h-(--studio-field-height) w-full items-center gap-2 rounded-xl px-3 sm:w-90 lg:w-110',
-      )}
-    >
-      <span aria-hidden className="size-5 shrink-0 text-para-icon-primary *:size-full">
-        <SearchIcon />
-      </span>
-      <input
-        type="search"
+    <div className="w-full sm:w-90 lg:w-110">
+      <SearchBox
         aria-label="Search OSM routes"
         placeholder={
           isPhone ? 'Name, ref or place' : 'Name, ref, from or to, operator, relation id'
         }
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="min-w-0 flex-1 bg-transparent text-base/6 font-medium text-ellipsis text-para-text-primary outline-none placeholder:text-para-text-secondary"
+        onChange={onChange}
       />
     </div>
   );

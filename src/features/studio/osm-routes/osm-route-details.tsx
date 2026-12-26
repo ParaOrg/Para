@@ -5,6 +5,7 @@ import { cn } from '@/shared/utils/cn';
 import { formatDay } from './osm-dates';
 import { drawnRoutesOf, type DrawnState } from './osm-in-para';
 import type { OsmRoute, OsmRouteSummary } from './osm-route-schema';
+import { gapWidths } from './osm-route-words';
 
 interface OsmRouteDetailsProps {
   summary: OsmRouteSummary;
@@ -12,14 +13,6 @@ interface OsmRouteDetailsProps {
   route: OsmRoute | null;
   /** Which routes are drawn in Para, for the In Para row. */
   drawnState: DrawnState;
-}
-
-/** "82 m and 140 m": each gap's width, as the route's file measures it. */
-function gapWidths(route: OsmRoute): string {
-  const widths = route.gaps.map((gap) => `${Math.round(gap.metres).toLocaleString('en-US')} m`);
-  return widths.length <= 1
-    ? widths.join('')
-    : `${widths.slice(0, -1).join(', ')} and ${widths.at(-1)}`;
 }
 
 /**
@@ -55,7 +48,7 @@ export function OsmRouteDetails({ summary, route, drawnState }: OsmRouteDetailsP
       value:
         summary.gapCount === 0
           ? 'None'
-          : `${summary.gapCount}${route && route.gaps.length > 0 ? `, of ${gapWidths(route)}` : ''}`,
+          : `${summary.gapCount}${route && route.gaps.length > 0 ? `, of ${gapWidths(route.gaps)}` : ''}`,
       isNeedsWork: summary.gapCount > 0,
     },
     {

@@ -1,6 +1,6 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import { lookAt } from '@/features/routes/map/look-at';
+import { centerOf, lookAt } from '@/features/routes/map/look-at';
 
 import { EndMark } from './end-mark';
 import { OldParaRouteHint } from './old-para-route-hint';
@@ -29,11 +29,8 @@ export function OldParaRouteStartTools({
     return (
       <OldParaRoutePicker
         key={oldParaStart.slot?.routeId ?? 'new'}
-        mapCentre={() => {
-          if (!map) return null;
-          const { lng, lat } = map.getCenter();
-          return [lng, lat];
-        }}
+        map={map}
+        mapCentre={() => centerOf(map)}
         onStartFromLine={oldParaStart.beginFromLine}
         onStartFromEnds={oldParaStart.beginFromEnds}
         onClose={oldParaStart.closePicker}

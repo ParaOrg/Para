@@ -112,11 +112,13 @@ await page.route(/\/data\/osm-routes\/v1\//, (route) => {
 // ---- 1. The picker
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
 await page.getByRole('menuitem', { name: /Route from OSM/ }).click();
-const picker = page.getByRole('region', { name: 'Start from an OSM route' });
+const picker = page.getByRole('dialog', { name: 'Start from an OSM route' });
 await picker.waitFor();
 check(
-  '"Route from OSM" opens the picker, marked as a placeholder',
-  await picker.getByText('Placeholder look').isVisible(),
+  '"Route from OSM" opens the picker, its search ready to type in',
+  await picker
+    .getByLabel('Ref, name or relation id')
+    .evaluate((field) => field === document.activeElement),
 );
 check(
   '  the picker reads the index once it opens, not before',
@@ -127,16 +129,29 @@ const result = picker.getByRole('list', { name: 'OSM routes' }).getByRole('butto
 await result.first().waitFor();
 check(
   '  the ref finds the route, with its kind and its gap',
-  (await result.count()) === 1 && /Jeepney · T999 · 1 gaps/.test(await result.first().innerText()),
+  (await result.count()) === 1 && /Jeepney · T999 · 1 gap$/m.test(await result.first().innerText()),
 );
 await picker.getByLabel('Ref, name or relation id').fill(`r${ID}`);
 check('  so does its relation id', (await result.count()) === 1);
+const isLineShown = async () =>
+  ((await page.evaluate(() => window.__src('line-preview')))?.geometry?.coordinates.length ?? 0) >
+  1;
+await page.waitForTimeout(300);
+const wasLineShown = await isLineShown();
+await result.first().hover();
+await page.getByTestId('preview-end').first().waitFor();
+check(
+  '  pointing at it shows its line on the map, with its ends',
+  !wasLineShown && (await isLineShown()) && (await page.getByTestId('preview-end').count()) === 2,
+  `${wasLineShown} before, ${await isLineShown()} after`,
+);
 
 // ---- 2. The card
 await result.first().click();
 await picker.getByRole('button', { name: 'Start drawing' }).waitFor();
 const card = await picker.innerText();
 check('the card reads the route’s own file', asked.includes(`r${ID}.json`));
+check('  the chosen route keeps its line on the map', await isLineShown());
 check(
   '  and says where it comes from: relation, version, the mapper’s source tag, the credit',
   [
@@ -162,6 +177,7 @@ check(
   'Start drawing closes the picker and begins a drawing',
   !(await picker.isVisible()) && (await page.getByRole('button', { name: 'Snap' }).count()) > 0,
 );
+check('  the line shown before the start goes with the picker', !(await isLineShown()));
 await page.waitForTimeout(800);
 check(
   `  seeded with ${SEEDED} control points from the route’s line`,

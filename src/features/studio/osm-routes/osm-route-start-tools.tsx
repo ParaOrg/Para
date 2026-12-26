@@ -1,6 +1,6 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import { lookAt } from '@/features/routes/map/look-at';
+import { centerOf, lookAt } from '@/features/routes/map/look-at';
 
 import { CheckSpotMarks } from './check-spot-marks';
 import { OsmRouteHint } from './osm-route-hint';
@@ -36,11 +36,8 @@ export function OsmRouteStartTools({
     return (
       <OsmRoutePicker
         key={osmStart.slot?.routeId ?? 'new'}
-        mapCentre={() => {
-          if (!map) return null;
-          const { lng, lat } = map.getCenter();
-          return [lng, lat];
-        }}
+        map={map}
+        mapCentre={() => centerOf(map)}
         onStart={osmStart.begin}
         onClose={osmStart.closePicker}
       />

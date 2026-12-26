@@ -1,4 +1,4 @@
-import type { OsmRouteSummary } from './osm-route-schema';
+import type { OsmRoute, OsmRouteSummary } from './osm-route-schema';
 import { needsWorkOf } from './osm-table-filter';
 
 /** A route's name, or its relation's number for one with none. */
@@ -23,4 +23,12 @@ export function needsWorkText(summary: OsmRouteSummary): string | null {
     return reason === 'no-stops' ? 'no stops' : 'clipped';
   });
   return reasons.length === 0 ? null : `Needs work · ${reasons.join(', ')}`;
+}
+
+/** "82 m and 140 m": each gap's width, as the route's file measures it. */
+export function gapWidths(gaps: OsmRoute['gaps']): string {
+  const widths = gaps.map((gap) => `${Math.round(gap.metres).toLocaleString('en-US')} m`);
+  return widths.length <= 1
+    ? widths.join('')
+    : `${widths.slice(0, -1).join(', ')} and ${widths.at(-1)}`;
 }
