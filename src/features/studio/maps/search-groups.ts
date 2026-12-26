@@ -1,4 +1,3 @@
-import type { SearchIconKind } from '@/features/routes/search/search-row-facts-type';
 import type { SearchRow } from '@/features/routes/search/search-rows';
 import { isStreetSpot } from '@/features/routes/search/street-search';
 
@@ -96,16 +95,3 @@ export function groupRows(
 export function listedRows(groups: readonly SearchGroup[]): SearchRow[] {
   return groups.flatMap((group) => group.rows);
 }
-
-/** The group a recent search was found in, by its glyph: so a chip narrows the recent ones too. */
-export const ICON_GROUP = {
-  terminal: 'transit',
-  hintuan: 'transit',
-  station: 'transit',
-  ferry: 'transit',
-  city: 'areas',
-  barangay: 'areas',
-  place: 'places',
-  street: 'streets',
-  pin: 'go-to',
-} satisfies Record<SearchIconKind, SearchGroupKind>;

@@ -269,14 +269,17 @@ export const Search: Story = {
 };
 
 /**
- * Typing: white with the violet border, the results the approved list, 384 wide,
- * hung 8 under the bar from the field's left edge.
+ * Typing (Figma 65:420): the search is a card 400 wide over the bar's foot, its field 44 tall and
+ * violet-edged where the resting one stood, the results 384 wide under it.
  */
 export const SearchTyping: Story = {
   parameters: { phone: 'w-360' },
   render: (args) => <BarWithSearch {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // The brand before it takes its width once its font is in.
+    await document.fonts.ready;
+    const restingLeft = field(canvasElement).parentElement?.getBoundingClientRect().left ?? 0;
     await userEvent.type(field(canvasElement), 'cubao');
     const results = await canvas.findByRole('listbox', { name: 'Search results' });
     await waitFor(() =>
@@ -285,6 +288,11 @@ export const SearchTyping: Story = {
     const bar = canvas.getByRole('banner').getBoundingClientRect();
     const pill = field(canvasElement).parentElement?.getBoundingClientRect();
     const panel = results.getBoundingClientRect();
+    const card = canvas.getByTestId('studio-search-stage').getBoundingClientRect();
+    await expect(Math.round(card.width)).toBe(400);
+    await expect(Math.round(card.top - bar.top)).toBe(6);
+    await expect(pill?.height).toBe(44);
+    await expect(Math.round(pill?.left ?? 0)).toBe(Math.round(restingLeft));
     await expect(Math.round(panel.left)).toBe(Math.round(pill?.left ?? 0));
     await expect(Math.round(panel.width)).toBe(384);
     await expect(panel.top).toBeGreaterThan(bar.bottom);
@@ -304,8 +312,8 @@ export const SearchOnOsmRoutes: Story = {
 
 /**
  * A 1024 window: too little room beside the switch, so the field folds into a magnifier beside
- * the account. "/" spreads it across the bar, the switch stepping aside, the caret in
- * it; Esc folds it back, the focus on the magnifier.
+ * the account. "/" opens the search's card after "Para Studio", the switch stepping aside, the
+ * caret in it; Esc folds it back, the focus on the magnifier.
  */
 export const SearchFolded: Story = {
   parameters: { phone: 'w-256' },
@@ -325,8 +333,10 @@ export const SearchFolded: Story = {
     await expect(
       canvas.getByRole('radiogroup', { name: 'Studio view', hidden: true }),
     ).not.toBeVisible();
+    const brand = canvas.getByRole('link', { name: 'Para Studio' }).getBoundingClientRect();
     const pill = field(canvasElement).parentElement?.getBoundingClientRect();
-    await expect(Math.round(account.left - (pill?.right ?? 0))).toBe(12);
+    await expect(Math.round((pill?.left ?? 0) - brand.right)).toBe(12);
+    await expect(Math.round(pill?.width ?? 0)).toBe(384);
     await userEvent.keyboard('{Escape}');
     await expect(magnifier).toHaveFocus();
     await expect(canvas.getByRole('radiogroup', { name: 'Studio view' })).toBeVisible();
@@ -361,9 +371,8 @@ export const PhoneSearch: Story = {
 };
 
 /**
- * A phone, the search open and typed in (66:6709): the field across the bar behind a back arrow,
- * the name, the views menu and the account stepped aside; the results fill the screen under the
- * bar. The back arrow closes it all, the focus back on the magnifier.
+ * A phone, the search open and typed in (65:637): the whole screen, the field behind a back arrow,
+ * the name, the views menu and the account stepped aside, the results 12 in from each side. The back arrow closes it all, the focus back on the magnifier.
  */
 export const PhoneSearchOpen: Story = {
   parameters: { phone: 'w-97.5' },
@@ -380,7 +389,9 @@ export const PhoneSearchOpen: Story = {
     await userEvent.keyboard('cubao');
     const results = await canvas.findByRole('listbox', { name: 'Search results' });
     const bar = canvas.getByRole('banner').getBoundingClientRect();
-    await expect(Math.round(results.getBoundingClientRect().width)).toBe(Math.round(bar.width));
+    await expect(Math.round(results.getBoundingClientRect().width)).toBe(
+      Math.round(bar.width) - 24,
+    );
     await userEvent.click(canvas.getByRole('button', { name: 'Close search' }));
     await expect(magnifierOf(canvasElement)).toHaveFocus();
     await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
@@ -416,8 +427,8 @@ export const SearchFoldedReopens: Story = {
 };
 
 /**
- * Opened from the magnifier, Esc never clears what is typed (the ✕ does): with the list showing
- * the first Esc closes it, the next folds the field, the text kept for the next time.
+ * Opened from the magnifier, Esc never clears what is typed (the ✕ does): it folds the field, the
+ * list with it, the text kept for the next time.
  */
 export const SearchFoldedEscape: Story = {
   parameters: { phone: 'w-256' },
@@ -429,15 +440,13 @@ export const SearchFoldedEscape: Story = {
     await expect(await canvas.findByRole('listbox', { name: 'Search results' })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
-    await expect(field(canvasElement)).toHaveFocus();
-    await userEvent.keyboard('{Escape}');
     await expect(magnifierOf(canvasElement)).toHaveFocus();
     await expect(field(canvasElement)).toHaveDisplayValue('cubao');
   },
 };
 
-/** A pick, then Esc: the field folds with the pick's name left in it, the pick left on the map. */
-export const SearchFoldedPickThenEscape: Story = {
+/** A pick folds the field, the bar back as it was, with the pick's name left in it. */
+export const SearchFoldedPick: Story = {
   parameters: { phone: 'w-256' },
   render: (args) => <BarWithSearch {...args} />,
   play: async ({ canvasElement }) => {
@@ -450,8 +459,7 @@ export const SearchFoldedPickThenEscape: Story = {
     );
     await userEvent.keyboard('{Enter}');
     await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
-    await expect(field(canvasElement)).toHaveDisplayValue(/Cubao/);
-    await userEvent.keyboard('{Escape}');
+    await expect(field(canvasElement)).not.toBeVisible();
     await expect(magnifierOf(canvasElement)).toHaveFocus();
     await expect(field(canvasElement)).toHaveDisplayValue(/Cubao/);
   },

@@ -76,12 +76,16 @@ export function useStudioSearchResults(
   // the chip change, not on the renders a key's own update, an arrow or the focus makes.
   const groups = useMemo(() => groupRows(withoutRepeatedStreets(rows), scope), [rows, scope]);
   const listed = listedRows(groups);
+  // A pasted link that goes nowhere says why instead of either.
+  const isUnlisted = listed.length === 0 && !pastedProblem(query);
   return {
     landmarks,
     groups,
     rows: listed,
-    // Nothing found and nothing on its way; a pasted link that goes nowhere says why instead.
-    isEmpty: listed.length === 0 && !isStillLooking && !pastedProblem(query),
+    /** Nothing found, and nothing still on its way. */
+    isEmpty: isUnlisted && !isStillLooking,
+    /** Nothing found yet, and something still on its way. */
+    isLooking: isUnlisted && isStillLooking,
     ask: () => {
       landmarks.ask();
       areas.ask();

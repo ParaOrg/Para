@@ -1,8 +1,8 @@
-import { CrossIcon } from '@/features/routes/search/cross-icon';
-import { SearchResultRow } from '@/features/routes/search/search-result-row';
-
+import { CrossButton } from './cross-button';
+import { optionId } from './option-id';
 import type { RecentSearch } from './recent-searches';
-import { optionId } from './studio-search-results';
+import { SearchListHeading } from './search-list-heading';
+import { SearchRow } from './search-row';
 
 interface StudioSearchRecentsProps {
   /** The listbox's id, as StudioSearchResults' is. */
@@ -10,16 +10,17 @@ interface StudioSearchRecentsProps {
   recents: readonly RecentSearch[];
   activeIndex: number;
   onPick: (recent: RecentSearch) => void;
+  /** One taken off the list, or all of them: the caller keeps the caret in the field. */
   onForget: (recent: RecentSearch) => void;
   onClear: () => void;
 }
 
 /**
- * The editor's recent searches, before anything is typed (Studio search proposal, state 2):
- * "Recent" with Clear all, then each search as its row showed it, with a ✕ that takes it off the
- * list. Clear all stands outside the list, a button the keyboard reaches; a row's ✕ is the
- * pointer's, as the keyboard takes the row the arrows are on off with Delete, and the list says so.
- * The ✕ lies over its row as the row's sibling, not inside the option, which holds no control.
+ * The places an editor looked up last, before anything is typed (Figma 65:6): "Recent" with Clear
+ * all, then each as its row showed it, with a ✕ of its own. The rows are a listbox, which holds
+ * nothing but its options, so the ✕s are a list beside it, on the same grid: one stands at the end
+ * of its row however tall the name makes it. The keyboard also takes the row the arrows are on off
+ * with Delete, and the listbox says so.
  */
 export function StudioSearchRecents({
   id,
@@ -33,45 +34,50 @@ export function StudioSearchRecents({
   const hintId = `${id}-hint`;
   return (
     <>
-      <div className="flex items-center justify-between px-4 pt-3 pb-1 text-xs/4 font-semibold">
-        <span id={headingId} className="text-text-secondary">
-          Recent
-        </span>
+      <SearchListHeading id={headingId} title="Recent">
         <button
           type="button"
           onClick={onClear}
-          className="rounded-sm text-text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-para-border-focus"
+          className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-para-border-focus"
         >
           Clear all<span className="sr-only"> recent searches</span>
         </button>
-      </div>
+      </SearchListHeading>
       <p id={hintId} className="sr-only">
         Press Delete to remove a recent search.
       </p>
-      <div id={id} role="listbox" aria-labelledby={headingId} aria-describedby={hintId}>
-        {recents.map((recent, index) => (
-          <div key={recent.key} role="none" className="relative">
-            <SearchResultRow
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1">
+        <div
+          id={id}
+          role="listbox"
+          aria-labelledby={headingId}
+          aria-describedby={hintId}
+          className="contents *:col-start-1"
+        >
+          {recents.map((recent, index) => (
+            <SearchRow
+              key={recent.key}
               id={optionId(id, index)}
               facts={{ ...recent, note: null }}
               typed=""
               isActive={index === activeIndex}
               onPick={() => onPick(recent)}
-              hasEndButton
+              gridRow={index + 1}
             />
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-hidden
-              title="Remove from recent"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onForget(recent)}
-              className="absolute top-1/2 right-3 block size-6 -translate-y-1/2 rounded-lg p-1 text-text-primary *:size-full hover:bg-bg-fill-secondary"
-            >
-              <CrossIcon />
-            </button>
-          </div>
-        ))}
+          ))}
+        </div>
+        <ul aria-label="Remove a recent search" className="contents *:col-start-2">
+          {recents.map((recent, index) => (
+            <li key={recent.key} style={{ gridRow: index + 1 }} className="flex">
+              <CrossButton
+                label={`Remove ${recent.label} from recent`}
+                // The caret stays in the field, and the list open with it.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onForget(recent)}
+              />
+            </li>
+          ))}
+        </ul>
       </div>
     </>
   );

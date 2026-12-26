@@ -16,6 +16,7 @@ import { cn } from '@/shared/utils/cn';
  */
 const PLACE = {
   card: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-100 sm:p-6',
+  confirm: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-112 sm:p-5',
   question: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-112 sm:p-6',
   settings: 'sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-120 sm:p-6',
   beside:
@@ -65,7 +66,7 @@ export function StudioDialog({
     event.preventDefault();
     onDismiss?.();
   };
-  // The key goes no further, so a panel behind, which closes on Escape too, stays open.
+  // The key itself goes no further, so a card behind, which closes on Escape too, stays open.
   const handleKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
     if (event.key === 'Escape') event.stopPropagation();
   };

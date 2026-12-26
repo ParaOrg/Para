@@ -198,7 +198,7 @@ interface InTheStudioProps {
 /**
  * The search where the studio puts it: its field in the Studio bar (the bar's `bar` container at a
  * computer's width, StudioTopBar, with the field's slot after a stand-in for "Para Studio"), over
- * the map's box (the `@container` its corner cards read, from @float up).
+ * the map's box (the `@container` its cards read).
  */
 function InTheStudio({ children, mapWidth }: InTheStudioProps) {
   const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
@@ -208,7 +208,9 @@ function InTheStudio({ children, mapWidth }: InTheStudioProps) {
         <span className="font-semibold text-content-primary">Studio</span>
         <div ref={setBarSlot} className="flex min-w-0 flex-1 self-stretch pr-6" />
       </div>
-      <div className={cn('@container relative h-120 bg-surface-tertiary', mapWidth)}>
+      <div className={cn('group/map @container relative h-120 bg-surface-tertiary', mapWidth)}>
+        {/* Where New and Drafts stand (StartHere): the picked place's card goes under them. */}
+        <div data-start-here className="absolute top-4 left-4 h-10 w-44" />
         {children(barSlot)}
       </div>
     </div>
@@ -216,7 +218,7 @@ function InTheStudio({ children, mapWidth }: InTheStudioProps) {
 }
 
 /**
- * The search on a real map, so its dot can be seen: an empty inline style stands in for the
+ * The search on a real map, so its pin can be seen: an empty inline style stands in for the
  * basemap, so the story fetches no tiles (as LandmarkPin's do).
  */
 interface OnAnEmptyMapProps extends Omit<ComponentProps<typeof StudioSearch>, 'map' | 'barSlot'> {
@@ -311,7 +313,7 @@ export const OpensItsCard: Story = {
 
 /**
  * While a line is drawn: a hotspot chosen only moves the camera; no card opens (decision 46). Its
- * name stays in the field, and a card under it says what was picked.
+ * name stays in the field, and a card on the map says what was picked, whose ✕ ends the search.
  */
 export const WhileDrawing: Story = {
   args: { isDrawing: true },
@@ -324,6 +326,12 @@ export const WhileDrawing: Story = {
     await expect(
       within(canvasElement).getByText('Cubao', { selector: '[role="status"] span' }),
     ).toBeVisible();
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Close search result' }),
+    );
+    await expect(within(canvasElement).queryByTestId('search-picked')).toBeNull();
+    await expect(field(canvasElement)).toHaveValue('');
+    await expect(field(canvasElement)).toHaveAttribute('aria-expanded', 'false');
   },
 };
 
@@ -444,13 +452,27 @@ export const StoresLoading: Story = {
   },
 };
 
+/** Nothing found yet and the areas still reading: grey rows, never "No results". */
+export const StillLooking: Story = {
+  args: {
+    hotspots: [],
+    loadAreas: { ...AREAS, index: () => new Promise<never>(() => undefined) },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'kubaw');
+    await waitFor(() => expect(canvas.getByTestId('studio-search-skeleton')).toBeVisible());
+    await expect(canvas.queryByText(/No results for/)).toBeNull();
+  },
+};
+
 /** Signed in: a new place still in a draft is found, marked "Draft"; it has no card yet, so none opens. */
 export const Draft: Story = {
   args: { isSignedIn: true },
   play: async ({ args, canvasElement }) => {
     await userEvent.type(field(canvasElement), 'litex');
     const [row] = within(canvasElement).getAllByRole('option');
-    await expect(row).toHaveTextContent('LitexDraft');
+    await expect(row).toHaveTextContent('LitexHintuanDraft');
     await userEvent.keyboard('{Enter}');
     await expect(args.onOpenHotspot).not.toHaveBeenCalled();
   },
@@ -458,17 +480,18 @@ export const Draft: Story = {
 
 /**
  * Signed out: no drafts are read, so the draft place is not found. "No results", with what to try
- * and the link to look it up in Google Maps kept under it.
+ * and the button to look it up in Google Maps under it.
  */
 export const SignedOutNoDrafts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(field(canvasElement), 'litex');
     await expect(
-      await canvas.findByText(/No results for/, { selector: 'p:not([role])' }),
+      await canvas.findByText('No results for “litex”', { selector: 'p:not([role])' }),
     ).toBeVisible();
-    await expect(canvas.getByText('“litex”', { selector: 'strong' })).toBeVisible();
-    await expect(canvas.getByText('• Check the spelling.')).toBeVisible();
+    await expect(
+      canvas.getByText('Check the spelling. Try a street, a barangay or a city.'),
+    ).toBeVisible();
     await expect(canvas.getByRole('link', { name: /Look up in Google Maps/ })).toBeVisible();
   },
 };
@@ -484,29 +507,30 @@ export const ContributorsMap: Story = {
 };
 
 /**
- * The dot a landmark leaves stays: no timer takes it. Typing again takes it away, and so does
+ * The pin a landmark leaves stays: no timer takes it. Typing again takes it away, and so does
  * Escape after a pick (the list is closed, so Esc clears the field); another pick puts it back.
  */
-export const TheDotStays: Story = {
+export const ThePinStays: Story = {
   render: (args) => <OnAnEmptyMap {...args} />,
   play: async ({ canvasElement }) => {
-    const dots = () => canvasElement.querySelectorAll('[data-testid="search-mark"]');
+    const pins = () => canvasElement.querySelectorAll('[data-testid="search-mark"]');
     const pickTrinoma = async () => {
       await userEvent.type(field(canvasElement), 'trinoma');
       await waitFor(() =>
         expect(within(canvasElement).getAllByRole('option')[0]).toHaveTextContent('Ayala Malls'),
       );
       await userEvent.keyboard('{Enter}');
-      await waitFor(() => expect(dots()).toHaveLength(1));
+      await waitFor(() => expect(pins()).toHaveLength(1));
+      await expect(pins()[0]).toHaveTextContent('Ayala Malls TriNoma');
     };
     await pickTrinoma();
     await userEvent.type(field(canvasElement), 'c');
-    await expect(dots()).toHaveLength(0);
+    await expect(pins()).toHaveLength(0);
     await userEvent.clear(field(canvasElement));
     await pickTrinoma();
     await expect(field(canvasElement)).toHaveValue('Ayala Malls TriNoma');
     await userEvent.keyboard('{Escape}');
-    await expect(dots()).toHaveLength(0);
+    await expect(pins()).toHaveLength(0);
     await expect(field(canvasElement)).toHaveValue('');
   },
 };
@@ -539,8 +563,8 @@ export const PastedCoordinates: Story = {
   },
 };
 
-/** Coordinates chosen on a map: the camera goes there and leaves the search's dot. */
-export const PastedCoordinatesLeaveADot: Story = {
+/** Coordinates chosen on a map: the camera goes there and leaves the search's pin. */
+export const PastedCoordinatesLeaveAPin: Story = {
   render: (args) => <OnAnEmptyMap {...args} />,
   play: async ({ canvasElement }) => {
     await paste(canvasElement, '14.6535, 121.0335');
@@ -550,6 +574,9 @@ export const PastedCoordinatesLeaveADot: Story = {
     await userEvent.keyboard('{Enter}');
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('[data-testid="search-mark"]')).toHaveLength(1),
+    );
+    await expect(within(canvasElement).getByTestId('search-picked')).toHaveTextContent(
+      '14.65350, 121.03350 A pasted spot',
     );
   },
 };
@@ -635,7 +662,8 @@ const pick = async (canvasElement: HTMLElement, query: string, row: string) => {
 
 /**
  * A city picked: listed after the studio's places with its kind, it is outlined, and "Hide
- * boundary" under the field takes the outline away, focus back in the field.
+ * boundary" at the map's top right takes the outline away, focus back in the field; the card for it
+ * stays.
  */
 export const AreaCityOutlined: Story = {
   render: (args) => <OnAnEmptyMap {...args} />,
@@ -648,13 +676,56 @@ export const AreaCityOutlined: Story = {
     await expect(canvas.queryByRole('button', { name: 'Hide boundary' })).toBeNull();
     await expect(canvas.getByText('Boundary hidden.')).toBeInTheDocument();
     await expect(field(canvasElement)).toHaveFocus();
+    await expect(canvas.getByTestId('search-picked')).toHaveTextContent('Marikina City');
+  },
+};
+
+/** An outline stays only while it is what was picked: a landmark picked next takes it away. */
+export const AreaThenAnotherPick: Story = {
+  render: (args) => <OnAnEmptyMap {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pick(canvasElement, 'marikina', 'MarikinaCity');
+    await expect(canvas.getByRole('button', { name: 'Hide boundary' })).toBeVisible();
+    await userEvent.clear(field(canvasElement));
+    await pick(canvasElement, 'trinoma', 'Ayala Malls');
+    await expect(canvas.queryByRole('button', { name: 'Hide boundary' })).toBeNull();
+    await expect(canvas.getByTestId('search-picked')).toHaveTextContent('Ayala Malls TriNoma Mall');
+  },
+};
+
+let isOutlineOffline = false;
+
+/** The outline did not load: the picked city's card says so, with a way to try again. */
+export const AreaOutlineFailed: Story = {
+  beforeEach: () => {
+    isOutlineOffline = true;
+  },
+  args: {
+    loadAreas: {
+      ...AREAS,
+      outline: (areaId) =>
+        isOutlineOffline ? Promise.reject(new Error('offline')) : AREAS.outline(areaId),
+    },
+  },
+  render: (args) => <OnAnEmptyMap {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pick(canvasElement, 'marikina', 'MarikinaCity');
+    const card = canvas.getByTestId('search-picked');
+    await expect(await within(card).findByText('Marikina’s boundary didn’t load.')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Hide boundary' })).toBeNull();
+    isOutlineOffline = false;
+    await userEvent.click(within(card).getByRole('button', { name: 'Try again' }));
+    await expect(await canvas.findByRole('button', { name: 'Hide boundary' })).toBeVisible();
+    await expect(within(card).queryByText('Marikina’s boundary didn’t load.')).toBeNull();
   },
 };
 
 /**
- * A city picked on a map narrowed by a panel beside it (under @float): "Hide boundary" stands at
- * the map's top right, clear of the route list's controls at its top left (MapControlsDock), and
- * the rest of its corner lets a press through to the map.
+ * A city picked on a map narrowed by a panel beside it: "Hide boundary" stands at the map's top
+ * right, clear of the route list's controls at its top left (MapControlsDock), and its corner
+ * covers no more of the map than the button.
  */
 export const AreaCityOutlinedNarrowMap: Story = {
   render: (args) => (
@@ -683,31 +754,32 @@ export const AreaCityOutlinedNarrowMap: Story = {
       chip.bottom <= dock.top;
     await expect(isApart).toBe(true);
     await expect(Math.round(box.right)).toBe(Math.round(chip.right));
-    const empty = document.elementFromPoint(box.left + 8, chip.top + chip.height / 2);
-    await expect(canvas.getByTestId('search-corner').contains(empty)).toBe(false);
+    await expect(Math.round(box.width)).toBe(Math.round(chip.width));
+    const beside = document.elementFromPoint(chip.left - 8, chip.top + chip.height / 2);
+    await expect(canvas.getByTestId('search-corner').contains(beside)).toBe(false);
   },
 };
 
 /**
  * A barangay: one row, naming its city, in place of the landmark file's point of the same name.
- * Picked, it gets the search's dot and no outline.
+ * Picked, it is outlined as a city is, with no pin.
  */
-export const AreaBarangayDot: Story = {
+export const AreaBarangayOutlined: Story = {
   render: (args) => <OnAnEmptyMap {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(field(canvasElement), 'tumana');
-    await waitFor(() =>
-      expect(canvas.getAllByRole('option')[0]).toHaveTextContent('TumanaBarangay · Marikina'),
-    );
-    await expect(canvas.getAllByRole('option')).toHaveLength(1);
+    // The landmarks may answer first: their point of it goes once the areas are in.
+    await waitFor(async () => {
+      await expect(canvas.getAllByRole('option')).toHaveLength(1);
+      await expect(canvas.getByRole('option')).toHaveTextContent('TumanaBarangay · Marikina');
+    });
     // The credit's words, then its link: the words are the line's own text.
     await expect(canvas.getByText('Areas', { selector: 'p' })).toBeVisible();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('[data-testid="search-mark"]')).toHaveLength(1),
-    );
-    await expect(canvas.queryByRole('button', { name: 'Hide boundary' })).toBeNull();
+    await expect(await canvas.findByRole('button', { name: 'Hide boundary' })).toBeVisible();
+    await expect(canvas.getByText('Showing Tumana’s boundary.')).toBeInTheDocument();
+    await expect(canvasElement.querySelectorAll('[data-testid="search-mark"]')).toHaveLength(0);
   },
 };
 
@@ -791,8 +863,8 @@ export const RecentSearches: Story = {
 };
 
 /**
- * Delete or Backspace takes the recent search the arrows are on off the list, as the list's
- * description and the Del key under it say; Clear all takes the rest.
+ * Each recent search has a ✕ of its own; Delete or Backspace takes the one the arrows are on off
+ * too, as the list's description says. The caret stays in the field.
  */
 export const ForgetRecentSearches: Story = {
   args: { isSignedIn: true, editorId: EDITOR_ID },
@@ -803,13 +875,27 @@ export const ForgetRecentSearches: Story = {
     await expect(canvas.getByRole('listbox', { name: 'Recent' })).toHaveAccessibleDescription(
       'Press Delete to remove a recent search.',
     );
-    await expect(canvas.getByText('remove')).toBeVisible();
-    await userEvent.keyboard('{ArrowDown}{Delete}');
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Remove Ayala Malls TriNoma from recent' }),
+    );
     await expect(canvas.getAllByRole('option')).toHaveLength(2);
-    await expect(canvas.getByText('Removed Cubao from recent searches')).toBeInTheDocument();
-    await userEvent.keyboard('{ArrowDown}{Backspace}');
+    await expect(field(canvasElement)).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}{Delete}');
     await expect(canvas.getAllByRole('option')).toHaveLength(1);
+    await expect(canvas.getByText('Removed Cubao from recent searches')).toBeInTheDocument();
     await expect(canvas.getAllByRole('option')[0]).toHaveTextContent('Marikina');
+    await userEvent.keyboard('{ArrowDown}{Backspace}');
+    await expect(canvas.queryByRole('option')).toBeNull();
+  },
+};
+
+/** Clear all takes every recent search, kept ones too, the caret back in the field. */
+export const ClearRecentSearches: Story = {
+  args: { isSignedIn: true, editorId: EDITOR_ID },
+  beforeEach: withRecents(RECENTS),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(field(canvasElement));
     await userEvent.click(canvas.getByRole('button', { name: 'Clear all recent searches' }));
     await expect(canvas.queryByRole('option')).toBeNull();
     await expect(canvas.getByText('Recent searches cleared')).toBeInTheDocument();
@@ -829,6 +915,22 @@ export const RemembersAPick: Story = {
     await expect(field(canvasElement)).toHaveFocus();
     const list = canvas.getByRole('listbox', { name: 'Recent' });
     await expect(within(list).getAllByRole('option')[0]).toHaveTextContent('Ayala Malls TriNoma');
+  },
+};
+
+/** Pasted coordinates are remembered too, by what they are, and go there again. */
+export const RemembersAPastedSpot: Story = {
+  args: { isSignedIn: true, editorId: EDITOR_ID },
+  beforeEach: withRecents([]),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await paste(canvasElement, '14.6535, 121.0335');
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear search' }));
+    const list = canvas.getByRole('listbox', { name: 'Recent' });
+    await userEvent.click(within(list).getByRole('option', { name: /14\.65350, 121\.03350/ }));
+    await expect(field(canvasElement)).toHaveValue('14.65350, 121.03350');
+    await expect(canvas.getByTestId('search-picked')).toHaveTextContent('A pasted spot');
   },
 };
 
@@ -884,7 +986,7 @@ export const KeyboardThroughGroups: Story = {
   },
 };
 
-/** A scope chip on (state 4): only its group is listed; the caret stays in the field. */
+/** A scope chip on (state 4): only its group is listed, with no heading; the caret stays. */
 export const ScopeChipOn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -894,6 +996,7 @@ export const ScopeChipOn: Story = {
     await expect(canvas.getByRole('radio', { name: 'Places' })).toBeChecked();
     await expect(canvas.queryByRole('group', { name: 'Transit' })).toBeNull();
     await expect(canvas.getAllByRole('option')).toHaveLength(1);
+    await expect(canvas.queryByText('Places', { selector: 'span' })).toBeNull();
     await expect(field(canvasElement)).toHaveFocus();
   },
 };
@@ -905,8 +1008,8 @@ export const ScopeChipNothingFound: Story = {
     await userEvent.type(field(canvasElement), 'cubao');
     await canvas.findByRole('group', { name: 'Places' });
     await userEvent.click(canvas.getByText('Streets', { selector: 'label' }));
-    await expect(canvas.getByText(/No streets for/, { selector: 'p:not([role])' })).toBeVisible();
-    await expect(canvas.queryByText('• Check the spelling.')).toBeNull();
+    await expect(canvas.getByText('Try another kind, or All.')).toBeVisible();
+    await expect(canvas.queryByText(/Check the spelling/)).toBeNull();
   },
 };
 
@@ -944,7 +1047,7 @@ const LONG_NAMES = [
 }));
 
 /**
- * Long names cut short on one line, the kind under them; a group with more than it lists says
+ * Long names are shown whole, on as many lines as they take, the kind under them; a group with more than it lists says
  * "View all (N)", which turns its chip on.
  */
 export const LongNames: Story = {
