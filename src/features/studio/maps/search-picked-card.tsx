@@ -23,7 +23,7 @@ const BESIDE_PANEL = 'sm:top-4 sm:left-104 sm:max-w-[calc(100%-36.5rem)] sm:min-
 
 const PLACE: Record<PickedCardPlace, string> = {
   // Under New and Drafts; those give way to a panel, and the card then stands beside it.
-  workshop: `${AT_FOOT} ${BESIDE_PANEL} sm:group-has-data-start-here/map:not-group-has-data-start-picker/map:top-16 sm:group-has-data-start-here/map:not-group-has-data-start-picker/map:left-3 lg:group-has-data-start-here/map:not-group-has-data-start-picker/map:top-18 lg:group-has-data-start-here/map:not-group-has-data-start-picker/map:left-4`,
+  workshop: `${AT_FOOT} ${BESIDE_PANEL} sm:group-has-data-start-here/map:not-group-has-data-start-picker/map:max-w-none sm:group-has-data-start-here/map:not-group-has-data-start-picker/map:top-16 sm:group-has-data-start-here/map:not-group-has-data-start-picker/map:left-3 lg:group-has-data-start-here/map:not-group-has-data-start-picker/map:top-18 lg:group-has-data-start-here/map:not-group-has-data-start-picker/map:left-4`,
   // The map stands beside the drawing's panel; its tools and the hint under them are at
   // the top, in the middle.
   drawing: `${AT_TOP} sm:top-32 sm:left-3 lg:left-4`,

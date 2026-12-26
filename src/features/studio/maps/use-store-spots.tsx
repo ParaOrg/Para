@@ -1,11 +1,11 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import { fitArea } from '@/features/routes/map/area-outline';
 import { lookAt } from '@/features/routes/map/look-at';
 import type { StreetLoaders } from '@/features/routes/search/street-files';
 import { useStreets } from '@/features/routes/search/use-streets';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { fitStreet } from './fit-street';
 import { useWithPastedLocation } from './pasted-location-spot';
 import { StoreCredit } from './store-credit';
 import { useStores, type LoadStores } from './use-stores';
@@ -32,7 +32,7 @@ export function useStoreSpots(
       credit: (listed) =>
         attribution && <StoreCredit sources={stores.sourcesOf(listed)} attribution={attribution} />,
       onPick: (spot) => {
-        if (spot.box) fitArea(map, spot.box);
+        if (spot.box) fitStreet(map, spot.box);
         else lookAt(map, spot.point);
         onMark(spot.point);
       },

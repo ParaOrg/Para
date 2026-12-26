@@ -1,7 +1,6 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useState } from 'react';
 
-import { fitArea } from '@/features/routes/map/area-outline';
 import { lookAt } from '@/features/routes/map/look-at';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { SearchRowFacts } from '@/features/routes/search/search-row-facts-type';
@@ -10,6 +9,7 @@ import type { SpotSource } from '@/features/routes/search/spot-source';
 import type { AreaSource } from '@/features/routes/search/use-areas';
 import type { BBox, LngLat } from '@/shared/utils/geo';
 
+import { fitStreet } from './fit-street';
 import type { RecentSearch } from './recent-searches';
 import { pickedFacts } from './search-row-facts';
 import type { PickedStreet } from './use-street-line';
@@ -87,7 +87,7 @@ export function useSearchPicks({ map, searchable, isDrawing, onOpenHotspot }: Se
     if (hotspot) isCardOpen = openOrLook(hotspot);
     else if (target.type === 'area') areas.onPick(target.area);
     else if (target.type === 'point' && target.box) {
-      fitArea(map, target.box);
+      fitStreet(map, target.box);
       showMark(recent.point);
     } else lookAndMark(recent.point);
     setPicked(isCardOpen ? null : { ...recent, note: null });

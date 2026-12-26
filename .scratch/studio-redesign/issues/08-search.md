@@ -28,6 +28,7 @@ Figma: screens C1 to C6 of page `2:210` of `uycUbCF0hKb8ORnzUCIZlm`, with their 
 - **An outline that did not load** is said on the picked place's card.
 - **Where New and Drafts are not there**, the card stands right of the panel at the map's left; under the drawing's tools while a line is drawn. While drawing, and on the Contributors map, a phone's card stands at the top, as the foot is taken.
 - **The outline keeps the dots** it shares with the public map, where Figma draws dashes. The street's line is the same purple: Figma's violet is a chosen route's.
+- **A long street on a phone may show its pin alone** until the map is zoomed in: the basemap names no street before zoom 12, and Aurora Boulevard later still.
 - **What a take down did** is said under the list, with a tick; Figma has no picture of it.
 
 ## Left for later steps

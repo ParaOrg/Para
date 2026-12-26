@@ -1,5 +1,6 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import type { AreaOutlineGeometry } from '@/features/routes/published/area-file-schema';
 
@@ -22,7 +23,8 @@ export function useDrawableOutline(
     const take = () => {
       if (!map.isStyleLoaded()) return;
       letGo();
-      setDrawable(outline);
+      // Drawn within this event: by the next the map may be reading tiles again.
+      flushSync(() => setDrawable(outline));
     };
     map.on('idle', take);
     map.on('sourcedata', take);
