@@ -38,4 +38,4 @@ Bucket layout (written by the monthly build, `.scratch/own-tiles/issues/02-month
 
 ## Run the checks
 
-From the repo root: `npm run test:unit` (the `tests/unit/tiles-worker-*` files), `npm run typecheck` (the Worker has its own `tsconfig.json`, WebWorker types, no DOM), and `npm run check`.
+From the repo root: `npm run test:unit` (the `tests/unit/tiles-worker-*` files), `npm run typecheck` (the Worker has its own `tsconfig.json`, WebWorker types, no DOM), `npm run lint` and `npm run format:check`.

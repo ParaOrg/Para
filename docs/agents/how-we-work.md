@@ -31,8 +31,13 @@ The goals: a codebase that is easy to review, work that scales, and an app whose
 - Work that touches files most open pull requests touch (a rename, a pass over comments, file splits) waits until those pull requests land.
 - One browser suite at a time in a container.
 - Local e2e batches: one dev server per worktree, on its own port, with `PARA_BASE` set. A suite prints, as it starts, the folder and commit the server serves beside its own, and warns when they differ.
-- Testing follows the size of the change. A simple change (copy, a token, a class, a one-line fix) is pushed without running the checks; CI still runs on its pull request. A medium or hard change, or any change the owner asks to be tested, runs `npm run check` and the browser suites it reaches before pushing.
-- While building, run only the browser suites the change can affect. The merge queue runs every suite, side by side, before anything reaches `staging`, so a full run here first only repeats it.
+- **While building, test only the part you changed** (the owner, 2026-12-26). Run formatting, lint, the type check (`npm run format:check`, `npm run lint`, `npm run typecheck`) and the unit and browser suites that cover the change. Don't run the whole `npm run check` or every suite here, unless the owner asks or it is the test of `staging` before `main` (below): GitHub runs all of it, side by side, before anything reaches `staging`, so a full run here first only repeats it.
+- A simple change (copy, a token, a class, a one-line fix) is pushed without running the checks; CI still runs on its pull request.
+- **To find the suites a change reaches:**
+  - Unit checks: they import the code by its path, so search for the file's name, `grep -rl "features/routes/model/ride" tests/unit`. `tests/unit/README.md` has the command for one file. If a change to shared code reaches many, `npm run test:unit` runs them all in a minute or two.
+  - Browser suites: `tests/e2e/README.md` says in a line what each suite covers, and the `changes` job in `.github/workflows/ci.yml` says which folders reach which suites. Searching `tests/e2e` for the `data-testid` or the words you changed finds the rest.
+  - Stories: `STORYBOOK_PLAY_ONLY=<part of the story's id> npm run check:stories` plays only those.
+- A red check on GitHub is read and fixed at its cause, never re-run until it passes.
 - Before queueing a change that adds code to a page, build it both ways the merge queue does: for Para's own tiles and for OpenFreeMap. The size limits are checked in both, and one can fail alone.
 - Review and test side by side: the reviewer starts on a commit while its suites run, and a second review covers only what changed since the first.
 

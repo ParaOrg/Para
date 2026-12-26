@@ -15,7 +15,7 @@ Closes #
 ## Checklist
 
 - [ ] The base branch is `staging`
-- [ ] `npm run check` passes (formatting, lint, build with its guards, unit checks)
+- [ ] Formatting, lint, the type check and the suites that cover this change pass (CI runs the rest)
 - [ ] No new `any`, `!` or `as`
 - [ ] New and changed files follow the naming and folder rules (kebab-case, in the right feature)
 - [ ] Imports flow `app → pages → features → shared → design-system`

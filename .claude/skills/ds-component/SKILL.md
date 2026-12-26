@@ -85,7 +85,9 @@ then serve `storybook-static` and screenshot the stories with Playwright
 screenshots**. A component that typechecks and renders wrong is the
 failure this step exists to catch.
 
-Run `npm run check` before moving on. Do not start anything on port 5173 —
+Run `npm run format:check`, `npm run lint`, `npm run typecheck` and the suites
+that cover the component (`docs/agents/how-we-work.md`) before moving on; CI
+runs everything else. Do not start anything on port 5173 —
 the owner's dev server owns it — and run at most two headless browsers.
 
 ## 6. Checker pass — then commit
