@@ -84,7 +84,7 @@ const withIndex =
     if (index) client.setQueryData(osmRouteKeys.index(), index);
     return (
       <QueryClientProvider client={client}>
-        <div className="relative h-[40rem] w-[24rem] bg-surface-quaternary font-sn-pro">
+        <div data-map-box className="@container relative h-160 bg-para-surface-page font-sn-pro">
           <Story />
         </div>
       </QueryClientProvider>
@@ -95,8 +95,9 @@ const meta = {
   title: 'Features/Studio/OsmRoutePicker',
   component: OsmRoutePicker,
   decorators: [withIndex(INDEX)],
-  parameters: { layout: 'padded' },
+  parameters: { layout: 'fullscreen' },
   args: {
+    map: null,
     // On EDSA at Ortigas: the Carousel and MRT-3 pass, the Philcoa jeepney does not.
     mapCentre: () => [121.0565, 14.5865],
     onStart: fn(),
@@ -112,7 +113,6 @@ export const NothingAsked: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/Type a route’s ref or name/)).toBeVisible();
-    await expect(canvas.getByText('Placeholder look')).toBeVisible();
   },
 };
 
@@ -123,7 +123,7 @@ export const Results: Story = {
     await userEvent.type(canvas.getByLabelText('Ref, name or relation id'), 'carousel');
     const list = canvas.getByRole('list', { name: 'OSM routes' });
     await expect(within(list).getAllByRole('button')).toHaveLength(1);
-    await expect(within(list).getByText('Bus · 1 · 1 gaps')).toBeVisible();
+    await expect(within(list).getByText('Bus · 1 · 1 gap')).toBeVisible();
   },
 };
 
@@ -145,7 +145,7 @@ export const NoMatch: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByLabelText('Ref, name or relation id'), 'zzzzqx');
-    await expect(canvas.getByText('No OSM route matches.')).toBeVisible();
+    await expect(canvas.getByText('No OSM route matches')).toBeVisible();
   },
 };
 

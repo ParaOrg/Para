@@ -32,7 +32,7 @@ const meta = {
   component: OsmRouteHint,
   decorators: [
     (Story) => (
-      <div className="relative h-[28rem] w-[22rem] bg-surface-quaternary font-sn-pro">
+      <div className="w-96 bg-para-surface-raised p-5">
         <Story />
       </div>
     ),
@@ -58,17 +58,32 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * A gap and a stray stretch, in the order the line passes them, each numbered in a dark dot as on
+ * A gap and a stray stretch, in the order the line passes them, each numbered in an amber dot as on
  * the map; each takes the camera there.
  */
 export const PlacesToCheck: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('2 places to check')).toBeVisible();
-    const rows = canvas.getAllByRole('listitem');
+    await expect(canvas.getByRole('list', { name: 'Places to check · 2' })).toBeVisible();
+    const list = canvas.getByRole('list', { name: 'Places to check · 2' });
+    const rows = within(list).getAllByRole('listitem');
     await expect(rows.map((row) => row.textContent?.at(0))).toEqual(['1', '2']);
     await userEvent.click(canvas.getByRole('button', { name: /strays up to 64 m/ }));
     await expect(args.onLookAt).toHaveBeenCalledWith([121.0435, 14.6372]);
+  },
+};
+
+/** Folded by its heading, with only the route's name left. */
+export const Folded: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = canvas.getByRole('button', { name: 'From an OSM route', expanded: true });
+    await userEvent.click(heading);
+    await expect(heading).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.getByText('Route 1: EDSA Carousel')).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Not from OSM', hidden: true }),
+    ).not.toBeVisible();
   },
 };
 
@@ -83,14 +98,14 @@ export const NothingToCheck: Story = {
   },
 };
 
-/** The legend for the drawing's A and B: likely ends, their names said to a screen reader. */
+/** The legend for the drawing's A and B while they are only likely. */
 export const EndsLegend: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Likely ends, from OSM’s first and last stop/)).toBeVisible();
-    await expect(canvas.getByText('Likely start: Monumento. Likely end: PITX.')).toHaveClass(
-      'sr-only',
-    );
+    await expect(canvas.getByText(/From OSM’s first and last stop/)).toBeVisible();
+    const legend = within(canvas.getByRole('list', { name: 'Likely ends' }));
+    const ends = legend.getAllByRole('listitem').map((end) => end.textContent);
+    await expect(ends).toEqual(['AMonumento Likely start', 'BPITX Likely end']);
   },
 };
 
@@ -98,18 +113,17 @@ export const EndsLegend: Story = {
 export const EndsNotNamed: Story = {
   args: { ends: { start: '', end: '', startNote: '' } },
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByText('Likely start: not named. Likely end: not named.'),
-    ).toBeInTheDocument();
+    await expect(within(canvasElement).getAllByText('Not named')).toHaveLength(2);
   },
 };
 
-/** A drawing into a route's empty slot: A and B are the route's own ends, so no legend. */
+/** A drawing into a route's empty slot: A and B are the route's own ends. */
 export const KnownEnds: Story = {
   args: { ends: { start: 'Monumento Terminal', end: 'PITX', startNote: null } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByText(/Likely ends/)).toBeNull();
-    await expect(canvas.getByText('Start: Monumento Terminal. End: PITX.')).toHaveClass('sr-only');
+    await expect(canvas.queryByText(/Likely/)).toBeNull();
+    await expect(canvas.queryByText(/You choose the real ones/)).toBeNull();
+    await expect(canvas.getByText('Monumento Terminal')).toBeVisible();
   },
 };

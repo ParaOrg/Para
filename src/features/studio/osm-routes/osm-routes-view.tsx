@@ -1,20 +1,18 @@
 import { useEffect, useMemo } from 'react';
 
-import { cn } from '@/shared/utils/cn';
-
 import { OsmFilterBar } from './osm-filter-bar';
 import type { DrawnState } from './osm-in-para';
 import { OsmModeTabs } from './osm-mode-tabs';
 import { OsmPageHeader } from './osm-page-header';
 import { OsmRouteDrawer } from './osm-route-drawer';
-import { OsmRouteTable } from './osm-route-table';
+import { OsmRouteResults } from './osm-route-results';
 import { OsmSortMenu } from './osm-sort-menu';
-import { OsmTableBody } from './osm-table-body';
 import { OsmTableFooter } from './osm-table-footer';
 import { formatCount } from './osm-table-paging';
 import type { OsmTableQuery } from './osm-table-query';
 import { nextSort } from './osm-table-sort';
 import { osmTableView, type OsmIndexState } from './osm-table-view';
+import { useIsPhoneScreen } from '../common/use-is-phone-screen';
 
 interface OsmRoutesViewProps {
   indexState: OsmIndexState;
@@ -33,10 +31,10 @@ interface OsmRoutesViewProps {
 }
 
 /**
- * The OSM routes page (4997:2760) for an index in any state: the top bar, the title and the
- * data's date, the count tabs, the search and filters, the table or its loading, empty or error
- * state (5001:5024, 5001:4599, 5001:5613), the credit with Previous and Next, and the open
- * route's drawer (4998:3111) beside the table, which keeps working while it is open.
+ * The OSM routes page (Figma 71:9) for an index in any state: the title and the data's date, the
+ * search with the filters and the sort, the count tabs, the table (a phone's cards) or what stands
+ * in its place, the credit with Previous and Next, and the open route's own panel beside the
+ * table, which keeps working while it is open.
  */
 export function OsmRoutesView({
   indexState,
@@ -48,6 +46,7 @@ export function OsmRoutesView({
   onCloseDrawer,
   onSearch,
 }: OsmRoutesViewProps) {
+  const isPhone = useIsPhoneScreen();
   const index = indexState.status === 'ready' ? indexState.index : null;
   // Filtered by In Para, nothing is counted until the links are read: the table says why.
   const isWaitingForLinks = query.inPara.length > 0 && drawnState.status !== 'ready';
@@ -79,30 +78,14 @@ export function OsmRoutesView({
     status = `${formatCount(view.page.total)} ${view.page.total === 1 ? 'route' : 'routes'}`;
 
   return (
-    <div className="flex min-h-full flex-col bg-bg-surface">
+    <div className="flex min-h-full flex-col bg-para-surface-default font-sn-pro">
       <main
-        className="flex flex-col gap-4 px-8 pt-7 pb-8"
+        // On a phone the open route covers the page, which is then out of a keyboard's reach.
+        inert={isPhone && opened !== null}
+        className="flex flex-col gap-3 p-4 sm:gap-4 sm:p-6 lg:px-10"
         aria-busy={indexState.status === 'loading'}
       >
         <OsmPageHeader extractAt={extractAt} />
-        <div className="flex items-center gap-4 border-b border-stroke-secondary">
-          <div className="flex-1">
-            <OsmModeTabs
-              value={query.mode}
-              counts={view?.modeCounts ?? null}
-              onChange={(mode) => onChange({ ...query, mode, page: 1 })}
-            />
-          </div>
-          <p
-            role="status"
-            className={cn('text-sm/5 font-semibold text-text-primary', !view && 'sr-only')}
-          >
-            {status}
-          </p>
-          <div className="pb-1.5">
-            <OsmSortMenu sort={query.sort} onSortBy={sortBy} />
-          </div>
-        </div>
         <OsmFilterBar
           query={query}
           counts={view?.facetCounts ?? null}
@@ -113,19 +96,33 @@ export function OsmRoutesView({
           today={today}
           onChange={onChange}
           onSearch={onSearch}
+        >
+          <div className="lg:ml-auto">
+            <OsmSortMenu sort={query.sort} onSortBy={sortBy} />
+          </div>
+        </OsmFilterBar>
+        <OsmModeTabs
+          value={query.mode}
+          counts={view?.modeCounts ?? null}
+          onChange={(mode) => onChange({ ...query, mode, page: 1 })}
         />
-        <OsmRouteTable sort={query.sort} onSortBy={sortBy}>
-          <OsmTableBody
-            indexState={indexState}
-            view={view}
-            drawnState={drawnState}
-            query={query}
-            onChange={onChange}
-            onOpen={(routeId) => onChange({ ...query, routeId })}
-          />
-        </OsmRouteTable>
+        <p role="status" className="sr-only">
+          {status}
+        </p>
+        <OsmRouteResults
+          indexState={indexState}
+          view={view}
+          drawnState={drawnState}
+          query={query}
+          isPhone={isPhone}
+          sort={query.sort}
+          onSortBy={sortBy}
+          onChange={onChange}
+          onOpen={(routeId) => onChange({ ...query, routeId })}
+        />
         <OsmTableFooter
-          extractAt={extractAt}
+          // The title says it where it is seen.
+          extractAt={isPhone ? extractAt : null}
           page={view?.page ?? null}
           onPage={(page) => onChange({ ...query, page })}
         />

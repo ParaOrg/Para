@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { FilterIcon } from '@/shared/ui/map-control-icons';
@@ -8,7 +8,7 @@ import { cn } from '@/shared/utils/cn';
 import type { FacetCounts, InParaCounts } from './osm-facet-counts';
 import { OsmFacetEditor } from './osm-facet-editor';
 import { FACETS, FACET_LABELS, editedLabel, type Facet } from './osm-filter-labels';
-import { MENU_ROW, POPOVER_PANEL } from './osm-page-look';
+import { FILTER_PANEL, POPOVER_PANEL } from './osm-page-look';
 import type { OsmTableQuery } from './osm-table-query';
 import { usePopover } from './use-popover';
 
@@ -22,7 +22,7 @@ interface OsmFilterMenuProps {
   onChange: (next: OsmTableQuery) => void;
 }
 
-/** What a facet row says is chosen: "90 days", "2", or nothing. */
+/** What a facet's row says is chosen: "Last 90 days", "2", or nothing. */
 function hintOf(facet: Facet, query: OsmTableQuery): string {
   if (facet === 'edited') return query.edited.kind === 'any' ? '' : editedLabel(query.edited);
   const chosen: Record<Exclude<Facet, 'edited'>, readonly string[]> = {
@@ -35,9 +35,8 @@ function hintOf(facet: Facet, query: OsmTableQuery): string {
 }
 
 /**
- * Filter and its menu (4999:3476, Linear's): the facets on the left, the chosen one's values on
- * the right. No Mode: the count tabs choose it. No Edited by: mapper names are asked one route at
- * a time.
+ * Filter and its card (Figma 71:815): the facets one under another, each opening onto its values,
+ * one at a time. No Mode: the count tabs choose it.
  */
 export function OsmFilterMenu({
   query,
@@ -47,7 +46,7 @@ export function OsmFilterMenu({
   onChange,
 }: OsmFilterMenuProps) {
   const { isOpen, anchorRef, toggle, close } = usePopover();
-  const [facet, setFacet] = useState<Facet>('edited');
+  const [openFacet, setOpenFacet] = useState<Facet | null>(null);
   return (
     <div ref={anchorRef} className="relative">
       <Button
@@ -59,43 +58,74 @@ export function OsmFilterMenu({
         onClick={toggle}
       />
       {isOpen && (
-        <div tabIndex={-1} className={cn(POPOVER_PANEL, 'flex')}>
-          <div
-            role="group"
-            aria-label="Filter by"
-            className="flex w-50 flex-col gap-0.5 border-r border-stroke-default p-2"
-          >
-            {FACETS.map((each, index) => (
-              <button
-                key={each}
-                type="button"
-                aria-pressed={each === facet}
-                data-autofocus={index === 0 ? true : undefined}
-                onClick={() => setFacet(each)}
-                className={cn(MENU_ROW, each === facet && 'bg-bg-fill-secondary')}
-              >
-                <span className="flex-1">{FACET_LABELS[each]}</span>
-                <span className="max-w-24 truncate text-xs/4 text-text-tertiary">
-                  {hintOf(each, query)}
-                </span>
-                <span aria-hidden className="size-4 -rotate-90 *:size-full">
-                  <ChevronDownIcon />
-                </span>
-              </button>
-            ))}
-          </div>
-          <OsmFacetEditor
-            key={facet}
-            facet={facet}
-            query={query}
-            counts={counts}
-            inParaCounts={inParaCounts}
-            today={today}
-            onChange={onChange}
-            onApplied={close}
-          />
+        <div
+          role="group"
+          aria-label="Filter by"
+          tabIndex={-1}
+          className={cn(POPOVER_PANEL, FILTER_PANEL, 'flex flex-col gap-3')}
+        >
+          <p aria-hidden className="text-base/6 font-bold text-para-text-primary">
+            Filter by
+          </p>
+          {FACETS.map((facet, index) => (
+            <FacetSection
+              key={facet}
+              label={FACET_LABELS[facet]}
+              hint={hintOf(facet, query)}
+              isOpen={facet === openFacet}
+              isFirst={index === 0}
+              onToggle={() => setOpenFacet(facet === openFacet ? null : facet)}
+            >
+              <OsmFacetEditor
+                facet={facet}
+                query={query}
+                counts={counts}
+                inParaCounts={inParaCounts}
+                today={today}
+                onChange={onChange}
+                onApplied={close}
+              />
+            </FacetSection>
+          ))}
+          <p className="text-sm/5 text-para-text-secondary">Counts follow the other filters.</p>
         </div>
       )}
+    </div>
+  );
+}
+
+interface FacetSectionProps {
+  label: string;
+  hint: string;
+  isOpen: boolean;
+  isFirst: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}
+
+/** One facet's row, what is chosen at its right, and its editor under it while it is open. */
+function FacetSection({ label, hint, isOpen, isFirst, onToggle, children }: FacetSectionProps) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-3">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? id : undefined}
+        data-autofocus={isFirst ? true : undefined}
+        onClick={onToggle}
+        className="flex items-center gap-2 rounded-sm text-left text-sm/5 font-semibold text-para-text-primary"
+      >
+        <span className="flex-1">{label}</span>{' '}
+        <span className="min-w-0 truncate font-medium text-para-text-action">{hint}</span>
+        <span
+          aria-hidden
+          className={cn('size-4 text-para-icon-primary *:size-full', isOpen && 'rotate-180')}
+        >
+          <ChevronDownIcon />
+        </span>
+      </button>
+      {isOpen && <div id={id}>{children}</div>}
     </div>
   );
 }

@@ -8,6 +8,8 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
   DrawToolbar,
+  DrawnFrom,
+  LINE_SOURCE_HINT,
   saveMessage,
   RouteNameHint,
   StudioDrafts,
@@ -109,6 +111,12 @@ export function PlaygroundTools({
         setNotice={setNotice}
       />
       <OldParaRouteStartTools map={map} oldParaStart={oldParaStart} isDrawing={draw.drawing} />
+      {/* The drawing's panel says it; signed out there is none. */}
+      {draw.drawing && !panels.hasPanel && starts.isFromRoute && (
+        <div className={LINE_SOURCE_HINT}>
+          <DrawnFrom starts={starts} draw={draw} />
+        </div>
+      )}
 
       {draw.drawing ? (
         <DrawToolbar

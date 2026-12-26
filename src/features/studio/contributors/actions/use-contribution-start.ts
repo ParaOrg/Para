@@ -9,7 +9,6 @@ import type { ContributionSource, ContributionStart, UploadNames } from './contr
 import { notRecorded } from './not-recorded';
 import { recordUses, withUses } from './record-uses';
 import { useMarksBesideLine } from './use-marks-beside-line';
-import { CARD_FOOT_PX } from '../../common/draw-room';
 import { fitToLine } from '../../common/fit-to-line';
 import { RecordingGoneError } from '../../data/contributions-write';
 import { fetchContributionsWithHintoIn } from '../../data/hintos-read';
@@ -93,7 +92,7 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
     const around: LngLat[] = next.kind === 'direction' ? next.points : next.ring;
     fitToLine(map, around, {
       maxZoom: 18,
-      phoneFootPx: next.kind === 'direction' ? CARD_FOOT_PX : undefined,
+      isSheetOpen: next.kind === 'direction',
     });
     if (next.kind === 'direction') {
       const { startName, endName, ride, leftBehind } = next;

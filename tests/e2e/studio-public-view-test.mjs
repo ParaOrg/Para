@@ -5,8 +5,9 @@
 //
 // For the same published index (public/data/index.v6.json) the studio's Public
 // map draws the same directions and hotspots as the public page at /, compared
-// by id. Below it, "Waiting for tonight's publish" lists what was approved or
-// taken down since the index's published_at, and is empty once nothing is.
+// by id. Its panel says when that index was published and how much is on it, and
+// "Waiting for tonight's publish" lists what was approved or taken down since,
+// shows a chosen one on the studio's own map, and is empty once nothing waits.
 // The database is a stand-in: only the two tables the list reads, no tiles.
 import { chromium } from 'playwright';
 import { readPublished } from './lib/big-map.mjs';
@@ -32,6 +33,8 @@ let stops = [
     revision: published.source_revisions?.hotspots?.[published.stops[0].id] ?? 1,
   }),
   row('waiting-place', { name: 'Waiting place', updated_at: new Date().toISOString() }),
+  // On the published map until the next publish, and off the studio's.
+  row(published.stops[1].id, { name: 'Leaving place', status: 'taken_down' }),
 ];
 const serve = (route) => {
   const table = new URL(route.request().url()).pathname.split('/rest/v1/')[1];
@@ -109,6 +112,28 @@ check(
     published.stops.every((stop) => inStudio.hotspots.includes(stop.id)),
 );
 
+const now = page.getByRole('region', { name: 'What commuters see now' });
+const counts = await now
+  .getByRole('list', { name: 'On the published map' })
+  .getByRole('listitem')
+  .allInnerTexts();
+const countOf = (word) => Number(counts.find((text) => text.includes(word))?.replace(/\D/g, ''));
+check(
+  'the panel says when the map was published and how much is on it',
+  (await now.locator('time').getAttribute('datetime')) === published.published_at &&
+    countOf('route') === new Set(published.variants.map((v) => v.route_id)).size &&
+    countOf('hotspot') === published.stops.length &&
+    countOf('signboard') === new Set(published.variants.flatMap((v) => v.signboards ?? [])).size,
+  counts.join(', ').replace(/\s+/g, ' '),
+);
+
+const openWaiting = now.getByRole('button', { name: /Waiting for tonight’s publish/ });
+check(
+  '  and how much waits for the next',
+  (await openWaiting.innerText()).includes('1 reaches the map, 1 leaves it'),
+  await openWaiting.innerText(),
+);
+await openWaiting.click();
 const heading = page.getByRole('heading', { name: 'Waiting for tonight’s publish' });
 await heading.waitFor();
 check(
@@ -119,6 +144,48 @@ check(
   'a place already on the map is not listed',
   (await page.getByRole('listitem').filter({ hasText: published.stops[0].name }).count()) === 0 ||
     published.stops[0].name === 'Waiting place',
+);
+
+// ---- One that waits, on the studio's own map
+const camera = () => page.evaluate(() => window.__map.getCenter().toArray());
+const commuters = page.locator('iframe[title="Published Para public map"]');
+const before = await camera();
+await page.getByRole('button', { name: /Leaving place/ }).click();
+await page.getByTestId('waiting-hotspot').waitFor();
+const spot = published.stops[1].point.coordinates;
+const shownAt = await page.evaluate((at) => {
+  const { x, y } = window.__map.project(at);
+  return { x, y, width: window.__map.getContainer().clientWidth };
+}, spot);
+check(
+  'choosing one that leaves shows it on the studio’s map, clear of the panel, the commuters’ page away',
+  !(await commuters.isVisible()) && shownAt.x > 400 && shownAt.x < shownAt.width && shownAt.y > 0,
+  JSON.stringify(shownAt),
+);
+check(
+  '  and says commuters still see it',
+  await page.getByText(/Commuters see it until tonight/).isVisible(),
+);
+await page.getByRole('button', { name: 'Back to the commuters’ map' }).click();
+await commuters.waitFor();
+const after = await camera();
+check(
+  '  the commuters’ page comes back, and the Playground’s camera is where it was',
+  (await page.getByTestId('waiting-hotspot').count()) === 0 &&
+    before.every((value, i) => Math.abs(value - after[i]) < 1e-6),
+  `${before} → ${after}`,
+);
+await page.getByRole('button', { name: /Waiting place/ }).click();
+check(
+  'one the studio’s map does not have says so, the commuters’ page still up',
+  (await page.getByText(/It has nothing to show on the map yet/).isVisible()) &&
+    (await commuters.isVisible()),
+);
+await page.keyboard.press('Escape');
+await now.waitFor();
+check(
+  'Escape goes back to what commuters see now, the focus on the row that was pressed',
+  await openWaiting.evaluate((el) => el === document.activeElement),
 );
 
 // A publish brings the place onto the map: the list empties on the next read.
