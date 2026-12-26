@@ -4,7 +4,6 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { isDrawn, isLoop, type DirectionRow } from '@/features/routes/model/routes';
 
 import { RouteLineActions } from './route-line-actions';
-import type { useDeleteActions } from './use-delete-actions';
 import { useRouteExport } from './use-route-export';
 import type { Drawing } from '../drawing/use-drawing';
 import type { useFollow } from '../drawing/use-follow';
@@ -18,25 +17,26 @@ interface DetailActionsProps {
   hotspots: Pick<ReturnType<typeof useSavedHotspots<HotspotRow>>, 'hotspots' | 'hotspotsAlong'>;
   draw: Pick<Drawing, 'load' | 'startExtend'>;
   opening: ReturnType<typeof useFollow>['opening'];
-  /** An editor who may change the route; else Export alone. */
-  isEditable: boolean;
-  /** A route that is a draft only: no Extend and no Delete, which work on approved rows. */
+  /** A signed-in editor; else Export alone. */
+  canEdit: boolean;
+  /** Another editor has the route: Edit route stands, and cannot be pressed. */
+  isHeld: boolean;
+  /** A route that is a draft only: no Extend, which works on approved rows. */
   isDraftOnly: boolean;
-  onDelete?: ReturnType<typeof useDeleteActions>['onDelete'];
-  /** Closes the detail: Edit Route and Extend start a drawing. */
+  /** Closes the panel: Edit route and Extend start a drawing. */
   onClose: () => void;
 }
 
-/** The route line detail's actions on the open direction: Edit Route, Extend, Export and ⋮'s Delete. */
+/** The route panel's actions on the open direction: Edit route, Extend and Export. */
 export function DetailActions({
   direction,
   saved,
   hotspots,
   draw,
   opening,
-  isEditable,
+  canEdit,
+  isHeld,
   isDraftOnly,
-  onDelete,
   onClose,
 }: DetailActionsProps) {
   const exporter = useRouteExport({
@@ -50,24 +50,22 @@ export function DetailActions({
     onClose();
     void opening(v, start, start === draw.load ? { isToEdit: true } : undefined);
   };
+  // An ikot has no end to go on from (use-follow.ts says so when one is picked); a draft only has
+  // no approved line to go on from, and Edit route extends its drawing.
+  const canExtend = canEdit && !isHeld && !isDraftOnly && isDrawn(direction) && !isLoop(direction);
   return (
-    <RouteLineActions
-      exporter={exporter}
-      onEdit={isEditable ? () => startFromSelected(draw.load) : undefined}
-      onExtend={
-        // An ikot has no end to go on from (use-follow.ts says so when one is picked); a draft
-        // only has no approved line to go on from, and Edit Route extends its drawing.
-        isEditable && !isDraftOnly && isDrawn(direction) && !isLoop(direction)
-          ? () => startFromSelected(draw.startExtend)
-          : undefined
-      }
-      onDelete={
-        isEditable && onDelete && !isDraftOnly
-          ? () => {
-              if (saved.selected) void onDelete(saved.selected);
-            }
-          : undefined
-      }
-    />
+    <>
+      <RouteLineActions
+        exporter={exporter}
+        isHeld={isHeld}
+        onEdit={canEdit ? () => startFromSelected(draw.load) : undefined}
+        onExtend={canExtend ? () => startFromSelected(draw.startExtend) : undefined}
+      />
+      {canEdit && isDraftOnly && (
+        <p className="text-sm/5 text-para-text-secondary">
+          Extend and Delete come after it is published.
+        </p>
+      )}
+    </>
   );
 }

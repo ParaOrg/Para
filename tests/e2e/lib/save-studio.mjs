@@ -926,28 +926,22 @@ export async function openCard(ll) {
 }
 
 /**
- * The open trip's way back, an undrawn slot, begun: "+ Add route" on a computer's route line
- * detail, the trip card's SWITCH on a phone.
+ * The tab of the open route's way back while it is not drawn: named by where it goes, where a
+ * drawn way's is named by its bound.
  */
+export const undrawnTab = () =>
+  page.getByTestId('route-line-detail').getByRole('tab', { name: /^To / });
+
+/** The open route's way back, an undrawn slot, begun by hand from its tab. */
 export async function addReturnTrip() {
-  const add = page.getByTestId('route-line-detail').getByRole('button', { name: '+ Add route' });
-  if (await add.count()) {
-    // A menu of how to add it: drawn by hand here.
-    await add.click();
-    await page.getByRole('menuitem', { name: 'Draw it' }).click();
-  } else await page.getByTestId('trip-ends-switch').click();
+  await undrawnTab().click();
+  await page.getByRole('button', { name: 'Draw the return trip' }).click();
 }
 
-/**
- * The open trip's Delete, and its question's yes: in the ⋮ menu on a computer's route line detail,
- * on a phone's card. Gives back what it asked.
- */
+/** The open route's Delete, in its panel's ⋮ menu, and its question's yes. Gives back what it asked. */
 export async function pressDelete() {
-  const more = page.getByTestId('route-line-detail').getByRole('button', { name: 'More' });
-  if (await more.count()) {
-    await more.click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-  } else await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByTestId('route-line-detail').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   return answerQuestion(page, 'Delete');
 }
 

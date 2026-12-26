@@ -3,11 +3,15 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import type { Direction } from '@/features/routes/model/routes';
 
+import { DeleteNote } from './delete-note';
+import { DetailMenu } from './detail-menu';
 import type { DirectionTab } from './direction-tabs';
 import { DraftLockNotice } from './draft-lock-notice';
 import { RouteLineActions } from './route-line-actions';
 import { RouteLineDetail } from './route-line-detail';
 import { RouteSignboardsSection } from './route-signboards-section';
+import { RoutesFromHere } from './routes-from-here';
+import { PanelNote } from '../common/panel-note';
 
 const route = {
   id: 'r1',
@@ -52,19 +56,20 @@ const BACK_NOT_DRAWN: DirectionTab[] = [
   { direction: direction('d2', true, false), label: 'To B. Silang Kanan Ph 5', isDrawn: false },
 ];
 
-const SUMMARY = [
-  { label: 'Origin', value: 'B. Silang Kanan Ph 5' },
-  { label: 'Destination', value: 'SM Fairview via Maligaya' },
-  { label: 'Via', value: 'Maligaya' },
-  { label: 'Status', value: 'Draft', isAlert: true },
-];
+const FACTS = { distance: '11.3 km', fare: '₱23', mode: 'Jeep', stops: 5, isLoop: false };
 
-const FACTS = [
-  { label: 'Regular fare', value: '₱23 - 24' },
-  { label: 'Transport mode', value: 'Jeep' },
-  { label: 'Distance', value: '11.3km' },
-  { label: 'Stops', value: '5' },
-];
+const NO_HOTSPOTS = { hotspots: [], hotspotsAlong: () => [] };
+const elsewhere = (id: string, to: string): Direction => ({
+  ...direction(id, false),
+  routeId: id,
+  name: `B. Silang Kanan Ph 5 → ${to}`,
+  route: { ...route, id, name: `B. Silang Kanan Ph 5 – ${to}` },
+});
+const FROM_HERE = ['Philcoa', 'Novaliches', 'Tala', 'Deparo'].map((to, i) => ({
+  direction: elsewhere(`o${i + 1}`, to),
+  isBothWays: i % 2 === 0,
+}));
+const handleOpen = fn();
 
 const stop = (id: string, label: string) => ({ id, label, kind: 'hintuan' as const });
 const STOPS = [
@@ -82,7 +87,12 @@ const board = (words: string) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="98" height="40"><rect width="98" height="40" fill="#12110f"/><text x="49" y="26" font-family="sans-serif" font-size="14" font-weight="bold" fill="#3bd16f" text-anchor="middle">${words}</text></svg>`,
   );
 
-const exporter = { busyFormat: null, problem: null, exportAs: fn(async () => undefined) };
+const exporter = {
+  busyFormat: null,
+  problem: null,
+  exportAs: fn(async () => undefined),
+  retry: fn(),
+};
 
 const meta = {
   title: 'Features/Studio/RouteLineDetail',
@@ -90,31 +100,30 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div className="flex h-160 bg-surface-quaternary">
+      <div data-map-box className="@container relative h-screen bg-para-surface-page">
         <Story />
       </div>
     ),
   ],
   args: {
     label: 'B. Silang Kanan Ph 5 → SM Fairview',
+    title: 'B. Silang Kanan Ph 5 to SM Fairview',
+    menu: <DetailMenu onDelete={fn()} />,
+    status: 'published',
+    about: 'Jeep · via Maligaya',
     tabs: TWO_WAYS,
     selectedId: 'd1',
     onSelect: fn(),
     onAddRoute: fn(),
-    actions: <RouteLineActions exporter={exporter} onEdit={fn()} onExtend={fn()} onDelete={fn()} />,
-    summary: SUMMARY,
     facts: FACTS,
-    destinations: [
-      { id: 'o1', to: 'Philcoa', via: 'Maligaya' },
-      { id: 'o2', to: 'Philcoa', via: 'Almar' },
-      { id: 'o3', to: 'Novaliches', via: null },
-    ],
-    onOpenDestination: fn(),
+    actions: <RouteLineActions exporter={exporter} onEdit={fn()} onExtend={fn()} />,
+    stops: STOPS,
+    onStop: fn(),
     signboards: (
       <RouteSignboardsSection signboards={[board('BAYAN'), board('SM'), board('LITEX')]} />
     ),
-    stops: STOPS,
-    onStop: fn(),
+    fromHere: <RoutesFromHere routes={FROM_HERE} hotspots={NO_HOTSPOTS} onOpen={handleOpen} />,
+    onBack: fn(),
   },
 } satisfies Meta<typeof RouteLineDetail>;
 
@@ -122,20 +131,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Both ways drawn: a tab each, named by its bound, Northbound picked; Edit Route and Extend, then
- * Export's menu (CSV, GeoJSON, JSON; a pick hands focus back to Export) and ⋮ with Delete alone.
+ * Both ways drawn: a tab each, named by its bound; Edit route, Extend and Export's menu (CSV,
+ * GeoJSON, JSON; a pick hands focus back), ⋮ with Delete alone, the stops and the other routes out
+ * of the same place, two of them until the rest are asked for.
  */
 export const TwoWays: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      within(canvas.getByTestId('route-summary')).getByText('Draft', { exact: true }),
-    ).toHaveClass('text-para-text-warning');
-    await expect(canvas.getByRole('tab', { name: 'Northbound' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await userEvent.click(canvas.getByRole('tab', { name: 'Southbound' }));
+    await expect(canvas.getByTestId('route-status')).toHaveTextContent('Public');
+    const shown = canvas.getByRole('tab', { name: 'Northbound' });
+    await expect(shown).toHaveAttribute('aria-selected', 'true');
+    shown.focus();
+    await userEvent.keyboard('{ArrowRight}');
     await expect(args.onSelect).toHaveBeenCalledWith('d2');
     const exportButton = canvas.getByRole('button', { name: 'Export' });
     await userEvent.click(exportButton);
@@ -150,110 +157,110 @@ export const TwoWays: Story = {
     ]);
     await userEvent.keyboard('{Escape}');
     await expect(canvas.queryByRole('menu')).toBeNull();
+    await expect(args.onBack).not.toHaveBeenCalled();
     await userEvent.click(canvas.getByRole('button', { name: /Kanlaon/ }));
     await expect(args.onStop).toHaveBeenCalledWith('s2');
-    await userEvent.click(canvas.getByRole('button', { name: /Novaliches/ }));
-    await expect(args.onOpenDestination).toHaveBeenCalledWith('o3');
+    await userEvent.click(canvas.getByRole('button', { name: 'View 2 more destinations' }));
+    await userEvent.click(canvas.getByRole('button', { name: /Deparo/ }));
+    await expect(handleOpen).toHaveBeenCalledWith(FROM_HERE[3].direction);
   },
 };
 
-/**
- * The way back not drawn yet: its tab offers "+ Add route", a menu of how to add it — draw it,
- * or start from an OSM or an old Para route.
- */
+/** On a phone, a sheet at the foot, and Export's formats in a sheet of their own. */
+export const Phone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+};
+
+/** The way back not drawn yet: its tab says so, with the ways to add it. */
 export const ReturnNotDrawn: Story = {
   args: { tabs: BACK_NOT_DRAWN },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: '+ Add route' }));
-    const menu = canvas.getByRole('menu', { name: 'Add route' });
-    await expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.textContent),
-    ).toEqual(['Draw it', 'Start from an OSM route', 'Start from an old Para route']);
-    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Start from an OSM route' }));
-    await expect(args.onAddRoute).toHaveBeenCalledWith('d2', 'osm');
-    await expect(canvas.queryByRole('menu')).toBeNull();
+    await userEvent.click(canvas.getByRole('tab', { name: 'To B. Silang Kanan Ph 5' }));
+    await expect(canvas.getByText('This way isn’t drawn yet.')).toBeVisible();
+    await expect(args.onSelect).not.toHaveBeenCalledWith('d2');
+    await userEvent.click(canvas.getByRole('button', { name: 'Start from an OSM route' }));
+    await expect(args.onAddRoute).toHaveBeenLastCalledWith('osm');
+    await userEvent.click(canvas.getByRole('button', { name: 'Draw the return trip' }));
+    await expect(args.onAddRoute).toHaveBeenLastCalledWith('draw');
   },
 };
 
-/** "+ Add route"'s menu left open in its place, under the undrawn tab, over the detail's body. */
-export const AddRouteMenuOpen: Story = {
-  args: { tabs: BACK_NOT_DRAWN },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: '+ Add route' }));
-    await expect(canvas.getByRole('menu', { name: 'Add route' })).toBeVisible();
-  },
-};
-
-/** "+ Add route" by keyboard: Enter opens it on its first choice, Enter draws the way back. */
-export const AddRouteByKeyboard: Story = {
-  args: { tabs: BACK_NOT_DRAWN },
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement);
-    canvas.getByRole('button', { name: '+ Add route' }).focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByRole('menuitem', { name: 'Draw it' })).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await expect(args.onAddRoute).toHaveBeenCalledWith('d2', 'draw');
-  },
-};
-
-/**
- * Read-only (signed out, or another editor's draft open): Export alone, the locked draft's notice
- * above the tabs, and an undrawn way's tab says "Not drawn yet".
- */
+/** Signed out: Export alone, no ⋮, and an undrawn way that can only be read. */
 export const ReadOnly: Story = {
   args: {
     tabs: BACK_NOT_DRAWN,
+    menu: undefined,
     onAddRoute: undefined,
-    notice: <DraftLockNotice lock={{ state: 'other', name: 'Marisol' }} onRetry={fn()} />,
     actions: <RouteLineActions exporter={exporter} />,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Not drawn yet')).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: /Edit Route|Extend|More/ })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: /Edit route|Extend|More/ })).toBeNull();
     await expect(canvas.getByRole('button', { name: 'Export' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('tab', { name: 'To B. Silang Kanan Ph 5' }));
+    await expect(canvas.queryByRole('button', { name: 'Draw the return trip' })).toBeNull();
   },
 };
 
-/**
- * A route that is a draft only, opened from the editor's draft: Status Draft, Edit Route, and
- * no Extend, ⋮ Delete or "+ Add route", which work on approved rows.
- */
-export const DraftOnly: Story = {
+/** Another editor's draft: who has it, Approve, and Edit route that cannot be pressed. */
+export const HeldByAnother: Story = {
   args: {
-    tabs: BACK_NOT_DRAWN,
-    onAddRoute: undefined,
-    actions: <RouteLineActions exporter={exporter} onEdit={fn()} />,
+    status: 'draft',
+    menu: undefined,
+    notice: (
+      <DraftLockNotice lock={{ state: 'other', name: 'Marisol' }} onRetry={fn()} onApprove={fn()} />
+    ),
+    actions: <RouteLineActions exporter={exporter} onEdit={fn()} isHeld />,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Draft', { exact: true })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Edit Route' })).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: /Extend|More|\+ Add route/ })).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Edit route' })).toBeDisabled();
+  },
+};
+
+/** A route that is a draft only, opened from the editor's draft: no Extend and no Delete yet. */
+export const DraftOnly: Story = {
+  args: {
+    status: 'draft',
+    menu: undefined,
+    tabs: BACK_NOT_DRAWN,
+    onAddRoute: undefined,
+    actions: (
+      <>
+        <RouteLineActions exporter={exporter} onEdit={fn()} />
+        <p className="text-sm/5 text-para-text-secondary">
+          Extend and Delete come after it is published.
+        </p>
+      </>
+    ),
   },
 };
 
 /** An ikot: one direction, so no tabs, and no Extend; its tip listed once among its stops. */
 export const Loop: Story = {
   args: {
+    title: 'UP – Ikot',
+    about: 'Jeep · goes round, one direction',
     tabs: [],
-    actions: <RouteLineActions exporter={exporter} onEdit={fn()} onDelete={fn()} />,
+    facts: { ...FACTS, isLoop: true, stops: 3 },
+    actions: <RouteLineActions exporter={exporter} onEdit={fn()} />,
     stops: [stop('s1', 'Cubao'), stop('s2', 'Kamuning'), stop('s3', 'Kalayaan')],
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole('tablist')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('tablist')).toBeNull();
+    await expect(canvas.getByText('Once round')).toBeVisible();
+    await expect(canvas.queryByText('End')).toBeNull();
   },
 };
 
-/**
- * A line that runs on past its End: the stop it passes there listed under
- * the End, over a full-width divider the rail runs through, and one before the Start above it.
- */
+/** No fare and no vehicle known yet: a line each, saying so. */
+export const NotPricedYet: Story = {
+  args: { about: '', facts: { ...FACTS, fare: undefined, mode: undefined } },
+};
+
+/** Stops the line passes before its Start and past its End, past a divider each. */
 export const StopsPastItsEnds: Story = {
   args: {
     stops: [
@@ -264,35 +271,29 @@ export const StopsPastItsEnds: Story = {
   },
   play: async ({ canvasElement }) => {
     const list = within(canvasElement).getByTestId('route-stops');
-    // The first past each end says which to a screen reader, before its name; no other list item.
     await expect(
       within(list)
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual([
-      'Before the Start, Jordan Plains',
-      ...STOPS.map((s) => s.label),
-      'Past the End, Quezon City Hall',
+      'Jordan PlainsBefore the Start',
+      'B. Silang Kanan Phase 5Start',
+      'KanlaonHintuan',
+      'GesenHintuan',
+      'Maligaya PalengkeHintuan',
+      'SM FairviewEnd',
+      'Quezon City HallPast the End',
     ]);
     await expect(within(list).getAllByRole('listitem')).toHaveLength(STOPS.length + 2);
-    await expect(list.querySelectorAll('hr')).toHaveLength(2);
   },
 };
 
-/** Nothing yet: no other destinations (no section), no signboard and no stops, each said so. */
+/** Nothing yet: no other route from here (no section), no signboard and no stops, each said so. */
 export const Empty: Story = {
-  args: { destinations: [], signboards: <RouteSignboardsSection signboards={[]} />, stops: [] },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByText('Other destinations')).toBeNull();
-    await expect(canvas.getByText('No signboard yet — add one in Edit Route')).toBeVisible();
-    await expect(
-      canvas.getByText('No stops yet — hintuans along the line show here'),
-    ).toBeVisible();
-  },
+  args: { fromHere: null, signboards: <RouteSignboardsSection signboards={[]} />, stops: [] },
 };
 
-/** A file on its way: Export waits, and says so under the actions (a placeholder). */
+/** A file on its way: said over the actions, and Export waits. */
 export const Exporting: Story = {
   args: {
     actions: (
@@ -300,7 +301,6 @@ export const Exporting: Story = {
         exporter={{ ...exporter, busyFormat: 'csv' }}
         onEdit={fn()}
         onExtend={fn()}
-        onDelete={fn()}
       />
     ),
   },
@@ -311,64 +311,50 @@ export const Exporting: Story = {
   },
 };
 
-/** A failed export: what happened and what to do, a placeholder. */
+/** An export that failed: why, and Try again for the same format. */
 export const ExportFailed: Story = {
   args: {
     actions: (
       <RouteLineActions
-        exporter={{
-          ...exporter,
-          problem:
-            "Couldn't export this route (the line could not be read). Check your connection and try again.",
-        }}
+        exporter={{ ...exporter, problem: 'Couldn’t export this route: no connection.' }}
         onEdit={fn()}
         onExtend={fn()}
-        onDelete={fn()}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Try again' }));
+    await expect(exporter.retry).toHaveBeenCalled();
+  },
+};
+
+/** A delete that stopped halfway: what is gone, what is not, and Try again. */
+export const DeleteStopped: Story = {
+  args: {
+    notice: (
+      <DeleteNote
+        subjectId="d1"
+        standing={{
+          subjectId: 'd1',
+          state: 'stopped',
+          text: 'Your draft was discarded, but the delete did not go through: no connection. The published route is still on the map.',
+          onRetry: fn(),
+        }}
       />
     ),
   },
 };
 
-/**
- * A published route with no draft waiting and no via: its summary card has no Via row, and its
- * Status reads Published in Content/quaternary.
- */
-export const Published: Story = {
-  args: {
-    summary: [
-      { label: 'Origin', value: 'B. Silang Kanan Ph 5' },
-      { label: 'Destination', value: 'SM Fairview' },
-      { label: 'Status', value: 'Published' },
-    ],
-  },
-  play: async ({ canvasElement }) => {
-    const summary = within(within(canvasElement).getByTestId('route-summary'));
-    await expect(summary.queryByText('Via')).toBeNull();
-    await expect(summary.getByText('Published')).not.toHaveClass('text-para-text-warning');
-  },
-};
-
-/** Its draft not read yet, or not readable: Status reads "--" until it is known. */
-export const StatusUnknown: Story = {
-  args: {
-    summary: [
-      { label: 'Origin', value: 'B. Silang Kanan Ph 5' },
-      { label: 'Destination', value: 'SM Fairview' },
-      { label: 'Status', value: '--' },
-    ],
-  },
+/** A delete under way. */
+export const Deleting: Story = {
+  args: { notice: <PanelNote tone="busy">Deleting this direction…</PanelNote> },
 };
 
 /** Long names and many stops: the names wrap and the panel scrolls on its own. */
 export const LongContent: Story = {
   args: {
-    label: 'Bagong Silang Phase 5 → SM City Fairview Main Terminal',
-    summary: [
-      { label: 'Origin', value: 'Bagong Silang Phase 5 Kanan Barangay Hall' },
-      { label: 'Destination', value: 'SM City Fairview Main Terminal via Quirino Highway' },
-      { label: 'Via', value: 'Quirino Highway' },
-      { label: 'Status', value: 'Draft', isAlert: true },
-    ],
+    title: 'Bagong Silang Phase 5 Kanan Barangay Hall to SM City Fairview Main Terminal',
+    about: 'Jeep · via Quirino Highway and Regalado Avenue',
     stops: Array.from({ length: 18 }, (_, i) =>
       stop(`l${i}`, i % 4 === 0 ? `North Caloocan City Hall Annex Building ${i}` : `Stop ${i}`),
     ),

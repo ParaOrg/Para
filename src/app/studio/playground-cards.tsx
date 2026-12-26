@@ -1,13 +1,18 @@
 import type { MapLibreMap } from 'maplibre-gl';
+import { useEffect } from 'react';
 
-import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
+import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
+import { RideMarks } from '@/features/routes/map/ride-marks';
+import { openPlaceOf, openTripOf } from '@/features/routes/map/route-card-slots';
 import type { RouteCardsState } from '@/features/routes/map/use-route-cards';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
+import { liveryOf } from '@/features/routes/model/liveries';
 import { directionLine, type DirectionRow } from '@/features/routes/model/routes';
 import {
   BackToRoute,
+  RouteList,
   StudioHotspotCard,
   type AddWay,
   type DraftTrip,
@@ -19,7 +24,6 @@ import {
 import { PlaygroundDraftTrip } from './playground-draft-trip';
 import { StudioTrip } from './studio-trip';
 import { useIsInView } from './use-is-in-view';
-import { withoutItsOverview } from './without-its-overview';
 
 interface PlaygroundCardsProps {
   map: MapLibreMap | null;
@@ -29,10 +33,6 @@ interface PlaygroundCardsProps {
   /** What useRouteCards keeps. */
   routeCards: RouteCardsState<DirectionRow, HotspotRow>;
   canEdit: boolean;
-  /** A computer's screen: a trip opens in the left panel. */
-  isWideScreen: boolean;
-  /** The left panel area's host for the route line detail. */
-  leftPanel: HTMLElement | null;
   /** The Playground is the map on show, not another over it. */
   isPlayground: boolean;
   /** A route that is a draft only, open from its draft (useDraftTrip). */
@@ -43,9 +43,9 @@ interface PlaygroundCardsProps {
 }
 
 /**
- * The Playground's cards, the public map's (RouteCardLayer), with the studio's own trip and
- * hotspot card in its slots; and a draft-only route's detail, which stands in their place. None
- * while a line is drawn.
+ * What the Playground has open to read: the routes on the road tapped, one of them, or a hotspot,
+ * each behind the one picked from it; or a draft-only route, in their place. None while a line is
+ * drawn. What is open, and what the camera does about it, is the public map's (useRouteCards).
  */
 export function PlaygroundCards({
   map,
@@ -54,8 +54,6 @@ export function PlaygroundCards({
   hotspots,
   routeCards,
   canEdit,
-  isWideScreen,
-  leftPanel,
   isPlayground,
   draftTrip,
   opening,
@@ -64,53 +62,68 @@ export function PlaygroundCards({
 }: PlaygroundCardsProps) {
   const { cards, camera } = routeCards;
   const { overviewButton } = camera;
+  const { setIdleSnap } = cards;
+  // On a phone the first sheet a tap opens rests at about half, whatever was tapped.
+  useEffect(() => setIdleSnap(TRIP_OPENS_AT), [setIdleSnap]);
+  const trip = openTripOf(saved, routeCards);
+  const place = openPlaceOf(saved, hotspots, routeCards);
   const framed = saved.selected ? [saved.selected] : cards.choosing ? saved.candidates : [];
   const isInView = useIsInView(map, framed.map(directionLine));
   if (draw.drawing) return null;
   return (
     <>
-      <RouteCardLayer
-        map={map}
-        saved={saved}
-        hotspots={hotspots}
-        routeCards={withoutItsOverview(routeCards)}
-        renderTrip={(trip) => (
-          <StudioTrip
-            trip={trip}
-            map={map}
-            draw={draw}
-            saved={saved}
-            hotspots={hotspots}
-            canEdit={canEdit}
-            isWideScreen={isWideScreen}
-            leftPanel={leftPanel}
-            isPlayground={isPlayground}
-            opening={opening}
-            deletes={deletes}
-            onCloseAll={cards.closeAll}
-            onAddOtherWay={onAddOtherWay}
-          />
-        )}
-        // Keyed on the box, not only the place: the editor's card is for one box.
-        renderPlace={(place) => (
-          <StudioHotspotCard
-            key={place.hotspot.id}
-            hotspot={place.hotspot}
-            map={map}
-            saved={saved}
-            hotspots={hotspots}
-            draw={draw}
-            height={place.height}
-            canEdit={canEdit}
-            clearOfOpen={camera.clearOfOpen}
-            onPickOnPlaceCard={camera.pickOnPlaceCard}
-            onOpenTrip={place.openTrip}
-            onDeleteHotspot={deletes.onDeleteHotspot}
-            onCloseAll={cards.closeAll}
-            onClose={place.close}
-          />
-        )}
-      />
+      <RideMarks map={map} saved={saved} hotspots={hotspots} routeCards={routeCards} />
+      {/* The trip comes before the hotspot's card on purpose: the suites' first `card` is then the trip. */}
+      {trip && (
+        <StudioTrip
+          trip={trip}
+          map={map}
+          draw={draw}
+          saved={saved}
+          hotspots={hotspots}
+          canEdit={canEdit}
+          isPlayground={isPlayground}
+          opening={opening}
+          deletes={deletes}
+          clearOfOpen={camera.clearOfOpen}
+          onCloseAll={cards.closeAll}
+          onAddOtherWay={onAddOtherWay}
+        />
+      )}
+      {/* Keyed on the box, not only the place: the editor's card is for one box. */}
+      {place && (
+        <StudioHotspotCard
+          key={place.hotspot.id}
+          hotspot={place.hotspot}
+          map={map}
+          saved={saved}
+          hotspots={hotspots}
+          draw={draw}
+          height={place.height}
+          canEdit={canEdit}
+          clearOfOpen={camera.clearOfOpen}
+          onPickOnPlaceCard={camera.pickOnPlaceCard}
+          onOpenTrip={place.openTrip}
+          onDeleteHotspot={deletes.onDeleteHotspot}
+          onCloseAll={cards.closeAll}
+          onClose={place.close}
+        />
+      )}
+      {cards.choosing && (
+        // Another tap's things are a list of their own, unscrolled and folded out.
+        <RouteList
+          key={cards.choice.map((c) => c.id).join()}
+          saved={saved}
+          hotspots={hotspots}
+          height={cards.height}
+          hidden={!!saved.selected || cards.tripBehind}
+          onFlip={camera.flipList}
+          onPicks={camera.filterList}
+          onRoute={(v) => camera.openTrip(v, liveryOf(v))}
+          onHotspot={(s) => cards.openHotspot(s.id)}
+          onClose={cards.closeAll}
+        />
+      )}
       <BackToRoute
         map={map}
         isShown={overviewButton.isShown && !isInView}
@@ -118,7 +131,7 @@ export function PlaygroundCards({
         isBesideList={cards.choosing && !saved.selected}
         onBack={overviewButton.go}
       />
-      {draftTrip && isWideScreen && leftPanel && (
+      {draftTrip && (
         <PlaygroundDraftTrip
           map={map}
           trip={draftTrip}
@@ -126,9 +139,9 @@ export function PlaygroundCards({
           hotspots={hotspots}
           draw={draw}
           canEdit={canEdit}
-          leftPanel={leftPanel}
           isPlayground={isPlayground}
           opening={opening}
+          clearOfOpen={camera.clearOfOpen}
         />
       )}
       {deletes.confirmDialog}

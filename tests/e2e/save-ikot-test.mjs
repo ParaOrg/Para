@@ -344,7 +344,7 @@ let drawn;
   );
   check(
     'Delete on an ikot asks about the ikot, and takes the route down with its only direction emptied',
-    asked === 'Delete the ikot "UP – Ikot"?' &&
+    asked === 'Delete “UP – Ikot”? It leaves the public map at the next publish.' &&
       isTakenDown() &&
       directionsOf(ikot?.id).every((v) => v.shape === null) &&
       !tables.route_stop.some((l) => l.route_variant_id === ikotV?.[0]?.id) &&

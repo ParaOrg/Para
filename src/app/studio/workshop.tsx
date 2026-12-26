@@ -66,13 +66,11 @@ interface WorkshopProps {
  * The map and every editing tool, for a signed-in editor or a test session. The composition root:
  * the state and the hooks' results passed down. What it decides lives in the studio's panels: the
  * return-trip offer (return-trip.ts), a route's end refusing a delete (hotspot-in-use.ts), the
- * deletes themselves (use-delete-actions.ts), the saved toasts (save-toast.ts) and what the trip
- * card adds for an editor (trip-card-extras.tsx).
+ * deletes themselves (use-delete-actions.ts) and the saved toasts (save-toast.ts).
  */
 export function Workshop({ session, recovery }: WorkshopProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
-  const [leftPanel, setLeftPanel] = useState<HTMLDivElement | null>(null);
   const [contributorsPanel, setContributorsPanel] = useState<HTMLDivElement | null>(null);
   const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null);
   // Which of the three maps is shown. Only the Playground has tools: the others
@@ -152,7 +150,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     ownLayers: DRAFT_TAP_LAYERS,
     hiddenDirectionId: draw.target.directionId,
     isBesideCredits: true,
-    isTripBeside: isWideScreen,
   });
   const { cards, camera } = routeCards;
   const { root } = camera;
@@ -257,7 +254,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             starts={starts}
             draftHotspots={draftOnly.hotspots}
           />
-          <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
           <div ref={setContributorsPanel} className="contents" />
           {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet). */}
           <div
@@ -345,8 +341,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 // Every editor edits every route and hotspot (migration 0015), and there is no
                 // sign-up: the database refuses anyone else's writes whatever this shows.
                 canEdit={isSignedIn}
-                isWideScreen={isWideScreen}
-                leftPanel={leftPanel}
                 isPlayground={isPlayground}
                 draftTrip={draftTrip.trip}
                 opening={opening}

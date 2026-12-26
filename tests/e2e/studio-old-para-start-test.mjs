@@ -2,7 +2,7 @@
 // against the save suites' stand-in for the database (lib/save-studio.mjs): the + menu's "Route
 // from old Para", the picker's search by Para ID and by name, a route with a line seeded as the
 // OSM start seeds one (its one gap to check), its save a draft that publishes nothing, then, once
-// approved, "+ Add route" → "Start from an old Para route" filling its empty slot, then a route
+// approved, the undrawn way's tab → Start from an old Para route filling its empty slot, then a route
 // with no line, its start placed and its end marked. The old Para route files are the
 // suite's own: one route from Philcoa to UP - Ikot with an 82 m gap, and one with no line. The
 // router has no roads here, so the line between the seeded points is drawn straight.
@@ -155,7 +155,7 @@ check(
   writes.map((w) => `${w.method} ${w.table}`).join(', '),
 );
 
-// ---- 3b. "+ Add route" fills that route's empty slot from an old Para route: PARA-9002 has no
+// ---- 3b. The undrawn way's tab fills that route's empty slot from an old Para route: PARA-9002 has no
 // line, but runs from UP - Ikot to Philcoa, the other way round, so nothing is said of its way.
 const newRouteId = tables.draft.find((d) => d.kind === 'route' && d.is_new === true)?.subject_id;
 await approveAll();
@@ -165,12 +165,12 @@ await go(LINE[1], 16);
 await clickAt([(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2], 700);
 const detail = page.getByTestId('route-line-detail');
 await detail.waitFor();
-await detail.getByRole('button', { name: '+ Add route' }).click();
-await page.getByRole('menuitem', { name: 'Start from an old Para route' }).click();
+await detail.getByRole('tab', { name: /^To / }).click();
+await detail.getByRole('button', { name: 'Start from an old Para route' }).click();
 const forSlot = page.getByRole('region', { name: 'Start from an old Para route' });
 await forSlot.waitFor();
 check(
-  '"+ Add route" → "Start from an old Para route" opens the same picker, the detail closed',
+  "the undrawn way's tab → Start from an old Para route opens the same picker, the detail closed",
   !!slotId && !(await detail.isVisible()),
 );
 await forSlot.getByLabel('Name, place or Para ID').fill('PARA-9002');

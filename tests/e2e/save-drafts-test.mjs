@@ -425,11 +425,11 @@ check(
   `${await pointsShown()} points`,
 );
 check(
-  '  with Edit Route, and no Extend, Delete or "+ Add route", which need approved rows',
+  '  with Edit Route, and no Extend, Delete or way to add the way back, which need approved rows',
   (await draftDetail.getByRole('button', { name: 'Edit route' }).isVisible()) &&
     (await draftDetail.getByRole('button', { name: 'Extend' }).count()) === 0 &&
     (await draftDetail.getByRole('button', { name: 'More' }).count()) === 0 &&
-    (await draftDetail.getByRole('button', { name: '+ Add route' }).count()) === 0,
+    (await draftDetail.getByRole('button', { name: 'Draw the return trip' }).count()) === 0,
 );
 // The dashed line tapped again is DraftLines' tap, not an empty one: the detail stays.
 await clickAt(OUT[1], 700);
@@ -491,9 +491,8 @@ const closeByBadge = async () => {
   await page.mouse.click(x + 4, y + 4);
 };
 
-/** "+ Add route" on the route line detail's undrawn tab, a computer's. */
-const addRoute = () =>
-  page.getByTestId('route-line-detail').getByRole('button', { name: '+ Add route' });
+/** The route line detail's tab for a way not drawn yet, named by where it goes. */
+const undrawnTab = () => page.getByTestId('route-line-detail').getByRole('tab', { name: /^To / });
 
 const moreButton = () =>
   page.getByTestId('route-line-detail').getByRole('button', { name: 'More' });
@@ -508,22 +507,23 @@ async function pressDelete() {
 const slotId = draftDirections.find((v) => v.shape === null)?.id;
 const BACK_MID = at(0, -0.0015);
 await openCard(OUT[1]);
-await waitFor(() => addRoute().isVisible());
+await waitFor(() => undrawnTab().isVisible());
 check(
-  'the outbound\'s detail offers "+ Add route" on the way back\'s tab while it is a slot',
-  await addRoute().isVisible(),
+  "the outbound's detail has a tab for the way back while it is a slot",
+  await undrawnTab().isVisible(),
 );
-await addRoute().click();
+await undrawnTab().click();
+const undrawnPanel = page.getByRole('tabpanel');
 check(
-  '  it opens a menu: draw it, or start from an OSM or an old Para route',
-  (
-    await page.getByRole('menu', { name: 'Add route' }).getByRole('menuitem').allInnerTexts()
-  ).join() === 'Draw it,Start from an OSM route,Start from an old Para route',
+  '  it says the way is not drawn yet: draw it, or start from an OSM or an old Para route',
+  (await undrawnPanel.innerText()).includes('This way isn’t drawn yet.') &&
+    (await undrawnPanel.getByRole('button').allInnerTexts()).join() ===
+      'Draw the return trip,Start from an OSM route,Start from an old Para route',
 );
-await page.getByRole('menuitem', { name: 'Draw it' }).click();
+await undrawnPanel.getByRole('button', { name: 'Draw the return trip' }).click();
 await page.waitForTimeout(400);
 check(
-  '"Draw it" starts the return trip with no point placed',
+  '"Draw the return trip" starts it with no point placed',
   (await pointsShown()) === 0,
   `${await pointsShown()} points`,
 );
@@ -758,7 +758,7 @@ await page.getByTestId('route-line-detail').waitFor({ timeout: 10000 });
 // the delete is the only change approved with it.
 const ownDraft = draftOf('route', route?.id);
 const OWN_CONFIRM =
-  /^Delete ".+" — .+\? Your unapproved changes to this route will be discarded\.$/;
+  /^Delete “.+ to .+”, \w+bound\? Your unapproved changes to this route will be discarded\.$/;
 // A real change waits in the own draft: a board listed, which the delete must not publish.
 const keptBoard = 'kept-board.svg';
 const ownDirection = ownDraft?.payload.directions.find((v) => v.id === outV?.id);
@@ -823,7 +823,9 @@ tables.draft.push({
 });
 n = log.length;
 await pressDelete();
-await waitFor(async () => (await body()).includes('This is being changed by'));
+await waitFor(async () =>
+  (await body()).includes('is changing this route, so it can’t be deleted now'),
+);
 w = writesSince(n);
 check(
   "Delete refuses on another editor's draft: no confirm, no write",

@@ -1,94 +1,134 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode, type Ref } from 'react';
 
-import type { OtherRoute } from '@/features/routes/cards/trip-more-routes';
+import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import type { AddWay } from './add-way';
 import type { DirectionTab } from './direction-tabs';
-import { OtherDestinations } from './other-destinations';
-import type { RouteStop } from './route-line-facts';
+import type { RouteFacts, RouteStatus, RouteStop } from './route-line-facts';
 import { RouteLineTabs, tabIdOf } from './route-line-tabs';
+import { RouteNumbers } from './route-numbers';
+import { RouteStatusPill } from './route-status-pill';
 import { RouteStopsSection } from './route-stops-section';
-import { RouteSummaryCard, type RouteSummaryFact } from './route-summary-card';
-import { TransitLineInfo, type TransitLineFact } from './transit-line-info';
+import { UndrawnWay } from './undrawn-way';
+import { ReadingSheet } from '../common/reading-sheet';
 
-interface RouteLineDetailProps {
-  /** What the panel is, to a screen reader: the open direction's name. */
+export interface RouteLineDetailProps {
+  /** The open direction's name as the map keeps it: what the suites and a screen reader call it. */
   label: string;
-  /** Above the tabs: the draft notice, or another editor's locked draft. */
-  notice?: ReactNode;
+  /** "Cubao to Marikina", or an ikot's own name. */
+  title: string;
+  /** ⋮, at the title's right. */
+  menu?: ReactNode;
+  status: RouteStatus;
+  /** What it is, in a line (aboutLine). */
+  about: string;
   /** One per direction (directionTabs); none for a loop, which has no tabs. */
   tabs: readonly DirectionTab[];
   /** The direction shown. */
   selectedId: string;
+  /** Another drawn direction's tab picked. */
   onSelect: (directionId: string) => void;
-  /** "+ Add route" on an undrawn direction's tab; absent where read-only. */
-  onAddRoute?: (directionId: string, how: AddWay) => void;
-  /** Edit Route, Extend, Export and ⋮ (RouteLineActions). */
+  /** Adds the direction not drawn yet, from its tab; absent where read-only. */
+  onAddRoute?: (how: AddWay) => void;
+  facts: RouteFacts;
+  /** Over the actions: another editor's draft, a delete on its way or stopped. */
+  notice?: ReactNode;
+  /** Edit route, Extend and Export (RouteLineActions). */
   actions: ReactNode;
-  /** The summary card's rows (routeSummaryFacts). */
-  summary: readonly RouteSummaryFact[];
-  facts: readonly TransitLineFact[];
-  destinations: readonly OtherRoute[];
-  onOpenDestination: (id: string) => void;
-  /** Its Signboard: the boards to switch (RouteSignboards), or to read (RouteSignboardsSection). */
-  signboards: ReactNode;
   stops: readonly RouteStop[];
   onStop: (id: string) => void;
+  /** Its signboards: the boards to switch (RouteSignboards), or to read (RouteSignboardsSection). */
+  signboards: ReactNode;
+  /** The other routes out of the same place (RoutesFromHere). */
+  fromHere: ReactNode;
+  onBack: () => void;
+  /** Kept behind what was opened from it, the signboard library. */
+  hidden?: boolean;
+  height?: SheetHeight;
+  ref?: Ref<HTMLDivElement>;
 }
 
 /**
- * The studio's route line detail on a computer (4906:29265), in the left panel area, 384 across
- * and the full height: the tabs along its top, then its actions, the summary card and its
- * sections, 24 apart, scrolling on their own: Transit line information, Other destinations,
- * Signboard, Route Stops.
+ * One route to read (Figma 50:223): its name, a tab for each way, its length, fare and stops, what
+ * can be done with it, then its stops, its signboards and the other routes from where it starts.
+ * A way not drawn yet has its tab too, with the ways to add it.
  */
 export function RouteLineDetail({
   label,
-  notice,
+  title,
+  menu,
+  status,
+  about,
   tabs,
   selectedId,
   onSelect,
   onAddRoute,
-  actions,
-  summary,
   facts,
-  destinations,
-  onOpenDestination,
-  signboards,
+  notice,
+  actions,
   stops,
   onStop,
+  signboards,
+  fromHere,
+  onBack,
+  hidden,
+  height,
+  ref,
 }: RouteLineDetailProps) {
   const panelId = useId();
+  const [undrawnId, setUndrawnId] = useState<string | null>(null);
+  const undrawn = tabs.find((tab) => tab.direction.id === undrawnId && !tab.isDrawn);
+  const tabId = undrawn?.direction.id ?? selectedId;
   const hasTabs = tabs.length > 0;
+  const handleTab = ({ direction, isDrawn }: DirectionTab) => {
+    setUndrawnId(isDrawn ? null : direction.id);
+    if (isDrawn && direction.id !== selectedId) onSelect(direction.id);
+  };
   return (
-    <section
-      data-testid="route-line-detail"
-      aria-label={label}
-      className="flex h-full w-96 shrink-0 flex-col bg-surface font-sn-pro shadow-bottom-sheet-top-shadow"
-    >
-      {notice && <div className="shrink-0 px-4 pt-4 empty:hidden">{notice}</div>}
-      {hasTabs && (
-        <RouteLineTabs
-          tabs={tabs}
-          selectedId={selectedId}
-          panelId={panelId}
-          onSelect={onSelect}
-          onAddRoute={onAddRoute}
-        />
-      )}
-      <div
-        id={panelId}
-        role={hasTabs ? 'tabpanel' : undefined}
-        aria-labelledby={hasTabs ? tabIdOf(panelId, selectedId) : undefined}
-        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-6 pb-4"
+    // The whole panel, its title's row too, for the suites to find: it draws no box of its own.
+    <div data-testid="route-line-detail" className="contents">
+      <ReadingSheet
+        testId="card"
+        label={label}
+        title={title}
+        menu={menu}
+        backLabel="Back"
+        onBack={onBack}
+        hidden={hidden}
+        height={height}
+        ref={ref}
       >
-        {actions}
-        <RouteSummaryCard facts={summary} />
-        <TransitLineInfo facts={facts} />
-        <OtherDestinations destinations={destinations} onOpen={onOpenDestination} />
-        {signboards}
-        <RouteStopsSection stops={stops} onStop={onStop} />
-      </div>
-    </section>
+        {(about || status !== 'unknown') && (
+          <div className="flex items-center justify-between gap-2 text-sm/5 text-para-text-secondary">
+            {about}
+            <RouteStatusPill status={status} />
+          </div>
+        )}
+        {hasTabs && (
+          <RouteLineTabs tabs={tabs} selectedId={tabId} panelId={panelId} onSelect={handleTab} />
+        )}
+        <div
+          id={panelId}
+          role={hasTabs ? 'tabpanel' : undefined}
+          aria-labelledby={hasTabs ? tabIdOf(panelId, tabId) : undefined}
+          className="flex flex-col gap-4 @float:gap-6"
+        >
+          {undrawn ? (
+            <UndrawnWay onAdd={onAddRoute} />
+          ) : (
+            <>
+              <RouteNumbers facts={facts} />
+              <div className="flex flex-col gap-3">
+                {notice}
+                {actions}
+              </div>
+              <RouteStopsSection stops={stops} isLoop={facts.isLoop} onStop={onStop} />
+              {signboards}
+              {fromHere}
+            </>
+          )}
+        </div>
+      </ReadingSheet>
+    </div>
   );
 }
