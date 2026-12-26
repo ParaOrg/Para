@@ -22,7 +22,7 @@ interface DraftsPanelProps {
   drafts: readonly DraftRow[] | undefined;
   hasFailed: boolean;
   onRetry: () => void;
-  /** The places' names (useReviewNames). */
+  /** The places' names (useDraftPlaces). */
   places: ReadonlyMap<string, string>;
   /** Kept behind what was opened from it. */
   hidden?: boolean;

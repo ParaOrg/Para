@@ -4,8 +4,8 @@ import { DraftMark } from './draft-mark';
 import { useStudioSession } from '../auth/use-studio-session';
 import { isAnothersDraft } from '../data/draft-lock';
 import { reviewAnchor } from '../data/review-geometry';
-import { reviewDraftOf } from '../data/review-label';
 import type { DraftRow } from '../data/review-schema';
+import { draftNameOf } from '../panels/drafted-route';
 
 interface DraftMarkersProps {
   map: MapLibreMap;
@@ -27,7 +27,7 @@ export function DraftMarkers({ map, drafts, places, chosenId, onReview }: DraftM
           key={draft.id}
           map={map}
           at={at}
-          name={reviewDraftOf(draft, places).label}
+          name={draftNameOf(draft, places)}
           isAnothers={userId !== null && isAnothersDraft(draft, userId)}
           isChosen={draft.id === chosenId}
           onOpen={() => onReview(draft.id)}

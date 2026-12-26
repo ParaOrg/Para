@@ -2,10 +2,9 @@ import * as z from 'zod/mini';
 
 import type { HotspotKind } from '@/features/routes/model/hotspots';
 
-import { draftedRouteOf } from './drafted-route';
+import { draftedRouteOf, draftNameOf } from './drafted-route';
 import { agoWords } from '../common/ago-words';
 import { editorNameOf } from '../data/draft-lock';
-import { reviewDraftOf } from '../data/review-label';
 import type { DraftRow } from '../data/review-schema';
 
 /** One draft as the Drafts panel lists it. */
@@ -18,7 +17,7 @@ export interface DraftEntry {
 }
 
 interface DraftEntriesOptions {
-  /** The places' names, which name the routes between them (useReviewNames). */
+  /** The places' names, which name the routes between them (useDraftPlaces). */
   places: ReadonlyMap<string, string>;
   /** Every editor's name, by account; empty until they are read. */
   editors: ReadonlyMap<string, string>;
@@ -56,7 +55,7 @@ function entryOf(
   const route = draft.kind === 'route' ? draftedRouteOf(draft, places) : null;
   return {
     id: draft.id,
-    name: route?.title ?? reviewDraftOf(draft, places).label,
+    name: draftNameOf(draft, places),
     sign: signOf(draft),
     detail: sentence([maker, route?.via && `via ${route.via}`, ago && `changed ${ago}`]),
   };

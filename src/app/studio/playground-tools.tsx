@@ -91,6 +91,7 @@ export function PlaygroundTools({
         <StudioDrafts
           key={session?.user.id}
           map={map}
+          hotspots={hotspots.hotspots}
           onOpenDraft={onOpenDraft}
           onApproved={() => void Promise.all([saved.reload(), hotspots.reload()])}
           isListOpen={isDraftListOpen}

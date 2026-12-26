@@ -21,15 +21,17 @@ interface DraftMarkProps {
 
 /** A draft's name on the map (Figma I1), to open it; whose it is, its sign says beside it. */
 export function DraftMark({ map, at, name, isAnothers, isChosen, onOpen }: DraftMarkProps) {
-  const el = useMarkerElement('draft-mark');
+  // The open one stands over the others.
+  const el = useMarkerElement('draft-mark', 'has-aria-current:z-10');
   // A drag that starts on it still pans the map.
   useMapMarker(map, el, at, { onTap: onOpen, dragsPass: true });
   return createPortal(
     <button
       type="button"
       aria-label={`Draft: ${name}`}
+      aria-current={isChosen || undefined}
       className={cn(
-        'flex max-w-48 items-center gap-1.5 rounded-full px-3 py-2 font-sn-pro text-sm/4 font-semibold shadow-lg',
+        'flex max-w-64 items-center gap-1.5 rounded-full px-3 py-2 font-sn-pro text-sm/4 font-semibold shadow-lg',
         isChosen
           ? 'bg-para-action-primary text-para-text-on-action'
           : isAnothers

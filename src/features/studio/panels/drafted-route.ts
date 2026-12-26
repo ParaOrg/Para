@@ -53,6 +53,12 @@ export function draftedRouteOf(
   };
 }
 
+/** What a draft is called wherever the drafts are listed: a route by its ends, "Liwasan to Tala". */
+export function draftNameOf(draft: DraftRow, places: ReadonlyMap<string, string>): string {
+  const route = draft.kind === 'route' ? draftedRouteOf(draft, places) : null;
+  return route?.title ?? reviewDraftOf(draft, places).label;
+}
+
 function stateOf(draft: DraftRow): RouteDraftState | null {
   try {
     return routeStateFromDraft(draft);

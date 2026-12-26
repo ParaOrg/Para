@@ -7,10 +7,11 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { DraftLines } from './draft-lines';
 import { DraftMarkers } from './draft-markers';
 import { showDrafts } from './show-drafts';
+import { useDraftPlaces } from './use-draft-places';
 import { subscribeReviewChanges } from '../data/review-events';
 import { reviewKeys } from '../data/review-keys';
 import type { DraftRow } from '../data/review-schema';
-import { useReviewNames, useReviewQuery } from '../data/use-review-query';
+import { useReviewQuery } from '../data/use-review-query';
 import { DraftPlaceCard } from '../panels/draft-place-card';
 import { DraftsPanel } from '../panels/drafts-panel';
 import { HeldDraftPanel } from '../panels/held-draft-panel';
@@ -20,10 +21,9 @@ const NO_DRAFTS: DraftRow[] = [];
 
 interface StudioDraftsProps {
   map: MapLibreMap | null;
-  /**
-   * A draft tapped on the map, with the direction whose line was tapped when known; `isToEdit`
-   * from a draft place card's Edit (useOpenDraft).
-   */
+  /** The approved hotspots, which name the routes drafted between them. */
+  hotspots: readonly HotspotRow[];
+  /** A draft tapped, and the direction whose line was; `isToEdit` from a place card's Edit. */
   onOpenDraft: (draft: DraftRow, directionId?: string, isToEdit?: boolean) => DraftOpening;
   /** Another editor's new draft approved from its panel: the map reads its rows again. */
   onApproved: () => void;
@@ -38,11 +38,11 @@ interface StudioDraftsProps {
  * Every draft on the map, signed in: a route's drawn ways dashed, a mark at each draft, and the
  * list of them by name. A tap opens one to read first (useOpenDraft): a route's in its route line
  * detail on a computer, a place that is a draft only in its card here (DraftPlaceCard); another
- * editor's new route, which has no card, in its panel (HeldDraftPanel). The list is read again
- * whenever a draft changes.
+ * editor's new route, which has no card, in its panel (HeldDraftPanel).
  */
 export function StudioDrafts({
   map,
+  hotspots,
   onOpenDraft,
   onApproved,
   isListOpen,
@@ -52,7 +52,7 @@ export function StudioDrafts({
   const client = useQueryClient();
   const query = useReviewQuery();
   const drafts = query.data;
-  const names = useReviewNames(drafts ?? NO_DRAFTS);
+  const names = useDraftPlaces(drafts ?? NO_DRAFTS, hotspots);
   useEffect(
     () =>
       subscribeReviewChanges(() => {
@@ -60,8 +60,7 @@ export function StudioDrafts({
       }),
     [client],
   );
-  // onOpenDraft is a new function every render (useOpenDraft); the ref keeps the tap the map's
-  // layers listen with changing only when the drafts do.
+  // A new function every render: the ref keeps what the map's layers call from changing with it.
   const onOpenDraftRef = useRef(onOpenDraft);
   useEffect(() => {
     onOpenDraftRef.current = onOpenDraft;
@@ -95,7 +94,7 @@ export function StudioDrafts({
     if (map && draft) showDrafts(map, [draft]);
     openDraft(id);
   };
-  // The card follows its draft as the list is read again: approved or discarded, it goes.
+  // It goes with its draft, approved or discarded.
   const placeDraft = place && drafts?.find((d) => d.id === place.draft.id);
   const chosenId = held?.id ?? placeDraft?.id ?? null;
   return (

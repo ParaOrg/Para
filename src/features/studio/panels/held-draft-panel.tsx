@@ -1,7 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
 import { DraftLockNotice } from './draft-lock-notice';
-import { draftedRouteOf } from './drafted-route';
+import { draftedRouteOf, draftNameOf } from './drafted-route';
 import { DraftedRouteFields } from './drafted-route-fields';
 import { FormFacts } from './form-facts';
 import { RouteStatusPill } from './route-status-pill';
@@ -9,7 +9,6 @@ import { useDraftRowLock } from './use-draft-lock';
 import { useStoredDraft } from './use-stored-draft';
 import { BusyButton } from '../common/busy-button';
 import { ReadingSheet } from '../common/reading-sheet';
-import { reviewDraftOf } from '../data/review-label';
 import type { DraftRow } from '../data/review-schema';
 import { LinePreview } from '../maps/line-preview';
 
@@ -20,7 +19,7 @@ interface HeldDraftPanelProps {
   map: MapLibreMap | null;
   /** Another editor's draft of a route with no approved row: it has no card to open. */
   draft: DraftRow;
-  /** The places' names, for its ends and its title (useReviewNames). */
+  /** The places' names, for its ends and its title (useDraftPlaces). */
   places: ReadonlyMap<string, string>;
   /** Approved or discarded: the map's routes and places are read again. */
   onSettled: () => void;
@@ -46,7 +45,7 @@ export function HeldDraftPanel({ map, draft, places, onSettled, onClose }: HeldD
     onDiscarded: handleSettled,
   });
   const route = draftedRouteOf(draft, places);
-  const title = route?.title ?? reviewDraftOf(draft, places).label;
+  const title = draftNameOf(draft, places);
   const isBusy = stored.isApproving || stored.isDiscarding;
   const isAnothers = lock.state === 'other';
   return (
