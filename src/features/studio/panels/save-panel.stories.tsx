@@ -673,7 +673,7 @@ export const DrawingALine: Story = {
   args: { step: 'drawing' },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('draw-facts')).toHaveTextContent('3Points');
+    await expect(canvas.getByTestId('draw-facts')).toHaveTextContent('Points3');
     await userEvent.click(canvas.getByRole('button', { name: /^Remove point 2/ }));
     await expect(args.draw.deleteSelected).toHaveBeenCalled();
     await userEvent.click(canvas.getByRole('button', { name: 'Next: details' }));
