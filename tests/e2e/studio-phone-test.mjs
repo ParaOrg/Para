@@ -795,12 +795,13 @@ await discard();
     }, BONI);
     await phone.waitForTimeout(500);
   };
-  const canvas = await phone.locator('canvas.maplibregl-canvas').boundingBox();
   const pixel = async (at) => {
     // A step begun may ease the box clear of its sheet: aimed at once the map is at rest.
     await phone.waitForTimeout(200);
     await phone.waitForFunction(() => !window.__map.isMoving());
     const [x, y] = await drawing(phone).proj(at);
+    // Read each time: the studio's bar makes way for the map while a box is drawn.
+    const canvas = await phone.locator('canvas.maplibregl-canvas').boundingBox();
     return [canvas.x + x, canvas.y + y];
   };
   const tapAt = async (at) => {
