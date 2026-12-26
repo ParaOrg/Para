@@ -50,3 +50,8 @@ export const Warning: Story = {
 export const Passed: Story = {
   args: { tone: 'passed', children: 'Every route through here was updated.' },
 };
+
+/** Nothing is wrong, but it decides what to do next. */
+export const Mind: Story = {
+  args: { tone: 'mind', children: 'This picture is already in the library.' },
+};
