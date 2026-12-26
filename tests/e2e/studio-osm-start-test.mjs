@@ -2,7 +2,7 @@
 // save suites' stand-in for the database (lib/save-studio.mjs): the + menu's "Route from OSM", the
 // picker's search, the route's card, a drawing seeded from the route's line with its one gap to
 // check, the drawing kept over a reload, and its save a draft that publishes nothing; then, once
-// approved, "+ Add route" → "Start from an OSM route" filling the route's empty slot, the toast
+// approved, the undrawn way's tab → Start from an OSM route filling the route's empty slot, the toast
 // saying the line runs the same way as the drawn one, and its save, the link to the relation
 // refused, saying so with the draft kept; then the OSM routes page's table of the same files, its
 // search and mode in the address, Back, Map back to the map, a route's drawer, and a drawing
@@ -269,7 +269,7 @@ check(
 );
 await publicPage.close();
 
-// ---- 7. "+ Add route" fills the route's empty slot from an OSM route
+// ---- 7. The undrawn way's tab fills the route's empty slot from an OSM route
 await approveAll();
 const osmRoute = tables.route.find((r) => r.id === draft?.subject_id);
 const slotId = directionsOf(osmRoute?.id).find((v) => v.shape === null)?.id;
@@ -321,15 +321,15 @@ check(
   isDetailOpenBefore && isDetailOpenAfterBack && (await detail.count()) === 0,
   `before ${openBefore}; after Back ${openAfterBack}; after a second Back ${await whatIsOpen()}`,
 );
-// The detail again, for "+ Add route".
+// The detail again, for its undrawn way's tab.
 await go(LINE[1], 16);
 await clickAt(tapAt, 700);
 await detail.waitFor();
-await detail.getByRole('button', { name: '+ Add route' }).click();
-await page.getByRole('menuitem', { name: 'Start from an OSM route' }).click();
+await detail.getByRole('tab', { name: /^To / }).click();
+await detail.getByRole('button', { name: 'Start from an OSM route' }).click();
 await picker.waitFor();
 check(
-  '"+ Add route" → "Start from an OSM route" opens the same picker, the detail closed',
+  "the undrawn way's tab → Start from an OSM route opens the same picker, the detail closed",
   (await picker.isVisible()) && !(await detail.isVisible()),
 );
 await picker.getByLabel('Ref, name or relation id').fill('T999');

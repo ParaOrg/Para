@@ -112,7 +112,7 @@ export function PlaygroundTools({
       {draw.drawing ? (
         <DrawToolbar
           draw={draw}
-          onDone={panels.hasHotspotPanel ? undefined : panels.onDone}
+          onDone={panels.isBoxAtDetails ? undefined : panels.onDone}
           isBeside={panels.hasPanel}
           isAway={panels.isStripAway}
           keys={isPlayground && !isCovered && !panels.isMapCovered && !isAccountDialogOpen}

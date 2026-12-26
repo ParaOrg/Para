@@ -71,7 +71,7 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
       return;
     }
     const around: LngLat[] = next.kind === 'direction' ? next.points : next.ring;
-    fitToLine(map, around, { maxZoom: 18, isPanelBeside: next.kind === 'direction' });
+    fitToLine(map, around, { maxZoom: 18 });
     if (next.kind === 'direction') {
       setNames({ start: next.startName, end: next.endName });
       draw.startWithPoints(next.points, null, next.contributionId);

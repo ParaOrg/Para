@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 
 import { EntranceSign } from '@/features/routes/cards/entrance-sign';
 import { DeleteIcon } from '@/shared/ui/delete-icon';
@@ -35,7 +35,7 @@ interface EntryPointRowProps {
 }
 
 /**
- * One entry point in a station's sidebar (Figma 5417:3889, 3a): its sign and where it stands, which
+ * One entry point in a station's sidebar (the studio's Figma, G4): its sign and where it stands, which
  * select it on the map, the way it serves, and what looks wrong with it. A ferry's always serves
  * both ways, so it has no choice. Delete or Backspace on any of its controls deletes it.
  */
@@ -52,6 +52,11 @@ export function EntryPointRow({
   const { id, bound } = point;
   const isFerry = line === 'PRFS';
   const where = placeWords(from);
+  // Picked by its sign on the map, its row may be out of sight in the list.
+  const rowRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (isSelected) rowRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [isSelected]);
   const handleKeyDown = (e: KeyboardEvent) => {
     // With Ctrl, ⌘ or Alt held the key is the browser's, as on the sign.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -63,13 +68,14 @@ export function EntryPointRow({
   };
   return (
     <li
+      ref={rowRef}
       data-testid="entry-point-row"
       data-entry-point={id}
       className={cn(
-        'flex flex-col gap-2.5 rounded-xl border bg-bg-surface p-3',
+        'flex flex-col gap-2 rounded-xl border bg-para-surface-default p-3',
         isSelected
-          ? 'border-brand-surface inset-ring inset-ring-brand-surface'
-          : 'border-stroke-secondary',
+          ? 'border-para-border-selected inset-ring inset-ring-para-border-selected'
+          : 'border-para-border-default',
       )}
     >
       <div className="flex items-center gap-2.5">
@@ -81,9 +87,9 @@ export function EntryPointRow({
           aria-keyshortcuts="Delete Backspace"
           onClick={onSelect}
           onKeyDown={handleKeyDown}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-sm/5 text-text-secondary"
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-sm/5 text-para-text-primary"
         >
-          <EntranceSign entrance={entranceFor(line, bound)} isDecorative />
+          {!isFerry && <EntranceSign entrance={entranceFor(line, bound)} isDecorative />}
           <span className="min-w-0">{isFerry ? `${boundWord(bound)} · ${where}` : where}</span>
         </button>
         <button
@@ -92,7 +98,7 @@ export function EntryPointRow({
           title="Delete this entry point (Delete or Backspace)"
           onClick={onDelete}
           onKeyDown={handleKeyDown}
-          className="size-5 shrink-0 text-text-primary *:size-full"
+          className="size-8 shrink-0 rounded-lg p-1.5 text-para-text-primary *:size-full hover:bg-para-surface-hover"
         >
           <DeleteIcon />
         </button>

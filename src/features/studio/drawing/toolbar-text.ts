@@ -77,8 +77,9 @@ interface HintedDrawing {
 
 /** What the next click on the map does, said under the strip; null where the tool speaks for itself. */
 export function toolHint(draw: HintedDrawing, isFinger: boolean): string | null {
-  if (draw.area || draw.moving) return null;
+  if (draw.moving) return null;
   const click = isFinger ? 'Tap' : 'Click';
+  if (draw.area) return cornerHint(draw.controlPoints.length, click);
   if (draw.controlPoints.length === 0) return `${click} where the jeep leaves from.`;
   // Asking to close it, by its first point or by calling it an ikot, before it can go round.
   const isFirstPicked = draw.selected.length === 1 && draw.selected[0] === 0;
@@ -87,6 +88,12 @@ export function toolHint(draw: HintedDrawing, isFinger: boolean): string | null 
   if (isClosing && missing > 0)
     return `Add ${missing} more ${missing === 1 ? 'point' : 'points'} first, then close the ikot.`;
   return `${click} to add a point. It ${draw.freehand ? 'goes straight' : 'follows the streets'}.`;
+}
+
+/** A hotspot's box asks for one corner after another, and from three on it can be done. */
+function cornerHint(corners: number, click: string): string {
+  if (corners === 0) return `${click} where the first corner goes.`;
+  return corners < 3 ? `${click} the next corner.` : `${click} the next corner, or press Done.`;
 }
 
 /** Why Done cannot be pressed yet; null when it can. */

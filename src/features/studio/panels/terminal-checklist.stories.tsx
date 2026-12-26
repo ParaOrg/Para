@@ -1,23 +1,22 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
-import { groupBySignboard, type ListedDirection } from './hotspot-checks';
+import type { DirectionRow } from '@/features/routes/model/routes';
+
+import { groupBySignboard } from './hotspot-checks';
+import { sampleDirection } from './sample-directions';
 import { PANEL } from './sheet';
 import { TerminalChecklist } from './terminal-checklist';
 
-/** Sample directions only, as the lists read them. Not read from Supabase. */
-/** One route's two ways, under its generated name. */
-const route = (routeId: string, routeName: string, from: string, to: string): ListedDirection[] =>
-  [`${from} → ${to}`, `${to} → ${from}`].map((name, i) => ({
-    id: `${routeId}-${i}`,
-    routeId,
-    name,
-    route: { name: routeName },
-  }));
+/** One route's two ways, under its name. Sample directions only, not read from Supabase. */
+function route(from: string, to: string): DirectionRow[] {
+  const there = sampleDirection(from, to);
+  return [there, { ...there, id: `${there.id}-back`, name: `${to} → ${from}`, reversed: true }];
+}
 
 const SOME = groupBySignboard([
-  ...route('tala', 'Tala – SM Fairview', 'Tala', 'SM Fairview'),
-  ...route('novaliches', 'Novaliches – SM Fairview', 'Novaliches', 'SM Fairview'),
+  ...route('Tala', 'SM Fairview'),
+  ...route('Novaliches', 'SM Fairview'),
 ]);
 
 const MANY = groupBySignboard(
@@ -30,7 +29,7 @@ const MANY = groupBySignboard(
     'Quiapo',
     'Tala',
     'Zabarte',
-  ].flatMap((from) => route(from.toLowerCase(), `${from} – SM Fairview`, from, 'SM Fairview')),
+  ].flatMap((from) => route(from, 'SM Fairview')),
 );
 
 /**
@@ -47,7 +46,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { groups: SOME, ticked: new Set(['tala-0']), onToggle: fn() },
+  args: { groups: SOME, ticked: new Set(['jeepney-Tala-SM Fairview']), onToggle: fn() },
 } satisfies Meta<typeof TerminalChecklist>;
 
 export default meta;
@@ -57,10 +56,11 @@ type Story = StoryObj<typeof meta>;
 export const SomeTicked: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('checkbox', { name: 'Tala → SM Fairview' })).toBeChecked();
-    await expect(canvas.getByRole('checkbox', { name: 'SM Fairview → Tala' })).not.toBeChecked();
-    await userEvent.click(canvas.getByRole('checkbox', { name: 'Novaliches → SM Fairview' }));
-    await expect(args.onToggle).toHaveBeenCalledWith('novaliches-0');
+    const [novaliches, tala] = canvas.getAllByRole('checkbox', { name: 'To SM Fairview' });
+    await expect(tala).toBeChecked();
+    await expect(canvas.getByRole('checkbox', { name: 'To Tala' })).not.toBeChecked();
+    await userEvent.click(novaliches);
+    await expect(args.onToggle).toHaveBeenCalledWith('jeepney-Novaliches-SM Fairview');
   },
 };
 
@@ -72,6 +72,14 @@ export const Empty: Story = {
   },
 };
 
+/** An ikot is saved, which links its terminals by itself: said, as the list leaves it out. */
+export const WithAnIkot: Story = {
+  args: { hasIkot: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('An ikot links the terminals on it by itself.')).toBeVisible();
+  },
+};
+
 /** Many routes: the list scrolls inside the panel. */
 export const LongList: Story = { args: { groups: MANY, ticked: new Set() } };
 
@@ -80,7 +88,7 @@ export const LongList: Story = { args: { groups: MANY, ticked: new Set() } };
  * sheet follows the viewport, not this box.
  */
 export const Phone: Story = {
-  args: { groups: MANY, ticked: new Set(['tala-0']) },
+  args: { groups: MANY, ticked: new Set(['jeepney-Tala-SM Fairview']) },
   parameters: { phone: true },
   globals: { viewport: { value: 'mobile1', isRotated: false } },
 };

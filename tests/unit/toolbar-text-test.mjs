@@ -122,7 +122,13 @@ test("the hint says what the picked tool's next click does, in the hand's own wo
     'Tap to add a point. It goes straight.',
   );
   assert.equal(toolHint({ ...drawn, moving: true }, false), null, 'Move adds nothing');
-  assert.equal(toolHint({ ...drawn, area: { kind: 'terminal' } }, false), null);
+  const box = { ...drawn, area: { kind: 'terminal' } };
+  assert.equal(toolHint({ ...box, controlPoints: [] }, true), 'Tap where the first corner goes.');
+  assert.equal(toolHint(box, false), 'Click the next corner.');
+  assert.equal(
+    toolHint({ ...box, controlPoints: [1, 2, 3] }, false),
+    'Click the next corner, or press Done.',
+  );
 });
 
 test('closing an ikot too early says how many points are missing', () => {

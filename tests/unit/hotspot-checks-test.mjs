@@ -181,17 +181,17 @@ const ridden = (over = {}) => ({
 });
 
 test("a bound's words: the directions by mode, ends and via, one or many, and a box with no name yet", () => {
-  assert.equal(directionWords(ridden()), 'Jeepney · Lagro to Philcoa');
-  assert.equal(directionWords(ridden({ reversed: true })), 'Jeepney · Philcoa to Lagro');
+  assert.equal(directionWords(ridden()), 'Jeep · Lagro to Philcoa');
+  assert.equal(directionWords(ridden({ reversed: true })), 'Jeep · Philcoa to Lagro');
   const via = ridden({
     route: { ...ridden().route, name: 'Lagro – Philcoa via Regalado', via: 'Regalado' },
   });
-  assert.equal(directionWords(via), 'Jeepney · Lagro to Philcoa via Regalado');
+  assert.equal(directionWords(via), 'Jeep · Lagro to Philcoa via Regalado');
   const ikot = ridden({
     name: 'UP Ikot',
     route: { name: 'UP Ikot', mode: 'jeepney', isLoop: true },
   });
-  assert.equal(directionWords(ikot), 'Jeepney · UP Ikot');
+  assert.equal(directionWords(ikot), 'Jeep · UP Ikot');
   assert.equal(skippedWords(3), 'Skipped, going the other way · 3');
   assert.equal(lostWords(3, 'Lagro'), "With this bound, 3 directions don't stop at Lagro.");
   assert.equal(lostWords(1, 'Lagro'), "With this bound, 1 direction doesn't stop at Lagro.");

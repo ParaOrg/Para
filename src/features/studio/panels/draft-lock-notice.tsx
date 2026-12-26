@@ -1,6 +1,5 @@
-import { Button } from '@/design-system/primitives/button';
-
 import { BusyButton } from '../common/busy-button';
+import { PanelNote } from '../common/panel-note';
 import { discardWaitMessage, type OtherDiscard } from '../data/draft-discard';
 import { lockMessage, type DraftLock } from '../data/draft-lock';
 
@@ -20,11 +19,12 @@ interface DraftLockNoticeProps {
   onRetryApprove?: () => void;
 }
 
+const TONE = { checking: 'busy', unknown: 'problem', other: 'locked' } as const;
+
 /**
- * Stands where a card's Edit would be while another editor holds the draft: who is changing it,
+ * Over a panel's buttons while another editor holds the draft (Figma 50:576): who is changing it,
  * and Approve, which publishes their draft as it stands. A draft left 7 days without a change
  * may also be discarded (Discard…, which asks first); before that, one line says from when.
- * Approve and Discard are a look for now, until the owner designs them.
  */
 export function DraftLockNotice({
   lock,
@@ -37,45 +37,51 @@ export function DraftLockNotice({
   error = null,
   onRetryApprove,
 }: DraftLockNoticeProps) {
+  const isAnothers = lock.state === 'other';
+  const canDiscard = isAnothers && otherDiscard?.state === 'ready' && onDiscard;
   return (
-    <div className="flex flex-col items-start gap-2">
-      <p role="status" className="text-sm text-content-secondary">
-        {lockMessage(lock)}
-      </p>
-      {lock.state === 'unknown' && (
-        <Button variant="secondary" label="Try again" onClick={onRetry} />
-      )}
-      {lock.state === 'other' && onApprove && (
-        <BusyButton
-          isBusy={isApproving}
-          variant="secondary"
-          size="small"
-          label={isApproving ? 'Approving…' : 'Approve'}
-          onClick={onApprove}
-          disabled={isApproving || isDiscarding}
-        />
-      )}
-      {lock.state === 'other' && otherDiscard?.state === 'wait' && (
-        <p className="text-sm text-content-secondary">{discardWaitMessage(otherDiscard.from)}</p>
-      )}
-      {lock.state === 'other' && otherDiscard?.state === 'ready' && onDiscard && (
-        <BusyButton
-          isBusy={isDiscarding}
-          variant="plain"
-          tone="error"
-          size="small"
-          label={isDiscarding ? 'Discarding…' : 'Discard…'}
-          onClick={onDiscard}
-          disabled={isDiscarding || isApproving}
-        />
+    <div className="flex w-full flex-col gap-2">
+      <PanelNote
+        tone={TONE[lock.state]}
+        action={lock.state === 'unknown' ? { label: 'Try again', onPress: onRetry } : undefined}
+      >
+        <p>{lockMessage(lock)}</p>
+        {isAnothers && otherDiscard?.state === 'wait' && (
+          <p className="pt-1 text-para-text-secondary">{discardWaitMessage(otherDiscard.from)}</p>
+        )}
+      </PanelNote>
+      {isAnothers && (onApprove || canDiscard) && (
+        <div className="flex w-full gap-2 *:flex-1">
+          {onApprove && (
+            <BusyButton
+              isBusy={isApproving}
+              variant="secondary"
+              size="small"
+              label={isApproving ? 'Approving…' : 'Approve'}
+              onClick={onApprove}
+              disabled={isApproving || isDiscarding}
+            />
+          )}
+          {canDiscard && (
+            <BusyButton
+              isBusy={isDiscarding}
+              variant="plain"
+              tone="error"
+              size="small"
+              label={isDiscarding ? 'Discarding…' : 'Discard…'}
+              onClick={onDiscard}
+              disabled={isDiscarding || isApproving}
+            />
+          )}
+        </div>
       )}
       {error && (
-        <p role="alert" className="text-sm text-content-error">
+        <PanelNote
+          tone="problem"
+          action={onRetryApprove && { label: 'Try again', onPress: onRetryApprove }}
+        >
           {error}
-        </p>
-      )}
-      {error && onRetryApprove && (
-        <Button variant="secondary" size="small" label="Try again" onClick={onRetryApprove} />
+        </PanelNote>
       )}
     </div>
   );

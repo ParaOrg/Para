@@ -17,14 +17,14 @@ interface EntranceSignMarkerProps extends Omit<
 > {
   entrance: Entrance;
   size?: EntranceSignSize;
-  /** Picked, or being dragged: the thick brand frame. */
+  /** Picked, or being dragged: the brand's frame. */
   isSelected?: boolean;
 }
 
 /** The frame takes the room the button's own padding has at rest, so the sign never shifts. */
 const FRAME = {
   rest: 'p-1.5',
-  selected: '-m-1 border-3 border-brand-surface bg-brand-surface-pale p-1.75',
+  selected: 'border-2 border-para-border-selected bg-para-surface-default p-1',
 };
 
 /**

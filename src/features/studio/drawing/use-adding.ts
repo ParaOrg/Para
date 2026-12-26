@@ -11,7 +11,7 @@ import { refusedAt } from './entry-point-checks';
 import { PLACING_KEYS, PLACING_TOUCH } from './entry-point-words';
 import { MOST_ENTRY_POINTS, newEntryPoint, type DrawnEntryPoint } from './station-entry-points';
 import type { EntryPointNotices } from './use-entry-point-notices';
-import { ADD_ID, CANCEL_ID, markId, rowId } from './use-focus-after';
+import { ADD_ID, markId, rowId } from './use-focus-after';
 import { usePlacing } from './use-placing';
 import type { useSelection } from './use-selection';
 import type { StationHeld } from './use-station';
@@ -43,7 +43,7 @@ export function useAdding(
     dismiss();
     setWaiting(held.opened);
     speak(coarsePointer() ? PLACING_TOUCH : PLACING_KEYS);
-    focusAfter([CANCEL_ID, ADD_ID]);
+    focusAfter([ADD_ID]);
   }, [stationRef, select, dismiss, speak, focusAfter]);
 
   const stopPlacing = useCallback(() => {

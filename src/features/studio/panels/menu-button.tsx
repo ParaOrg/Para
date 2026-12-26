@@ -1,6 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
 
+import { Button } from '@/design-system/primitives/button';
 import { IconButton } from '@/design-system/primitives/icon-button';
+import { cn } from '@/shared/utils/cn';
 
 import { MenuList, type MenuChoice } from './menu-list';
 import { useNewMenu } from './use-new-menu';
@@ -9,30 +11,31 @@ interface MenuButtonProps {
   /** What the button says to a screen reader and in its tooltip. */
   label: string;
   icon: ReactNode;
-  /** Special, on its surface (Export), or Plain, the icon alone (⋮). */
-  variant: 'special' | 'plain';
+  /** The icon alone, small beside a title (⋮) or a button's size among buttons; or its word, a row wide. */
+  look: 'small-icon' | 'icon' | 'word';
+  /** What the choices are, over them. */
+  heading?: string;
   choices: readonly MenuChoice[];
   /** A choice picked: the menu has closed and focus is back on the button. */
   onChoose: (id: string) => void;
   disabled?: boolean;
 }
 
-// Each voice at Small, as IconButton's own pairs name them.
-const VOICE = {
-  special: { variant: 'special', size: 'small' },
-  plain: { variant: 'plain', size: 'small' },
+const ICON_LOOK = {
+  'small-icon': { variant: 'plain', size: 'small' },
+  icon: { variant: 'special', size: 'base' },
 } as const;
 
 /**
- * A small icon button that opens a menu under it, right-aligned: the route line detail's Export
- * and ⋮. The menu wears the New menu's look (new-menu.tsx), a placeholder until the owner draws
- * one, and keeps its keyboard (useNewMenu): the arrows, Home and End move, Escape closes and
- * hands focus back. A pick closes it and hands focus back to the button too.
+ * A button that opens a menu under it, right-aligned (Figma 50:576): a route's Export and ⋮. The
+ * arrows, Home and End move in it, Escape closes it and hands focus back (useNewMenu); a pick
+ * closes it and hands focus back to the button too.
  */
 export function MenuButton({
   label,
   icon,
-  variant,
+  look,
+  heading,
   choices,
   onChoose,
   disabled = false,
@@ -45,25 +48,28 @@ export function MenuButton({
     triggerRef.current?.focus();
     onChoose(id);
   };
+  const opener = {
+    ref: triggerRef,
+    label,
+    disabled,
+    'aria-haspopup': 'menu',
+    'aria-expanded': isOpen,
+    'aria-controls': isOpen ? menuId : undefined,
+    onClick: () => setIsOpen((was) => !was),
+  } as const;
   return (
-    <div ref={rootRef} className="relative">
-      <IconButton
-        ref={triggerRef}
-        {...VOICE[variant]}
-        icon={icon}
-        label={label}
-        tooltip="top"
-        disabled={disabled}
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? menuId : undefined}
-        onClick={() => setIsOpen((was) => !was)}
-      />
+    <div ref={rootRef} className={cn('relative', look === 'word' && 'flex w-full flex-col')}>
+      {look === 'word' ? (
+        <Button variant="secondary" firstIcon={icon} {...opener} />
+      ) : (
+        <IconButton {...ICON_LOOK[look]} icon={icon} tooltip="top" {...opener} />
+      )}
       {isOpen && (
         <MenuList
           ref={menuRef}
           id={menuId}
-          label={label}
+          label={heading ?? label}
+          heading={heading}
           choices={choices}
           align="right"
           onChoose={handleChoose}

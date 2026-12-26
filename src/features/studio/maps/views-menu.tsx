@@ -81,7 +81,7 @@ export function ViewsMenu({ value, onChange }: ViewsMenuProps) {
                 onClick={() => handleChoose(option)}
                 className={cn(
                   ROW,
-                  'h-11 w-full gap-2 rounded-lg px-2 text-left font-medium text-para-text-primary outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-para-border-focus',
+                  'h-11 w-full gap-2 rounded-lg px-2 text-left font-medium text-para-text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-para-border-focus',
                   isCurrent ? 'bg-para-surface-sunken' : 'hover:bg-para-surface-hover',
                 )}
               >

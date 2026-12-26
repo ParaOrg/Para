@@ -933,7 +933,9 @@ test('the focus is never left on the page: placing, its Cancel, an add undone, t
   map.getCanvas = () => canvas;
   const { d, ids } = await stationDrawn([], map);
   await act(async () => d.now.entryPoints.startPlacing());
-  assert.equal(page.focused, 'entry-point-cancel');
+  // Cancel stands in Add's place, under the same id.
+  assert.equal(page.focused, 'entry-point-add');
+  page.focused = null;
   assert.equal(d.now.entryPoints.spoken, 'Tap the map to place it. Esc cancels.');
   await act(async () => d.now.entryPoints.stopPlacing());
   assert.equal(page.focused, 'entry-point-add');

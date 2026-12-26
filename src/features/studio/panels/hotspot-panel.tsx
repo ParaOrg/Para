@@ -1,118 +1,139 @@
 import { useId, useState, type FormEvent } from 'react';
 
-import { BoxBoundField } from './box-bound-field';
+import { BoxDetailsStep } from './box-details-step';
+import { BoxDrawingStep } from './box-drawing-step';
+import { cornersWords, stationWords } from './box-note';
+import type { BoxStep } from './box-step';
 import { DraftAlert } from './draft-alert';
-import { EntryPointsSection } from './entry-points-section';
+import { HotspotFormHeader } from './hotspot-form-header';
 import type { HotspotFormOptions } from './hotspot-form-options';
-import { HotspotInformation } from './hotspot-information';
-import { LineDetail } from './line-detail';
-import { PassesThrough } from './passes-through';
+import { HotspotSaves } from './hotspot-saves';
+import { RouteStatusPill } from './route-status-pill';
 import { SaveError } from './save-error';
-import { SaveFooter } from './save-footer';
-import { BESIDE_BODY } from './sheet';
-import { TerminalChecklist } from './terminal-checklist';
 import { useHotspotForm } from './use-hotspot-form';
-import { useLineStamps } from './use-line-stamps';
 import { useUnpublish } from './use-unpublish';
+import { PanelNote } from '../common/panel-note';
 import { LeaveDialog } from '../drawing/leave-dialog';
 import { leaveWords } from '../drawing/leave-words';
+import { whyCannotSave } from '../drawing/toolbar-text';
+import type { Drawing } from '../drawing/use-drawing';
 
 interface HotspotPanelProps extends HotspotFormOptions {
-  /** Back to the map, when the form covers it. Absent beside the map, where Exit ends the drawing. */
-  onCancel?: () => void;
-  /** Why a save can't go yet, said under the form; null when it can. Beside the map only. */
-  saveBlocked?: string | null;
+  draw: HotspotFormOptions['draw'] & Pick<Drawing, 'snapping' | 'unresolved'>;
+  /** Its box being drawn, or, once Next is pressed, its names and what it links. */
+  step: BoxStep;
+  isPhone: boolean;
+  /** On to the details. */
+  onNext: () => void;
+  /** Back to its box, which is kept, and so is what was typed. */
+  onBack: () => void;
   /** The published hotspot came off the map (Unpublish). */
   onUnpublished?: () => void;
 }
 
 /**
- * A hotspot's sidebar: beside the map on a computer the whole time its outline is drawn, over it
- * at Done on a phone, as a route's is (SavePanel), wrapped by the caller in SaveBesideFrame or
- * SaveSheetFrame. Its Information, which way a hintuan serves (BoxBoundField) or a train's or
- * ferry's station's entry points (EntryPointsSection), then what it links,
- * then its Line detail and the same footer. Name is the only required field.
- *
- * Terminal: a checklist of every direction, pre-ticked with the ones that
- * start inside the outline; the owner decides (TerminalChecklist). Hintuan:
- * a read-only preview of the directions that will stop there — its outline and
- * its bound decide, and this shows exactly what the save will write
- * (PassesThrough).
+ * A hotspot's form, up the whole time its box is drawn (HotspotFormFrame), in two steps: the box
+ * (BoxDrawingStep), then its names and what it links (BoxDetailsStep), with its saves. One form for
+ * both, so going back to move a corner loses nothing that was typed.
  */
 export function HotspotPanel({
-  onCancel,
-  saveBlocked = null,
+  step,
+  isPhone,
+  onNext,
+  onBack,
   onUnpublished,
   ...options
 }: HotspotPanelProps) {
   const { draw, existing, isPublished = false } = options;
   const headingId = useId();
-  const isBeside = !onCancel;
   const form = useHotspotForm(options);
   const { kind, status, stored } = form;
-  const stamps = useLineStamps('hotspot', existing?.id ?? null);
   const unpublishing = useUnpublish({
     kind: 'hotspot',
     subjectId: isPublished ? (existing?.id ?? null) : null,
     onUnpublished,
   });
 
+  const [isLeaving, setIsLeaving] = useState(false);
+  const handleLeave = () => (form.isChanged ? setIsLeaving(true) : draw.cancel());
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    form.save('draft');
+    if (step === 'details') form.save('draft');
   };
-  const [isLeaving, setIsLeaving] = useState(false);
-  const handleExit = () => (form.isChanged ? setIsLeaving(true) : draw.cancel());
+  // A refusal is said with the details, so that is where a save goes from.
   const handleSaveInstead = () => {
     setIsLeaving(false);
+    onNext();
     form.save('draft');
   };
+  const tooFew = whyCannotSave(draw);
   // The lines the outline reaches are read before a save can say what it links.
-  const blocked = saveBlocked ?? (form.areLinesRead ? null : 'Reading the lines near it…');
+  const isReading = tooFew === null && !form.areLinesRead;
+  const blocked = tooFew ?? (isReading ? 'Reading the lines near it…' : null);
+  const unnamed = form.names.name.trim() ? null : 'Fill in the ground name first';
+  const isPlacingOnPhone = isPhone && draw.entryPoints.isPlacing;
+  const facts = (
+    <div className="flex items-center gap-2">
+      <RouteStatusPill status={status} />
+      <p className="text-sm/5 text-para-text-secondary">
+        {stationWords(form.station) ?? cornersWords(form.corners)}
+      </p>
+    </div>
+  );
 
   return (
     <form
       onSubmit={handleSubmit}
       aria-labelledby={headingId}
       data-testid="hotspot-panel"
-      className={isBeside ? 'flex min-h-0 flex-1 flex-col' : undefined}
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <div className={isBeside ? BESIDE_BODY : 'flex flex-col gap-5'}>
-        <HotspotInformation
+      {step === 'drawing' ? (
+        <BoxDrawingStep
           headingId={headingId}
           kind={kind}
-          isSaved={existing !== null}
-          hasDraft={stored.footer.hasDraft}
-          isBeside={isBeside}
-          {...form.names}
+          isEdit={existing !== null}
+          ring={draw.controlPoints}
+          refusal={draw.entryPoints.refusal}
+          status={status}
+          isPhone={isPhone}
+          nextBlocked={tooFew}
+          onLeave={handleLeave}
+          onNext={onNext}
         />
-
-        {form.boxBound && <BoxBoundField {...form.boxBound} />}
-        <EntryPointsSection entryPoints={draw.entryPoints} ring={draw.controlPoints} />
-
-        {kind === 'terminal' ? (
-          <TerminalChecklist {...form.checklist} />
-        ) : (
-          <PassesThrough {...form.passes} />
-        )}
-
-        <LineDetail points={form.corners} pointsTerm="Corners" status={status} {...stamps} />
-
-        {form.error && <SaveError message={form.error} hasDraft={stored.footer.hasDraft} />}
-        <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
-        {blocked && <p className="text-sm text-content-quaternary">{blocked}</p>}
-      </div>
-
-      <SaveFooter
-        busyIntent={form.busy}
-        status={status}
-        isUnpublishing={unpublishing.isBusy}
-        onUnpublish={() => void unpublishing.unpublish(existing?.name ?? `this ${kind}`)}
-        saveBlocked={blocked}
-        onExit={handleExit}
-        onCancel={onCancel}
-        {...stored.footer}
-      />
+      ) : (
+        <>
+          <HotspotFormHeader
+            id={headingId}
+            title={existing?.name ?? (kind === 'terminal' ? 'Terminal details' : 'Hintuan details')}
+            backLabel="Back to the box"
+            onBack={onBack}
+            isDisabled={form.busy !== null}
+            isPhone={isPhone}
+            pill={<RouteStatusPill status={status} />}
+          />
+          <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-4 pt-3 pb-1 lg:px-5 lg:pt-5">
+            {!isPhone && facts}
+            <BoxDetailsStep draw={draw} existing={existing} form={form} isPhone={isPhone} />
+            {form.error && <SaveError message={form.error} hasDraft={stored.footer.hasDraft} />}
+            <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
+            {isReading && <PanelNote tone="busy">Reading the lines near it…</PanelNote>}
+          </div>
+          {!isPlacingOnPhone && (
+            <HotspotSaves
+              busyIntent={form.busy}
+              saveBlocked={blocked ?? unnamed}
+              isUnpublishing={unpublishing.isBusy}
+              onUnpublish={
+                status === 'published'
+                  ? () => void unpublishing.unpublish(existing?.name ?? `this ${kind}`)
+                  : undefined
+              }
+              {...stored.footer}
+            />
+          )}
+        </>
+      )}
 
       {unpublishing.confirmDialog}
       {stored.confirmDialog}

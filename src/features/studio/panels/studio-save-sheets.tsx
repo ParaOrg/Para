@@ -5,9 +5,9 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
+import { HotspotFormFrame } from './hotspot-form-frame';
 import { HotspotPanel } from './hotspot-panel';
 import { RouteFormFrame } from './route-form-frame';
-import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
 import type { SaveToast } from './save-toast';
 import type { OtherStart } from './start-choices';
@@ -49,9 +49,8 @@ interface StudioSaveSheetsProps {
 }
 
 /**
- * The drawing's form: a route's for a line, up the whole time it is drawn (RouteFormFrame); a
- * hotspot's for an area trace, beside the map on a computer and over it once Done is pressed
- * elsewhere.
+ * The drawing's form, up the whole time a route's line (RouteFormFrame) or a hotspot's box
+ * (HotspotFormFrame) is drawn, in its two steps.
  */
 export function StudioSaveSheets({
   panels,
@@ -156,27 +155,19 @@ export function StudioSaveSheets({
   return (
     <>
       {hasHotspotPanel && draw.area && (
-        <SaveBesideFrame>
+        <HotspotFormFrame step={step} isPhone={isPhone} isPlacing={draw.entryPoints.isPlacing}>
           <HotspotPanel
             // A new outline is a new form; the form takes its fields once, so it starts again
             // when the read lands after it opened.
             key={`${draw.area.hotspotId ?? 'new'}:${isHotspotRead ? 'read' : 'reading'}`}
             {...hotspotForm}
+            step={step}
+            isPhone={isPhone}
             isPublished={!!approvedHotspot && isHotspotRead && !hasOwnHotspotDraft}
-            saveBlocked={whyCannotSave(draw)}
+            onNext={onDone}
+            onBack={onBack}
           />
-        </SaveBesideFrame>
-      )}
-
-      {!hasHotspotPanel && step === 'details' && draw.drawing && draw.area && (
-        <SaveSheetFrame isAside={draw.entryPoints.isPlacing}>
-          <HotspotPanel
-            // The form takes its fields once: started again if the read lands after it opened.
-            key={isHotspotRead ? 'read' : 'reading'}
-            {...hotspotForm}
-            onCancel={onBack}
-          />
-        </SaveSheetFrame>
+        </HotspotFormFrame>
       )}
 
       {hasRoutePanel && (

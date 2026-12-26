@@ -829,9 +829,13 @@ await discard();
     }, BONI);
     await phone.waitForTimeout(500);
   };
-  const canvas = await phone.locator('canvas.maplibregl-canvas').boundingBox();
   const pixel = async (at) => {
+    // A step begun may ease the box clear of its sheet: aimed at once the map is at rest.
+    await phone.waitForTimeout(200);
+    await phone.waitForFunction(() => !window.__map.isMoving());
     const [x, y] = await drawing(phone).proj(at);
+    // Read each time: the studio's bar makes way for the map while a box is drawn.
+    const canvas = await phone.locator('canvas.maplibregl-canvas').boundingBox();
     return [canvas.x + x, canvas.y + y];
   };
   const tapAt = async (at) => {
@@ -867,19 +871,19 @@ await discard();
   const done = phone.getByRole('button', { name: 'Done', exact: true });
   await done.tap();
   const form = phone.getByTestId('hotspot-panel');
-  await form.waitFor({ timeout: 10000 });
+  await form.getByRole('button', { name: 'Back to the box' }).waitFor({ timeout: 10000 });
   await look();
   const name = phone.getByPlaceholder('SM Fairview Ilalim');
   await name.fill('Boni');
   const add = form.getByRole('button', { name: 'Add entry point' });
   await add.tap();
-  const ask = phone.getByTestId('draw-toolbar').getByText('Tap the map to place it.');
+  const ask = form.getByText('Tap the map to place it.');
   await ask.waitFor({ timeout: 5000 });
-  const isAside = !(await form.isVisible());
-  await done.tap();
-  await form.waitFor({ timeout: 5000 });
+  const isAside = !(await name.isVisible());
+  await form.getByRole('button', { name: 'Cancel' }).tap();
+  await name.waitFor({ timeout: 5000 });
   check(
-    'Done while an entry point waits for its tap brings the form back, with the focus on Add',
+    'Cancel while an entry point waits for its tap brings the fields back, with the focus on Add',
     (await ask.count()) === 0 &&
       (await add.evaluate((e) => e === document.activeElement)) &&
       (await name.inputValue()) === 'Boni',
@@ -888,7 +892,7 @@ await discard();
   await ask.waitFor({ timeout: 5000 });
   const door = [BONI[0], BONI[1] + 80 / 110_600];
   await tapAt(door);
-  await form.waitFor({ timeout: 5000 });
+  await name.waitFor({ timeout: 5000 });
   const placed = await heldOnce(({ points }) => points.length === 1);
   check(
     "a station's form steps aside for the tap that places an entry point, and comes back as it was",
@@ -902,13 +906,14 @@ await discard();
   await form.getByText('Southbound', { exact: true }).tap();
   const bound = (await heldOnce(({ points }) => points[0]?.bound === 'Southbound')).points[0]
     ?.bound;
-  await form.getByRole('button', { name: 'Back to map' }).tap();
-  await form.waitFor({ state: 'detached', timeout: 5000 });
+  const back = form.getByRole('button', { name: 'Back to the box' });
+  await back.tap();
+  await done.waitFor({ timeout: 5000 });
 
   const fingers = await own.newCDPSession(phone);
   const centreOf = () => phone.evaluate(() => window.__map.getCenter().toArray());
-  const still = await centreOf();
   const [x, y] = await pixel(placed.points[0].at);
+  const still = await centreOf();
   const send = (type, touchPoints) =>
     fingers.send('Input.dispatchTouchEvent', { type, touchPoints });
   await send('touchStart', [{ x, y, id: 0 }]);
@@ -933,17 +938,16 @@ await discard();
   await tapAt(corner(-1, -1));
   const isCardOpen = await card.isVisible();
   await done.tap();
-  await form.waitFor({ timeout: 10000 });
-  await form.getByRole('button', { name: 'Back to map' }).tap();
-  await form.waitFor({ state: 'detached', timeout: 5000 });
+  await back.tap();
+  await done.waitFor({ timeout: 5000 });
   check(
-    'Done lets the selected corner go: back on the map its card is closed, and the corner still there',
+    'Done lets the selected corner go: back at the box its card is closed, and the corner still there',
     isCardOpen && (await card.count()) === 0 && (await held()).corners.length === 4,
     `card open ${isCardOpen}, then ${await card.count()}`,
   );
 
   await done.tap();
-  await form.waitFor({ timeout: 10000 });
+  await back.waitFor({ timeout: 10000 });
   await form.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
   await form.getByRole('button', { name: 'Save as draft', exact: true }).tap();
   const saved = () => db.tables.draft.find((d) => d.subject_id === STATION)?.payload.entry_points;

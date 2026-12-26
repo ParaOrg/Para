@@ -23,7 +23,6 @@ import {
   type ContributionStart,
   type usePasswordRecovery,
   useAuthFlow,
-  useDrawPanels,
   useDrawing,
   useFollow,
   useOpenDraft,
@@ -51,6 +50,7 @@ import { PlaygroundCards } from './playground-cards';
 import { PlaygroundSaveSheets } from './playground-save-sheets';
 import { PlaygroundTools } from './playground-tools';
 import { HOTSPOT_MARKS, STUDIO_MAP_VIEW } from './studio-map-marks';
+import { useDrawingForm } from './use-drawing-form';
 import { WorkshopBar } from './workshop-bar';
 import { WorkshopMapTools } from './workshop-map-tools';
 import { WorkshopSearch } from './workshop-search';
@@ -67,13 +67,11 @@ interface WorkshopProps {
  * The map and every editing tool, for a signed-in editor or a test session. The composition root:
  * the state and the hooks' results passed down. What it decides lives in the studio's panels: the
  * return-trip offer (return-trip.ts), a route's end refusing a delete (hotspot-in-use.ts), the
- * deletes themselves (use-delete-actions.ts), the saved toasts (save-toast.ts) and what the trip
- * card adds for an editor (trip-card-extras.tsx).
+ * deletes themselves (use-delete-actions.ts) and the saved toasts (save-toast.ts).
  */
 export function Workshop({ session, recovery }: WorkshopProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
-  const [leftPanel, setLeftPanel] = useState<HTMLDivElement | null>(null);
   const [contributorsPanel, setContributorsPanel] = useState<HTMLDivElement | null>(null);
   const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null);
   // Which of the three maps is shown. Only the Playground has tools: the others
@@ -88,7 +86,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const isContributors = CONTRIBUTIONS && studioMap === 'contributors';
   // Sign-in, the password change and a reset link's (useAuthFlow).
   const auth = useAuthFlow(session, recovery);
-  const { isSignedIn, isAccountDialogOpen, openSignIn } = auth;
+  const { isSignedIn, isAccountDialogOpen } = auth;
 
   // Read at each event, once loaded below: a right-click's line to follow, a tap's hotspot box.
   const draw = useDrawing(map, {
@@ -118,7 +116,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     reloadRoutes: saved.reload,
     reloadHotspots: hotspots.reload,
   });
-  const { isSaving, setIsSaving, setNotice } = saveFlow;
+  const { setNotice } = saveFlow;
   // A drawing begun from an upload (Use this line, Draw a hintuan here), and the
   // record of which uploads its save came from (contributors/actions).
   const contribution = useContributionStart({ map, draw, setNotice });
@@ -153,7 +151,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     ownLayers: DRAFT_TAP_LAYERS,
     hiddenDirectionId: draw.target.directionId,
     isBesideCredits: true,
-    isTripBeside: isWideScreen,
   });
   const { cards, camera } = routeCards;
   const { root } = camera;
@@ -205,7 +202,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const starts = useRouteStarts({ map, draw, setNotice, target, ...joins });
 
   // Where the drawing's form stands, and Done's way to it.
-  const panels = useDrawPanels({ draw, isSignedIn, isSaving, setIsSaving, openSignIn });
+  const panels = useDrawingForm({ map, draw, auth, saveFlow });
 
   // Nothing behind a save sheet or an account dialog can be reached, the bar's search too: the
   // toolbar would change the line under it.
@@ -214,7 +211,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // Delete on the trip's card and the hotspot's: signed out, it asks for sign-in.
   const deletes = useDeleteActions({
     signedIn: isSignedIn,
-    onSignInNeeded: openSignIn,
+    onSignInNeeded: auth.openSignIn,
     saved,
     hotspots,
     setNotice,
@@ -228,6 +225,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     <div
       data-draw-host
       data-route-drawing={isPlayground && !isCovered ? panels.routeOver : undefined}
+      data-hotspot-drawing={isPlayground && !isCovered ? panels.boxStep : undefined}
       className="relative flex h-full w-full flex-col"
     >
       <div inert={credits.state === 'open'} className="contents">
@@ -254,7 +252,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             starts={starts}
             draftHotspots={draftOnly.hotspots}
           />
-          <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
           <div ref={setContributorsPanel} className="contents" />
           {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet). */}
           <div
@@ -313,7 +310,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               userId={session?.user.id}
               isSignedIn={isSignedIn}
               hasLine={draw.drawing}
-              onSignIn={openSignIn}
+              onSignIn={auth.openSignIn}
               chooseSwitchOption={chooseSwitchOption}
               onContributionStart={handleContributionStart}
             />
@@ -344,8 +341,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 // Every editor edits every route and hotspot (migration 0015), and there is no
                 // sign-up: the database refuses anyone else's writes whatever this shows.
                 canEdit={isSignedIn}
-                isWideScreen={isWideScreen}
-                leftPanel={leftPanel}
                 isPlayground={isPlayground}
                 draftTrip={draftTrip.trip}
                 opening={opening}

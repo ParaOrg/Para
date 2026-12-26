@@ -736,7 +736,7 @@ await page.close();
   /** What the card says went wrong, with its switches or, the draft unread, without them. */
   const detail = page.getByTestId('route-line-detail');
   const refused = async () => {
-    const alert = detail.getByRole('alert').filter({ hasText: 'It ' });
+    const alert = detail.getByRole('alert').filter({ hasText: /^It (is|was) / });
     await alert.waitFor({ timeout: 5000 }).catch(() => {});
     return (await alert.count()) > 0 ? alert.innerText() : 'nothing';
   };

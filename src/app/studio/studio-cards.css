@@ -1,0 +1,44 @@
+/*
+ * What is read over the map: the routes on a road, one route, a hotspot (Figma F and G). They stand
+ * in the sheet the commuter page's cards do (BottomSheet), worn here as the studio's own: a panel
+ * at the map's left from a tablet's width, and on a phone a sheet with rounder corners and the
+ * studio's handle. The widths are the map box's own, as the sheet's are.
+ */
+[data-app='studio'] [data-floats='card'] {
+  background: var(--para-surface-default);
+  border-radius: var(--radius-3xl) var(--radius-3xl) 0 0;
+}
+[data-app='studio'] [data-floats='card'] > [data-testid='dock-handle'] > span {
+  width: 2.5rem;
+  height: 0.25rem;
+  background: var(--para-border-strong);
+}
+
+@container (width >= 40rem) {
+  [data-app='studio'] [data-floats='card'] {
+    top: 0.75rem;
+    left: 0.75rem;
+    width: 20rem;
+    max-height: calc(100% - 1.5rem);
+    padding-block: 0;
+    /* Its fold tab stands outside its edge. */
+    overflow: visible;
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-large);
+  }
+  [data-app='studio'] [data-floats='card'] > :last-child {
+    border-radius: 0 0 var(--radius-2xl) var(--radius-2xl);
+  }
+  /* The card is beside the map's tools and messages here, not under them, so none rides its top. */
+  [data-app='studio'] [data-map-box]:has([data-floats='card']:not([hidden])) [data-dock-follower] {
+    --dock-y: 100% !important;
+  }
+}
+@container (width >= 64rem) {
+  [data-app='studio'] [data-floats='card'] {
+    top: 1rem;
+    left: 1rem;
+    width: 24rem;
+    max-height: calc(100% - 2rem);
+  }
+}

@@ -1,212 +1,131 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 
-import { RouteCardStack, type PickedPlace } from '@/features/routes/cards/route-card-stack';
-import { SwitchIcon } from '@/features/routes/cards/switch-icon';
 import { drawnDepartures } from '@/features/routes/model/departures';
-import { hotspotLabel, type Hotspot } from '@/features/routes/model/hotspots';
-import type { Livery } from '@/features/routes/model/liveries';
+import { hotspotLabel, type Hotspot, type HotspotKind } from '@/features/routes/model/hotspots';
 import { siblingsOf } from '@/features/routes/model/places';
 import type { Direction } from '@/features/routes/model/routes';
-import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
-import { cn } from '@/shared/utils/cn';
+import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
-import { placeSummary } from './place-summary';
-import { SheetHeader } from './sheet-header';
-import { statusClasses } from '../common/status-look';
+import { HotspotRoutes } from './hotspot-routes';
+import { HotspotSiblings } from './hotspot-siblings';
+import type { RouteStatus } from './route-line-facts';
+import { RouteStatusPill } from './route-status-pill';
+import { ReadingSheet } from '../common/reading-sheet';
 
-interface Props {
+const WHAT_FOR = {
+  terminal: 'Terminal · routes start here',
+  hintuan: 'Hintuan · wait and board here',
+} satisfies Record<HotspotKind, string>;
+
+interface HotspotCardProps<V extends Direction> {
   hotspot: Hotspot;
-  /** Directions linked to this hotspot, in sequence order. */
-  linkedDirectionIds: string[];
-  directions: Direction[];
-  /** Called with the direction picked, and, from a RouteCard, the colour its card wore: its trip wears the same. */
-  onSelectDirection: (v: Direction, livery?: Livery) => void;
-  /**
-   * The routes through here as RouteCards, as the route list shows them, with
-   * the place whose card is Selected, what to do when one is picked or let go,
-   * and where to say which directions the cards show, for the map to light
-   * (nothing once the card closes).
-   */
-  routeCards: {
-    selected: string | null;
-    onSelect: (place: PickedPlace | null) => void;
-    /** What the RouteCards show while the card is open; null once it closes. */
-    onShown: (ids: readonly string[] | null) => void;
-  };
-  /** Every hotspot, so the card can name the place this box belongs to and list its siblings. */
-  hotspots?: readonly Hotspot[];
-  /** Show a sibling box on the map: select it and go there. */
-  onPickSibling?: (id: string) => void;
-  /** Buttons along the bottom. The studio passes Edit and Delete when an editor is signed in. */
+  /** Whether it is on the public map or has a draft; nothing until known. */
+  status: RouteStatus;
+  /** "Changed 2 hours ago, by you", in place of what kind of place it is. */
+  changed?: string | null;
+  /** The directions linked to it, in the order it lists them. */
+  linked: readonly V[];
+  /** Every hotspot, for the place this box is part of, and what the rows measure their rides by. */
+  hotspots: ComponentProps<typeof HotspotRoutes>['hotspots'];
+  onRoute: (direction: V) => void;
+  onPoint: (direction: V | null) => void;
+  /** The directions it lists, for the map to light; null once it closes. */
+  onShown: (ids: readonly string[] | null) => void;
+  /** Another box of its place: the map shows it instead. */
+  onSibling: (id: string) => void;
+  /** What stands in the way of changing it, said before its routes, in sight on a phone too. */
+  notice?: ReactNode;
+  /** Edit and Take down; absent where it can only be looked at. */
   actions?: ReactNode;
   onClose: () => void;
-  /** Kept but not shown, while a trip picked from it is on top: ‹ comes back to it as it was left, every card at rest. */
+  /** Kept but not shown, behind the route picked from it. */
   hidden?: boolean;
-  /** Its height, shared with the trip opened from it (BottomSheet). */
   height?: SheetHeight;
 }
 
 /**
- * The studio's card for a tapped hotspot. Whoever renders it decides which
- * actions to offer.
- *
- * `BottomSheet` decides the shape, the same as every card's. Its header is the
- * name and what kind of place it is; under it, the routes through it.
+ * One terminal or hintuan (Figma G5, 52:1498): what it is, the place it is part of, and the routes
+ * through it, one way round. Outbound as drawn, as editors think in drawn directions, and ⇄ for
+ * the way back; linked one way only, that way, with nothing to switch to.
  */
-export function HotspotCard({
+export function HotspotCard<V extends Direction>({
   hotspot,
-  linkedDirectionIds,
-  directions,
-  onSelectDirection,
-  routeCards,
-  hotspots = [],
-  onPickSibling,
+  status,
+  changed,
+  linked,
+  hotspots,
+  onRoute,
+  onPoint,
+  onShown,
+  onSibling,
+  notice,
   actions,
   onClose,
   hidden,
   height,
-}: Props) {
-  const isTerminal = hotspot.kind === 'terminal';
+}: HotspotCardProps<V>) {
   const label = hotspotLabel(hotspot);
-  const siblings = siblingsOf(hotspot, hotspots);
-  const byId = new Map(directions.map((v) => [v.id, v]));
-  const linked = linkedDirectionIds.map((id) => byId.get(id)).filter((v): v is Direction => !!v);
-  // The routes through here as RouteCards, one way round, by the place each leaves from: outbound
-  // as drawn (HEAD_FIRST: editors think in drawn directions, not the public map's compass), ⇄ for
-  // the way back. Both directions of a route are linked to a box on a two-way road, so each route
-  // shows once either way round; a route linked one way only is a slot the other way, which the
-  // RouteCards leave out. A box on a one-way street, or beside one carriageway, is passed one way
-  // only: then that way is the one shown, and there is nothing to flip to. The RouteCards list drawn
-  // directions only, so for them a way round with nothing drawn is no way round at all.
-  const [flipped, setFlipped] = useState(false);
-  const there = drawnDepartures(linked, false).length > 0;
-  const backToo = drawnDepartures(linked, true).length > 0;
-  const back = there && backToo ? flipped : backToo;
-  const flipLabel = back ? 'Show the way there' : 'Show the way back';
-  const none = !there && !backToo;
+  const [isFlipped, setIsFlipped] = useState(false);
+  const there = drawnDepartures(linked, false);
+  const back = drawnDepartures(linked, true);
+  const isTwoWay = there.length > 0 && back.length > 0;
+  const isBack = isTwoWay ? isFlipped : back.length > 0;
+  const routes = (isBack ? back : there).flatMap((p) => p.directions.map((d) => d.v));
 
-  // What the RouteCards show, for the map to light; nothing once the card
-  // closes. Told only when that changes: the caller's function is read from a
-  // ref, so one made afresh each render cannot set the lights going in a loop.
-  const showsKey = drawnDepartures(linked, back)
-    .flatMap((p) => p.directions.map((d) => d.v.id))
-    .join('\n');
-  const onShown = useRef(routeCards.onShown);
-  // Kept current as each render commits, ahead of the effect below that reads it.
+  // The lines it lists, lit before the first paint, and let go once it closes; told only when they
+  // change, whatever function the caller hands down.
+  const shownKey = routes.map((v) => v.id).join('\n');
+  const tell = useEffectEvent(onShown);
   useLayoutEffect(() => {
-    onShown.current = routeCards.onShown;
-  });
-  // Before the first paint, and null once closed, as HintuanCard's.
-  useLayoutEffect(() => {
-    const tell = onShown.current;
-    tell(showsKey ? showsKey.split('\n') : []);
+    tell(shownKey ? shownKey.split('\n') : []);
     return () => tell(null);
-  }, [showsKey]);
+  }, [shownKey]);
 
   return (
-    <BottomSheet
+    <ReadingSheet
       testId="card"
-      floats="card"
       label={label}
-      onClose={onClose}
+      title={label}
+      detail={
+        label !== hotspot.name && (
+          <p className="text-sm/5 break-words text-para-text-secondary">{hotspot.name}</p>
+        )
+      }
+      backLabel="Close"
+      onBack={onClose}
       hidden={hidden}
       height={height}
-      header={
-        <SheetHeader onClose={onClose}>
-          <>
-            <p className="truncate text-base font-semibold text-content-primary">{label}</p>
-            {label !== hotspot.name && (
-              <p className="truncate text-xs text-para-text-secondary">{hotspot.name}</p>
-            )}
-            <span
-              className={cn('mt-1 inline-block', statusClasses(isTerminal ? 'info' : 'success'))}
-            >
-              {isTerminal ? 'Terminal · routes start here' : 'Hintuan · wait and board here'}
-            </span>
-          </>
-        </SheetHeader>
-      }
+      foot={actions}
     >
-      <div className="px-4 pb-4">
-        {hotspot.note && <p className="mt-3 text-sm text-content-tertiary">{hotspot.note}</p>}
-
-        {/* The place this box belongs to, when it has company: the map shows
-            *that* they belong together, this says *what* the place has, and each
-            sibling is one tap away — a rider at a hintuan looking for the
-            terminal. */}
-        {siblings.length > 0 && (
-          <div
-            data-testid="card-place"
-            className="mt-3 rounded-lg bg-para-surface-sunken px-3 py-2"
-          >
-            <p className="text-xs font-medium text-content-quaternary">
-              Part of {label} · {placeSummary([hotspot, ...siblings])}
-            </p>
-            <ul className="mt-1.5 flex flex-wrap gap-1">
-              {siblings.map((s) => (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    data-testid="card-sibling"
-                    onClick={() => onPickSibling?.(s.id)}
-                    disabled={!onPickSibling}
-                    title="Show this box on the map"
-                    className={cn(
-                      statusClasses(s.kind === 'terminal' ? 'info' : 'success'),
-                      onPickSibling && 'hover:underline',
-                    )}
-                  >
-                    {s.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="mt-3 flex items-center gap-2">
-          <p className="min-w-0 flex-1 text-xs font-medium text-para-text-secondary">
-            {isTerminal ? 'Routes that stage here' : 'Routes that pass through'}
-          </p>
-          {there && backToo && (
-            <button
-              type="button"
-              data-testid="card-flip"
-              aria-pressed={back}
-              onClick={() => {
-                setFlipped((b) => !b);
-                routeCards.onSelect(null);
-              }}
-              aria-label={flipLabel}
-              title={flipLabel}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-content-tertiary hover:bg-surface-secondary"
-            >
-              <SwitchIcon />
-            </button>
-          )}
-        </div>
-        {none ? (
-          <p className="mt-1 text-sm text-para-text-secondary">
-            {isTerminal ? 'None recorded yet.' : 'No saved route passes through here yet.'}
-          </p>
-        ) : (
-          // Edge to edge, as the route list stacks them. ⇄ lets the Selected
-          // card go, as SWITCH does over the list. TODO: the rest of this card
-          // awaits the owner's design.
-          <div className="-mx-4 mt-1">
-            <RouteCardStack
-              routes={linked}
-              back={back}
-              // The studio's editors keep Selected; the public map's cards open on a tap.
-              selection={{ selected: routeCards.selected, onSelect: routeCards.onSelect }}
-              onRoute={onSelectDirection}
-              testId="card"
-            />
-          </div>
-        )}
-
-        {actions && <div className="mt-4 flex gap-2">{actions}</div>}
+      <div className="flex flex-col gap-2 text-sm/5 text-para-text-secondary">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <RouteStatusPill status={status} />
+          {changed ?? WHAT_FOR[hotspot.kind]}
+        </p>
+        {hotspot.note && <p className="break-words">{hotspot.note}</p>}
       </div>
-    </BottomSheet>
+      {notice}
+      <HotspotSiblings
+        hotspot={hotspot}
+        place={label}
+        siblings={siblingsOf(hotspot, hotspots.hotspots)}
+        onSibling={onSibling}
+      />
+      <HotspotRoutes
+        kind={hotspot.kind}
+        routes={routes}
+        hotspots={hotspots}
+        isBack={isBack}
+        onFlip={isTwoWay ? () => setIsFlipped((flipped) => !flipped) : undefined}
+        onRoute={onRoute}
+        onPoint={onPoint}
+      />
+    </ReadingSheet>
   );
 }

@@ -40,7 +40,7 @@ export const NOTE_ACTION =
  * both, and on a phone, whose strip is at the foot, back up.
  */
 export const LINE_SOURCE_HINT =
-  'absolute left-[calc(1rem+var(--panel-room,0px))] z-10 flex w-72 max-w-[calc(100%-5.75rem-var(--panel-room,0px))] flex-col gap-2 overflow-y-auto ' +
+  'absolute left-[calc(var(--hint-gap,1rem)+var(--panel-room,0px))] z-10 flex w-72 max-w-[calc(100%-5.75rem-var(--panel-room,0px))] flex-col gap-2 overflow-y-auto ' +
   'top-[calc(1rem+var(--map-safe-top)+var(--draw-head-room,0px))] max-h-[calc(100%-2rem)] ' +
   'md:top-[calc(8.25rem+var(--map-safe-top))] md:max-h-[calc(100%-9.25rem)] ' +
   '@min-[93rem]:top-[calc(1rem+var(--map-safe-top))] @min-[93rem]:max-h-[calc(100%-2rem)] ' +

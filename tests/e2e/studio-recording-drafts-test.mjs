@@ -21,6 +21,7 @@
 import { chromium } from 'playwright';
 
 import { answerQuestion } from './lib/answer-question.mjs';
+import { toBoxDetails } from './lib/box-form.mjs';
 import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, bareStyle, harness, waitFor, waitForMapSettled } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
@@ -166,7 +167,7 @@ const openAt = async (at, on) => {
     return opened.isVisible();
   }, 15_000);
   if (!isOpen) throw new Error(`nothing opened at ${at}: ${await text(on)}`);
-  // A hintuan's form and another editor's draft hold it at once; a route's line comes first.
+  // Another editor's draft holds it at once; a route's line or a hintuan's box comes first.
   if (await button('Approve', on).count()) return;
   if (await edit.count()) await edit.click();
   await strip.waitFor({ timeout: 10_000 });
@@ -202,6 +203,7 @@ const KINDS = {
         .getByRole('button', { name: /^Draw a hintuan/ })
         .click();
       await drawing();
+      await toBoxDetails(page);
       await page.getByPlaceholder('SM Fairview Ilalim').fill('Mid-route Hintuan');
     },
     open: (on) => openAt(HINTO, on),
@@ -390,7 +392,9 @@ for (const [name, kind] of Object.entries(KINDS)) {
       await visit(on, '');
     }
     await kind.open(on);
-    await button(who ? 'Discard…' : 'Discard', on)
+    // Its own editor's: "Discard draft" in a hotspot's form, whose box step has a Discard of its own.
+    await on
+      .getByRole('button', { name: who ? /^Discard…$/ : /^Discard( draft)?$/ })
       .first()
       .click();
     await answerQuestion(on, 'Discard');

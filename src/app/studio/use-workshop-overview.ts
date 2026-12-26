@@ -30,12 +30,13 @@ export function useWorkshopOverview({
 }: WorkshopOverviewOptions): () => void {
   return () => {
     if (!map) return;
+    const sheet = camera.openSheet();
     const own = ownOverview();
     if (own) own();
     else if (draw.controlPoints.length > 1)
       fitToLine(map, draw.controlPoints, { maxZoom: 16, duration: 700 });
     else if (isRouteOpen) camera.overviewButton.go();
-    else if (draftTrip) overview(map, [directionLine(draftTrip.direction)], null, cards.snap);
-    else overview(map, directions.map(directionLine), null, cards.snap);
+    else if (draftTrip) overview(map, [directionLine(draftTrip.direction)], sheet, cards.snap);
+    else overview(map, directions.map(directionLine), sheet, cards.snap);
   };
 }

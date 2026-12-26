@@ -1,8 +1,9 @@
 import { useState } from 'react';
 
-import { Button } from '@/design-system/primitives/button';
 import { CloseIcon } from '@/shared/ui/route-icons';
+import { cn } from '@/shared/utils/cn';
 
+import { DoneTool } from './done-tool';
 import { DrawCount } from './draw-count';
 import { ICON_TOOL, STRIP, STRIP_PLACE, STRIP_RULE } from './draw-toolbar-look';
 import type { ExtendEnds } from './extend-words';
@@ -12,8 +13,7 @@ import { PickBar } from './pick-bar';
 import { PickHint } from './pick-hint';
 import { SnapDraw } from './snap-draw';
 import { StripNote } from './strip-note';
-import { StripTool } from './strip-tool';
-import { commandKeys, whyCannotSave } from './toolbar-text';
+import { whyCannotSave } from './toolbar-text';
 import { UndoRedo } from './undo-redo';
 import { useDrawKeys } from './use-draw-keys';
 import type { Drawing } from './use-drawing';
@@ -21,13 +21,16 @@ import type { Drawing } from './use-drawing';
 interface DrawToolbarProps {
   draw: Drawing;
   /**
-   * Done: the line is finished, and what is saved with it opens. Absent for a hotspot beside its form, which has nothing to finish: every
-   * click on its map adds a corner, and only the form saves.
+   * Done: what is drawn is finished, and what is saved with it opens. Absent once a hotspot is at
+   * its details, where only the form saves.
    */
   onDone?: () => void;
   /** The form stands beside the map, and its Exit is the way out: the strip has no ✕. */
   isBeside?: boolean;
-  /** Out of sight while the details stand over the map; its keys still act on the line. */
+  /**
+   * The tools are out of sight while the details stand over the map; the keys still act. A
+   * hotspot's entry points and corners still have their note.
+   */
   isAway?: boolean;
   /** Whether the keyboard shortcuts may act. False while a panel is open. */
   keys?: boolean;
@@ -90,10 +93,10 @@ function Strip({
     <div
       data-testid="draw-toolbar"
       data-draw-strip
-      className={`group/strip ${STRIP_PLACE} ${isAway ? 'invisible' : ''}`}
+      className={cn('group/strip', STRIP_PLACE, isAway && !draw.area && 'invisible')}
     >
       <DrawCount draw={draw} />
-      <div className={STRIP}>
+      <div className={cn(STRIP, isAway && 'hidden')}>
         <UndoRedo draw={draw} />
         {!draw.area && (
           <>
@@ -104,20 +107,11 @@ function Strip({
         {onDone && (
           <>
             <span aria-hidden className={STRIP_RULE} />
-            <StripTool
-              what={doneReason ?? (isBeside ? 'Finish the line' : `Save this ${noun}`)}
-              keys={canDone ? commandKeys(['↵']) : []}
-            >
-              {(tooltipId) => (
-                <Button
-                  variant="primary"
-                  label="Done"
-                  onClick={onDone}
-                  disabled={!canDone}
-                  aria-describedby={tooltipId}
-                />
-              )}
-            </StripTool>
+            <DoneTool
+              what={isBeside ? `Finish the ${draw.area ? 'box' : 'line'}` : `Save this ${noun}`}
+              blocked={doneReason}
+              onDone={onDone}
+            />
           </>
         )}
         {!isBeside && (
@@ -134,7 +128,7 @@ function Strip({
           </button>
         )}
       </div>
-      <StripNote draw={draw} isBeside={isBeside} />
+      <StripNote draw={draw} />
 
       {isLeaving && (
         <LeaveDialog

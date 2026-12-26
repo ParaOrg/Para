@@ -1,5 +1,5 @@
 /*
- * A route's floating panel (the studio's Figma, D1): 384 across on a computer and 320 on a tablet,
+ * The floating panel of a route or a hotspot being drawn (the studio's Figma, D1 and G1): 384 across on a computer and 320 on a tablet,
  * narrower where the strip needs the room beside it; none on a phone, where it is a sheet. Read by
  * the panel itself and, before it is on the page, by the camera (draw-room.ts).
  */
@@ -23,31 +23,43 @@
 }
 
 /*
- * A phone has no room for the studio's bar while a line is drawn (D1): the map takes the whole
- * screen, and a card over its top says what is drawn (DrawHeader). What stands along the map's top
- * starts under that card.
+ * A phone has no room for the studio's bar while a line or a box is drawn (D1, G1): the map takes
+ * the whole screen, and a card over its top says what is drawn (DrawHeader, HotspotFormHeader).
+ * What stands along the map's top starts under that card.
  */
-[data-app='studio'] [data-route-drawing='foot'] {
-  --draw-head-room: calc(4rem + env(safe-area-inset-top));
+@media (width < 40rem) {
+  [data-app='studio'] :is([data-route-drawing], [data-hotspot-drawing]) {
+    --draw-head-room: calc(4rem + env(safe-area-inset-top));
+  }
+  [data-app='studio'] :is([data-route-drawing], [data-hotspot-drawing]) header {
+    display: none;
+  }
 }
-[data-app='studio'] [data-route-drawing='foot'] header {
-  display: none;
+
+/* A recording's hint stands clear of the tab that folds a hotspot's panel. */
+@media (width >= 40rem) {
+  [data-app='studio'] [data-hotspot-drawing] {
+    --hint-gap: 2.5rem;
+  }
 }
 
 /*
  * The credits' ⓘ and the scale beside it stay in sight: right of the panel, over a phone's sheet,
- * and over the strip where it stands along the foot.
+ * and over the strip where it stands along the foot, with a box's hint, which always shows.
  */
 [data-app='studio'] [data-clear-of-drawing] {
   bottom: calc(var(--dock-foot, 0px) + var(--strip-at-foot, 0px));
   left: var(--panel-room, 0px);
 }
-[data-app='studio'] [data-route-drawing] .maplibregl-ctrl-bottom-left {
+[data-app='studio'] :is([data-route-drawing], [data-hotspot-drawing]) .maplibregl-ctrl-bottom-left {
   bottom: calc(max(var(--dock-foot, 0px), var(--map-safe-bottom)) + var(--strip-at-foot, 0px));
   left: calc(env(safe-area-inset-left) + var(--panel-room, 0px) + 3rem);
 }
 @media (width < 48rem) {
   [data-app='studio'] [data-route-drawing] {
     --strip-at-foot: 4rem;
+  }
+  [data-app='studio'] [data-hotspot-drawing='drawing'] {
+    --strip-at-foot: 7.25rem;
   }
 }

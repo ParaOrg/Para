@@ -68,7 +68,7 @@ export function SignboardPage({
             <MenuButton
               label="More"
               icon={<MoreIcon />}
-              variant="plain"
+              look="small-icon"
               choices={MENU}
               onChoose={() => setIsAsking(true)}
             />

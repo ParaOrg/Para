@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import { isDrawn, type Direction, type LineStringGeoJSON } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { reasonOf } from './delete-words';
 import { lineOf } from '../data/live';
 import { exportFile, routeExport, type ExportFile, type ExportFormat } from '../data/route-export';
 
@@ -36,8 +37,10 @@ export function useRouteExport({
 }: RouteExportInput) {
   const [busyFormat, setBusyFormat] = useState<ExportFormat | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const lastFormat = useRef<ExportFormat | null>(null);
 
   const exportAs = async (format: ExportFormat) => {
+    lastFormat.current = format;
     setBusyFormat(format);
     setProblem(null);
     try {
@@ -53,14 +56,18 @@ export function useRouteExport({
       const data = routeExport(withFullLines, hotspots, hotspotsAlong, new Date().toISOString());
       calls.save(exportFile(data, format));
     } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e);
-      setProblem(`Couldn't export this route (${reason}). Check your connection and try again.`);
+      setProblem(`Couldn’t export this route: ${reasonOf(e)}.`);
     } finally {
       setBusyFormat(null);
     }
   };
 
-  return { busyFormat, problem, exportAs };
+  /** The format that failed, again. */
+  const retry = () => {
+    if (lastFormat.current) void exportAs(lastFormat.current);
+  };
+
+  return { busyFormat, problem, exportAs, retry };
 }
 
 /** Hand the file to the browser as a download. */

@@ -12,7 +12,7 @@ import {
   type useFollow,
 } from '@/features/studio';
 
-import { LeftPanelDetail } from './left-panel-detail';
+import { TripLibrary } from './trip-library';
 
 interface PlaygroundDraftTripProps {
   map: MapLibreMap | null;
@@ -23,17 +23,17 @@ interface PlaygroundDraftTripProps {
   hotspots: ReturnType<typeof useSavedHotspots<HotspotRow>>;
   draw: ReturnType<typeof useDrawing>;
   canEdit: boolean;
-  /** Where the detail goes: the left panel area's host, hidden on the studio's other maps. */
-  leftPanel: HTMLElement;
   /** The Playground is the map on show, not another over it. */
   isPlayground: boolean;
   opening: ReturnType<typeof useFollow>['opening'];
+  /** Where a stop looked at should sit on the map, clear of what is open. */
+  clearOfOpen: () => [number, number];
 }
 
 /**
- * A route that is a draft only, read in the route line detail on a computer before Edit Route
- * edits it. Escape closes it here; the empty map tapped and Back close it with the route cards
- * (useRouteCards' `ownCard`), as they leave an approved route's.
+ * A route that is a draft only, read on a computer before Edit route edits it. The empty map tapped
+ * and Back close it with the route cards (useRouteCards' `ownCard`), as they leave an approved
+ * route's.
  */
 export function PlaygroundDraftTrip({
   map,
@@ -42,19 +42,17 @@ export function PlaygroundDraftTrip({
   hotspots,
   draw,
   canEdit,
-  leftPanel,
   isPlayground,
   opening,
+  clearOfOpen,
 }: PlaygroundDraftTripProps) {
   const { direction, directions, show, close } = trip;
   const timeline = useTripTimeline(direction, hotspots);
   if (!timeline) return null;
   return (
-    <LeftPanelDetail
+    <TripLibrary
       key={direction.routeId}
-      leftPanel={leftPanel}
       isPlayground={isPlayground}
-      onLeave={close}
       map={map}
       direction={direction}
       directions={[
@@ -63,8 +61,9 @@ export function PlaygroundDraftTrip({
       ]}
       hotspots={hotspots}
     >
-      {(signboardLibrary) => (
+      {(signboardLibrary, isBehind) => (
         <StudioRouteLineDetail
+          hidden={isBehind}
           map={map}
           direction={direction}
           saved={{ directions, selected: direction, reload: saved.reload }}
@@ -76,9 +75,11 @@ export function PlaygroundDraftTrip({
           opening={opening}
           signboardLibrary={signboardLibrary}
           onShow={show}
+          clearOfOpen={clearOfOpen}
+          onBack={close}
           onClose={close}
         />
       )}
-    </LeftPanelDetail>
+    </TripLibrary>
   );
 }

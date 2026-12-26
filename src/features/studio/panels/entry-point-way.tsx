@@ -1,8 +1,6 @@
 import { useId, type KeyboardEvent } from 'react';
 
-import { cn } from '@/shared/utils/cn';
-
-import { SEGMENTS, segmentClasses } from '../common/segment-look';
+import { ChipRadio } from '../common/chip-radio';
 import { boundWord } from '../drawing/entry-point-words';
 import {
   boundsOffered,
@@ -19,28 +17,21 @@ interface EntryPointWayProps {
   onKeyDown: (e: KeyboardEvent) => void;
 }
 
-/**
- * The way an entrance serves: its line's two bounds, or both (Figma 5417:3889, 3a). Native radios,
- * so Tab reaches the choice once and the arrows move along it; the one chosen has an edge, not its
- * colour alone, which Windows' high contrast keeps.
- */
+/** The way an entrance serves, as chips (the studio's Figma, G4): its line's two bounds, or both. */
 export function EntryPointWay({ line, bound, label, onChange, onKeyDown }: EntryPointWayProps) {
   const name = useId();
   return (
-    <fieldset className={cn(SEGMENTS, 'min-w-0 flex-wrap gap-0.5')}>
+    <fieldset className="flex min-w-0 flex-wrap gap-1.5">
       <legend className="sr-only">{label}</legend>
       {boundsOffered(line).map((offered) => (
-        <label key={offered} className={cn('flex-1 px-2', segmentClasses(offered === bound))}>
-          <input
-            type="radio"
-            name={name}
-            checked={offered === bound}
-            onChange={() => onChange(offered)}
-            onKeyDown={onKeyDown}
-            className="sr-only"
-          />
-          {boundWord(offered)}
-        </label>
+        <ChipRadio
+          key={offered}
+          name={name}
+          label={boundWord(offered)}
+          isChosen={offered === bound}
+          onChoose={() => onChange(offered)}
+          onKeyDown={onKeyDown}
+        />
       ))}
     </fieldset>
   );

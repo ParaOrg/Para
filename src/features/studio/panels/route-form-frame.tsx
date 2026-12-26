@@ -1,11 +1,12 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
-import { ChevronDownIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
 import type { DrawStep } from './draw-step';
 import { OVERLAY, PANEL } from './sheet';
+import { FoldTab } from '../common/fold-tab';
 import { useDrawRoom } from '../common/use-draw-room';
+import { useFold } from '../common/use-fold';
 
 interface RouteFormFrameProps {
   step: DrawStep;
@@ -34,19 +35,14 @@ const SHEET_CARD =
  */
 export function RouteFormFrame({ step, isPhone, children }: RouteFormFrameProps) {
   const frameRef = useRef<HTMLDivElement>(null);
-  const tabRef = useRef<HTMLButtonElement>(null);
-  /** The step folded away at, and how far down its tab stood: the other step opens unfolded. */
-  const [folded, setFolded] = useState<{ step: DrawStep; tabTop: number } | null>(null);
-  const isFolded = !isPhone && folded?.step === step;
+  const { isFolded, topPx, tabRef, fold, unfold } = useFold(step);
   const isOverMap = isPhone && step === 'details';
   useDrawRoom(frameRef, isOverMap ? null : isPhone ? 'foot' : 'left');
-
-  const handleFold = () =>
-    setFolded(isFolded ? null : { step, tabTop: tabRef.current?.offsetTop ?? 0 });
 
   return (
     <div
       ref={frameRef}
+      data-fold-host
       data-testid={isPhone ? undefined : 'sidebar'}
       className={isOverMap ? OVERLAY : isPhone ? SHEET : cn(FLOATING, isFolded && 'left-0! w-0!')}
     >
@@ -54,23 +50,12 @@ export function RouteFormFrame({ step, isPhone, children }: RouteFormFrameProps)
         {children}
       </div>
       {!isPhone && (
-        <button
+        <FoldTab
           ref={tabRef}
-          type="button"
-          onClick={handleFold}
-          aria-expanded={!isFolded}
-          aria-label={isFolded ? 'Show the panel' : 'Fold the panel away'}
-          title={isFolded ? 'Show the panel' : 'Fold the panel away'}
-          className="absolute top-1/2 left-full flex h-14 w-6 -translate-y-1/2 items-center justify-center rounded-r-lg bg-para-surface-raised text-para-icon-primary shadow-large outline-none [clip-path:inset(-1rem_-1rem_-1rem_0)] hover:bg-para-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-para-border-focus"
-          style={isFolded ? { top: folded.tabTop } : undefined}
-        >
-          <span
-            aria-hidden
-            className={cn('size-4 *:size-full', isFolded ? '-rotate-90' : 'rotate-90')}
-          >
-            <ChevronDownIcon />
-          </span>
-        </button>
+          isFolded={isFolded}
+          topPx={topPx}
+          onPress={isFolded ? unfold : fold}
+        />
       )}
     </div>
   );
