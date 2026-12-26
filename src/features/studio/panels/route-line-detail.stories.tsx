@@ -130,7 +130,7 @@ export const TwoWays: Story = {
     const canvas = within(canvasElement);
     await expect(
       within(canvas.getByTestId('route-summary')).getByText('Draft', { exact: true }),
-    ).toHaveClass('text-text-error');
+    ).toHaveClass('text-para-text-warning');
     await expect(canvas.getByRole('tab', { name: 'Northbound' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -344,7 +344,7 @@ export const Published: Story = {
   play: async ({ canvasElement }) => {
     const summary = within(within(canvasElement).getByTestId('route-summary'));
     await expect(summary.queryByText('Via')).toBeNull();
-    await expect(summary.getByText('Published')).not.toHaveClass('text-text-error');
+    await expect(summary.getByText('Published')).not.toHaveClass('text-para-text-warning');
   },
 };
 

@@ -7,6 +7,7 @@ import { cn } from '@/shared/utils/cn';
 import { pickSvgs } from './signboard-files';
 import { SignboardItem } from './signboard-item';
 import { useSignboardDrop } from './use-signboard-drop';
+import { BusyButton } from '../common/busy-button';
 import * as live from '../data/signboards';
 
 /** What the editor does with the bucket and the row; the live ones unless a story passes its own. */
@@ -40,16 +41,15 @@ export function SignboardEditor({
   const word = wayWord([direction]); // A loop's or a train's word, else the glossary's for the way.
   const way = word !== VICE_VERSA ? word : direction.reversed ? 'Pabalik' : 'Papunta';
 
-  // Another direction, or the list read again: the boards as they stand, set
-  // during render against the ones last shown.
+  // Another direction, or the list read again: the boards as they stand, set during render.
   const listed = (direction.signboards ?? []).join('\n');
   const [shown, setShown] = useState({ directionId: direction.id, listed });
   if (shown.directionId !== direction.id || shown.listed !== listed) {
     setShown({ directionId: direction.id, listed });
     setNames(listed ? listed.split('\n') : []);
-    // A problem stays until the next change or another direction: the list
-    // read again after an earlier change can land after it, and would take
-    // it away unread. save-test catches this race on slower CI runners.
+    // A problem stays until the next change or another direction: the list read again after an
+    // earlier change can land after it, and would take it away unread. save-test catches this race
+    // on slower CI runners.
     if (shown.directionId !== direction.id) setProblem(null);
   }
 
@@ -95,7 +95,7 @@ export function SignboardEditor({
       className={cn(
         'flex w-full flex-col gap-2 rounded-lg px-3 pb-4 font-sn-pro',
         isDragging &&
-          'bg-brand-surface-pale outline-2 -outline-offset-2 outline-brand-surface outline-dashed',
+          'bg-brand-surface-pale outline-2 -outline-offset-2 outline-para-border-focus outline-dashed',
       )}
     >
       <h3 id={heading} className="text-sm/5 font-medium text-content-tertiary">
@@ -123,14 +123,14 @@ export function SignboardEditor({
         <p className="text-sm text-content-quaternary">No signboard yet for this way.</p>
       )}
       <div className="flex items-center gap-3">
-        <button
-          type="button"
+        <BusyButton
+          isBusy={busy}
+          variant="secondary"
+          size="small"
+          label={busy ? 'Saving…' : 'Add SVG'}
           disabled={busy}
           onClick={() => input.current?.click()}
-          className="rounded-lg px-3 py-2 text-sm text-content-primary ring-1 ring-border-primary hover:bg-surface-secondary disabled:opacity-60"
-        >
-          {busy ? 'Saving…' : 'Add SVG'}
-        </button>
+        />
         <span className="text-xs text-content-quaternary">
           Drag SVGs here or add them. Up to 100 kB each; outline the text before exporting.
         </span>

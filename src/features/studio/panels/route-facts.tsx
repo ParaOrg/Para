@@ -5,6 +5,7 @@ import { peso, pesoRange } from '@/features/routes/model/peso';
 import { isLoop, LOOP_WORD, type Direction } from '@/features/routes/model/routes';
 
 import { MODES } from './mode-labels';
+import { statusClasses } from '../common/status-look';
 
 /**
  * What only the editor sees of a direction, under the trip card the public
@@ -38,12 +39,7 @@ export function RouteFacts({
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-2xl bg-surface-secondary p-4 text-sm">
         <dt className="text-content-tertiary">Status</dt>
         <dd>
-          <span
-            className={
-              'rounded-full px-2 py-0.5 text-xs ' +
-              (verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700')
-            }
-          >
+          <span className={statusClasses(verified ? 'success' : 'warning')}>
             {verified ? 'verified by riding' : 'drawn, not yet ridden'}
           </span>
         </dd>
@@ -79,14 +75,14 @@ export function RouteFacts({
                 </p>
               )}
               {today?.previous && (
-                <p className="text-amber-700">
+                <p className="text-para-text-warning">
                   Some jeeps still charge the old {peso(today.previous.minimum)} until they post the
                   new fare guide.
                 </p>
               )}
               {r?.fareNote && <p>{r.fareNote}</p>}
               {today && (
-                <p className="text-neutral-400">
+                <p className="text-para-text-secondary">
                   Estimate · {today.rule.source} · from the Start to the End
                 </p>
               )}

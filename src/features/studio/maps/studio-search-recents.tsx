@@ -40,7 +40,7 @@ export function StudioSearchRecents({
         <button
           type="button"
           onClick={onClear}
-          className="rounded-sm text-text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-surface"
+          className="rounded-sm text-text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-para-border-focus"
         >
           Clear all<span className="sr-only"> recent searches</span>
         </button>
@@ -66,7 +66,7 @@ export function StudioSearchRecents({
               title="Remove from recent"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onForget(recent)}
-              className="absolute top-1/2 right-3 block size-6 -translate-y-1/2 rounded-full p-1 text-text-primary *:size-full hover:bg-bg-fill-secondary"
+              className="absolute top-1/2 right-3 block size-6 -translate-y-1/2 rounded-lg p-1 text-text-primary *:size-full hover:bg-bg-fill-secondary"
             >
               <CrossIcon />
             </button>

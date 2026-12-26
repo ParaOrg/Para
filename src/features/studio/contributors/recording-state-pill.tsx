@@ -1,14 +1,15 @@
 import { cn } from '@/shared/utils/cn';
 
+import { statusClasses, type StatusTone } from '../common/status-look';
 import type { Contribution } from '../data/contributions-read';
 
 type RecordingState = 'waiting' | 'used' | 'withdrawn';
 
 const LOOK = {
-  waiting: { words: 'Waiting', classes: 'bg-parabrand-3 text-parabrand-11' },
-  used: { words: 'Used', classes: 'bg-bg-surface-secondary text-text-secondary' },
-  withdrawn: { words: 'Withdrawn', classes: 'bg-bg-surface-secondary text-text-secondary' },
-} satisfies Record<RecordingState, { words: string; classes: string }>;
+  waiting: { words: 'Waiting', tone: 'info' },
+  used: { words: 'Used', tone: 'neutral' },
+  withdrawn: { words: 'Withdrawn', tone: 'neutral' },
+} satisfies Record<RecordingState, { words: string; tone: StatusTone }>;
 
 const stateOf = (c: Contribution): RecordingState => {
   if (c.isUsed) return 'used';
@@ -24,10 +25,6 @@ interface RecordingStatePillProps {
  * nothing, so it says that instead.
  */
 export function RecordingStatePill({ contribution }: RecordingStatePillProps) {
-  const { words, classes } = LOOK[stateOf(contribution)];
-  return (
-    <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs/4 font-semibold', classes)}>
-      {words}
-    </span>
-  );
+  const { words, tone } = LOOK[stateOf(contribution)];
+  return <span className={cn('shrink-0', statusClasses(tone))}>{words}</span>;
 }

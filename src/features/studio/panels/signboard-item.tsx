@@ -27,7 +27,7 @@ export function SignboardItem({
           disabled={isBusy}
           onClick={onMoveEarlier}
           aria-label={`Move signboard ${position} earlier`}
-          className="rounded-md px-1.5 py-1 text-sm text-content-tertiary hover:bg-surface-tertiary disabled:opacity-60"
+          className="rounded-lg px-1.5 py-1 text-sm text-content-tertiary hover:bg-surface-tertiary disabled:text-para-text-disabled"
         >
           ‹
         </button>
@@ -37,7 +37,7 @@ export function SignboardItem({
         disabled={isBusy}
         onClick={onRemove}
         aria-label={`Remove signboard ${position}`}
-        className="rounded-md px-1.5 py-1 text-sm text-content-error hover:bg-surface-error disabled:opacity-60"
+        className="rounded-lg px-1.5 py-1 text-sm text-content-error hover:bg-surface-error disabled:text-para-text-disabled"
       >
         ✕
       </button>

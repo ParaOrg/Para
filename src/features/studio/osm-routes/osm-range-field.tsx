@@ -1,6 +1,9 @@
 import { useId } from 'react';
 
+import { cn } from '@/shared/utils/cn';
+
 import { CalendarIcon } from './osm-table-icons';
+import { FIELD_BOX } from '../common/field-look';
 
 interface OsmRangeFieldProps {
   label: string;
@@ -20,7 +23,12 @@ export function OsmRangeField({ label, day, onChange }: OsmRangeFieldProps) {
       <label htmlFor={id} className="text-xs/4 font-medium text-text-tertiary">
         {label}
       </label>
-      <div className="flex h-8 w-32 items-center gap-1.5 rounded-lg bg-bg-fill-secondary px-2.5 text-text-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-stroke-dark">
+      <div
+        className={cn(
+          FIELD_BOX,
+          'flex h-8 w-32 items-center gap-1.5 rounded-lg px-2.5 text-text-primary',
+        )}
+      >
         <span aria-hidden className="size-3.5 shrink-0 *:size-full">
           <CalendarIcon />
         </span>

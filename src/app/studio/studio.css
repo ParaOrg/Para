@@ -1,0 +1,12 @@
+/*
+ * The studio's look (Figma, the studio file's Parts page), over the parts it shares with the
+ * commuter and the contributor pages: only this page loads it, and every rule is held to
+ * `data-app="studio"`, which studio/index.html's <html> wears, so the two others keep theirs and a
+ * dialog drawn outside #root is inside it. Storybook marks the studio's stories the same way
+ * (.storybook/preview.tsx).
+ */
+@import './studio-tokens.css';
+@import './studio-controls.css';
+@import './studio-fields.css';
+@import './studio-choices.css';
+@import './studio-map-tools.css';

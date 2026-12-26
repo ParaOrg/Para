@@ -24,7 +24,7 @@ export function CardHeading({ id, title, detail, onClose }: CardHeadingProps) {
         aria-label="Close"
         aria-keyshortcuts="Escape"
         title="Close (Escape)"
-        className="flex size-8 shrink-0 items-center justify-center rounded-full text-text-primary hover:bg-bg-fill-secondary"
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg text-para-text-primary hover:bg-para-surface-hover"
       >
         <span aria-hidden className="size-5 *:size-full">
           <CloseIcon />

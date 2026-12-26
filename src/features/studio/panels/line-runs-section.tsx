@@ -39,7 +39,7 @@ export function LineRunsSection({ segments, isShown, onShownChange }: LineRunsSe
             type="button"
             aria-pressed={isShown}
             onClick={() => onShownChange(!isShown)}
-            className="rounded-sm text-sm/5 font-semibold text-parabrand-11"
+            className="rounded-sm text-sm/5 font-semibold text-para-text-action"
           >
             {isShown ? 'Hide on route' : 'Show on route'}
           </button>

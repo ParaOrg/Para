@@ -1,4 +1,7 @@
+import { cn } from '@/shared/utils/cn';
+
 import { SearchIcon } from './osm-table-icons';
+import { FIELD_BOX } from '../common/field-look';
 
 interface OsmSearchFieldProps {
   value: string;
@@ -12,7 +15,12 @@ interface OsmSearchFieldProps {
  */
 export function OsmSearchField({ value, onChange }: OsmSearchFieldProps) {
   return (
-    <div className="flex h-9 w-85 items-center gap-2 rounded-lg bg-bg-fill-secondary px-3 text-text-tertiary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-stroke-dark">
+    <div
+      className={cn(
+        FIELD_BOX,
+        'flex h-9 w-85 items-center gap-2 rounded-xl px-3 text-text-tertiary',
+      )}
+    >
       <span aria-hidden className="size-4 shrink-0 *:size-full">
         <SearchIcon />
       </span>

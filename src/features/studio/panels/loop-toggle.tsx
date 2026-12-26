@@ -18,7 +18,10 @@ export function LoopToggle({ isLoop, isLocked, onChange }: LoopToggleProps) {
   const ids = useId();
   return (
     <div className="mt-3">
-      <label htmlFor={ids} className="flex items-center gap-2 text-sm font-medium text-neutral-800">
+      <label
+        htmlFor={ids}
+        className="flex items-center gap-2 text-sm font-medium text-para-text-primary"
+      >
         <input
           id={ids}
           type="checkbox"
@@ -27,11 +30,11 @@ export function LoopToggle({ isLoop, isLocked, onChange }: LoopToggleProps) {
           checked={isLoop}
           disabled={isLocked}
           onChange={(e) => onChange(e.target.checked)}
-          className="h-4 w-4 accent-neutral-900"
+          className="h-4 w-4 accent-para-action-primary"
         />
         {LOOP_WORD}: goes round, no ends
       </label>
-      <p id={`${ids}-hint`} className="mt-0.5 pl-6 text-xs text-neutral-500">
+      <p id={`${ids}-hint`} className="mt-0.5 pl-6 text-xs text-para-text-secondary">
         {isLocked
           ? 'A route is made an ikot or not, and stays so.'
           : 'No head, no tail, one direction: the jeep goes round the way this line was drawn.'}

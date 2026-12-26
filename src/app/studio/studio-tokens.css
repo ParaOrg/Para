@@ -1,0 +1,90 @@
+/*
+ * The names the shared parts and the studio's panels already use, given the studio's colours
+ * (para-colours.css, studio-colours.css): warm greys, the violet action colour, and one red. A
+ * new or restyled studio component uses the --para-* and --studio-* names themselves.
+ */
+:root[data-app='studio'] {
+  --content-primary: var(--para-text-primary);
+  --content-secondary: var(--para-text-primary);
+  --content-tertiary: var(--para-text-secondary);
+  --content-quaternary: var(--para-text-secondary);
+  --content-disabled: var(--para-text-tertiary);
+  --content-inverse: var(--para-text-inverse);
+  --content-inverse-secondary: var(--para-border-default);
+  --content-error: var(--para-text-danger);
+  --content-success: var(--para-text-success);
+  --content-warning: var(--para-text-warning);
+
+  --border-primary: var(--para-border-default);
+  --border-secondary: var(--para-border-strong);
+  --border-tertiary: var(--para-border-strong);
+  --border-error: var(--studio-border-danger);
+
+  --surface: var(--para-surface-default);
+  --surface-secondary: var(--para-surface-sunken);
+  --surface-tertiary: var(--para-surface-hover);
+  --surface-quaternary: var(--para-surface-pressed);
+  --surface-error: var(--para-status-danger);
+  --surface-success: var(--para-status-success);
+  --surface-inverse: var(--para-surface-inverse);
+  --surface-inverse-secondary: var(--para-text-secondary);
+
+  --error-surface: var(--studio-action-danger);
+  --error-surface-secondary: var(--studio-action-danger-pressed);
+
+  --brand-surface: var(--para-action-primary);
+  --brand-surface-secondary: var(--para-action-primary-pressed);
+  --brand-surface-pale: var(--para-surface-selected);
+  --brand-border: var(--para-action-primary-pressed);
+
+  --components-tooltip-surface: var(--para-surface-inverse);
+
+  --text-primary: var(--para-text-primary);
+  --text-secondary: var(--para-text-secondary);
+  --text-tertiary: var(--para-text-secondary);
+  --text-quaternary: var(--para-text-tertiary);
+  --text-on-fill: var(--para-text-inverse);
+  --text-error: var(--para-text-danger);
+  --bg-surface: var(--para-surface-default);
+  --bg-surface-secondary: var(--para-surface-sunken);
+  --bg-fill-secondary: var(--para-surface-hover);
+  --bg-fill-inverse: var(--para-surface-inverse);
+  --stroke-default: var(--para-border-subtle);
+  --stroke-secondary: var(--para-border-default);
+  --stroke-tertiary: var(--para-border-strong);
+  --stroke-quaternary: var(--para-border-control);
+  --stroke-dark: var(--para-surface-inverse);
+
+  --special-green-fill: var(--para-text-success);
+  --special-green-surface: var(--para-status-success);
+  --special-orange-fill: var(--para-text-warning);
+  --special-orange-surface: var(--para-status-warning);
+
+  --studio-shadow-sm: 0 3px 12px 0 rgb(43 43 43 / 0.12);
+
+  /* The studio's body is 16/24, one under the shared body's 17. */
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+
+  /* What makes a control as tall as the "Studio layout" collection has it, on a phone and a tablet
+     and, below, on a computer: a button by its padding (44 and 36, 40 and 32), so it has no floor
+     and grows with its words. */
+  --studio-control-block: 0.625rem;
+  --studio-control-small-block: 0.5rem;
+  --studio-field-height: 3rem;
+}
+@media (width >= 64rem) {
+  :root[data-app='studio'] {
+    --studio-control-block: 0.5rem;
+    --studio-control-small-block: 0.375rem;
+    --studio-field-height: 2.75rem;
+  }
+}
+
+/* The focus ring everything without one of its own wears: violet, set 2 off what it rings. */
+@layer base {
+  :root[data-app='studio'] :focus-visible {
+    outline: 2px solid var(--para-border-focus);
+    outline-offset: 2px;
+  }
+}

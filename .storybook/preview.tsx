@@ -4,6 +4,9 @@ import { effectsHaveRun } from './effects-have-run';
 
 import './preview.css';
 
+/** The studio's stories, and any that asks for its look: they wear what studio/index.html does. */
+const STUDIO_TITLE = /^(Features|App)\/Studio\//;
+
 const preview: Preview = {
   parameters: {
     controls: {
@@ -12,6 +15,13 @@ const preview: Preview = {
         date: /Date$/i,
       },
     },
+  },
+  beforeEach: ({ title, parameters }) => {
+    if (!STUDIO_TITLE.test(title) && parameters.app !== 'studio') return;
+    document.documentElement.dataset.app = 'studio';
+    return () => {
+      delete document.documentElement.dataset.app;
+    };
   },
   // React's own mount (@storybook/react), and then the wait for the story's effects. A built
   // Storybook has no act(), so its mount is over once the story is drawn, and a play could press a

@@ -1,3 +1,6 @@
+import { cn } from '@/shared/utils/cn';
+
+import { FIELD_BOX } from '../common/field-look';
 import { SearchIcon } from '../osm-routes/osm-table-icons';
 
 interface LibrarySearchFieldProps {
@@ -8,7 +11,12 @@ interface LibrarySearchFieldProps {
 /** The library's search (Figma 5485:10315), by a signboard's name or its hotspots'. */
 export function LibrarySearchField({ value, onChange }: LibrarySearchFieldProps) {
   return (
-    <div className="flex h-9 w-full items-center gap-2 rounded-full bg-bg-surface-secondary px-3 text-text-secondary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-stroke-dark">
+    <div
+      className={cn(
+        FIELD_BOX,
+        'flex h-9 w-full items-center gap-2 rounded-xl px-3 text-text-secondary',
+      )}
+    >
       <span aria-hidden className="size-4 shrink-0 *:size-full">
         <SearchIcon />
       </span>

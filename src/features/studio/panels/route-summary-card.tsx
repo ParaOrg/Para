@@ -26,7 +26,7 @@ export function RouteSummaryCard({ facts }: RouteSummaryCardProps) {
       {facts.map(({ label, value, isAlert = false }) => (
         <div key={label} className="flex w-full">
           <dt className="w-35 shrink-0 font-medium">{label}</dt>
-          <dd className={cn('min-w-0 flex-1', isAlert && 'text-text-error')}>{value}</dd>
+          <dd className={cn('min-w-0 flex-1', isAlert && 'text-para-text-warning')}>{value}</dd>
         </div>
       ))}
     </dl>

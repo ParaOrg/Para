@@ -6,6 +6,7 @@ import { cn } from '@/shared/utils/cn';
 import { CHOICES, type NewChoice } from './new-menu-choices';
 import { AddIcon } from './new-menu-icons';
 import { useNewMenu } from './use-new-menu';
+import { MENU } from '../common/menu-look';
 import type { HotspotKind } from '../drawing/drawing-types';
 
 /**
@@ -72,7 +73,7 @@ export function NewMenu({
           tabIndex={-1}
           aria-label="New"
           onKeyDown={handleMenuKeyDown}
-          className="flex w-80 max-w-[calc(100cqw-5.25rem)] flex-col gap-1 rounded-2xl bg-surface p-1.5 shadow-sm"
+          className={cn(MENU, 'flex w-80 max-w-[calc(100cqw-5.25rem)] flex-col gap-1')}
         >
           {CHOICES.filter(({ choice }) => isOffered(choice)).map(
             ({ choice, title, description, icon, iconClassName }) => (
@@ -82,15 +83,17 @@ export function NewMenu({
                 role="menuitem"
                 tabIndex={-1}
                 onClick={() => handleChoose(choice)}
-                className="flex w-full flex-col rounded-xl p-2 text-left font-sn-pro text-sm/5 hover:bg-surface-secondary focus-visible:bg-surface-secondary"
+                className="flex w-full flex-col rounded-lg p-2 text-left font-sn-pro text-sm/5 -outline-offset-2 hover:bg-para-surface-hover focus-visible:bg-para-surface-hover"
               >
                 <span className="flex w-full items-center gap-1">
                   <span aria-hidden className={cn('size-5 shrink-0 *:size-full', iconClassName)}>
                     {icon}
                   </span>
-                  <span className="flex-1 font-semibold text-content-primary">{title}</span>
+                  <span className="flex-1 text-base/6 font-medium text-para-text-primary">
+                    {title}
+                  </span>
                 </span>
-                <span className="text-content-tertiary">{description}</span>
+                <span className="text-para-text-secondary">{description}</span>
               </button>
             ),
           )}

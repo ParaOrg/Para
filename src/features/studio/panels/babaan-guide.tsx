@@ -23,7 +23,7 @@ export function BabaanGuide() {
           aria-expanded={!isFolded}
           aria-controls={bodyId}
           onClick={() => setFolded(!isFolded)}
-          className="flex w-full items-center justify-between gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-dark"
+          className="flex w-full items-center justify-between gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus"
         >
           Drawing the last stop (babaan)
           <span

@@ -18,7 +18,7 @@ export const STATUS_LABEL = {
 // Draft in orange (Figma 4300:20893), Published in Content/success (4614:15082), Not saved as a
 // label reads. The word says it too, so the colour is never the only sign.
 const STATUS_COLOUR = {
-  draft: 'text-content-warning',
+  draft: 'text-para-text-warning',
   published: 'text-content-success',
   unsaved: 'text-content-quaternary',
 } satisfies Record<LineStatus, string>;
@@ -59,7 +59,7 @@ export function LineDetail({
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h3 id={headingId} className="text-xl/7 font-semibold text-content-primary">
+      <h3 id={headingId} className="text-xl/7 font-bold text-content-primary">
         Line detail
       </h3>
       <dl data-testid="line-detail" className="flex flex-col gap-3 text-sm/5">

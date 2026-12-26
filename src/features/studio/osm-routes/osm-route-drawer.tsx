@@ -15,6 +15,7 @@ import { MODE_LABELS, OsmModeIcon } from './osm-route-modes';
 import type { OsmRouteSummary } from './osm-route-schema';
 import { needsWorkOf } from './osm-table-filter';
 import { useOsmRouteQuery } from './use-osm-route-query';
+import { statusClasses } from '../common/status-look';
 
 interface OsmRouteDrawerProps {
   summary: OsmRouteSummary;
@@ -62,7 +63,7 @@ export function OsmRouteDrawer({ summary, drawnState, extractAt, onClose }: OsmR
       <div className="flex items-center gap-2">
         <OsmModeIcon kind={summary.kind} />
         {summary.ref && (
-          <span className="rounded-md bg-neutral-2 px-1.5 text-sm/5 font-semibold text-text-primary">
+          <span className="rounded-md bg-para-surface-sunken px-1.5 text-sm/5 font-semibold text-text-primary">
             {summary.ref}
           </span>
         )}
@@ -85,11 +86,7 @@ export function OsmRouteDrawer({ summary, drawnState, extractAt, onClose }: OsmR
         {(isInParaKnown || needsWork) && (
           <div className="mt-0.5 flex items-center gap-1.5">
             {isInParaKnown && <OsmInParaBadge inPara={inPara} />}
-            {needsWork && (
-              <p className="rounded-full bg-special-orange-surface px-2 py-0.75 text-xs/4 font-semibold text-special-orange-fill">
-                {needsWork}
-              </p>
-            )}
+            {needsWork && <p className={statusClasses('warning')}>{needsWork}</p>}
           </div>
         )}
       </div>

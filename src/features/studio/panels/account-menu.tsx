@@ -62,7 +62,7 @@ export function AccountMenu({
         ref={signInRef}
         type="button"
         onClick={onSignIn}
-        className="rounded-full border border-border-primary px-3 py-1.5 font-sn-pro text-sm/5 font-medium text-content-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-content-primary"
+        className="rounded-xl border border-para-border-default px-3 py-1.5 font-sn-pro text-sm/5 font-medium text-content-primary hover:bg-para-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus"
       >
         Sign in
       </button>
@@ -87,7 +87,7 @@ export function AccountMenu({
         onClick={() => setIsOpen((was) => !was)}
         onKeyDown={handleTriggerKeyDown}
         className={cn(
-          'flex items-center gap-0.5 rounded-full py-0.5 pr-1.5 pl-0.5 focus-visible:outline-2 focus-visible:outline-brand-surface',
+          'flex items-center gap-0.5 rounded-full py-0.5 pr-1.5 pl-0.5 focus-visible:outline-2 focus-visible:outline-para-border-focus',
           isOpen && 'bg-surface-tertiary',
         )}
       >

@@ -4,6 +4,7 @@ import { cn } from '@/shared/utils/cn';
 
 import { HotspotDisc } from './hotspot-disc';
 import { matchingPlaces } from './signboard-places';
+import { FIELD_BOX } from '../common/field-look';
 import { SearchIcon } from '../osm-routes/osm-table-icons';
 import type { Place } from '../panels/places';
 
@@ -50,7 +51,7 @@ export function HotspotField({ places, chosenIds, hasMap, onAdd }: HotspotFieldP
   };
 
   return (
-    <div className="flex w-full flex-col rounded-lg border border-stroke-default has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-stroke-dark">
+    <div className={cn(FIELD_BOX, 'flex w-full flex-col rounded-xl')}>
       <div className="flex items-center gap-2 px-3 py-2.5 text-text-secondary">
         <span aria-hidden className="size-4 shrink-0 *:size-full">
           <SearchIcon />

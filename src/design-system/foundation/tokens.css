@@ -955,8 +955,8 @@
 
   /* color/parabrand: only the steps a design binds yet (the studio's OSM routes page, 4995:2708,
    * binds 2, 5 and 11 directly, with no semantic over them; its signboard library, 5485:10315,
-   * 3 and 11; the map's loader, jeepney.svg, 5, 6, 7, 11 and 14; the commuter colours,
-   * commuter-colours.css, the rest). The other steps join when used. */
+   * 3 and 11; the map's loader, jeepney.svg, 5, 6, 7, 11 and 14; the shared colours,
+   * para-colours.css, the rest). The other steps join when used. */
   --color-parabrand-2: #f6f7ff;
   --color-parabrand-3: #ececff;
   --color-parabrand-4: #e3e3ff;
@@ -971,8 +971,8 @@
   --color-parabrand-14: #1c0058;
 
   /* color/amber: the studio's notices, a recording that may have been cut (5457:8661) and a picture
-     the signboard library has already (5488:11801), at 3 and 11; the rest are the commuter
-     colours' (commuter-colours.css). */
+     the signboard library has already (5488:11801), at 3 and 11; the rest are the shared
+     colours' (para-colours.css). */
   --color-amber-3: #fef3c6;
   --color-amber-6: #ffd230;
   --color-amber-7: #ffba00;
@@ -987,7 +987,8 @@
   --color-yellow-6: #ffdf20;
   --color-yellow-7: #fcc800;
 
-  /* color/taupe and color/lime: the steps the commuter colours bind (commuter-colours.css). */
+  /* color/taupe and color/lime: the steps the shared and the commuter colours bind
+     (para-colours.css, commuter-colours.css). */
   --color-taupe-2: #fbfaf9;
   --color-taupe-3: #f3f1f1;
   --color-taupe-4: #edebea;

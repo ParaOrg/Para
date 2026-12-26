@@ -24,14 +24,14 @@ export function OsmFacetOption({
   isAutofocus = false,
 }: OsmFacetOptionProps) {
   return (
-    <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2.5 hover:bg-bg-fill-secondary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-stroke-dark">
+    <label className="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2.5 hover:bg-bg-fill-secondary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-para-border-focus">
       <span className="relative flex size-4 shrink-0">
         <input
           type="checkbox"
           checked={isChecked}
           onChange={(event) => onChange(event.target.checked)}
           data-autofocus={isAutofocus ? true : undefined}
-          className="peer size-4 cursor-pointer appearance-none rounded border border-text-tertiary bg-bg-surface checked:border-parabrand-11 checked:bg-parabrand-11 focus-visible:outline-none"
+          className="peer size-4 cursor-pointer appearance-none rounded border border-para-border-control bg-bg-surface checked:border-para-border-selected checked:bg-para-action-primary focus-visible:outline-none"
         />
         <span
           aria-hidden

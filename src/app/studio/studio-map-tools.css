@@ -1,0 +1,37 @@
+/*
+ * The buttons that float on the map and are the commuter page's too, the locate and the map design
+ * one: the studio's map tool (Figma 9:688), white with corners of radius xl and a soft shadow. Their
+ * shadow is a layer over what they hold (SPECIAL_SHADOW_LAYER), which is how they are told apart.
+ */
+[data-app='studio'] button:has(> .shadow-special-button-rest) {
+  background: var(--para-surface-raised);
+  color: var(--para-icon-primary);
+}
+@media (hover: hover) {
+  [data-app='studio'] button:has(> .shadow-special-button-rest):hover {
+    background: var(--para-surface-hover);
+  }
+}
+[data-app='studio'] button:has(> .shadow-special-button-rest):active {
+  background: var(--para-surface-pressed);
+}
+[data-app='studio'] button:has(> .shadow-special-button-rest):focus-visible {
+  outline: 2px solid var(--para-border-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+[data-app='studio'] button > .shadow-special-button-rest {
+  box-shadow: var(--studio-shadow-sm);
+}
+[data-app='studio']
+  :is(button:has(> .shadow-special-button-rest), .shadow-special-button-rest).rounded-full {
+  border-radius: var(--radius-xl);
+}
+[data-app='studio']
+  :is(button:has(> .shadow-special-button-rest), .shadow-special-button-rest).rounded-t-full {
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+[data-app='studio']
+  :is(button:has(> .shadow-special-button-rest), .shadow-special-button-rest).rounded-b-full {
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+}

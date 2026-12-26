@@ -9,7 +9,7 @@ interface MapProblemBannerProps {
 export function MapProblemBanner({ config, load }: MapProblemBannerProps) {
   if (!config && !load) return null;
   return (
-    <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200 @wide:group-has-data-draw-strip/map:top-[calc(8.25rem+var(--map-safe-top))]">
+    <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-para-status-warning px-4 py-2 text-xs text-para-text-warning shadow ring-1 ring-studio-border-warning @wide:group-has-data-draw-strip/map:top-[calc(8.25rem+var(--map-safe-top))]">
       {config ?? `Couldn't load saved routes: ${load}`}
     </div>
   );

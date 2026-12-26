@@ -60,7 +60,7 @@ export function PartStrip({
       <div ref={ref} className="relative h-33">
         <span
           aria-hidden
-          className="absolute top-3.5 flex h-20 items-end justify-center rounded-xl bg-parabrand-3 pb-0.5 text-sm/5 font-bold text-parabrand-11"
+          className="absolute top-3.5 flex h-20 items-end justify-center rounded-xl bg-para-surface-selected pb-0.5 text-sm/5 font-bold text-para-text-action"
           style={{ left: from, width: to - from }}
         >
           {to - from >= LENGTH_ROOM_PX && wordsOf(partMetres(part))}

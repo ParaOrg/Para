@@ -1,5 +1,9 @@
 import { useId, type KeyboardEvent, type Ref } from 'react';
 
+import { cn } from '@/shared/utils/cn';
+
+import { MENU_ITEM, MENU_WORDS } from '../common/menu-look';
+
 interface AccountMenuListProps {
   ref: Ref<HTMLDivElement>;
   id: string;
@@ -10,9 +14,6 @@ interface AccountMenuListProps {
   onSignOut: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 }
-
-const ITEM =
-  'flex h-9 w-full items-center rounded-lg px-3 text-left font-sn-pro text-sm/5 text-content-primary outline-none hover:bg-surface-tertiary focus-visible:bg-surface-tertiary';
 
 /** "12 routes · 31 hotspots", each counted in words; empty while no route is saved. */
 function countsLine(routes: number, hotspots: number): string {
@@ -49,22 +50,32 @@ export function AccountMenuList({
       tabIndex={-1}
       aria-labelledby={headerId}
       onKeyDown={onKeyDown}
-      className="absolute inset-x-4 top-full z-10 mt-2 flex flex-col rounded-xl border-0-6 border-border-primary bg-surface py-1 shadow-large @bar-wide:left-auto @bar-wide:w-70"
+      className="absolute inset-x-4 top-full z-10 mt-2 flex flex-col rounded-xl bg-para-surface-raised py-1 shadow-large @bar-wide:left-auto @bar-wide:w-70"
     >
       <div id={headerId} className="flex flex-col gap-0.5 px-5 pt-2.5 pb-3 font-sn-pro">
-        <p className="text-xs text-content-quaternary">Signed in as</p>
+        <p className="text-xs text-para-text-secondary">Signed in as</p>
         <p className="text-sm/5 font-medium break-all text-content-primary">{email}</p>
         {counts !== '' && <p className="text-xs text-content-tertiary">{counts}</p>}
       </div>
       <div className="h-px bg-border-primary" />
       <div className="px-2 py-1">
-        <button type="button" role="menuitem" onClick={onChangePassword} className={ITEM}>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={onChangePassword}
+          className={cn(MENU_ITEM, MENU_WORDS.default)}
+        >
           Change password
         </button>
       </div>
       <div className="h-px bg-border-primary" />
       <div className="px-2 py-1">
-        <button type="button" role="menuitem" onClick={onSignOut} className={ITEM}>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={onSignOut}
+          className={cn(MENU_ITEM, MENU_WORDS.default)}
+        >
           Sign out
         </button>
       </div>

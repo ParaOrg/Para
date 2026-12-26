@@ -32,7 +32,12 @@ export function ButtonLink({
   ...rest
 }: ButtonLinkProps) {
   return (
-    <a {...rest} className={buttonClasses({ variant, size, fill, tone })}>
+    <a
+      {...rest}
+      data-button={variant}
+      data-size={size}
+      className={buttonClasses({ variant, size, fill, tone })}
+    >
       {firstIcon && (
         <span aria-hidden className={ICON[size] + ' *:size-full'}>
           {firstIcon}

@@ -39,7 +39,7 @@ export function OsmRouteTable({ sort, onSortBy, children }: OsmRouteTableProps) 
       <table className="w-full table-fixed border-collapse">
         <caption className="sr-only">OSM routes</caption>
         <thead>
-          <tr className="h-10 border-b border-stroke-default">
+          <tr className="h-10 border-b border-stroke-default bg-para-surface-sunken">
             {COLUMNS.map(({ label, width, sortKey }) => {
               const isSorted = sortKey === sort.key;
               const ariaSort = sort.direction === 'asc' ? 'ascending' : 'descending';
@@ -58,7 +58,7 @@ export function OsmRouteTable({ sort, onSortBy, children }: OsmRouteTableProps) 
                     <button
                       type="button"
                       onClick={() => onSortBy(sortKey)}
-                      className="flex items-center gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-stroke-dark"
+                      className="flex items-center gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-para-border-focus"
                     >
                       {label}
                       <span className="sr-only">, sort</span>

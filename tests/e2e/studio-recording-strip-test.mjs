@@ -508,6 +508,9 @@ const holdAnswer = async () => {
   });
   await page.getByRole('button', { name: 'Use this part · 4 km' }).click();
   await isAsked.promise;
+  // The question can leave a moment before the page draws its lock (TanStack Query hands `isPending`
+  // on in a batch), sooner than a hand could reach a handle: the checks start from the locked page.
+  await waitFor(() => from.isDisabled());
   return async () => {
     held.resolve();
     await page.unroute(pattern);

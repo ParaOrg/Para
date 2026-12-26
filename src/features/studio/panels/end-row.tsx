@@ -76,7 +76,7 @@ export function EndRow({
           onClick={(event) => onPick(index, event.shiftKey || event.ctrlKey || event.metaKey)}
           onFocus={() => lit.set(index)}
           onBlur={() => lit.set(null)}
-          className="absolute inset-0 rounded-xl-lower -outline-offset-2"
+          className="absolute inset-0 rounded-full -outline-offset-2"
         />
       )}
       <span className="pointer-events-none relative flex">

@@ -45,7 +45,13 @@ export function Button({
   ...rest
 }: Props) {
   return (
-    <button {...rest} type={type} className={buttonClasses({ variant, size, fill, tone })}>
+    <button
+      {...rest}
+      type={type}
+      data-button={variant}
+      data-size={size}
+      className={buttonClasses({ variant, size, fill, tone })}
+    >
       {/* The label is the accessible name; icons only decorate it. */}
       {firstIcon && (
         <span aria-hidden className={ICON[size] + ' *:size-full'}>

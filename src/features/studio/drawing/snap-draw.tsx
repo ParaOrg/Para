@@ -64,10 +64,10 @@ export function SnapDraw({ draw }: SnapDrawProps) {
               aria-keyshortcuts={key}
               onClick={pick[tool]}
               className={cn(
-                'flex items-center gap-1 rounded-full px-2 py-1.5 font-sn-pro text-sm/5 font-medium transition-colors',
+                'flex items-center gap-1 rounded-lg px-2 py-1.5 font-sn-pro text-sm/5 font-medium transition-colors',
                 picked === tool
-                  ? 'bg-brand-surface-pale text-brand-surface'
-                  : 'text-text-primary hover:bg-bg-fill-secondary',
+                  ? 'bg-para-action-primary text-para-text-on-action'
+                  : 'text-para-text-primary hover:bg-para-surface-hover',
               )}
             >
               {icon}

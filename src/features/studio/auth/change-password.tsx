@@ -1,11 +1,15 @@
 import { useId, useState } from 'react';
 
+import { Button } from '@/design-system/primitives/button';
+import { FieldError } from '@/design-system/primitives/field-error';
 import { PasswordField } from '@/design-system/primitives/password-field';
 import { coarse } from '@/features/routes/map/map-view';
 import { Turnstile } from '@/shared/ui/turnstile';
 
 import { AuthDialog } from './auth-dialog';
 import { authErrorMessage } from './auth-error-message';
+import { AuthHeading } from './auth-heading';
+import { AuthSubmit } from './auth-submit';
 import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_RULE_ERROR,
@@ -30,6 +34,7 @@ export function ChangePassword({ email, onDone }: { email: string; onDone: () =>
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const hintId = useId();
+  const errorId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -83,24 +88,18 @@ export function ChangePassword({ email, onDone }: { email: string; onDone: () =>
     <AuthDialog labelledBy={headingId} onDismiss={onDone}>
       {saved ? (
         <>
-          <h2 id={headingId} className="text-base font-medium text-neutral-900">
-            Password changed
-          </h2>
-          <p className="mt-2 text-sm text-neutral-600">Use the new one next time you sign in.</p>
-          <button
-            type="button"
-            onClick={onDone}
-            className="mt-5 w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white"
-          >
-            Done
-          </button>
+          <AuthHeading id={headingId} title="Password changed">
+            Use the new one next time you sign in.
+          </AuthHeading>
+          <div className="mt-5 flex flex-col">
+            <Button variant="primary" label="Done" onClick={onDone} />
+          </div>
         </>
       ) : (
         <form onSubmit={submit}>
-          <h2 id={headingId} className="text-base font-medium text-neutral-900">
-            Change password
-          </h2>
-          <p className="mt-2 text-sm text-neutral-600">Signed in as {email}.</p>
+          <AuthHeading id={headingId} title="Change password">
+            Signed in as {email}.
+          </AuthHeading>
 
           {/* Present but hidden so password managers attach the new password to the right account. */}
           <input type="email" autoComplete="username" value={email} readOnly hidden />
@@ -128,7 +127,7 @@ export function ChangePassword({ email, onDone }: { email: string; onDone: () =>
               onChange={(e) => setNext(e.target.value)}
               placeholder="New password"
             />
-            <p id={hintId} className="mt-1 text-xs text-neutral-500">
+            <p id={hintId} className="mt-1 text-xs text-para-text-secondary">
               {PASSWORD_RULE_HINT}
             </p>
           </div>
@@ -144,7 +143,11 @@ export function ChangePassword({ email, onDone }: { email: string; onDone: () =>
             />
           </div>
 
-          {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+          {error && (
+            <div className="mt-2">
+              <FieldError id={errorId} message={error} />
+            </div>
+          )}
 
           {captcha.siteKey && (
             <div className="mt-4">
@@ -152,21 +155,14 @@ export function ChangePassword({ email, onDone }: { email: string; onDone: () =>
             </div>
           )}
 
-          <div className="mt-4 flex gap-2">
-            <button
-              type="button"
-              onClick={onDone}
-              className="flex-1 rounded-lg px-4 py-2.5 text-sm font-medium text-neutral-600 ring-1 ring-neutral-300"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={busy || !captcha.isReady}
-              className="flex-1 rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
-            >
-              {busy ? 'Saving…' : 'Save password'}
-            </button>
+          <div className="mt-5 flex gap-2 *:flex-1">
+            <Button variant="secondary" label="Cancel" onClick={onDone} />
+            <AuthSubmit
+              isBusy={busy}
+              isReady={captcha.isReady}
+              label="Save password"
+              busyLabel="Saving…"
+            />
           </div>
         </form>
       )}

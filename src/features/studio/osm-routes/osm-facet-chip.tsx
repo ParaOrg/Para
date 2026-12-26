@@ -29,17 +29,17 @@ export function OsmFacetChip({ facet, value, onRemove, children }: OsmFacetChipP
     <div ref={anchorRef} className="relative">
       <div
         className={cn(
-          'flex h-7 items-center gap-1 rounded-full border text-xs/4',
+          'flex h-7 items-center gap-1 rounded-lg border text-sm/5 font-medium',
           isApplied
-            ? 'border-parabrand-5 bg-parabrand-2 pr-1.5 pl-2.5 font-semibold text-parabrand-11'
-            : 'border-dashed border-stroke-tertiary px-2.5 font-medium text-text-secondary',
+            ? 'border-transparent bg-para-surface-selected pr-1.5 pl-2 text-para-text-action'
+            : 'border-para-border-default bg-para-surface-default px-2 text-para-text-primary hover:bg-para-surface-hover',
         )}
       >
         <button
           type="button"
           aria-expanded={isOpen}
           onClick={toggle}
-          className="flex items-center gap-1 rounded-full focus-visible:outline-2 focus-visible:outline-stroke-dark"
+          className="flex items-center gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-para-border-focus"
         >
           {!isApplied && (
             <span aria-hidden className="size-3.5 text-text-primary *:size-full">
@@ -54,7 +54,7 @@ export function OsmFacetChip({ facet, value, onRemove, children }: OsmFacetChipP
             aria-label={`Remove the ${facet} filter`}
             title={`Remove the ${facet} filter`}
             onClick={onRemove}
-            className="size-3.5 rounded-full text-text-primary *:size-full focus-visible:outline-2 focus-visible:outline-stroke-dark"
+            className="size-3.5 rounded-full text-text-primary *:size-full focus-visible:outline-2 focus-visible:outline-para-border-focus"
           >
             <CloseIcon />
           </button>

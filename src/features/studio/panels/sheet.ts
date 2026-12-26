@@ -11,11 +11,11 @@
  * notices, which come after it in the page.
  */
 export const OVERLAY =
-  'absolute inset-0 z-30 grid place-items-center bg-black/30 p-4 max-sm:place-items-stretch max-sm:p-0';
+  'absolute inset-0 z-30 grid place-items-center bg-para-surface-scrim/45 p-4 max-sm:place-items-stretch max-sm:p-0';
 
 /** A long form (SavePanel, HotspotPanel): a card, or the whole screen on a phone. */
 export const PANEL =
-  'max-h-full w-full max-w-md overflow-y-auto rounded-xl bg-surface p-6 shadow-xl ' +
+  'max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-surface p-6 font-sn-pro shadow-large ' +
   'max-sm:h-full max-sm:max-w-none max-sm:rounded-none max-sm:pt-[calc(1.5rem+env(safe-area-inset-top))]';
 
 /** A long form's Cancel and Save, kept at the bottom of the screen on a phone. */
@@ -36,3 +36,6 @@ export const BESIDE_BODY = 'flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p
 /** The sidebar's footer, Exit and its saves, held at its foot under the bottom toolbar's shadow. */
 export const FOOTER_BESIDE =
   'flex shrink-0 items-center gap-2 bg-surface px-4 pt-2 pb-4 shadow-bottom-sheet-top-shadow';
+
+/** The footer's main button takes the room the others leave, as Figma's Save as draft does. */
+export const FOOTER_MAIN = 'flex flex-1 *:w-full *:whitespace-nowrap';

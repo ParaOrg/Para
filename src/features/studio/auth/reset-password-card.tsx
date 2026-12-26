@@ -5,6 +5,7 @@ import { PasswordField } from '@/design-system/primitives/password-field';
 import { coarse } from '@/features/routes/map/map-view';
 
 import { AuthCard } from './auth-card';
+import { AuthSubmit } from './auth-submit';
 import { PASSWORD_MIN_LENGTH, PASSWORD_RULE_HINT } from './password-rule';
 
 /** Which field a message belongs under: the rule is the new password's, the rest the pair's. */
@@ -88,12 +89,7 @@ export function ResetPasswordCard({
       onSubmit={onSubmit}
       actions={
         <>
-          <Button
-            type="submit"
-            variant="primary"
-            label={isBusy ? 'Saving…' : 'Save password'}
-            disabled={isBusy}
-          />
+          <AuthSubmit isBusy={isBusy} label="Save password" busyLabel="Saving…" />
           {!isInvite && (
             <Button
               variant="secondary"

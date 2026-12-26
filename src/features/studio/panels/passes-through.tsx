@@ -45,13 +45,13 @@ export function PassesThrough({
     <div className="mt-4">
       {onStationChange && <CarouselStationField line={station} onChange={onStationChange} />}
       {(hasList || !(isReading || isEverySkipped)) && (
-        <p className="text-xs font-medium text-neutral-700">
+        <p className="text-xs font-medium text-para-text-primary">
           Passes through{' '}
-          <span className="font-normal text-neutral-400">— decided by the outline</span>
+          <span className="font-normal text-para-text-secondary">— decided by the outline</span>
         </p>
       )}
       {!hasList && !isReading && !isEverySkipped && (
-        <p className="mt-2 text-sm text-neutral-500">
+        <p className="mt-2 text-sm text-para-text-secondary">
           No saved route passes under this outline yet. It will pick up routes drawn through it
           later.
         </p>
@@ -61,10 +61,10 @@ export function PassesThrough({
           {groups.map((g) => {
             const isAllBeside = g.directions.every((v) => besideIds.has(v.id));
             return (
-              <li key={g.routeId} className="text-neutral-700">
-                <span className="font-medium text-neutral-900">{g.signboard}</span>
+              <li key={g.routeId} className="text-para-text-primary">
+                <span className="font-medium text-para-text-primary">{g.signboard}</span>
                 {isAllBeside && <BesideWord />}
-                <span className="text-neutral-500">
+                <span className="text-para-text-secondary">
                   {g.directions.map((v) => (
                     <Fragment key={v.id}>
                       {' · '}
