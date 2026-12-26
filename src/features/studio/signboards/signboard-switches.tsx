@@ -39,7 +39,7 @@ export function SignboardSwitches({
   const headingId = useId();
   const sectionRef = useRef<HTMLElement>(null);
   const follow = useSwitchFocus(sectionRef);
-  const { shown, offered, problem, switchOn, switchOff, moveTo } = boards;
+  const { shown, offered, problem, switchOn, switchOff, moveBy } = boards;
   const placesOf = (signboard: Signboard) => placesLine(signboard.hotspotIds, hotspots);
   const addButton = (
     <Button
@@ -70,7 +70,7 @@ export function SignboardSwitches({
             onPoint(null);
             switchOff(row);
           }}
-          onMove={moveTo}
+          onMove={moveBy}
           onPoint={onPoint}
         />
       )}

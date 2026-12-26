@@ -1,0 +1,575 @@
+{
+ "status": "draft, not read by the app",
+ "checked": "2026-12-26",
+ "sure": {
+  "official": "the operator's own page",
+  "worked-out": "computed from the operator's numbers",
+  "unconfirmed": "guides only, or two sources disagree: do not show it to commuters"
+ },
+ "lines": [
+  {
+   "name": "LRT-1",
+   "source": [
+    "lrmc-hours",
+    "lrmc-cycle"
+   ],
+   "published": "2025-03-26",
+   "ends": {
+    "Southbound": "Dr. Santos",
+    "Northbound": "Fernando Poe Jr."
+   },
+   "firstTrain": {
+    "sure": "official",
+    "weekday": {
+     "Dr. Santos": "04:30",
+     "Fernando Poe Jr.": "04:30"
+    },
+    "weekendHoliday": {
+     "Dr. Santos": "05:00",
+     "Fernando Poe Jr.": "05:00"
+    }
+   },
+   "lastTrain": {
+    "sure": "official",
+    "weekday": {
+     "Dr. Santos": "22:30",
+     "Fernando Poe Jr.": "22:45"
+    },
+    "weekendHoliday": {
+     "Dr. Santos": "21:30",
+     "Fernando Poe Jr.": "21:45"
+    }
+   },
+   "every": {
+    "sure": "unconfirmed",
+    "weekday": [
+     [
+      "06:00",
+      "09:00",
+      3,
+      4
+     ],
+     [
+      "17:00",
+      "20:00",
+      3,
+      4
+     ]
+    ],
+    "otherTimes": [
+     5,
+     10
+    ],
+    "note": "No official figure found; the guides disagree (3 to 7 at rush hour, 5 to 10 otherwise)"
+   },
+   "rideMinutes": {
+    "sure": "worked-out",
+    "fromFirstStation": {
+     "Fernando Poe Jr.": 0,
+     "Balintawak": 4,
+     "Yamaha Monumento": 7,
+     "5th Avenue": 10,
+     "R. Papa": 12,
+     "Abad Santos": 14,
+     "Blumentritt": 16,
+     "Tayuman": 18,
+     "Bambang": 20,
+     "Doroteo Jose": 21,
+     "Carriedo": 23,
+     "Central Terminal": 25,
+     "United Nations": 28,
+     "Pedro Gil": 30,
+     "Quirino": 32,
+     "Vito Cruz": 34,
+     "Gil Puyat": 36,
+     "Libertad": 38,
+     "EDSA": 41,
+     "Baclaran": 42,
+     "Redemptorist-Aseana": 44,
+     "MIA Road": 47,
+     "PITX": 49,
+     "Ninoy Aquino Avenue": 52,
+     "Dr. Santos": 55
+    },
+    "note": "from LRMC's 91-minute round trip in 2024, stretched to the longer line"
+   },
+   "beInsideBy": {
+    "sure": "worked-out",
+    "note": "LRMC: booths close 5 minutes before the last train; stations between the ends are worked out",
+    "weekday": {
+     "Southbound": {
+      "Fernando Poe Jr.": "22:40",
+      "Balintawak": "22:44",
+      "Yamaha Monumento": "22:47",
+      "5th Avenue": "22:50",
+      "R. Papa": "22:52",
+      "Abad Santos": "22:54",
+      "Blumentritt": "22:56",
+      "Tayuman": "22:58",
+      "Bambang": "23:00",
+      "Doroteo Jose": "23:01",
+      "Carriedo": "23:03",
+      "Central Terminal": "23:05",
+      "United Nations": "23:08",
+      "Pedro Gil": "23:10",
+      "Quirino": "23:12",
+      "Vito Cruz": "23:14",
+      "Gil Puyat": "23:16",
+      "Libertad": "23:18",
+      "EDSA": "23:21",
+      "Baclaran": "23:22",
+      "Redemptorist-Aseana": "23:24",
+      "MIA Road": "23:27",
+      "PITX": "23:29",
+      "Ninoy Aquino Avenue": "23:32",
+      "Dr. Santos": null
+     },
+     "Northbound": {
+      "Fernando Poe Jr.": null,
+      "Balintawak": "23:16",
+      "Yamaha Monumento": "23:13",
+      "5th Avenue": "23:10",
+      "R. Papa": "23:08",
+      "Abad Santos": "23:06",
+      "Blumentritt": "23:04",
+      "Tayuman": "23:02",
+      "Bambang": "23:00",
+      "Doroteo Jose": "22:59",
+      "Carriedo": "22:57",
+      "Central Terminal": "22:55",
+      "United Nations": "22:52",
+      "Pedro Gil": "22:50",
+      "Quirino": "22:48",
+      "Vito Cruz": "22:46",
+      "Gil Puyat": "22:44",
+      "Libertad": "22:42",
+      "EDSA": "22:39",
+      "Baclaran": "22:38",
+      "Redemptorist-Aseana": "22:36",
+      "MIA Road": "22:33",
+      "PITX": "22:31",
+      "Ninoy Aquino Avenue": "22:28",
+      "Dr. Santos": "22:25"
+     }
+    },
+    "weekendHoliday": {
+     "Southbound": {
+      "Fernando Poe Jr.": "21:40",
+      "Balintawak": "21:44",
+      "Yamaha Monumento": "21:47",
+      "5th Avenue": "21:50",
+      "R. Papa": "21:52",
+      "Abad Santos": "21:54",
+      "Blumentritt": "21:56",
+      "Tayuman": "21:58",
+      "Bambang": "22:00",
+      "Doroteo Jose": "22:01",
+      "Carriedo": "22:03",
+      "Central Terminal": "22:05",
+      "United Nations": "22:08",
+      "Pedro Gil": "22:10",
+      "Quirino": "22:12",
+      "Vito Cruz": "22:14",
+      "Gil Puyat": "22:16",
+      "Libertad": "22:18",
+      "EDSA": "22:21",
+      "Baclaran": "22:22",
+      "Redemptorist-Aseana": "22:24",
+      "MIA Road": "22:27",
+      "PITX": "22:29",
+      "Ninoy Aquino Avenue": "22:32",
+      "Dr. Santos": null
+     },
+     "Northbound": {
+      "Fernando Poe Jr.": null,
+      "Balintawak": "22:16",
+      "Yamaha Monumento": "22:13",
+      "5th Avenue": "22:10",
+      "R. Papa": "22:08",
+      "Abad Santos": "22:06",
+      "Blumentritt": "22:04",
+      "Tayuman": "22:02",
+      "Bambang": "22:00",
+      "Doroteo Jose": "21:59",
+      "Carriedo": "21:57",
+      "Central Terminal": "21:55",
+      "United Nations": "21:52",
+      "Pedro Gil": "21:50",
+      "Quirino": "21:48",
+      "Vito Cruz": "21:46",
+      "Gil Puyat": "21:44",
+      "Libertad": "21:42",
+      "EDSA": "21:39",
+      "Baclaran": "21:38",
+      "Redemptorist-Aseana": "21:36",
+      "MIA Road": "21:33",
+      "PITX": "21:31",
+      "Ninoy Aquino Avenue": "21:28",
+      "Dr. Santos": "21:25"
+     }
+    }
+   }
+  },
+  {
+   "name": "LRT-2",
+   "source": [
+    "lrta-closing",
+    "lrta-daily"
+   ],
+   "published": "December 2025 and 2026-12-26",
+   "ends": {
+    "Eastbound": "Antipolo",
+    "Westbound": "Recto"
+   },
+   "firstTrain": {
+    "sure": "worked-out",
+    "daily": {
+     "Recto": "05:00",
+     "Antipolo": "05:00"
+    },
+    "note": "LRTA: stations open 04:50; its daily update says service starts at 05:00"
+   },
+   "lastTrain": {
+    "sure": "unconfirmed",
+    "daily": {
+     "Recto": "21:30",
+     "Antipolo": "21:00"
+    },
+    "note": "from guides; LRTA publishes when each station closes, 5 minutes earlier"
+   },
+   "every": {
+    "sure": "official",
+    "daily": [
+     [
+      "05:00",
+      "21:30",
+      12,
+      15
+     ]
+    ],
+    "note": "LRTA posts it each day, by how many trains run"
+   },
+   "rideMinutes": {
+    "sure": "unconfirmed",
+    "fromFirstStation": {
+     "Recto": 0,
+     "Legarda": 2,
+     "Pureza": 5,
+     "V. Mapa": 7,
+     "J. Ruiz": 9,
+     "Gilmore": 11,
+     "Betty Go - Belmonte": 14,
+     "Araneta Center - Cubao": 16,
+     "Anonas": 19,
+     "Katipunan": 21,
+     "Santolan": 24,
+     "Marikina-Pasig": 26,
+     "Antipolo": 30
+    },
+    "note": "LRTA says about 40 minutes end to end; its closing times are 26 minutes apart. Time it on a ride"
+   },
+   "beInsideBy": {
+    "sure": "official",
+    "daily": {
+     "Eastbound": {
+      "Recto": "21:25",
+      "Legarda": "21:27",
+      "Pureza": "21:29",
+      "V. Mapa": "21:31",
+      "J. Ruiz": "21:33",
+      "Gilmore": "21:35",
+      "Betty Go - Belmonte": "21:37",
+      "Araneta Center - Cubao": "21:39",
+      "Anonas": "21:41",
+      "Katipunan": "21:43",
+      "Santolan": "21:45",
+      "Marikina-Pasig": "21:48",
+      "Antipolo": null
+     },
+     "Westbound": {
+      "Recto": null,
+      "Legarda": "21:19",
+      "Pureza": "21:17",
+      "V. Mapa": "21:15",
+      "J. Ruiz": "21:13",
+      "Gilmore": "21:11",
+      "Betty Go - Belmonte": "21:09",
+      "Araneta Center - Cubao": "21:07",
+      "Anonas": "21:05",
+      "Katipunan": "21:03",
+      "Santolan": "21:01",
+      "Marikina-Pasig": "20:58",
+      "Antipolo": "20:55"
+     }
+    }
+   }
+  },
+  {
+   "name": "MRT-3",
+   "source": [
+    "mrt3-about"
+   ],
+   "published": "undated page, read 2026-12-26",
+   "ends": {
+    "Southbound": "Taft Avenue",
+    "Northbound": "North Avenue"
+   },
+   "firstTrain": {
+    "sure": "official",
+    "daily": {
+     "North Avenue": "04:30",
+     "Taft Avenue": "05:05"
+    }
+   },
+   "lastTrain": {
+    "sure": "official",
+    "weekday": {
+     "North Avenue": "22:30",
+     "Taft Avenue": "23:09"
+    },
+    "weekend": {
+     "North Avenue": "21:30",
+     "Taft Avenue": "22:09"
+    }
+   },
+   "every": {
+    "sure": "official",
+    "weekday": [
+     [
+      "04:30",
+      "07:00",
+      4,
+      7
+     ],
+     [
+      "07:00",
+      "09:00",
+      3.5,
+      3.5
+     ],
+     [
+      "09:00",
+      "17:00",
+      5,
+      5.5
+     ],
+     [
+      "17:00",
+      "19:00",
+      3.5,
+      3.5
+     ],
+     [
+      "19:00",
+      "21:30",
+      5,
+      8
+     ],
+     [
+      "21:30",
+      "23:40",
+      15,
+      15
+     ]
+    ],
+    "saturday": [
+     [
+      "04:30",
+      "17:00",
+      5.5,
+      6
+     ],
+     [
+      "17:00",
+      "19:00",
+      5,
+      5.5
+     ],
+     [
+      "19:00",
+      "22:40",
+      6.5,
+      7
+     ]
+    ],
+    "sundayHoliday": [
+     [
+      "04:30",
+      "22:40",
+      6.5,
+      7
+     ]
+    ]
+   },
+   "rideMinutes": {
+    "sure": "worked-out",
+    "fromFirstStation": {
+     "North Avenue": 0,
+     "Quezon Avenue": 2,
+     "GMA Kamuning": 4,
+     "Cubao": 7,
+     "Santolan-Annapolis": 10,
+     "Ortigas": 13,
+     "Shaw Boulevard": 16,
+     "Boni": 18,
+     "Guadalupe": 20,
+     "Buendia": 23,
+     "Ayala": 25,
+     "Magallanes": 27,
+     "Taft Avenue": 30
+    }
+   },
+   "beInsideBy": {
+    "sure": "official",
+    "weekday": {
+     "Southbound": {
+      "North Avenue": "22:25",
+      "Quezon Avenue": "22:28",
+      "GMA Kamuning": "22:30",
+      "Cubao": "22:32",
+      "Santolan-Annapolis": "22:37",
+      "Ortigas": "22:40",
+      "Shaw Boulevard": "22:41",
+      "Boni": "22:45",
+      "Guadalupe": "22:47",
+      "Buendia": "22:48",
+      "Ayala": "22:50",
+      "Magallanes": "22:53",
+      "Taft Avenue": null
+     },
+     "Northbound": {
+      "North Avenue": null,
+      "Quezon Avenue": "23:32",
+      "GMA Kamuning": "23:30",
+      "Cubao": "23:27",
+      "Santolan-Annapolis": "23:26",
+      "Ortigas": "23:23",
+      "Shaw Boulevard": "23:20",
+      "Boni": "23:19",
+      "Guadalupe": "23:17",
+      "Buendia": "23:11",
+      "Ayala": "23:10",
+      "Magallanes": "23:09",
+      "Taft Avenue": "23:04"
+     }
+    },
+    "weekend": {
+     "Southbound": {
+      "North Avenue": "21:25",
+      "Quezon Avenue": "21:27",
+      "GMA Kamuning": "21:29",
+      "Cubao": "21:32",
+      "Santolan-Annapolis": "21:37",
+      "Ortigas": "21:41",
+      "Shaw Boulevard": "21:38",
+      "Boni": "21:45",
+      "Guadalupe": "21:46",
+      "Buendia": "21:45",
+      "Ayala": "21:50",
+      "Magallanes": "21:52",
+      "Taft Avenue": null
+     },
+     "Northbound": {
+      "North Avenue": null,
+      "Quezon Avenue": "22:32",
+      "GMA Kamuning": "22:30",
+      "Cubao": "22:29",
+      "Santolan-Annapolis": "22:26",
+      "Ortigas": "22:23",
+      "Shaw Boulevard": "22:19",
+      "Boni": "22:19",
+      "Guadalupe": "22:17",
+      "Buendia": "22:10",
+      "Ayala": "22:09",
+      "Magallanes": "22:09",
+      "Taft Avenue": "22:04"
+     }
+    }
+   }
+  }
+ ],
+ "specialDays": [
+  {
+   "date": "2026-12-31",
+   "LRT-1": {
+    "first": {
+     "Dr. Santos": "05:00",
+     "Fernando Poe Jr.": "05:00"
+    },
+    "last": {
+     "Dr. Santos": "19:00",
+     "Fernando Poe Jr.": "19:15"
+    },
+    "source": "lrmc-dec"
+   },
+   "LRT-2": {
+    "last": {
+     "Antipolo": "19:00",
+     "Recto": "19:30"
+    },
+    "source": "topgear"
+   },
+   "MRT-3": {
+    "first": {
+     "North Avenue": "04:30",
+     "Taft Avenue": "05:05"
+    },
+    "last": {
+     "North Avenue": "19:45",
+     "Taft Avenue": "20:23"
+    },
+    "source": "topgear"
+   }
+  },
+  {
+   "date": "2027-01-01",
+   "LRT-1": "weekendHoliday",
+   "LRT-2": "daily",
+   "MRT-3": {
+    "first": {
+     "North Avenue": "06:30",
+     "Taft Avenue": "06:30"
+    },
+    "last": {
+     "North Avenue": "22:30",
+     "Taft Avenue": "23:09"
+    },
+    "source": "topgear"
+   }
+  }
+ ],
+ "sources": {
+  "mrt3-about": {
+   "title": "DOTr-MRT3, About Us: Train Schedule",
+   "url": "https://www.dotrmrt3.gov.ph/about-us"
+  },
+  "lrta-closing": {
+   "title": "LRTA, Train Operating Schedule",
+   "url": "https://www.lrta.gov.ph/train-operating-schedule/"
+  },
+  "lrta-daily": {
+   "title": "LRTA, daily operations update",
+   "url": "https://www.lrta.gov.ph/train-operations-report-2026-12-26/"
+  },
+  "lrmc-hours": {
+   "title": "LRMC, LRT-1 Train Service Hours",
+   "url": "https://lrmc.ph/our-business-featured/operating-hours/"
+  },
+  "lrmc-cycle": {
+   "title": "LRMC, New LRT-1 fares: 91-minute round trip",
+   "url": "https://lrmc.ph/2025/02/18/new-lrt-1-fares-effective-2-april-2025/"
+  },
+  "lrmc-dec": {
+   "title": "LRMC, December 24 and 31 hours",
+   "url": "https://lrmc.ph/2026/12/18/lrt-1-to-implement-shortened-train-operating-hours-on-december-24-and-31-2026/"
+  },
+  "topgear": {
+   "title": "Top Gear Philippines, holiday schedule (LRT-2, MRT-3)",
+   "url": "https://www.topgear.com.ph/features/tip-sheet/holiday-schedule-2026-mrt-3-lrt-1-lrt-2-a4682-20261223"
+  },
+  "expressway": {
+   "title": "Expressway.ph, LRT-2 guide",
+   "url": "https://www.expressway.ph/transit/lrt2-line-guide"
+  }
+ }
+}
