@@ -1,10 +1,4 @@
-import {
-  skipToken,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-} from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import { contributionKeys } from './contribution-keys';
@@ -25,7 +19,6 @@ import {
   type Remembered,
   type Unavailable,
 } from './unavailable-recordings';
-import { isUploadAvailable } from './upload-available';
 import { useStandInList } from './use-stand-in-list';
 
 /*
@@ -33,9 +26,6 @@ import { useStandInList } from './use-stand-in-list';
  * goes through what that keeps (unavailable-recordings.ts), so nothing here gives a recording's
  * place once any read has said it is withdrawn or gone.
  */
-
-/** Offline, a change is refused at once: by default it waits for the signal, saying nothing. */
-export const FAILS_OFFLINE = 'always';
 
 function useUnavailable(): Unavailable {
   const { data } = useQuery({
@@ -154,15 +144,4 @@ export function useListedFlagsQuery(ids: readonly string[], isAsked: boolean) {
     enabled: isAsked,
     select: useStillAvailable(),
   });
-}
-
-/** Asks whether an upload may still be drawn from: each time, so no earlier yes is ever taken. */
-export function useUploadCheck(): (id: string) => Promise<boolean> {
-  const client = useQueryClient();
-  return useCallback((id) => hear(client, (tell) => isUploadAvailable(id, tell)), [client]);
-}
-
-/** The same at a press, which waits for its answer. */
-export function useUploadCheckMutation() {
-  return useMutation({ mutationFn: useUploadCheck(), networkMode: FAILS_OFFLINE });
 }
