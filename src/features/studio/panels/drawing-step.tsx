@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { use, useState, type ReactNode } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import type { DirectionRow } from '@/features/routes/model/routes';
@@ -7,6 +7,7 @@ import { cn } from '@/shared/utils/cn';
 import { BroughtBackNotice } from './brought-back-notice';
 import { DrawHeader } from './draw-header';
 import { DrawSummary } from './draw-summary';
+import { DrawingOriginContext } from './drawing-origin';
 import { drawingTitle, lineBetween } from './drawing-title';
 import { DrawnLineSections, type DrawnLine } from './drawn-line-sections';
 import { IkotFields } from './ikot-fields';
@@ -59,6 +60,7 @@ export function DrawingStep({
 }: DrawingStepProps) {
   const [openChoice, setIsOpen] = useState<boolean | null>(null);
   const { isLoop, ends, signboard } = panel;
+  const origin = use(DrawingOriginContext);
   const points = draw.controlPoints.length;
   // With nothing drawn the points are the other ways to start: the sheet opens on them.
   // A phone's card of what is selected stands over the sheet, which is low and out of reach under
@@ -121,6 +123,7 @@ export function DrawingStep({
           />
         )}
         {!isListShown && <LineNotices panel={panel} />}
+        {origin?.section}
         {children}
         {points > 0 && (
           <div className="flex shrink-0 gap-2 *:flex-1 [&>*]:w-full">

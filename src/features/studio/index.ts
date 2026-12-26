@@ -80,6 +80,7 @@ export { useSignboardLibrary, type SignboardLibraryDoor } from './signboards/use
 export { StudioPublicView } from './public-view/studio-public-view';
 export { StudioContributors } from './contributors/studio-contributors';
 export { ContributionHint } from './contributors/actions/contribution-hint';
+export { DrawnFromRecordingForm } from './contributors/actions/drawn-from-recording';
 export { useContributionStart } from './contributors/actions/use-contribution-start';
 export type { ContributionStart } from './contributors/actions/contribution-start';
 export { CONTRIBUTIONS } from './data/env';

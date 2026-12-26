@@ -97,8 +97,9 @@ export function PlaygroundTools({
         <RouteNameHint map={map} directions={saved.directions} />
       )}
 
-      {contribution.source && (
-        <ContributionHint source={contribution.source} onForget={contribution.forget} />
+      {/* A line's is in its form (DrawnFromRecordingForm). */}
+      {contribution.source?.kind === 'hintuan' && (
+        <ContributionHint onForget={contribution.forget} />
       )}
 
       <OsmRouteStartTools

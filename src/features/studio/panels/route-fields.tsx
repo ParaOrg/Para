@@ -1,5 +1,6 @@
-import { memo } from 'react';
+import { memo, use } from 'react';
 
+import { DrawingOriginContext } from './drawing-origin';
 import { IkotFields } from './ikot-fields';
 import { ModeField } from './mode-field';
 import type { useSavePanel } from './use-save-panel';
@@ -18,7 +19,8 @@ interface RouteFieldsProps {
 
 /** The route's own facts, under its line: whether it is an ikot, and its name, its via and its mode. */
 export function RouteFields({ panel, isModeLocked }: RouteFieldsProps) {
-  const { isLoop, routeLocked } = panel;
+  const { isLoop, routeLocked, parent, mode } = panel;
+  const origin = use(DrawingOriginContext);
   return (
     <section aria-label="Route facts" className="flex flex-col gap-3">
       <IkotFields panel={panel} />
@@ -29,7 +31,12 @@ export function RouteFields({ panel, isModeLocked }: RouteFieldsProps) {
           isLocked={routeLocked}
           onChange={panel.setVia}
         />
-        <MemoizedModeField mode={panel.mode} isLocked={isModeLocked} onChange={panel.setMode} />
+        <MemoizedModeField
+          mode={mode}
+          isLocked={isModeLocked}
+          onChange={panel.setMode}
+          hint={parent ? undefined : origin?.hintOf(mode)}
+        />
       </div>
     </section>
   );
