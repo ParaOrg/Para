@@ -36,7 +36,7 @@ export function SearchNotice({ tone = 'warning', text, role, onRetry }: SearchNo
           <button
             type="button"
             onClick={onRetry}
-            className="rounded-sm font-semibold text-para-text-action outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus"
+            className="rounded-sm font-semibold text-para-text-action outline-none hover:underline focus-visible:ring-2 focus-visible:ring-para-border-focus"
           >
             Try again
           </button>

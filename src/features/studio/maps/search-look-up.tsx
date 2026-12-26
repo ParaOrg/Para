@@ -16,7 +16,7 @@ export function SearchLookUp({ query }: SearchLookUpProps) {
       href={googleMapsSearchUrl(query.trim())}
       target="_blank"
       rel="noopener noreferrer"
-      className="mx-2 mb-1 flex w-fit items-center gap-1.5 rounded-sm text-sm/5 font-medium text-para-text-action outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus"
+      className="mx-2 mb-1 flex w-fit items-center gap-1.5 rounded-sm text-sm/5 font-medium text-para-text-action outline-none hover:underline focus-visible:ring-2 focus-visible:ring-para-border-focus"
     >
       Look up in Google Maps
       <span aria-hidden className="block size-4 *:size-full">

@@ -9,6 +9,7 @@ import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
 import type { AreaLoaders, AreaSource } from '@/features/routes/search/use-areas';
 import type { LoadLandmarks } from '@/features/routes/search/use-landmarks';
 
+import type { PickedCardPlace } from './search-picked-card';
 import { StudioSearchView } from './studio-search-view';
 import { SubjectStatusList } from './subject-status-list';
 import { useSearchPicks } from './use-search-picks';
@@ -139,6 +140,10 @@ export function StudioSearch({
     },
   });
 
+  let place: PickedCardPlace = 'workshop';
+  if (props.isDrawing) place = 'drawing';
+  else if (!props.onOpenHotspot) place = 'contributors';
+
   return (
     <StudioSearchView
       map={map}
@@ -149,8 +154,7 @@ export function StudioSearch({
       area={area}
       spots={{ ...spots, ...statusFor(search.query) }}
       picked={picks.picked}
-      // A drawing's panel and the Contributors panel stand at a phone's foot.
-      phonePlace={props.isDrawing || !props.onOpenHotspot ? 'top' : 'foot'}
+      place={place}
       mark={picks.mark}
       onFocus={search.ask}
       subjects={

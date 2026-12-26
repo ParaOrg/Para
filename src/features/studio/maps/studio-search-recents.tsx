@@ -38,7 +38,7 @@ export function StudioSearchRecents({
         <button
           type="button"
           onClick={onClear}
-          className="rounded-sm outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus"
+          className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-para-border-focus"
         >
           Clear all<span className="sr-only"> recent searches</span>
         </button>

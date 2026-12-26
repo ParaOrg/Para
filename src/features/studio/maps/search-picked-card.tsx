@@ -6,17 +6,34 @@ import { SearchNotice } from './search-notice';
 import { SearchTile, tileOf } from './search-tile';
 import { SheetHandle } from '../common/card-title';
 
-/** Where the card stands on a phone: a sheet at the map's foot, or clear of what stands there. */
-export type PickedCardPlace = 'foot' | 'top';
+/**
+ * What else stands on the map: the workshop's New and Drafts, a line being drawn, or the
+ * Contributors panel. On a phone the last two keep the foot, so the card stands at the top.
+ */
+export type PickedCardPlace = 'workshop' | 'drawing' | 'contributors';
 
-const PHONE_PLACE: Record<PickedCardPlace, string> = {
-  foot: 'max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:rounded-t-3xl max-sm:px-4 max-sm:pt-2 max-sm:pb-[max(1.5rem,var(--map-safe-bottom,env(safe-area-inset-bottom)))] max-sm:transition-[translate] max-sm:duration-gentle max-sm:ease-enter max-sm:motion-reduce:transition-none max-sm:starting:translate-y-full',
-  top: 'max-sm:top-3 max-sm:right-19 max-sm:left-3 max-sm:rounded-2xl max-sm:p-2',
+const AT_FOOT =
+  'max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:rounded-t-3xl max-sm:px-4 max-sm:pt-2 max-sm:pb-[max(1.5rem,var(--map-safe-bottom,env(safe-area-inset-bottom)))] max-sm:transition-[translate] max-sm:duration-gentle max-sm:ease-enter max-sm:motion-reduce:transition-none max-sm:starting:translate-y-full';
+const AT_TOP = 'max-sm:top-3 max-sm:right-19 max-sm:left-3 max-sm:rounded-2xl max-sm:p-2';
+/**
+ * Right of the panel at the map's left, 16 in and 384 wide, and narrower than its 360 where "Hide
+ * boundary" or the map tools at the right leave it less.
+ */
+const BESIDE_PANEL = 'sm:top-4 sm:left-104 sm:max-w-[calc(100%-36.5rem)] sm:min-w-40';
+
+const PLACE: Record<PickedCardPlace, string> = {
+  // Under New and Drafts; those give way to a panel, and the card then stands beside it.
+  workshop: `${AT_FOOT} ${BESIDE_PANEL} sm:group-has-data-start-here/map:not-group-has-data-start-picker/map:top-16 sm:group-has-data-start-here/map:not-group-has-data-start-picker/map:left-3 lg:group-has-data-start-here/map:not-group-has-data-start-picker/map:top-18 lg:group-has-data-start-here/map:not-group-has-data-start-picker/map:left-4`,
+  // The map stands beside the drawing's panel; its tools and the hint under them are at
+  // the top, in the middle.
+  drawing: `${AT_TOP} sm:top-32 sm:left-3 lg:left-4`,
+  // From 1024 that panel stands beside the map, not over it.
+  contributors: `${AT_TOP} ${BESIDE_PANEL} lg:left-4 lg:max-w-none`,
 };
 
 interface SearchPickedCardProps {
   facts: SearchRowFacts;
-  phonePlace: PickedCardPlace;
+  place: PickedCardPlace;
   /** What did not load of it: a city's boundary. */
   problem?: { text: string; onRetry: () => void };
   /** ✕, and Escape on it: the search is over. */
@@ -25,12 +42,12 @@ interface SearchPickedCardProps {
 
 /**
  * What a picked result with no card of its own is (Figma 65:1514, 65:1614): its tile, its name and
- * its kind, with a ✕ that ends the search. Under New and Drafts; where they step aside, for a
- * drawing or a panel, right of what stands at the map's left. On a phone a sheet at the foot. The
- * name and kind are a status, as they say where the camera went.
+ * its kind, with a ✕ that ends the search. Under New and Drafts, on a phone a sheet at the foot;
+ * clear of what stands on the map where that is something else. The name and kind are a status, as
+ * they say where the camera went.
  */
-export function SearchPickedCard({ facts, phonePlace, problem, onClose }: SearchPickedCardProps) {
-  const isAtFoot = phonePlace === 'foot';
+export function SearchPickedCard({ facts, place, problem, onClose }: SearchPickedCardProps) {
+  const isAtFoot = place === 'workshop';
   return (
     <div
       data-testid="search-picked"
@@ -38,9 +55,8 @@ export function SearchPickedCard({ facts, phonePlace, problem, onClose }: Search
       data-map-foot-card={isAtFoot || undefined}
       className={cn(
         'pointer-events-auto absolute z-[4] flex flex-col bg-para-surface-raised font-sn-pro shadow-large',
-        PHONE_PLACE[phonePlace],
-        'sm:top-4 sm:left-104 sm:w-90 sm:max-w-[calc(100%-30.75rem)] sm:rounded-2xl sm:p-2',
-        'sm:group-has-data-start-here/map:not-group-has-data-start-picker/map:top-16 sm:group-has-data-start-here/map:not-group-has-data-start-picker/map:left-3 lg:group-has-data-start-here/map:not-group-has-data-start-picker/map:top-18 lg:group-has-data-start-here/map:not-group-has-data-start-picker/map:left-4',
+        PLACE[place],
+        'sm:w-90 sm:rounded-2xl sm:p-2',
       )}
     >
       {isAtFoot && (

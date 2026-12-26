@@ -11,7 +11,7 @@ type StudioSearchFieldProps = Omit<
   value: string;
   /** The search is open: larger, white with an edge, its placeholder in full. */
   isOpen: boolean;
-  /** ✕, shown once something is typed: the caller clears the search; the caret stays. */
+  /** ✕, once something is typed and the search is in use: the caller clears the search; the caret stays. */
   onClear: () => void;
   ref?: Ref<HTMLInputElement>;
 };
@@ -70,8 +70,10 @@ export function StudioSearchField({
             onMouseDown={(event) => event.preventDefault()}
             onClick={onClear}
             className={cn(
-              'grid shrink-0 place-items-center rounded-lg text-para-icon-secondary outline-none hover:bg-para-surface-hover focus-visible:ring-2 focus-visible:ring-para-border-focus',
-              isOpen ? 'size-10 @bar-wide/bar:size-8' : 'size-7',
+              'shrink-0 place-items-center rounded-lg text-para-icon-secondary outline-none hover:bg-para-surface-hover focus-visible:ring-2 focus-visible:ring-para-border-focus',
+              isOpen
+                ? 'grid size-10 @bar-wide/bar:size-8'
+                : 'hidden size-7 group-focus-within/field:grid',
             )}
           >
             <span className="size-5 *:size-full">
@@ -84,7 +86,7 @@ export function StudioSearchField({
         <span
           role="tooltip"
           aria-hidden
-          className="pointer-events-none absolute top-full left-0 mt-2 flex w-max gap-2 rounded-md bg-para-surface-inverse font-sn-pro text-sm/5 text-para-text-inverse opacity-0 transition-opacity duration-quick ease-exit group-hover/field:opacity-100 group-hover/field:delay-tooltip group-hover/field:duration-base group-hover/field:ease-enter"
+          className="pointer-events-none absolute top-full left-0 mt-2 flex w-max gap-2 rounded-md bg-para-surface-inverse font-sn-pro text-sm/5 text-para-text-inverse opacity-0 transition-opacity duration-quick ease-exit group-focus-within/field:hidden group-hover/field:opacity-100 group-hover/field:delay-tooltip group-hover/field:duration-base group-hover/field:ease-enter"
         >
           Search <span className="opacity-60">/</span>
         </span>

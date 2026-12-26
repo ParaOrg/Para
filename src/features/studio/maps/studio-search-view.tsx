@@ -25,8 +25,8 @@ interface StudioSearchViewProps {
   spots: SpotSource;
   /** The last pick with no card of its own: said on the map while the list is closed. */
   picked: SearchRowFacts | null;
-  /** Where its card stands on a phone. */
-  phonePlace: PickedCardPlace;
+  /** What else stands on the map, for its card to stand clear of. */
+  place: PickedCardPlace;
   mark: SearchMarkAt | null;
   /** Focus came into the search: the stores start reading, often ready by the first letter. */
   onFocus: () => void;
@@ -48,7 +48,7 @@ export function StudioSearchView({
   area,
   spots,
   picked,
-  phonePlace,
+  place,
   mark,
   onFocus,
   subjects,
@@ -80,7 +80,7 @@ export function StudioSearchView({
       {!isOpen && picked && (
         <SearchPickedCard
           facts={picked}
-          phonePlace={phonePlace}
+          place={place}
           problem={
             hasFailed
               ? {
@@ -95,6 +95,7 @@ export function StudioSearchView({
       <SearchBoundary
         map={map}
         boundary={area.boundary}
+        isUnderCard={!isOpen && picked !== null && place !== 'workshop'}
         announcement={area.control.announcement}
         onHide={thenFocusSearch(area.control.onHide)}
       />

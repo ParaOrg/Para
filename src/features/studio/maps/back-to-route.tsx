@@ -40,7 +40,7 @@ export function BackToRoute({ isShown, isList, isBesideList, onBack, map }: Back
         type="button"
         onClick={onBack}
         className={cn(
-          'pointer-events-auto absolute bottom-full left-1/2 mb-3 flex h-9 -translate-x-1/2 items-center gap-2 rounded-full bg-para-action-primary px-3.5 font-sn-pro text-sm/5 font-semibold whitespace-nowrap text-para-text-on-action shadow-sm hover:bg-para-action-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus active:bg-para-action-primary-pressed @float:top-4 @float:bottom-auto @float:mb-0',
+          'pointer-events-auto absolute bottom-full left-1/2 mb-3 flex h-9 -translate-x-1/2 items-center gap-2 rounded-full bg-para-action-primary px-3.5 font-sn-pro text-sm/5 font-semibold whitespace-nowrap text-para-text-on-action shadow-sm hover:bg-para-action-primary-hover focus-visible:ring-2 focus-visible:ring-para-border-focus active:bg-para-action-primary-pressed @float:top-4 @float:bottom-auto @float:mb-0',
           isBesideList && '@float:left-[calc(50%+12.5rem)]',
         )}
       >

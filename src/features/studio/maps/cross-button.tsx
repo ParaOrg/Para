@@ -27,11 +27,11 @@ export function CrossButton({
       onMouseDown={onMouseDown}
       onClick={onClick}
       className={cn(
-        'grid shrink-0 place-items-center rounded-lg text-para-icon-secondary outline-none hover:bg-para-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus active:bg-para-surface-pressed',
+        'grid shrink-0 place-items-center rounded-lg text-para-icon-secondary outline-none hover:bg-para-surface-hover focus-visible:ring-2 focus-visible:ring-para-border-focus active:bg-para-surface-pressed',
         isLargeOnTouch ? 'size-11 sm:size-8' : 'size-8',
       )}
     >
-      <span className={cn('block *:size-full', isLargeOnTouch ? 'size-5 sm:size-4' : 'size-4')}>
+      <span className="block size-5 *:size-full">
         <CrossIcon />
       </span>
     </button>
