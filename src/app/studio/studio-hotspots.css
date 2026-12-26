@@ -32,6 +32,13 @@
   }
 }
 
+/* The strip and a recording's hint side by side need more than the panel leaves of a small laptop. */
+@media (64rem <= width < 80rem) {
+  [data-app='studio'] [data-hotspot-drawing] {
+    --hint-drop: 7.25rem;
+  }
+}
+
 /*
  * The credits' ⓘ and the scale beside it stay in sight: right of the panel, over a phone's sheet,
  * and over the strip and its hint where they stand along the foot.
