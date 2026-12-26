@@ -28,6 +28,7 @@ const meta = {
     hotspots: 194,
     onSignIn: fn(),
     onChangePassword: fn(),
+    onOpenSettings: fn(),
     onSignOut: fn(),
   },
 } satisfies Meta<typeof AccountMenu>;
@@ -37,17 +38,16 @@ type Story = StoryObj<typeof meta>;
 
 const ACCOUNT = 'Account, villanueva.sam@example.com';
 
-/** Signed in: the email's first letter on pale purple, and ▾; a menu button named for the account. */
+/** Signed in: a person, as a menu button named for the account. */
 export const SignedIn: Story = {
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole('button', { name: ACCOUNT });
-    await expect(button).toHaveTextContent('V');
     await expect(button).toHaveAttribute('aria-haspopup', 'menu');
     await expect(button).toHaveAttribute('aria-expanded', 'false');
   },
 };
 
-/** Opened: who is signed in and what is saved name the menu; Change password, then Sign out. */
+/** Opened: who is signed in and what is saved name the menu; its three choices. */
 export const Open: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -59,7 +59,7 @@ export const Open: Story = {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Change password', 'Sign out']);
+    ).toEqual(['Change password', 'Settings', 'Sign out']);
     await waitFor(() =>
       expect(within(menu).getByRole('menuitem', { name: 'Change password' })).toHaveFocus(),
     );
@@ -97,6 +97,17 @@ export const ChangePassword: Story = {
     await expect(args.onChangePassword).toHaveBeenCalledOnce();
     await expect(canvas.queryByRole('menu')).toBeNull();
     await waitFor(() => expect(canvas.getByRole('button', { name: ACCOUNT })).toHaveFocus());
+  },
+};
+
+/** Settings: the menu closes and the window is asked for. */
+export const Settings: Story = {
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: ACCOUNT }));
+    await userEvent.click(await canvas.findByRole('menuitem', { name: 'Settings' }));
+    await expect(args.onOpenSettings).toHaveBeenCalledOnce();
+    await expect(canvas.queryByRole('menu')).toBeNull();
   },
 };
 

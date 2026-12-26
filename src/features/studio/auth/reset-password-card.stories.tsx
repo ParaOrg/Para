@@ -32,6 +32,7 @@ const meta = {
     confirm: '',
     isBusy: false,
     error: null,
+    problem: null,
     onPasswordChange: fn(),
     onConfirmChange: fn(),
     onSubmit: fn(),
@@ -42,7 +43,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Figma 4618:10477, in the link flow's words: back from a reset link. */
+/** Figma 63:686: back from a reset link. */
 export const Default: Story = {};
 
 /** Sent and waiting for Supabase: Saving…, dimmed. */
@@ -63,21 +64,37 @@ export const RuleError: Story = {
   },
 };
 
-/** Supabase refused it: the message under Confirm new password. */
-export const ServerError: Story = {
+/** The two differ: the message under Confirm new password. */
+export const PasswordsDiffer: Story = {
   args: {
     password: 'New-password-22',
-    confirm: 'New-password-22',
-    error: {
-      field: 'confirm',
-      message: 'No connection to Para. Check your internet, then try again.',
-    },
+    confirm: 'New-password-23',
+    error: { field: 'confirm', message: 'The two passwords do not match.' },
   },
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
     await expect(
       canvas.getByLabelText('Confirm new password', { exact: true }),
-    ).toHaveAccessibleDescription('No connection to Para. Check your internet, then try again.');
+    ).toHaveAccessibleDescription('The two passwords do not match.');
+  },
+};
+
+/** No connection: on a line of its own, neither field marked wrong. */
+export const NoConnection: Story = {
+  args: {
+    password: 'New-password-22',
+    confirm: 'New-password-22',
+    problem: {
+      kind: 'offline',
+      message: 'No connection to Para. Check your internet, then try again.',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await openDialog(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent('No connection to Para.');
+    await expect(
+      canvas.getByLabelText('Confirm new password', { exact: true }),
+    ).not.toHaveAttribute('aria-invalid');
   },
 };
 
@@ -90,8 +107,8 @@ export const LongContent: Story = {
     isInvite: true,
     password: 'New-password-22',
     confirm: 'New-password-22',
-    error: {
-      field: 'confirm',
+    problem: {
+      kind: 'other',
       message:
         'That did not go through. Try again in a moment, or ask for a new link from the sign-in.',
     },

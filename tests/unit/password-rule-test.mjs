@@ -11,7 +11,7 @@ import { recoveryAfter, setPasswordOf } from '../../src/features/studio/auth/pas
 import {
   PASSWORD_RULE_ERROR,
   meetsPasswordRule,
-  setPasswordErrorMessage,
+  setPasswordProblem,
 } from '../../src/features/studio/auth/password-rule.ts';
 
 test('8 characters or more, with a letter and a digit, meets the rule', () => {
@@ -29,29 +29,29 @@ test('too short, no letter or no digit breaks it', () => {
 });
 
 test("Supabase's weak_password is said as the rule; other errors as they come", () => {
-  assert.equal(
-    setPasswordErrorMessage({
+  assert.deepEqual(
+    setPasswordProblem({
       code: 'weak_password',
       message: 'Password should contain at least one character of each: abc…, 0123456789',
     }),
-    PASSWORD_RULE_ERROR,
+    { kind: 'refused', message: PASSWORD_RULE_ERROR },
   );
   assert.equal(PASSWORD_RULE_ERROR, 'Use at least 8 characters, with letters and numbers');
-  assert.equal(
-    setPasswordErrorMessage({
+  assert.deepEqual(
+    setPasswordProblem({
       code: 'same_password',
       message: 'New password should be different.',
     }),
-    'The new password is the same as the current one.',
+    { kind: 'refused', message: 'The new password is the same as the current one.' },
   );
   // Never Supabase's own sentence: no answer is said as no connection.
-  assert.equal(
-    setPasswordErrorMessage({
+  assert.deepEqual(
+    setPasswordProblem({
       name: 'AuthRetryableFetchError',
       message: 'Failed to fetch',
       status: 0,
     }),
-    'No connection to Para. Check your internet, then try again.',
+    { kind: 'offline', message: 'No connection to Para. Check your internet, then try again.' },
   );
 });
 

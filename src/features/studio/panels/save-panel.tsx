@@ -88,7 +88,7 @@ export function SavePanel({
   const isChanged =
     !storedDrawing ||
     !isLineAsStored(draw, storedDrawing) ||
-    !areFactsAsStored({ ...panel, headId, tailId }, panel.parent);
+    !areFactsAsStored({ ...panel, headId, tailId }, panel.parent, panel.newRouteMode);
   const stored = useStoredDraft({
     kind: 'route',
     subjectId: panel.parent?.id ?? null,

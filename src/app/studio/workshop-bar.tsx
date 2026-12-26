@@ -64,6 +64,7 @@ export function WorkshopBar({
           hotspots={hotspots.length > 0 ? hotspotCount(hotspots) : 0}
           onSignIn={auth.openSignIn}
           onChangePassword={auth.openPasswordChange}
+          onOpenSettings={auth.openSettings}
           onSignOut={() => void getSupabase()?.auth.signOut()}
         />
       }

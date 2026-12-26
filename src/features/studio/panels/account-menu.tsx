@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { ChevronDownIcon } from '@/design-system/primitives/field-icons';
+import { Button } from '@/design-system/primitives/button';
 import { cn } from '@/shared/utils/cn';
 
 import { AccountMenuList } from './account-menu-list';
 import { useNewMenu } from './use-new-menu';
+import { StudioIcon } from '../common/studio-icon';
 
 interface AccountMenuProps {
   /** Signed in as; null when signed out. */
@@ -13,19 +14,15 @@ interface AccountMenuProps {
   hotspots: number;
   onSignIn: () => void;
   onChangePassword: () => void;
+  onOpenSettings: () => void;
   onSignOut: () => void;
 }
 
-/** The email's first letter, as the button shows it; a question mark for an account with none. */
-function initialOf(email: string): string {
-  return email.charAt(0).toUpperCase() || '?';
-}
-
 /**
- * The account, at the Studio bar's right (AccountButton, Figma 5245:2767): signed in, a menu
- * button showing the email's first letter on pale purple and ▾, named "Account, <email>". Enter,
- * Space or ↓ open its menu on Change password, ↑ on Sign out; Escape closes it and hands the
- * focus back to the button, as a choice does. Signed out, it is a Sign in button, and a sign-out
+ * The account, at the Studio bar's right (Figma 63:1217): signed in, a menu button with a
+ * person on it, violet while its menu is open, named "Account, <email>". Enter, Space or ↓ open the
+ * menu on Change password, ↑ on Sign out; Escape closes it and hands the focus back to the button,
+ * as a choice does. Signed out, it is a Sign in button, and a sign-out
  * from the menu puts the focus there.
  */
 export function AccountMenu({
@@ -34,6 +31,7 @@ export function AccountMenu({
   hotspots,
   onSignIn,
   onChangePassword,
+  onOpenSettings,
   onSignOut,
 }: AccountMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -58,14 +56,7 @@ export function AccountMenu({
 
   if (email === null) {
     return (
-      <button
-        ref={signInRef}
-        type="button"
-        onClick={onSignIn}
-        className="rounded-xl border border-para-border-default px-3 py-1.5 font-sn-pro text-sm/5 font-medium text-content-primary hover:bg-para-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus"
-      >
-        Sign in
-      </button>
+      <Button ref={signInRef} variant="secondary" size="small" label="Sign in" onClick={onSignIn} />
     );
   }
 
@@ -87,15 +78,14 @@ export function AccountMenu({
         onClick={() => setIsOpen((was) => !was)}
         onKeyDown={handleTriggerKeyDown}
         className={cn(
-          'flex items-center gap-0.5 rounded-full py-0.5 pr-1.5 pl-0.5 focus-visible:outline-2 focus-visible:outline-para-border-focus',
-          isOpen && 'bg-surface-tertiary',
+          'grid size-11 place-items-center rounded-lg sm:size-10',
+          isOpen
+            ? 'bg-para-surface-selected text-para-icon-action'
+            : 'text-para-icon-primary hover:bg-para-surface-hover active:bg-para-surface-pressed',
         )}
       >
-        <span className="grid size-7 place-items-center rounded-full bg-brand-surface-pale font-sn-pro text-sm/5 font-semibold text-brand-surface">
-          {initialOf(email)}
-        </span>
-        <span className="size-4 shrink-0 text-content-primary *:size-full">
-          <ChevronDownIcon />
+        <span className="size-5">
+          <StudioIcon sign="person" />
         </span>
       </button>
       {isOpen && (
@@ -106,6 +96,7 @@ export function AccountMenu({
           routes={routes}
           hotspots={hotspots}
           onChangePassword={() => handleChoose(onChangePassword)}
+          onOpenSettings={() => handleChoose(onOpenSettings)}
           onSignOut={() =>
             handleChoose(() => {
               isSigningOutRef.current = true;

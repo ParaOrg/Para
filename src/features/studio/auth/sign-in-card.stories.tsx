@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
+import type { AuthProblem } from './auth-problem';
 import { SignInCard } from './sign-in-card';
 import type { Captcha } from './use-captcha';
 
@@ -17,6 +18,7 @@ const NO_CHECK: Captcha = {
   siteKey: null,
   round: 0,
   setToken: fn(),
+  restart: fn(),
   isReady: true,
   takeToken: () => ({}),
 };
@@ -24,7 +26,10 @@ const NO_CHECK: Captcha = {
 /** Cloudflare's check still working: no token yet, so the buttons that send wait. */
 const CHECKING: Captcha = { ...NO_CHECK, isReady: false };
 
-const WRONG_PASSWORD = 'That email and password do not match an account.';
+const WRONG_PASSWORD: AuthProblem = {
+  kind: 'refused',
+  message: 'That email and password do not match an account.',
+};
 
 /**
  * The card's states, driven by its props. SignIn's own stories (sign-in.stories.tsx) press
@@ -43,12 +48,13 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     title: 'Studio sign in',
+    detail: 'For the editors who draw Para’s routes.',
     mode: 'signin',
     email: '',
     password: '',
     isBusy: false,
     isSent: false,
-    error: null,
+    problem: null,
     captcha: NO_CHECK,
     onEmailChange: fn(),
     onPasswordChange: fn(),
@@ -61,7 +67,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Figma 4618:10356: the front door, empty. */
+/** Figma 63:6: the front door, empty. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
@@ -80,9 +86,9 @@ export const Loading: Story = {
   },
 };
 
-/** Figma 4618:10526: both fields red, the one message under Password. */
+/** Figma 63:132: both fields red, the one message under Password. */
 export const WithError: Story = {
-  args: { email: 'owner@example.com', password: 'hunter22', error: WRONG_PASSWORD },
+  args: { email: 'owner@example.com', password: 'hunter22', problem: WRONG_PASSWORD },
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
     await expect(canvas.getByRole('textbox', { name: 'Email' })).toHaveAttribute(
@@ -90,20 +96,55 @@ export const WithError: Story = {
       'true',
     );
     await expect(canvas.getByLabelText('Password', { exact: true })).toHaveAccessibleDescription(
-      WRONG_PASSWORD,
+      WRONG_PASSWORD.message,
     );
-    await expect(canvas.getAllByText(WRONG_PASSWORD)).toHaveLength(1);
+    await expect(canvas.getAllByText(WRONG_PASSWORD.message)).toHaveLength(1);
   },
 };
 
-/** Opened with a notice that is not about what was typed: under Password, the fields as they are. */
-export const WithANotice: Story = {
-  args: { notice: 'Reset link problem: the link has expired. Ask for a new one below.' },
+/** No connection: said on a line of its own, the fields as they are. */
+export const NoConnection: Story = {
+  args: {
+    email: 'owner@example.com',
+    password: 'hunter22',
+    problem: {
+      kind: 'offline',
+      message: 'No connection to Para. Check your internet, then try again.',
+    },
+  },
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent('No connection to Para.');
+    await expect(canvas.getByRole('textbox', { name: 'Email' })).not.toHaveAttribute(
+      'aria-invalid',
+    );
     await expect(canvas.getByLabelText('Password', { exact: true })).not.toHaveAttribute(
       'aria-invalid',
     );
+  },
+};
+
+/** Too many tries: a wait, on a line of its own. */
+export const TooManyTries: Story = {
+  args: {
+    email: 'owner@example.com',
+    password: 'hunter22',
+    problem: {
+      kind: 'busy',
+      message: 'Too many tries for now. Wait a few minutes, then try again.',
+    },
+  },
+};
+
+/** Opened by a reset link that was refused: why, and Forgot password for a new one. */
+export const ResetLinkRefused: Story = {
+  args: { linkProblem: 'the link has expired or was already used. Ask for a new one.' },
+  play: async ({ canvasElement, args }) => {
+    const canvas = await openDialog(canvasElement);
+    const notice = within(canvas.getByRole('alert'));
+    await expect(notice.getByText('Reset link problem')).toBeVisible();
+    await userEvent.click(notice.getByRole('button', { name: 'Forgot password' }));
+    await expect(args.onModeChange).toHaveBeenCalledWith('forgot');
   },
 };
 
@@ -118,7 +159,11 @@ export const Disabled: Story = {
 
 /** Over a drawing, at Done in a test session: Sign in to save, and Cancel closes it. */
 export const OverADrawing: Story = {
-  args: { title: 'Sign in to save', onDismiss: fn() },
+  args: {
+    title: 'Sign in to save',
+    detail: 'Your drawing stays open behind this. Nothing is lost.',
+    onDismiss: fn(),
+  },
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeEnabled();
@@ -139,7 +184,7 @@ export const ForgotPasswordError: Story = {
   args: {
     mode: 'forgot',
     email: 'owner@example',
-    error: 'That email was not accepted. Check it and try again.',
+    problem: { kind: 'refused', message: 'That email was not accepted. Check it and try again.' },
   },
 };
 
@@ -153,12 +198,12 @@ export const LongContent: Story = {
   args: {
     title: 'Sign in to save Tala – SM Fairview via Quirino Highway and Regalado Avenue',
     email: 'a.very.long.editor.address.for.para@example-organisation.ph',
-    error:
-      'This reset link was opened on a different device from the one that asked for it. ' +
+    linkProblem:
+      'this reset link was opened on a different device from the one that asked for it. ' +
       'Open it on the phone or computer you asked from, or ask for a new link here.',
     onDismiss: fn(),
   },
 };
 
-/** At phone width: the same card, full width with 16 px either side. */
+/** At phone width: the same card, a sheet at the screen's foot. */
 export const Phone: Story = { globals: { viewport: { value: 'mobile1', isRotated: false } } };

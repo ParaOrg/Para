@@ -49,9 +49,9 @@ check(
   '  Forgot password opens the reset form',
   (await page.getByRole('heading', { name: 'Forgot password' }).count()) === 1,
 );
-await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+await page.getByRole('button', { name: 'Back to sign in', exact: true }).click();
 check(
-  '  and "Sign in" comes back to the door',
+  '  and "Back to sign in" comes back to the door',
   (await page.getByText('Studio sign in').count()) === 1,
 );
 
@@ -114,7 +114,8 @@ check(
   '/ forwards #error=… to /studio/, and the door explains it',
   new URL(page.url()).pathname === '/studio/' &&
     (await page
-      .getByText('Reset link problem: the link has expired or was already used. Ask for a new one.')
+      .getByRole('alert')
+      .getByText('The link has expired or was already used. Ask for a new one.')
       .count()) === 1,
   page.url().slice(0, 80),
 );
@@ -128,7 +129,8 @@ await page
 check(
   "a link's own error_description never reaches the door",
   (await page
-    .getByText('Reset link problem: the link could not be used. Ask for a new one.')
+    .getByRole('alert')
+    .getByText('The link could not be used. Ask for a new one.')
     .count()) === 1 && (await page.getByText(/0917/).count()) === 0,
   page.url().slice(0, 80),
 );

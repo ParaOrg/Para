@@ -53,8 +53,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** From the pill's Password: who is signed in, and the three fields. */
+/** From the account menu or Settings: the three fields, the rule under them. */
 export const Default: Story = {};
+
+/** ✕ closes it, as Cancel does. */
+export const CrossCloses: Story = {
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click((await openDialog(canvasElement)).getByRole('button', { name: 'Close' }));
+    await expect(args.onDone).toHaveBeenCalledOnce();
+  },
+};
 
 /** Cancel closes it, nothing changed; Escape the same. */
 export const Cancelled: Story = {
@@ -73,11 +81,13 @@ export const NewPasswordsDiffer: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
     await submitPasswords(canvas, 'Old-password-1', 'New-password-22', 'New-password-23');
-    await expect(canvas.getByText('The two new passwords do not match.')).toBeVisible();
+    await expect(canvas.getByPlaceholderText('Confirm new password')).toHaveAccessibleDescription(
+      'The two new passwords do not match.',
+    );
   },
 };
 
-/** The rule is said under the new password, and one without a number is refused before anything is sent. */
+/** The rule is said under the fields, and one without a number is refused before anything is sent. */
 export const RuleBroken: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
@@ -98,11 +108,6 @@ export const SameAsCurrent: Story = {
       canvas.getByText('The new password is the same as the current one.'),
     ).toBeVisible();
   },
-};
-
-/** A long address: it wraps inside the card rather than running past it. */
-export const LongEmail: Story = {
-  args: { email: 'maria.clara.delos.santos-ibarra.transport.planning@quezoncity.example.gov.ph' },
 };
 
 /** At phone width. */

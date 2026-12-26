@@ -57,6 +57,8 @@ await page.route(/^https:\/\/challenges\.cloudflare\.com\//, (route) => {
 /** Every Auth request: its path and the captcha token it carried. */
 const auth = [];
 let isPasswordRight = false;
+/** Whether Auth answers a sign-in with its rate limit. */
+let isAuthBusy = false;
 /** Which account the password grant signs in: the email typed. */
 const idOf = (email) => (email === CONTRIBUTOR_EMAIL ? CONTRIBUTOR_ID : EDITOR_ID);
 const session = (id = EDITOR_ID) => ({
@@ -103,6 +105,12 @@ await page.route(/^https:\/\/[^/]+\.supabase\.co\//, async (route) => {
       token: body.gotrue_meta_security?.captcha_token ?? null,
     });
     if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
+      if (isAuthBusy) {
+        return json(429, {
+          error_code: 'over_request_rate_limit',
+          msg: 'Request rate limit reached',
+        });
+      }
       return isPasswordRight
         ? json(200, session(idOf(body.email)))
         : json(400, {
@@ -175,7 +183,7 @@ await page
   .waitFor();
 const fields = page.locator('form input[type="password"]');
 check(
-  'Change password says the rule under the new password, and the field is described by it',
+  'Change password says the rule under the fields, and the new password is described by it',
   (await page.getByText('At least 8 characters, with letters and numbers').count()) === 1 &&
     (await page
       .getByPlaceholder('New password', { exact: true })
@@ -414,7 +422,8 @@ await page.waitForFunction(() => !document.querySelector('button[type="submit"]'
 await page.waitForFunction(() => document.querySelector('button[type="submit"]')?.disabled);
 check(
   'a check that expires takes Sign in back off, says it is checking again, and sends nothing',
-  (await page.getByText('Checking that you are a person…').count()) === 1 && !(await triesToSend()),
+  (await page.getByText('Checking that you are not a bot…').count()) === 1 &&
+    !(await triesToSend()),
 );
 
 const loadsBefore = stateScriptLoads;
@@ -431,6 +440,38 @@ check(
   stateScriptLoads === loadsBefore + 2 && (await page.getByText(CANNOT_LOAD).count()) === 0,
   `${stateScriptLoads - loadsBefore} script request(s)`,
 );
+
+// Reload, beside a check that could not load, tries it again where it is: nothing typed is lost.
+await openSignIn('cannotLoad');
+await page.getByText(CANNOT_LOAD).waitFor({ timeout: 5000 });
+checkMode = 'passes';
+await page.getByRole('button', { name: 'Reload' }).click();
+await page.waitForFunction(() => !document.querySelector('button[type="submit"]')?.disabled);
+const typedEmail = () =>
+  page.getByRole('textbox', { name: 'Email', exact: true }).inputValue({ timeout: 5000 });
+check(
+  '  Reload tries the check again in place, and it passes, with what was typed still there',
+  (await page.getByText(CANNOT_LOAD).count()) === 0 && (await typedEmail()) === EMAIL,
+);
+
+// A refusal that is not about the password has a line of its own: no field turns red for it.
+const fieldsMarkedWrong = () => page.locator('form [aria-invalid="true"]').count();
+isAuthBusy = true;
+await page.locator('button[type="submit"]').click();
+await page
+  .getByRole('alert')
+  .getByText(/^Too many tries/)
+  .waitFor({ timeout: 5000 });
+check(
+  'too many tries is said on its own line, neither field red',
+  (await fieldsMarkedWrong()) === 0,
+);
+isAuthBusy = false;
+isPasswordRight = false;
+await page.waitForFunction(() => !document.querySelector('button[type="submit"]')?.disabled);
+await page.locator('button[type="submit"]').click();
+await page.getByText('That email and password do not match an account.').waitFor();
+check('  a wrong password still turns both red', (await fieldsMarkedWrong()) === 2);
 
 check('no page errors', errors.length === 0, errors.join(' | '));
 await browser.close();

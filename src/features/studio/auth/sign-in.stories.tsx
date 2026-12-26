@@ -64,6 +64,15 @@ export const AsADialog: Story = {
   },
 };
 
+/** ✕ closes it, as Cancel does. */
+export const CrossCloses: Story = {
+  args: { onDismiss: fn() },
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click((await openDialog(canvasElement)).getByRole('button', { name: 'Close' }));
+    await expect(args.onDismiss).toHaveBeenCalledOnce();
+  },
+};
+
 /** Escape closes it, as Cancel does. */
 export const EscapeCloses: Story = {
   args: { onDismiss: fn() },
@@ -75,13 +84,11 @@ export const EscapeCloses: Story = {
 };
 
 /**
- * Opened with a notice, such as why a reset link was refused: it shows where an error would,
- * under Password, with neither field marked wrong; it goes once the person tries again.
+ * Opened by a reset link that was refused: why, on a line of its own, with neither field marked
+ * wrong; its Forgot password asks for a new one.
  */
-export const WithANotice: Story = {
-  args: {
-    notice: 'That reset link has expired or was already used. Ask for a new one below.',
-  },
+export const ResetLinkRefused: Story = {
+  args: { linkProblem: 'the link has expired or was already used. Ask for a new one.' },
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
     await expect(canvas.getByRole('textbox', { name: 'Email' })).not.toHaveAttribute(
@@ -89,9 +96,10 @@ export const WithANotice: Story = {
     );
     const password = canvas.getByLabelText('Password', { exact: true });
     await expect(password).not.toHaveAttribute('aria-invalid');
-    await expect(password).toHaveAccessibleDescription(
-      'That reset link has expired or was already used. Ask for a new one below.',
-    );
+    const notice = canvas.getByRole('alert');
+    await expect(notice).toHaveTextContent('The link has expired or was already used.');
+    await userEvent.click(within(notice).getByRole('button', { name: 'Forgot password' }));
+    await expect(canvas.getByRole('heading', { name: 'Forgot password' })).toBeVisible();
   },
 };
 
@@ -107,13 +115,13 @@ export const ForgotPassword: Story = {
   },
 };
 
-/** Sign in, from Forgot password: back to signing in, the email still typed. */
+/** Back to sign in, from Forgot password: back to signing in, the email still typed. */
 export const RememberedIt: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
     await userEvent.type(canvas.getByRole('textbox', { name: 'Email' }), 'owner@example.com');
     await userEvent.click(canvas.getByRole('button', { name: 'Forgot password' }));
-    await userEvent.click(canvas.getByRole('button', { name: 'Sign in' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to sign in' }));
     await expect(canvas.getByRole('heading', { name: 'Sign in to save' })).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: 'Email' })).toHaveValue('owner@example.com');
   },
@@ -123,8 +131,8 @@ export const RememberedIt: Story = {
 export const LongContent: Story = {
   args: {
     title: 'Sign in to save Tala – SM Fairview via Quirino Highway and Regalado Avenue',
-    notice:
-      'This reset link was opened on a different device from the one that asked for it. ' +
+    linkProblem:
+      'this reset link was opened on a different device from the one that asked for it. ' +
       'Open it on the phone or computer you asked from, or ask for a new link here.',
     onDismiss: fn(),
   },
