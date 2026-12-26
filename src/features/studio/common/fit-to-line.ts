@@ -8,6 +8,8 @@ interface FitOptions {
   maxZoom?: number;
   /** How long the camera takes, in milliseconds. */
   duration?: number;
+  /** The drawing's sheet opens with it on a phone, as it does on the places to check. */
+  isSheetOpen?: boolean;
   /** Room on each side, where what stands over the map is not the drawing's panel. */
   padding?: PaddingOptions;
 }
@@ -16,7 +18,7 @@ interface FitOptions {
 export function fitToLine(
   map: MapLibreMap | null,
   line: readonly LngLat[],
-  { maxZoom = 17, duration = 0, padding }: FitOptions = {},
+  { maxZoom = 17, duration = 0, isSheetOpen, padding }: FitOptions = {},
 ): void {
   if (!map || line.length === 0) return;
   const [west, south, east, north] = bboxOf(line);
@@ -25,6 +27,6 @@ export function fitToLine(
       [west, south],
       [east, north],
     ],
-    { padding: padding ?? drawingPadding(map, 80), maxZoom, duration },
+    { padding: padding ?? drawingPadding(map, 80, isSheetOpen), maxZoom, duration },
   );
 }

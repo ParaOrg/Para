@@ -32,7 +32,7 @@ const meta = {
   component: OsmRouteHint,
   decorators: [
     (Story) => (
-      <div className="relative h-[28rem] w-[22rem] bg-surface-quaternary font-sn-pro">
+      <div className="w-96 bg-para-surface-raised p-5">
         <Story />
       </div>
     ),
@@ -70,6 +70,20 @@ export const PlacesToCheck: Story = {
     await expect(rows.map((row) => row.textContent?.at(0))).toEqual(['1', '2']);
     await userEvent.click(canvas.getByRole('button', { name: /strays up to 64 m/ }));
     await expect(args.onLookAt).toHaveBeenCalledWith([121.0435, 14.6372]);
+  },
+};
+
+/** Folded by its heading, with only the route's name left. */
+export const Folded: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = canvas.getByRole('button', { name: 'From an OSM route', expanded: true });
+    await userEvent.click(heading);
+    await expect(heading).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.getByText('Route 1: EDSA Carousel')).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Not from OSM', hidden: true }),
+    ).not.toBeVisible();
   },
 };
 

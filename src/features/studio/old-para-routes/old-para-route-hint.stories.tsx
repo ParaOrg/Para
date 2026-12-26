@@ -9,7 +9,7 @@ const meta = {
   component: OldParaRouteHint,
   decorators: [
     (Story) => (
-      <div className="relative h-[28rem] w-[22rem] bg-surface-quaternary font-sn-pro">
+      <div className="w-96 bg-para-surface-raised p-5">
         <Story />
       </div>
     ),

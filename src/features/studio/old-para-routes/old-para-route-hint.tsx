@@ -16,7 +16,7 @@ interface OldParaRouteHintProps {
 }
 
 /**
- * Over the Playground while a drawing came from an old Para route (Figma 72:1574): which, and the
+ * In the drawing's panel while its line came from an old Para route (Figma 72:1574): which, and the
  * places to check against its line, or, for one with no line, the way to its end.
  */
 export function OldParaRouteHint({ start, spots, onLookAt, onForget }: OldParaRouteHintProps) {

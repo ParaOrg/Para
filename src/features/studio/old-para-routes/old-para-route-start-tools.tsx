@@ -1,9 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import { centerOf, lookAt } from '@/features/routes/map/look-at';
+import { centerOf } from '@/features/routes/map/look-at';
 
 import { EndMark } from './end-mark';
-import { OldParaRouteHint } from './old-para-route-hint';
 import { OldParaRoutePicker } from './old-para-route-picker';
 import type { OldParaRouteStart } from './use-old-para-route-start';
 import { CheckSpotMarks } from '../osm-routes/check-spot-marks';
@@ -17,7 +16,7 @@ interface OldParaRouteStartToolsProps {
 /**
  * "Start from an old Para route" over the Playground (.scratch/old-para-routes/spec.md), as the
  * OSM start's tools: the picker while it is open and nothing is drawn, then, while a drawing from
- * a route lasts, its hint, the dots at the places to check, and the end of a route with no line.
+ * a route lasts, the dots at the places to check, which its panel lists (DrawnFrom), and the end of a route with no line.
  */
 export function OldParaRouteStartTools({
   map,
@@ -36,17 +35,11 @@ export function OldParaRouteStartTools({
         onClose={oldParaStart.closePicker}
       />
     );
-  if (!isDrawing || !start) return null;
+  if (!isDrawing || !start || !map) return null;
   return (
     <>
-      <OldParaRouteHint
-        start={start}
-        spots={oldParaStart.spots}
-        onLookAt={(at) => lookAt(map, at)}
-        onForget={oldParaStart.forget}
-      />
-      {map && <CheckSpotMarks map={map} spots={oldParaStart.spots} />}
-      {map && start.end && <EndMark map={map} at={start.end} />}
+      <CheckSpotMarks map={map} spots={oldParaStart.spots} />
+      {start.end && <EndMark map={map} at={start.end} />}
     </>
   );
 }

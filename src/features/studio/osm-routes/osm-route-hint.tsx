@@ -20,7 +20,7 @@ interface OsmRouteHintProps {
 }
 
 /**
- * Over the Playground while a drawing came from an OSM route (Figma 72:955): which, what its ends
+ * In the drawing's panel while its line came from an OSM route (Figma 72:955): which, what its ends
  * are called, and the places to check (check-spots.ts), each a button that takes the camera there.
  */
 export function OsmRouteHint({ route, ends, spots, onLookAt, onForget }: OsmRouteHintProps) {

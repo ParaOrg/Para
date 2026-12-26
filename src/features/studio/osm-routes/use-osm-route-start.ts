@@ -68,7 +68,7 @@ export function useOsmRouteStart({
       });
       return;
     }
-    fitToLine(map, part.line);
+    fitToLine(map, part.line, { isSheetOpen: true });
     setIsPickerOpen(false);
     setStart({ route, part });
     draw.startWithPoints(seedPoints(part), slot?.routeId ?? null);
