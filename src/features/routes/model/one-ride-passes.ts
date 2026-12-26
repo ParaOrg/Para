@@ -1,5 +1,6 @@
 import { haversine, lineLength, metresAlong, sliceLine, type LngLat } from '@/shared/utils/geo';
 
+import { directionEnds } from './direction-ends';
 import type { Hotspot, HotspotLink } from './hotspots';
 import { placeKey } from './places';
 import { directionLine, isLoop, type Direction } from './routes';
@@ -23,7 +24,10 @@ export interface RiddenDirection {
   hasTip: boolean;
 }
 
-/** Every direction with a line drawn, and its hintuans in travel order. */
+/**
+ * Every direction with a line drawn, and its hintuans in travel order, between the places it leaves
+ * from and goes to, linked or not (directionEnds, as boardingPlaces has it).
+ */
 export function riddenDirections({ directions, hotspots, links }: OneRideIndex): RiddenDirection[] {
   const hotspotOf = new Map(hotspots.map((hotspot) => [hotspot.id, hotspot]));
   const linksOf = new Map<string, HotspotLink[]>();
@@ -42,6 +46,10 @@ export function riddenDirections({ directions, hotspots, links }: OneRideIndex):
     });
     const stops = orderLinked(linked, drawn);
     if (isTurnedRound(direction, drawn, hotspotOf)) stops.reverse();
+    const { from, to } = directionEnds(direction, hotspotOf);
+    const isLinked = (end: Hotspot) => linked.some(({ hotspot }) => hotspot.id === end.id);
+    if (from && !isLinked(from)) stops.unshift(from);
+    if (to && !isLinked(to)) stops.push(to);
     return [{ direction, stops, places: stops.map(placeKey), hasTip: isLoop(direction) }];
   });
 }
