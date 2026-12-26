@@ -318,7 +318,11 @@ await page.evaluate(
 await page.reload({ waitUntil: 'load' });
 await page.getByRole('button', { name: /^Account, / }).click({ timeout: 20000 });
 await page.getByRole('menuitem', { name: 'Sign out' }).click();
-await page.getByRole('button', { name: 'Sign in', exact: true }).click({ timeout: 20000 });
+// The bar's: signed out, another stands beside New.
+await page
+  .getByTestId('studio-top-bar')
+  .getByRole('button', { name: 'Sign in', exact: true })
+  .click({ timeout: 20000 });
 const dialogSubmit = page.locator('form button[type="submit"]');
 await page.getByRole('textbox', { name: 'Email', exact: true }).fill(CONTRIBUTOR_EMAIL);
 await page.getByLabel('Password', { exact: true }).fill('right');
