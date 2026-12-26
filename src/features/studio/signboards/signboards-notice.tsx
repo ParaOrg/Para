@@ -1,9 +1,9 @@
 import { useId, type ReactNode } from 'react';
 
-import { Button } from '@/design-system/primitives/button';
-
 import { SignboardHeading } from './signboard-heading';
 import { SignboardPicture } from './signboard-picture';
+import { BusySpinner } from '../common/busy-spinner';
+import { PanelNote } from '../common/panel-note';
 
 interface SignboardsNoticeProps {
   /** The addresses of the pictures the map's own list has: shown, not to be switched. */
@@ -25,25 +25,25 @@ export function SignboardsNotice({ listed, onRetry, refused }: SignboardsNoticeP
       data-testid="route-signboards"
       aria-labelledby={headingId}
       aria-busy={!onRetry}
-      className="flex w-full flex-col gap-2.5 font-sn-pro"
+      className="flex w-full flex-col gap-2 font-sn-pro"
     >
       <SignboardHeading id={headingId} />
       {listed.length > 0 && (
-        <div aria-hidden className="flex flex-wrap gap-3">
+        <div aria-hidden className="flex flex-wrap gap-2">
           {listed.map((src) => (
             <SignboardPicture key={src} src={src} />
           ))}
         </div>
       )}
       {onRetry ? (
-        <div className="flex flex-col items-start gap-2">
-          <p role="alert" className="text-sm/5 text-content-error">
-            Couldn&apos;t read the signboards. Try again before changing them.
-          </p>
-          <Button variant="secondary" size="small" label="Try again" onClick={onRetry} />
-        </div>
+        <PanelNote tone="problem" action={{ label: 'Try again', onPress: onRetry }}>
+          Couldn’t read the signboards. Try again before changing them.
+        </PanelNote>
       ) : (
-        <p role="status" className="text-sm/5 text-text-tertiary">
+        <p role="status" className="flex items-center gap-2 text-sm/5 text-para-text-secondary">
+          <span aria-hidden className="size-4.5 shrink-0 text-para-icon-secondary *:size-full">
+            <BusySpinner />
+          </span>
           Loading signboards…
         </p>
       )}

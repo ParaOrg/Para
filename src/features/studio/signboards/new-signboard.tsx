@@ -1,14 +1,16 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useId, useRef } from 'react';
+import { useRef } from 'react';
 
-import { Button } from '@/design-system/primitives/button';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
-import { LibraryTitle } from './library-title';
-import { PictureBox } from './picture-box';
+import { LibraryMarks } from './library-marks';
+import { NewPictureBox } from './new-picture-box';
 import { SamePictureBox } from './same-picture-box';
-import { SignboardForm } from './signboard-form';
+import { SignboardFields } from './signboard-fields';
+import { SignboardFormFoot } from './signboard-form-foot';
 import { usePickedPicture } from './use-picked-picture';
+import { useSignboardForm } from './use-signboard-form';
+import { ReadingSheet } from '../common/reading-sheet';
 import type { Signboard } from '../data/signboard-library-read';
 import { useSaveSignboardMutation } from '../data/use-save-signboard-mutation';
 import { useSignboardTakenOutMutation } from '../data/use-signboard-taken-out-mutation';
@@ -18,8 +20,10 @@ interface NewSignboardProps {
   /** The library, the ones taken out too: a picture is told apart from all of them. */
   signboards: readonly Signboard[];
   hotspots: HotspotRow[];
-  /** The map beside it, to pick a hotspot on; null where it covers the map. */
+  /** Where its board stands over its places; null while the map is another of the studio's. */
   map: MapLibreMap | null;
+  /** The map is beside the panel, to pick a hotspot on; not on a phone, where the panel covers it. */
+  canPickOnMap: boolean;
   routesOf: (signboard: Signboard) => number;
   /** Saved: the file a way lists to show it. */
   onSaved: (fileName: string) => void;
@@ -29,19 +33,19 @@ interface NewSignboardProps {
 }
 
 /**
- * A new signboard (Figma 5488:11801): its picture first, an SVG picked or dropped, then its name
+ * A new signboard (Figma 69:1312): its picture first, an SVG picked or dropped, then its name
  * and hotspots. A picture the library already keeps offers that signboard instead.
  */
 export function NewSignboard({
   signboards,
   hotspots,
   map,
+  canPickOnMap,
   routesOf,
   onSaved,
   onUse,
   onBack,
 }: NewSignboardProps) {
-  const titleId = useId();
   const input = useRef<HTMLInputElement>(null);
   const { picture, problem, pick } = usePickedPicture();
   const save = useSaveSignboardMutation();
@@ -51,87 +55,89 @@ export function NewSignboard({
     !save.isPending && !save.isSuccess
       ? signboards.find((s) => s.fingerprint === picture?.fingerprint)
       : undefined;
-  const choose = () => input.current?.click();
-  const { isDragging, dropProps } = useSignboardDrop((files) => {
+  const isNew = picture !== null && !same;
+  const form = useSignboardForm({
+    initial: { name: '', hotspotIds: [] },
+    hotspots,
+    map: isNew && canPickOnMap ? map : null,
+    isSaving: save.isPending,
+    onSave: (facts) => {
+      if (!picture) return;
+      save.mutate({ id: null, picture, ...facts }, { onSuccess: () => onSaved(picture.fileName) });
+    },
+  });
+  const take = (files: readonly File[]) => {
     save.reset();
     void pick(files);
-  }, save.isPending);
-
-  const box = (
-    <PictureBox src={picture?.src ?? null} isDropTarget={isDragging}>
-      {!same && (
-        <Button
-          variant="secondary"
-          size="small"
-          label={picture ? 'Choose another' : 'Choose an SVG file'}
-          onClick={choose}
-        />
-      )}
-      {!picture && <p className="text-xs/4 text-text-tertiary">or drop it here, up to 100 kB</p>}
-      {problem && (
-        <p role="alert" className="text-center text-sm/5 text-content-error">
-          {problem}
-        </p>
-      )}
-    </PictureBox>
-  );
+  };
+  const { isDragging, dropProps } = useSignboardDrop(take, save.isPending);
+  const choose = () => input.current?.click();
+  const handleUse = (signboard: Signboard) => {
+    if (!signboard.isTakenOut) return onUse(signboard);
+    putBack.mutate({ id: signboard.id, isTakenOut: false }, { onSuccess: () => onUse(signboard) });
+  };
 
   return (
-    <section aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col" {...dropProps}>
-      <div className="shrink-0 p-4">
-        <LibraryTitle id={titleId} title="New signboard" onBack={onBack} />
-      </div>
-      {picture && !same ? (
-        <SignboardForm
-          initial={{ name: '', hotspotIds: [] }}
-          hotspots={hotspots}
-          map={map}
-          picture={box}
-          problem={save.error?.message ?? null}
-          isSaving={save.isPending}
-          onSave={(facts) =>
-            save.mutate(
-              { id: null, picture, ...facts },
-              { onSuccess: () => onSaved(picture.fileName) },
-            )
-          }
-          onCancel={onBack}
-        />
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
-          {box}
+    <>
+      <ReadingSheet
+        testId="card"
+        label="New signboard"
+        title="New signboard"
+        backLabel="Back"
+        onBack={onBack}
+        opensAt="full"
+        closesOnPull={false}
+        foot={
+          isNew && (
+            <SignboardFormFoot
+              formId={form.id}
+              isSaving={save.isPending}
+              problem={save.error?.message ?? null}
+              onCancel={onBack}
+            />
+          )
+        }
+      >
+        <div className="flex flex-col gap-5" {...dropProps}>
+          <NewPictureBox
+            src={picture?.src ?? null}
+            isDropTarget={isDragging}
+            problem={problem}
+            onChoose={same ? undefined : choose}
+          />
           {same && (
             <SamePictureBox
               signboard={same}
               routes={routesOf(same)}
               problem={putBack.error?.message ?? null}
               isSaving={putBack.isPending}
-              onUse={() => {
-                if (!same.isTakenOut) return onUse(same);
-                putBack.mutate(
-                  { id: same.id, isTakenOut: false },
-                  { onSuccess: () => onUse(same) },
-                );
-              }}
+              onUse={() => handleUse(same)}
               onChooseAnother={choose}
             />
           )}
+          {isNew && <SignboardFields form={form} hotspots={hotspots} hasMap={canPickOnMap} />}
         </div>
+        <input
+          ref={input}
+          data-testid="new-signboard-file"
+          type="file"
+          aria-label="The signboard's SVG file"
+          accept=".svg,image/svg+xml"
+          hidden
+          onChange={(event) => {
+            const files = [...(event.currentTarget.files ?? [])];
+            event.currentTarget.value = '';
+            if (files.length > 0) take(files);
+          }}
+        />
+      </ReadingSheet>
+      {map && isNew && (
+        <LibraryMarks
+          map={map}
+          signboards={[{ src: picture.src, hotspotIds: form.hotspotIds }]}
+          hotspots={hotspots}
+        />
       )}
-      <input
-        ref={input}
-        data-testid="new-signboard-file"
-        type="file"
-        aria-label="The signboard's SVG file"
-        accept=".svg,image/svg+xml"
-        hidden
-        onChange={(event) => {
-          const files = [...(event.currentTarget.files ?? [])];
-          event.currentTarget.value = '';
-          save.reset();
-          if (files.length > 0) void pick(files);
-        }}
-      />
-    </section>
+    </>
   );
 }

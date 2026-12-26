@@ -1,4 +1,4 @@
-import { hotspotLabel, type Hotspot } from '@/features/routes/model/hotspots';
+import { hotspotLabel, type Hotspot, type HotspotKind } from '@/features/routes/model/hotspots';
 import { foldForSearch } from '@/features/routes/model/place-search';
 import { placeKey } from '@/features/routes/model/places';
 
@@ -23,6 +23,10 @@ export function placeNames(ids: readonly string[], hotspots: readonly Hotspot[])
   }
   return [...names.values()].sort((a, b) => a.localeCompare(b));
 }
+
+/** What a place is called and coloured by: a terminal where it has one. */
+export const kindOfPlace = (place: Pick<Place, 'terminals'>): HotspotKind =>
+  place.terminals.length > 0 ? 'terminal' : 'hintuan';
 
 /** A signboard's places as its row says them: "Tala, Malaria", or that it has none. */
 export const placesLine = (ids: readonly string[], hotspots: readonly Hotspot[]): string =>
@@ -77,22 +81,28 @@ export function withPlaceToggled(chosenIds: readonly string[], place: Place): st
   return isChosen ? others : [...others, ...boxIds];
 }
 
+/** A picture and where it belongs: a signboard of the library, or one being made. */
+export interface Board {
+  src: string;
+  hotspotIds: readonly string[];
+}
+
 /** The boards over one place on the map: the first drawn, the rest counted. */
-export interface PlaceBoards {
+export interface PlaceBoards<TBoard extends Board = Board> {
   key: string;
   hotspot: Hotspot;
-  signboards: Signboard[];
+  signboards: TBoard[];
 }
 
 /**
  * Where the library's boards stand on the map: one mark a place, over the first box any of its
  * signboards has. `signboards` in the order the list has them, so the first is the one drawn.
  */
-export function boardsByPlace(
-  signboards: readonly Signboard[],
+export function boardsByPlace<TBoard extends Board>(
+  signboards: readonly TBoard[],
   hotspots: readonly Hotspot[],
-): PlaceBoards[] {
-  const byKey = new Map<string, PlaceBoards>();
+): PlaceBoards<TBoard>[] {
+  const byKey = new Map<string, PlaceBoards<TBoard>>();
   for (const signboard of signboards)
     for (const hotspot of hotspotsOf(signboard.hotspotIds, hotspots)) {
       const key = placeKey(hotspot);

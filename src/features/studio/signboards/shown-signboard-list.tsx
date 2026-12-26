@@ -16,13 +16,19 @@ interface ShownSignboardListProps {
   /** Moves a row by so many places; where it stands then, or null where it cannot go so far. */
   onMove: (row: ShownSignboard, places: number) => number | null;
   onPoint: (signboard: Signboard | null) => void;
+  /** Another editor holds the route: they are read, not switched or moved. */
+  isLocked: boolean;
 }
 
-const nameOf = (row: ShownSignboard) => row.signboard?.name ?? 'Unnamed signboard';
+const nameOf = (row: ShownSignboard) => row.signboard?.name ?? 'Old board';
+
+/** What a board says that no route is offered any more. */
+const NOT_IN_LIBRARY = 'Not in the library. Switch it off to take it away.';
 
 /**
  * The boards on for a way, in the order commuters see them, each put in its place by its handle:
- * dragged, or moved by the arrow keys. A file the library does not know is listed too.
+ * dragged, or moved by the arrow keys. One that is not in the library any more, or never was, is
+ * listed too.
  */
 export function ShownSignboardList({
   label,
@@ -31,13 +37,14 @@ export function ShownSignboardList({
   onSwitchOff,
   onMove,
   onPoint,
+  isLocked,
 }: ShownSignboardListProps) {
   const hintId = useId();
   const [moved, setMoved] = useState('');
   const hasOrder = rows.length > 1;
   const order = useRowOrder({
     keys: rows.map((row) => row.key),
-    isDisabled: !hasOrder,
+    isDisabled: !hasOrder || isLocked,
     onMove: (key, places) => {
       const row = rows.find((r) => r.key === key);
       const index = row ? onMove(row, places) : null;
@@ -47,9 +54,7 @@ export function ShownSignboardList({
   });
   return (
     <>
-      <p className="text-xs/4 text-text-tertiary">
-        {label} · {rows.length}
-      </p>
+      <p className="text-sm/5 text-para-text-secondary">{label}</p>
       <ul aria-label={label} className="flex w-full flex-col gap-1">
         {rows.map((row) => (
           <SignboardSwitchRow
@@ -57,8 +62,11 @@ export function ShownSignboardList({
             id={row.signboard?.id ?? row.key}
             src={row.src}
             name={nameOf(row)}
-            detail={row.signboard ? placesOf(row.signboard) : 'Not in the library'}
+            detail={
+              row.signboard && !row.signboard.isTakenOut ? placesOf(row.signboard) : NOT_IN_LIBRARY
+            }
             isOn
+            isLocked={isLocked}
             onSwitch={() => onSwitchOff(row)}
             onPoint={(isPointed) => onPoint(isPointed ? row.signboard : null)}
             offset={order.offsetOf(row.key)}
@@ -69,8 +77,9 @@ export function ShownSignboardList({
                   type="button"
                   aria-label={`Move ${nameOf(row)}`}
                   aria-describedby={hintId}
+                  disabled={isLocked}
                   {...order.handleProps(row.key)}
-                  className="relative h-4 w-2 shrink-0 cursor-grab touch-none text-text-tertiary *:size-full before:absolute before:-inset-x-2 before:-inset-y-3 active:cursor-grabbing"
+                  className="relative h-4 w-2 shrink-0 cursor-grab touch-none text-para-icon-secondary *:size-full before:absolute before:-inset-x-3 before:-inset-y-3 active:cursor-grabbing disabled:cursor-default"
                 >
                   <DragIcon />
                 </button>

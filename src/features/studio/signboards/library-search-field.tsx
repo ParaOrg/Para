@@ -1,34 +1,54 @@
+import { useRef } from 'react';
+
+import { CrossIcon } from '@/features/routes/search/cross-icon';
+import { MagnifierIcon } from '@/features/routes/search/magnifier-icon';
 import { cn } from '@/shared/utils/cn';
 
 import { FIELD_BOX } from '../common/field-look';
-import { SearchIcon } from '../osm-routes/osm-table-icons';
 
 interface LibrarySearchFieldProps {
   value: string;
   onChange: (search: string) => void;
 }
 
-/** The library's search (Figma 5485:10315), by a signboard's name or its hotspots'. */
+/** The library's search (Figma 69:765), by a signboard's name or its hotspots'. */
 export function LibrarySearchField({ value, onChange }: LibrarySearchFieldProps) {
+  const input = useRef<HTMLInputElement>(null);
   return (
     <div
       className={cn(
         FIELD_BOX,
-        'flex h-9 w-full items-center gap-2 rounded-xl px-3 text-text-secondary',
+        'flex h-12 w-full items-center gap-2 rounded-xl pr-1 pl-2.75 @wide:h-11',
       )}
     >
-      <span aria-hidden className="size-4 shrink-0 *:size-full">
-        <SearchIcon />
+      <span aria-hidden className="size-5 shrink-0 text-para-icon-secondary *:size-full">
+        <MagnifierIcon />
       </span>
       <input
+        ref={input}
         type="search"
         aria-label="Search signboards"
         placeholder="Search a name or a hotspot"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        // 16 px on a phone: iOS zooms in on a smaller field.
-        className="min-w-0 flex-1 bg-transparent text-base/5 text-text-primary outline-none placeholder:text-text-secondary lg:text-sm/5"
+        className="min-w-0 flex-1 bg-transparent text-base/6 font-medium text-ellipsis text-para-text-primary outline-none placeholder:text-para-text-secondary [&::-webkit-search-cancel-button]:hidden"
       />
+      {value !== '' && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          title="Clear search"
+          onClick={() => {
+            onChange('');
+            input.current?.focus();
+          }}
+          className="grid size-10 shrink-0 place-items-center rounded-lg text-para-icon-secondary outline-none hover:bg-para-surface-hover focus-visible:ring-2 focus-visible:ring-para-border-focus @wide:size-8"
+        >
+          <span aria-hidden className="size-5 *:size-full">
+            <CrossIcon />
+          </span>
+        </button>
+      )}
     </div>
   );
 }

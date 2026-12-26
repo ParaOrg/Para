@@ -6,6 +6,7 @@ import { createQueryClient } from '@/shared/lib/query-client';
 
 import { NewSignboard } from './new-signboard';
 import { SAMPLE_HOTSPOTS, SAMPLE_SIGNBOARDS, sampleSvg } from './signboard-story-data';
+import { StoryMapBox } from './story-map-box';
 import { signboardFingerprint } from '../data/signboard-fingerprint';
 import { cleanedSignboard } from '../data/signboard-upload';
 
@@ -20,15 +21,13 @@ const pick = (canvas: ReturnType<typeof within>, file: File) =>
 const meta = {
   title: 'Features/Studio/NewSignboard',
   component: NewSignboard,
-  // At the studio's panel's width; `phone` at a handset's. Nothing it sends is answered: a story has no database.
+  // Nothing it sends is answered: a story has no database.
   decorators: [
     (Story, ctx) => (
       <QueryClientProvider client={createQueryClient()}>
-        <div
-          className={`flex h-175 flex-col bg-bg-surface font-sn-pro ${ctx.parameters.phone ? 'w-[390px]' : 'w-96'}`}
-        >
+        <StoryMapBox isPhone={ctx.parameters.phone === true}>
           <Story />
-        </div>
+        </StoryMapBox>
       </QueryClientProvider>
     ),
   ],
@@ -36,6 +35,7 @@ const meta = {
     signboards: SAMPLE_SIGNBOARDS,
     hotspots: SAMPLE_HOTSPOTS,
     map: null,
+    canPickOnMap: true,
     routesOf: () => 3,
     onSaved: fn(),
     onUse: fn(),
@@ -51,7 +51,10 @@ export const Picked: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await pick(canvas, svgFile('NAGA', 'CITY'));
-    await expect(await canvas.findByRole('textbox', { name: 'Name' })).toBeVisible();
+    const name = await canvas.findByRole('textbox', { name: 'Name' });
+    await expect(name).toBeVisible();
+    await userEvent.type(name, 'SM Fairview via Commonwealth');
+    await expect(name).toHaveAccessibleDescription('28 of 80 letters');
   },
 };
 export const PickedPhone: Story = { ...Picked, parameters: { phone: true } };

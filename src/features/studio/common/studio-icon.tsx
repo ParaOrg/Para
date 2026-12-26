@@ -69,6 +69,14 @@ const SIGNS = {
       <path d="M4.5 6.5h.01M6.85 6.5h.01M9.15 6.5h.01M11.5 6.5h.01M4.5 9.5h.01M11.5 9.5h.01M6.75 9.5h2.5" />
     </>
   ),
+  /** A picture in its frame, a hill and the sun: a signboard's. */
+  picture: (
+    <>
+      <rect x="2.25" y="2.25" width="11.5" height="11.5" rx="2.5" />
+      <circle cx="10.25" cy="5.75" r="1.1" />
+      <path d="m2.5 11.25 2.9-2.9a1.25 1.25 0 0 1 1.75 0l4.6 4.9" />
+    </>
+  ),
   /** An arrow out of a box: a page that opens elsewhere. */
   elsewhere: (
     <>

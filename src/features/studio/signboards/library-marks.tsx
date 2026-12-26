@@ -4,12 +4,12 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 
 import { SignboardMark } from './signboard-mark';
-import { boardsByPlace, type PlaceBoards } from './signboard-places';
-import type { Signboard } from '../data/signboard-library-read';
+import { boardsByPlace, type Board, type PlaceBoards } from './signboard-places';
 
 interface LibraryMarksProps {
   map: MapLibreMap;
-  signboards: readonly Signboard[];
+  /** The library's, or the one that is open. */
+  signboards: readonly Board[];
   hotspots: readonly Hotspot[];
 }
 
@@ -29,7 +29,7 @@ function clearPlaces(map: MapLibreMap, places: readonly PlaceBoards[]): PlaceBoa
   return kept.map(({ place }) => place);
 }
 
-/** The library's boards at their places on the map, those that would cover another left out. */
+/** Boards at their places on the map, those that would cover another left out. */
 export function LibraryMarks({ map, signboards, hotspots }: LibraryMarksProps) {
   const places = useMemo(() => boardsByPlace(signboards, hotspots), [signboards, hotspots]);
   const [shown, setShown] = useState(() => clearPlaces(map, places));

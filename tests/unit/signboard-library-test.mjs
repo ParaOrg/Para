@@ -151,7 +151,7 @@ const way = (id, routeId, reversed, signboards, over = {}) => ({
   routeId,
   reversed,
   signboards,
-  name: reversed ? `${routeId} back` : `${routeId} there`,
+  name: reversed ? `Bayan → ${routeId}` : `${routeId} → Bayan`,
   shape: {
     type: 'LineString',
     coordinates: reversed
@@ -168,18 +168,21 @@ const way = (id, routeId, reversed, signboards, over = {}) => ({
   ...over,
 });
 
-test('the routes that list a signboard, each once, with which way round', () => {
+test('the routes that list a signboard, each once by its ends, with which way round', () => {
   const ways = [
     way('1', 'Tala', false, ['sm.svg']),
     way('2', 'Tala', true, ['sm-old.svg']),
     way('3', 'Buendia', false, []),
     way('4', 'Buendia', true, ['malaria.svg', 'sm.svg']),
-    way('5', 'Ikot', false, ['sm.svg'], { route: { name: 'Ikot', isLoop: true } }),
+    way('5', 'Ikot', false, ['sm.svg'], {
+      name: 'Ikot',
+      route: { name: 'Ikot', isLoop: true },
+    }),
   ];
   assert.deepEqual(routesListing(SM, ways), [
-    { routeId: 'Buendia', name: 'Buendia back', ways: 'Southbound' },
-    { routeId: 'Ikot', name: 'Ikot there', ways: 'Ikot' },
-    { routeId: 'Tala', name: 'Tala there', ways: 'Both ways' },
+    { routeId: 'Buendia', name: 'Bayan to Buendia', ways: 'Southbound' },
+    { routeId: 'Ikot', name: 'Ikot', ways: 'Ikot' },
+    { routeId: 'Tala', name: 'Tala to Bayan', ways: 'Both ways' },
   ]);
   assert.deepEqual(
     byRoutes(LIBRARY, ways).map(({ signboard: { id }, routes }) => [id, routes]),
