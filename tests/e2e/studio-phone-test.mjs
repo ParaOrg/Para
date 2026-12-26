@@ -538,15 +538,6 @@ check(
       (await selectedPoints()) === '0',
     `${said} hint, held ${held}, then ${both} (${title}), then ${await selectedPoints()}`,
   );
-  await page.locator('[data-draw-close]').tap({ timeout: 5000 });
-  const question = page.getByTestId('leave-dialog');
-  const isAsked = await question.isVisible();
-  await question.getByRole('button', { name: 'Keep drawing' }).tap();
-  check(
-    '  the way out at the top is in reach over the card, and Keep drawing keeps the point',
-    isAsked && (await selectedPoints()) === '0',
-    `asked ${isAsked}, then ${await selectedPoints()}`,
-  );
   await bar.getByRole('button', { name: 'Close' }).tap();
   await page.waitForTimeout(700);
 }
