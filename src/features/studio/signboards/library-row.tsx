@@ -15,7 +15,7 @@ interface LibraryRowProps {
 /** The attribute a row's button carries its signboard's id in, for the focus to come back to it. */
 export const LIBRARY_ROW = 'data-library-row';
 
-/** One signboard in the library's list (Figma 5485:10315): a press opens it. */
+/** One signboard in the library's list (Figma 69:765): a press opens it. */
 export function LibraryRow({ signboard, places, routes, onOpen }: LibraryRowProps) {
   return (
     <li>
@@ -24,17 +24,15 @@ export function LibraryRow({ signboard, places, routes, onOpen }: LibraryRowProp
         {...{ [LIBRARY_ROW]: signboard.id }}
         data-testid="library-row"
         onClick={onOpen}
-        className="flex h-13.5 w-full items-center gap-3 px-4 text-left -outline-offset-2 hover:bg-bg-surface-secondary"
+        className="flex min-h-14 w-full items-center gap-3 rounded-xl p-2 text-left text-sm/5 -outline-offset-2 hover:bg-para-surface-hover"
       >
         <SignboardPicture src={signboard.src} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-sm/5 font-semibold text-text-primary">
-            {signboard.name}
-          </span>
-          <span className="truncate text-xs/4 text-text-tertiary">{places}</span>
+        <span className="flex min-w-0 flex-1 flex-col break-words">
+          <span className="font-semibold text-para-text-primary">{signboard.name}</span>
+          <span className="text-para-text-secondary">{places}</span>
         </span>
-        <span className="shrink-0 text-xs/4 text-text-secondary">{routeCount(routes)}</span>
-        <span aria-hidden className="size-4 shrink-0 text-text-secondary *:size-full">
+        <span className="shrink-0 text-para-text-secondary">{routeCount(routes)}</span>
+        <span aria-hidden className="size-4 shrink-0 text-para-icon-secondary *:size-full">
           <ChevronRightIcon />
         </span>
       </button>

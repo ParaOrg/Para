@@ -1,12 +1,13 @@
 import { isLoop, LOOP_WORD, type Direction } from '@/features/routes/model/routes';
 
+import { directionTitle } from '../common/direction-title';
 import type { Signboard } from '../data/signboard-library-read';
 import { directionTabs } from '../panels/direction-tabs';
 
 /** A route that lists a signboard, and which way round. */
 export interface SignboardRoute {
   routeId: string;
-  /** Its way there by name: "Tala → Buendia". */
+  /** Its way there by its ends: "Tala to Buendia". */
   name: string;
   /** Its way's name on its tab, "Both ways", or Ikot. */
   ways: string;
@@ -31,7 +32,7 @@ export function routesListing(
       const own = tabs.find((tab) => tab.direction.id === first.id)?.label ?? LOOP_WORD;
       return {
         routeId,
-        name: first.name ?? first.route.name ?? 'Route',
+        name: directionTitle(first),
         ways: !isLoop(first) && listing.length > 1 ? 'Both ways' : own,
       };
     })

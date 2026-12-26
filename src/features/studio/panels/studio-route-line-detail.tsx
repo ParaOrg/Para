@@ -135,7 +135,7 @@ export function StudioRouteLineDetail({
       onStop={handleStop}
       belowStops={
         <DetailBelowStops
-          isEditable={isEditable}
+          canEdit={canEdit && lock?.state !== 'unknown'}
           direction={direction}
           directions={saved.directions}
           hotspots={hotspots}

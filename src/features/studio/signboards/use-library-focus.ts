@@ -4,7 +4,8 @@ import { LIBRARY_ROW } from './library-row';
 import type { LibraryScreen, OpenLibrary } from './use-signboard-library';
 
 /**
- * The keyboard's place as the library's screens change: a screen opened takes the focus itself;
+ * The keyboard's place as the library's screens change: a screen opened takes the focus itself
+ * (ReadingSheet's);
  * gone back from a signboard, its row in the list does; and the library closed, what opened it.
  */
 export function useLibraryFocus(
@@ -16,13 +17,10 @@ export function useLibraryFocus(
   useEffect(() => {
     const left = last.current;
     last.current = screen;
-    const row =
-      screen.name === 'list' && left?.name === 'signboard'
-        ? panel.current?.querySelector<HTMLElement>(
-            `[${LIBRARY_ROW}="${CSS.escape(left.signboardId)}"]`,
-          )
-        : null;
-    (row ?? panel.current)?.focus({ preventScroll: row == null });
+    if (screen.name !== 'list' || left?.name !== 'signboard') return;
+    panel.current
+      ?.querySelector<HTMLElement>(`[${LIBRARY_ROW}="${CSS.escape(left.signboardId)}"]`)
+      ?.focus();
   }, [panel, screen]);
 
   useEffect(() => {

@@ -9,10 +9,7 @@ import { RoutesFromHere } from './routes-from-here';
 
 type Boards = ComponentProps<typeof DetailSignboards>;
 
-interface DetailBelowStopsProps extends Pick<
-  Boards,
-  'isEditable' | 'direction' | 'library' | 'map'
-> {
+interface DetailBelowStopsProps extends Pick<Boards, 'canEdit' | 'direction' | 'library' | 'map'> {
   directions: readonly DirectionRow[];
   hotspots: ComponentProps<typeof RoutesFromHere>['hotspots'] & {
     hotspots: readonly HotspotRow[];
