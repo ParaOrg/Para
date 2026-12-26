@@ -68,6 +68,12 @@ export function DrawingStep({
   const start = ends.start.place?.label ?? facts.at(0)?.name ?? null;
   const end = ends.end.place?.label ?? null;
 
+  // What was pressed goes out of sight with the list: the map has the keyboard's focus.
+  const showMap = () => {
+    setIsOpen(false);
+    draw.focusMap();
+  };
+
   return (
     <div
       className={cn(
@@ -96,7 +102,7 @@ export function DrawingStep({
           isEdit={isEdit}
           onStartFrom={onStartFrom}
           isPhone={isPhone}
-          onShowMap={isPhone ? () => setIsOpen(false) : undefined}
+          onShowMap={isPhone ? showMap : undefined}
         >
           {isLoop && <IkotFields panel={panel} />}
           <StraightNotice draw={draw} />

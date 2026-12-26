@@ -649,15 +649,17 @@ check(
 );
 // Forward leaves the focus on what stands at the top: a phone hides the bar while a line is drawn, so
 // on the way out of the card in its place. The shortcuts work there at once.
-const isOnCard = await isFocused(
-  page.getByTestId('route-panel').getByRole('button', { name: 'Close' }).first(),
-);
+const isOnCard = await isFocused(page.locator('[data-draw-close]'));
+const focusOnForward = await page.evaluate(() => {
+  const el = document.activeElement;
+  return `${el?.tagName.toLowerCase()} "${el?.getAttribute('aria-label') ?? ''}"`;
+});
 await page.keyboard.press('Control+z');
 await page.waitForTimeout(600);
 check(
   '  on the map again, Ctrl+Z undoes the added point at once, the focus on the drawing’s card: the keys rested',
   isOnCard && (await pointsShown()) === pointsBefore - 1,
-  `${await pointsShown()} points, focus on the card ${isOnCard}`,
+  `${await pointsShown()} points, focus on ${focusOnForward}`,
 );
 await page.setViewportSize({ width: 1280, height: 800 });
 // The studio learns of the wider window a frame later (a media query's change): done() presses the
