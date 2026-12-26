@@ -23,12 +23,13 @@ What is written, and in which order, when a route or a hotspot is saved, approve
 
 - **Done and Next do the same** in the box step: both go on to the details. There a click on the map adds no corner; dragging one still moves it.
 - **Next waits for three corners.** A box whose sides cross may go on, said in red, and the save refuses it as before.
-- **Editing a saved hotspot opens on its box,** as drawing a new one does.
+- **Editing a saved hotspot opens on its box,** as drawing a new one does. So Approve on a draft of one's own is a step on, with its details.
 - **The saves wait for the ground name,** and say so.
 - **Leaving asks only when something would be lost.** Save as draft in that question goes to the details first, so a refusal is seen beside its field.
 - **The editor's own draft can still be discarded** in the details, by a small button Figma doesn't draw.
 - **A phone's handle works in the details only.** In the box step there is nothing more to show.
 - **While an entry point waits for its tap on a phone,** the sheet holds only that and Cancel.
+- **A recording's hint** ("A hintuan from a hinto") stands past the panel, and on a phone steps aside for the details.
 - **The map tools and the credits stay** on a phone while a box is drawn. Figma draws none; the map's credits have to stay in sight.
 - **A way not drawn yet** still offers an OSM or an old Para route to start from.
 - **Another box of the place, pressed, is shown on the map,** as before; the panel stays on the one open.
@@ -49,4 +50,4 @@ What is written, and in which order, when a route or a hotspot is saved, approve
 
 ## Weight
 
-The public page draws what it did. The studio no longer draws the public map's list, so those files leave the chunk both pages load (`route-cards`, now 2.7 of 4 kB) and `shared` (75.1 of 80 kB); MapLibre, React and the shared code are 414.9 of 420 kB. The files that are the public page's alone move to its own chunk.
+The public page draws what it did. The studio no longer draws the public map's list, so those files leave the chunk both pages load (`route-cards`, now 2.7 of 4 kB) and `shared` (74.9 of 80 kB); MapLibre, React and the shared code are 414.7 of 420 kB. The files that are the public page's alone move to its own chunk.
