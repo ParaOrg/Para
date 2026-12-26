@@ -34,7 +34,7 @@ More in `docs/research/ph-commute-apps-feature-bank.md` (TrainSight, TRENLigtas,
 - Per line: the first and last trains, and the time between trains by time of day and day of the week.
 - Travel time between stations.
 - Each timetable is dated in the published map, so an old one shows its age.
-- **Where from is open:** the operators' published schedules and announcements, or timed by riding. Gathering this is most of the work.
+- **A first draft from the operators' published schedules** is in [timetable.md](timetable.md), with what is still missing. It has waits and closing times, not each train's arrival.
 
 ## Limits to remember
 
