@@ -76,9 +76,9 @@ test('an empty list offers the one change that would fill it', () => {
     setRide: (ride) => done.push(ride),
     setTab: (tab) => done.push(tab),
   };
-  emptyWords({ ...filters, ride: 'bus' }, 9, false).action.onAction();
-  emptyWords(filters, 9, false).action.onAction();
-  emptyWords(filters, 0, false).action.onAction();
+  emptyWords({ ...filters, ride: 'bus' }, 9, false).action.onPress();
+  emptyWords(filters, 9, false).action.onPress();
+  emptyWords(filters, 0, false).action.onPress();
   assert.deepEqual(done, ['any', 'all', 90]);
   assert.equal(emptyWords({ ...filters, days: 90 }, 0, false).action, undefined);
 });
