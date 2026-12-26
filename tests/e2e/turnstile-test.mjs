@@ -106,7 +106,10 @@ await page.route(/^https:\/\/[^/]+\.supabase\.co\//, async (route) => {
     });
     if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
       if (isAuthBusy) {
-        return json(429, { code: 'over_request_rate_limit', msg: 'Request rate limit reached' });
+        return json(429, {
+          error_code: 'over_request_rate_limit',
+          msg: 'Request rate limit reached',
+        });
       }
       return isPasswordRight
         ? json(200, session(idOf(body.email)))
