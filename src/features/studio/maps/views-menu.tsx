@@ -52,7 +52,7 @@ export function ViewsMenu({ value, onChange }: ViewsMenuProps) {
         onKeyDown={handleTriggerKeyDown}
         className={cn(
           ROW,
-          'max-w-full gap-1 rounded-[0.625rem] bg-para-surface-sunken px-2.5 py-1.5 font-semibold text-para-text-primary focus-visible:ring-2 focus-visible:ring-para-border-focus',
+          'max-w-full gap-1 rounded-[0.625rem] bg-para-surface-sunken px-2.5 py-1.5 font-semibold text-para-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus',
         )}
       >
         <span className="min-w-0 truncate">{SWITCH_LABELS[value]}</span>
