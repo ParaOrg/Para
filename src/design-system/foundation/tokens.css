@@ -955,23 +955,53 @@
 
   /* color/parabrand: only the steps a design binds yet (the studio's OSM routes page, 4995:2708,
    * binds 2, 5 and 11 directly, with no semantic over them; its signboard library, 5485:10315,
-   * 3 and 11; the map's loader, jeepney.svg, 5, 6, 7, 11 and 14). The other steps join when used. */
+   * 3 and 11; the map's loader, jeepney.svg, 5, 6, 7, 11 and 14; the commuter colours,
+   * commuter-colours.css, the rest). The other steps join when used. */
   --color-parabrand-2: #f6f7ff;
   --color-parabrand-3: #ececff;
+  --color-parabrand-4: #e3e3ff;
   --color-parabrand-5: #dadaff;
   --color-parabrand-6: #c1bfff;
   --color-parabrand-7: #a39aff;
+  --color-parabrand-8: #8b7aff;
+  --color-parabrand-9: #724dff;
+  --color-parabrand-10: #5d00f1;
   --color-parabrand-11: #4900be;
+  --color-parabrand-13: #3b009a;
   --color-parabrand-14: #1c0058;
 
   /* color/amber: the studio's notices, a recording that may have been cut (5457:8661) and a picture
-     the signboard library has already (5488:11801). */
+     the signboard library has already (5488:11801), at 3 and 11; the rest are the commuter
+     colours' (commuter-colours.css). */
   --color-amber-3: #fef3c6;
+  --color-amber-6: #ffd230;
+  --color-amber-7: #ffba00;
+  --color-amber-8: #fd9a00;
+  --color-amber-10: #bb4d00;
   --color-amber-11: #973c00;
+  --color-amber-14: #461901;
 
-  /* color/yellow: the steps the map's loader binds (jeepney.svg's stripe and headlight). */
+  /* color/yellow: the steps the map's loader binds (jeepney.svg's stripe and headlight), 5 and 7,
+     and the commuter colours' 6. */
   --color-yellow-5: #fff085;
+  --color-yellow-6: #ffdf20;
   --color-yellow-7: #fcc800;
+
+  /* color/taupe and color/lime: the steps the commuter colours bind (commuter-colours.css). */
+  --color-taupe-2: #fbfaf9;
+  --color-taupe-3: #f3f1f1;
+  --color-taupe-4: #edebea;
+  --color-taupe-5: #e8e4e3;
+  --color-taupe-6: #d8d2d0;
+  --color-taupe-7: #aba09c;
+  --color-taupe-8: #7c6d67;
+  --color-taupe-9: #5b4f4b;
+  --color-taupe-10: #473c39;
+  --color-taupe-11: #2b2422;
+  --color-taupe-12: #241e1c;
+  --color-taupe-13: #1d1816;
+  --color-taupe-14: #0c0a09;
+  --color-lime-8: #7ccf00;
 }
 
 :root {

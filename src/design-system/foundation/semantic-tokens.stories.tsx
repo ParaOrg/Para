@@ -311,19 +311,54 @@ export const Primitives: Story = {
         ]}
       />
       <Ramp
-        name="color/parabrand (2, 3, 5, 6, 7, 11, 14)"
+        name="color/parabrand (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14)"
         boxes={[
           'bg-parabrand-2',
           'bg-parabrand-3',
+          'bg-parabrand-4',
           'bg-parabrand-5',
           'bg-parabrand-6',
           'bg-parabrand-7',
+          'bg-parabrand-8',
+          'bg-parabrand-9',
+          'bg-parabrand-10',
           'bg-parabrand-11',
+          'bg-parabrand-13',
           'bg-parabrand-14',
         ]}
       />
-      <Ramp name="color/amber (3)" boxes={['bg-amber-3']} />
-      <Ramp name="color/yellow (5, 7)" boxes={['bg-yellow-5', 'bg-yellow-7']} />
+      <Ramp
+        name="color/amber (3, 6, 7, 8, 10, 11, 14)"
+        boxes={[
+          'bg-amber-3',
+          'bg-amber-6',
+          'bg-amber-7',
+          'bg-amber-8',
+          'bg-amber-10',
+          'bg-amber-11',
+          'bg-amber-14',
+        ]}
+      />
+      <Ramp name="color/yellow (5, 6, 7)" boxes={['bg-yellow-5', 'bg-yellow-6', 'bg-yellow-7']} />
+      <Ramp
+        name="color/taupe (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)"
+        boxes={[
+          'bg-taupe-2',
+          'bg-taupe-3',
+          'bg-taupe-4',
+          'bg-taupe-5',
+          'bg-taupe-6',
+          'bg-taupe-7',
+          'bg-taupe-8',
+          'bg-taupe-9',
+          'bg-taupe-10',
+          'bg-taupe-11',
+          'bg-taupe-12',
+          'bg-taupe-13',
+          'bg-taupe-14',
+        ]}
+      />
+      <Ramp name="color/lime (8)" boxes={['bg-lime-8']} />
     </div>
   ),
 };
