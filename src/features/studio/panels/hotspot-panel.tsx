@@ -112,6 +112,7 @@ export function HotspotPanel({
             <FormMessages
               failure={form.error}
               onTryAgain={form.tryAgain}
+              isRetryOff={(blocked ?? unnamed) !== null || unpublishing.isBusy}
               stored={stored}
               unpublishError={unpublishing.error}
               onKeep={stored.keeping.onKeep}

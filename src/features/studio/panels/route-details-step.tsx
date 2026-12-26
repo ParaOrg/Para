@@ -105,9 +105,8 @@ export function RouteDetailsStep({
       <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-4 pt-3 pb-1 *:shrink-0 lg:px-5 lg:pt-4">
         {!isPhone && <FormFacts pill={pill}>{sizeWords(points, draw.metres)}</FormFacts>}
         <RouteMessages
-          {...{ map, panel, existing, stored }}
+          {...{ map, panel, existing, stored, unpublishing, saveBlocked }}
           line={draw.line}
-          unpublishError={unpublishing.error}
           isKeepAtFoot={isConflict}
         />
         <RouteFields

@@ -9,6 +9,8 @@ interface FormMessagesProps {
   /** Why the form's last save did nothing, or may have. */
   failure: SaveFailure | null;
   onTryAgain: () => void;
+  /** The form's saves can't be pressed now, and so neither can Try again. */
+  isRetryOff: boolean;
   stored: ReturnType<typeof useStoredDraft>;
   unpublishError: string | null;
   /** Keep my draft, where the form's foot does not have it already. */
@@ -19,6 +21,7 @@ interface FormMessagesProps {
 export function FormMessages({
   failure,
   onTryAgain,
+  isRetryOff,
   stored,
   unpublishError,
   onKeep,
@@ -26,7 +29,12 @@ export function FormMessages({
   return (
     <>
       {failure && (
-        <SaveNote failure={failure} hasDraft={stored.footer.hasDraft} onTryAgain={onTryAgain} />
+        <SaveNote
+          failure={failure}
+          hasDraft={stored.footer.hasDraft}
+          onTryAgain={onTryAgain}
+          isRetryOff={isRetryOff || stored.footer.draftBusy !== null}
+        />
       )}
       <DraftAlert error={unpublishError ?? stored.error} {...stored.keeping} onKeep={onKeep} />
     </>

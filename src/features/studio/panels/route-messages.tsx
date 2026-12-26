@@ -7,14 +7,16 @@ import { FormMessages } from './form-messages';
 import { PublishedLine } from './published-line';
 import type { useSavePanel } from './use-save-panel';
 import type { useStoredDraft } from './use-stored-draft';
+import type { useUnpublish } from './use-unpublish';
 
 interface RouteMessagesProps {
   map: MapLibreMap | null;
   line: LngLat[];
   existing: DirectionRow | null;
-  panel: Pick<ReturnType<typeof useSavePanel>, 'error' | 'tryAgain'>;
+  panel: Pick<ReturnType<typeof useSavePanel>, 'error' | 'tryAgain' | 'refusal'>;
   stored: ReturnType<typeof useStoredDraft>;
-  unpublishError: string | null;
+  unpublishing: ReturnType<typeof useUnpublish>;
+  saveBlocked: string | null;
   /** The form's foot has Keep my draft. */
   isKeepAtFoot: boolean;
 }
@@ -26,7 +28,8 @@ export function RouteMessages({
   existing,
   panel,
   stored,
-  unpublishError,
+  unpublishing,
+  saveBlocked,
   isKeepAtFoot,
 }: RouteMessagesProps) {
   const { onKeep } = stored.keeping;
@@ -36,7 +39,8 @@ export function RouteMessages({
         failure={panel.error}
         onTryAgain={panel.tryAgain}
         stored={stored}
-        unpublishError={unpublishError}
+        isRetryOff={saveBlocked !== null || panel.refusal !== null || unpublishing.isBusy}
+        unpublishError={unpublishing.error}
         onKeep={isKeepAtFoot ? undefined : onKeep}
       />
       {map && existing && onKeep && (

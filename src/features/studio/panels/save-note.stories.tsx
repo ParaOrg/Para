@@ -61,6 +61,14 @@ export const Offline: Story = {
   },
 };
 
+/** The saves are off again since, a point taken away: Try again is no way round them. */
+export const RetryOff: Story = {
+  args: { ...Offline.args, isRetryOff: true },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: 'Try again' })).toBeDisabled();
+  },
+};
+
 /** Below a tall panel: scrolled into view as it appears, the focus left where it was. */
 export const BelowTheFold: Story = {
   decorators: [
