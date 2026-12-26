@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { previewToken } from '../../scripts/preview/review-fixture.mjs';
+import { answerQuestion } from './lib/answer-question.mjs';
 import { bareStyle } from './lib/harness.mjs';
 const BASE = process.env.PARA_REVIEW_BASE ?? 'http://127.0.0.1:4180';
 if (new URL(BASE).hostname !== '127.0.0.1')
@@ -34,7 +35,6 @@ const marks = page.getByRole('button', { name: /^Draft: / });
 await marks.first().waitFor();
 const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
 const toast = (text) => page.getByText(text).first().waitFor();
-page.on('dialog', (dialog) => void dialog.accept());
 // Draw and save through the real form: approved rows must remain unchanged.
 const beforeStops = (await api('stop?select=id')).length;
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
@@ -112,11 +112,13 @@ const statusList = search.getByRole('list', { name: /take down or put back/i });
 await statusList.getByRole('button', { name: 'Take down' }).first().waitFor();
 await shot('04-search-take-down');
 await statusList.getByRole('button', { name: 'Take down' }).first().click();
+await answerQuestion(page, 'Take down');
 await search.getByRole('status').filter({ hasText: 'Updated published data' }).waitFor();
 assert.equal((await api(`stop?id=eq.${subjectId}`))[0].status, 'taken_down', 'taken down');
 await statusList.getByRole('button', { name: 'Put back' }).first().waitFor();
 await shot('05-search-put-back');
 await statusList.getByRole('button', { name: 'Put back' }).first().click();
+await answerQuestion(page, 'Put back');
 await statusList.getByRole('button', { name: 'Take down' }).first().waitFor();
 assert.equal((await api(`stop?id=eq.${subjectId}`))[0].status, 'approved', 'put back');
 await search.getByRole('combobox', { name: 'Search places' }).fill('');
@@ -159,6 +161,7 @@ assert.ok(
 await routePanel.getByRole('alert').scrollIntoViewIfNeeded();
 await shot('06-conflict-keep-my-draft');
 await routePanel.getByRole('button', { name: 'Keep my draft', exact: true }).click();
+await answerQuestion(page, 'Keep my draft');
 await routePanel.getByText('Draft kept on the latest published version').waitFor();
 const live = (await api(`route?id=eq.${stale.subject_id}&select=revision`))[0].revision;
 assert.equal(
@@ -181,6 +184,7 @@ await page
   .click();
 const placePanel = page.getByTestId('hotspot-panel');
 await placePanel.getByRole('button', { name: 'Discard', exact: true }).click();
+await answerQuestion(page, 'Discard');
 await toast('Draft discarded');
 assert.ok(
   !(await api('draft?select=*')).some((d) => d.payload.stop?.name === 'Browser-drawn draft place'),

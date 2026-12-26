@@ -212,13 +212,15 @@ export function SavePanel({
         busyIntent={panel.busy}
         status={status}
         isUnpublishing={unpublishing.isBusy}
-        onUnpublish={() => unpublishing.unpublish(existing?.route.name ?? 'this route')}
+        onUnpublish={() => void unpublishing.unpublish(existing?.route.name ?? 'this route')}
         saveBlocked={saveBlocked}
         onExit={handleExit}
         onCancel={onCancel}
         {...stored.footer}
       />
 
+      {unpublishing.confirmDialog}
+      {stored.confirmDialog}
       {isLeaving && (
         <LeaveDialog
           words={leaveWords(draw)}

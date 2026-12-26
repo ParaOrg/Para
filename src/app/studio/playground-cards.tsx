@@ -118,6 +118,7 @@ export function PlaygroundCards({
           opening={opening}
         />
       )}
+      {deletes.confirmDialog}
     </>
   );
 }

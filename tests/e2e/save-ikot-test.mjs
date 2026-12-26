@@ -82,8 +82,6 @@ let drawn;
   // The ikots this section draws, not the ones the published map brings.
   const drawnIkots = () => tables.route.filter((r) => r.is_loop && !publishedRoutes.has(r.id));
   const toggle = () => page.getByTestId('save-loop-toggle');
-  const dialogs = [];
-  page.on('dialog', (d) => dialogs.push(d.message()));
 
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
@@ -332,7 +330,7 @@ let drawn;
   // The card reads the line before it opens, as D's trip card does: wait for it.
   await waitFor(async () => (await page.getByRole('button', { name: 'More' }).count()) > 0);
   n = log.length;
-  await pressDelete();
+  const asked = await pressDelete();
   // Done when the studio says so: the delete's draft is stored and approved in
   // the same press, and only then does the card close. On a slow runner that
   // takes more than a few seconds, so the wait is for that state, not for a
@@ -346,14 +344,14 @@ let drawn;
   );
   check(
     'Delete on an ikot asks about the ikot, and takes the route down with its only direction emptied',
-    dialogs.some((d) => d === 'Delete the ikot "UP – Ikot"?') &&
+    asked === 'Delete the ikot "UP – Ikot"?' &&
       isTakenDown() &&
       directionsOf(ikot?.id).every((v) => v.shape === null) &&
       !tables.route_stop.some((l) => l.route_variant_id === ikotV?.[0]?.id) &&
       // The card closes on a delete that went through; one that says it went
       // wrong leaves it open, though the rows are gone.
       !/Nothing was changed|error|refused/i.test(await body()),
-    `${dialogs.at(-1)} · ${said(writesSince(n))} · ${(await body()).slice(-160)}`,
+    `${asked} · ${said(writesSince(n))} · ${(await body()).slice(-160)}`,
   );
   await dismissToasts();
   // The second ikot (with its via) is taken away too, so the sections after see what they saw before.

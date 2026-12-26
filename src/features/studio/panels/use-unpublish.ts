@@ -1,3 +1,4 @@
+import { useConfirm } from './use-confirm';
 import { draftRefusal } from '../data/draft-save';
 import { reviewMessage } from '../data/review-commands';
 import type { DraftKind, ReviewResult } from '../data/review-schema';
@@ -26,11 +27,17 @@ function unpublishRefusal(result: ReviewResult): string | null {
  */
 export function useUnpublish({ kind, subjectId, onUnpublished }: UseUnpublishOptions) {
   const mutation = useUnpublishMutation();
+  const { confirm, confirmDialog } = useConfirm();
 
-  const unpublish = (name: string) => {
+  const unpublish = async (name: string) => {
     if (!subjectId) return;
-    if (!window.confirm(`Unpublish "${name}"? It leaves the public map at the next publish.`))
-      return;
+    const isYes = await confirm({
+      title: `Unpublish "${name}"?`,
+      detail: 'It leaves the public map at the next publish.',
+      confirmLabel: 'Unpublish',
+      isDestructive: true,
+    });
+    if (!isYes) return;
     mutation.mutate(
       { kind, subjectId },
       {
@@ -46,5 +53,7 @@ export function useUnpublish({ kind, subjectId, onUnpublished }: UseUnpublishOpt
     isBusy: mutation.isPending,
     error: mutation.error ? mutation.error.message : refusal,
     unpublish,
+    /** The question it asks first, for the sidebar to draw. */
+    confirmDialog,
   };
 }

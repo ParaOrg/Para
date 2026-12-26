@@ -25,6 +25,7 @@
 // reload, of a new route's draft and an approved one's; a phone's form keeping what was typed while
 // the map is looked at;
 // no React warnings (the duplicate key).
+import { answerQuestion } from './lib/answer-question.mjs';
 import { discardDrawing } from './lib/discard-drawing.mjs';
 import { comeBackTo, waitFor } from './lib/harness.mjs';
 import {
@@ -709,6 +710,7 @@ await page.waitForTimeout(300);
   );
   const m = log.length;
   await panel.getByRole('button', { name: 'Unpublish' }).click();
+  await answerQuestion(page, 'Unpublish');
   await waitFor(async () => (await body()).includes('Unpublished. It leaves the public map'));
   check(
     '  Unpublish takes the route down, leaves it a draft, and closes the sidebar',

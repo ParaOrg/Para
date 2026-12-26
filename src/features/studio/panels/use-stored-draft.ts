@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { discardedToast } from './discarded-toast';
+import { DISCARD_OTHERS_QUESTION, DISCARD_QUESTION, KEEP_QUESTION } from './draft-questions';
 import type { SaveToast } from './save-toasts';
+import { useConfirm } from './use-confirm';
 import { useStudioSession } from '../auth/use-studio-session';
 import { otherDiscardOf } from '../data/draft-discard';
 import { RecordingsUnreadError } from '../data/draft-recordings';
@@ -25,18 +27,12 @@ interface UseStoredDraftOptions {
   onDiscarded?: (said: SaveToast) => void;
 }
 
-const DISCARD_QUESTION = 'Discard this draft? What is published stays as it is.';
-const DISCARD_OTHERS_QUESTION =
-  "Discard another editor's draft? It has not been changed for a while. What is published stays as it is.";
 /** The conflict, said beside Keep my draft: what happened and the two ways on. */
 export const KEEPABLE_CONFLICT =
   'Another editor published a change since this draft began. Keep your draft to approve it over theirs, or discard it.';
 
 /** Said once Keep my draft has moved the draft onto the approved revision now. */
 export const KEPT = 'Draft kept on the latest published version. Approve it again when ready.';
-const KEEP_QUESTION =
-  'Keep your draft as it is? Approving it then replaces the changes another editor published since.';
-
 /**
  * The draft kept for the sidebar's route or hotspot, read under the key its Edit opened it by,
  * and what the footer does with it. Approve, with the draft just what is on screen, publishes the draft
@@ -59,6 +55,7 @@ export function useStoredDraft({
   });
   const mutation = useReviewMutation();
   const keeping = useKeepDraftMutation();
+  const { confirm, confirmDialog } = useConfirm();
   const draft: DraftRow | null = subjectId === null ? null : (query.data ?? null);
   // Read as of when the draft was: no clock in render, and the database decides anyway.
   const otherDiscard =
@@ -71,10 +68,10 @@ export function useStoredDraft({
   // form stands open and is read when its tab comes back, but is not what the form shows.
   const isFormsDraft = draft !== null && otherDiscard === null;
 
-  const run = (action: ReviewAction) => {
+  const run = async (action: ReviewAction) => {
     if (!draft || mutation.isPending) return;
     const question = otherDiscard === null ? DISCARD_QUESTION : DISCARD_OTHERS_QUESTION;
-    if (action === 'discard' && !window.confirm(question)) return;
+    if (action === 'discard' && !(await confirm(question))) return;
     // Awaited, not mutate's own onSuccess: approving or discarding a draft with no approved row
     // re-reads the drafts, and the sidebar showing it is replaced before a per-call onSuccess
     // would run (TanStack Query drops those once the caller unmounts).
@@ -93,14 +90,15 @@ export function useStoredDraft({
     result && result.code !== 'approved' && result.code !== 'discarded'
       ? reviewMessage(result)
       : null;
-  const approve = () => run('publish');
+  const approve = () => void run('publish');
+  const discard = () => void run('discard');
   // An approval refused as stale names the approved revision now: the maker may keep the draft
   // on it (refresh_draft_base) and approve again.
   const conflictRevision =
     result?.code === 'conflict' && isOwn ? result.current_revision : undefined;
-  const keep = () => {
+  const keep = async () => {
     if (!draft || conflictRevision === undefined || keeping.isPending) return;
-    if (!window.confirm(KEEP_QUESTION)) return;
+    if (!(await confirm(KEEP_QUESTION))) return;
     keeping.mutate(
       { kept: draft, revision: conflictRevision },
       { onSuccess: (answer) => answer.code === 'ok' && mutation.reset() },
@@ -110,7 +108,7 @@ export function useStoredDraft({
   return {
     /** Beside the error (DraftAlert): Keep my draft on a conflict and what it did, or Try again. */
     keeping: {
-      onKeep: conflictRevision !== undefined ? keep : undefined,
+      onKeep: conflictRevision !== undefined ? () => void keep() : undefined,
       isKeeping: keeping.isPending,
       onRetry: mutation.error instanceof RecordingsUnreadError ? approve : undefined,
       keepNotice: keeping.error
@@ -125,7 +123,7 @@ export function useStoredDraft({
     approve,
     /** Another editor's draft: Discard once the 7 days are up, or when it will be (LockedDraft). */
     otherDiscard,
-    discard: () => run('discard'),
+    discard,
     isDiscarding: mutation.isPending && mutation.variables.action === 'discard',
     isApproving: mutation.isPending && mutation.variables.action === 'publish',
     /** Why Approve or Discard did nothing, in the editor's words; null when nothing failed. */
@@ -134,11 +132,13 @@ export function useStoredDraft({
       : conflictRevision !== undefined
         ? KEEPABLE_CONFLICT
         : refusal,
+    /** What Discard and Keep my draft ask first, for whoever shows them to draw. */
+    confirmDialog,
     footer: {
       hasDraft: isFormsDraft,
       draftBusy: mutation.isPending ? mutation.variables.action : null,
       onPublish: (isFormsDraft && !isChanged) || !publishForm ? approve : publishForm,
-      onDiscard: isOwn && onDiscarded ? () => run('discard') : undefined,
+      onDiscard: isOwn && onDiscarded ? discard : undefined,
     },
   };
 }
