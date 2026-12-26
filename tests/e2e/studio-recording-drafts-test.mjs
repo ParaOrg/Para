@@ -165,7 +165,9 @@ const openAt = async (at, on) => {
     return opened.isVisible();
   }, 15_000);
   if (!isOpen) throw new Error(`nothing opened at ${at}: ${await text(on)}`);
-  if (!(await button('Approve', on).count())) await edit.click();
+  // A hintuan's form and another editor's draft hold it at once; a route's line comes first.
+  if (await button('Approve', on).count()) return;
+  await edit.click();
   await on.getByTestId('draw-toolbar').waitFor({ timeout: 10_000 });
   await openDetails(on);
 };
