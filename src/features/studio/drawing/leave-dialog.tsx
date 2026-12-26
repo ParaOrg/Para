@@ -26,11 +26,14 @@ export function LeaveDialog({ words, onSave, onKeep, onDiscard }: LeaveDialogPro
   const detailId = useId();
   const saveRef = useRef<HTMLButtonElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
+  // Keyed, for a phone has them in another order: without it, one pressed as the window changes
+  // width would do what another does.
   const save = onSave && (
-    <Button ref={saveRef} variant="primary" label="Save as draft" onClick={onSave} />
+    <Button key="save" ref={saveRef} variant="primary" label="Save as draft" onClick={onSave} />
   );
   const keep = (
     <Button
+      key="keep"
       ref={keepRef}
       variant={isPhone ? 'secondary' : 'plain'}
       label="Keep drawing"
@@ -38,7 +41,12 @@ export function LeaveDialog({ words, onSave, onKeep, onDiscard }: LeaveDialogPro
     />
   );
   const discard = (
-    <Button variant={isPhone ? 'plain' : 'secondary'} label="Discard" onClick={onDiscard} />
+    <Button
+      key="discard"
+      variant={isPhone ? 'plain' : 'secondary'}
+      label="Discard"
+      onClick={onDiscard}
+    />
   );
   return (
     <StudioDialog

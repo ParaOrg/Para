@@ -808,6 +808,20 @@ check(
   await styles.getByRole('button', { name: 'Close' }).click();
 
   await close.click();
+  // A phone has the answers in another order: the very button about to be pressed must stay itself.
+  const discard = await question.getByRole('button', { name: 'Discard' }).elementHandle();
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width: 390, height });
+  await page.waitForTimeout(300);
+  const narrowed = await discard.innerText();
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(300);
+  const widened = await discard.innerText();
+  check(
+    '  Discard is still Discard as the window narrows to a phone and widens again',
+    narrowed === 'Discard' && widened === 'Discard',
+    `${narrowed}, ${widened}`,
+  );
   await question.getByRole('button', { name: 'Discard', exact: true }).click();
   await page.waitForTimeout(300);
   check('  and Discard ends the drawing', !(await panel.isVisible()));
