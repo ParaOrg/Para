@@ -167,6 +167,13 @@ test('its own start boards it, linked or not: a terminal', () => {
   assert.deepEqual(listing(result), [['terminal', ['a']]]);
 });
 
+test('a start its line comes nowhere near does not board it', () => {
+  // The line starts 3 km further on: it is not drawn from its terminal yet.
+  const hotspots = [spot('terminal', 80, { kind: 'terminal' }), spot('t', 4000)];
+  const away = dir('a', { head: 'terminal', tail: 't', line: [north(3000), north(4000)] });
+  assert.deepEqual(routesNearby(AT, hotspots, [], [away]), []);
+});
+
 test("the map's mode filter: only the rides it keeps", () => {
   const hotspots = [spot('h', 30)];
   const bus = { ...dir('bus'), route: { ...dir('bus').route, mode: 'bus' } };
