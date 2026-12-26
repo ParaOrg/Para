@@ -511,8 +511,8 @@ check(
 const note = page.getByTestId('router-note');
 const noted = await note.innerText().catch(() => 'nothing');
 check(
-  'far click: the strip says why it is straight, with nothing to try again',
-  noted === 'Drawn straight: too far from a road.',
+  'far click: the strip says why it is straight, and offers to try again',
+  noted.replace(/\s+/g, ' ') === 'Drawn straight: too far from a road. Try again',
   noted,
 );
 await discard();
@@ -815,11 +815,11 @@ const showsHandlesOf = async (i) =>
   );
 const handleColours = await page.evaluate(() => [
   window.__map.getPaintProperty('draw-handle-arms', 'line-color'),
-  window.__map.getPaintProperty('draw-handle-dots', 'circle-color'),
+  window.__map.getLayoutProperty('draw-handle-rest', 'icon-image'),
 ]);
 check(
-  'handles: the arm red/400, the dot red/600',
-  handleColours[0] === '#ff6467' && handleColours[1] === '#e7000b',
+  'handles: the arm in the brand violet, a white diamond at its end',
+  handleColours[0] === '#5d00f1' && handleColours[1] === 'draw-handle-diamond-rest',
   JSON.stringify(handleColours),
 );
 check(
@@ -942,7 +942,7 @@ const across = (h1, h2) => {
   return Math.abs(a[0] * b[1] - a[1] * b[0]) / (Math.hypot(...a) * Math.hypot(...b));
 };
 const unbent = await drafted();
-// Held, a handle's dot is a diamond; let go, a circle again.
+// Held, a handle's diamond is filled; let go, white again.
 const heldCount = () =>
   page.evaluate(() => window.__map.queryRenderedFeatures({ layers: ['draw-handle-held'] }).length);
 const [hx, hy] = await proj(await dotOf(0, 1));
@@ -971,11 +971,12 @@ for (let i = 0; i < 40 && heldAfter > 0; i++) {
   heldAfter = await heldCount();
 }
 check(
-  'handles: a handle held is a diamond, and a circle again once let go',
+  'handles: a handle held is a filled diamond, and a white one again once let go',
   heldWhilePressed === 1 && heldAfter === 0,
   `${heldWhilePressed} held, then ${heldAfter}; pressed: cursor ${pressedWith.cursor}, filter ${pressedWith.filter}`,
 );
-let handlePress = await dragFrom(await dotOf(0, 1), -30, -20, { handle: { seg: 0, end: 1 } });
+// Short of the last point: a handle under a point's mark gives way to it.
+let handlePress = await dragFrom(await dotOf(0, 1), -10, -20, { handle: { seg: 0, end: 1 } });
 let after = await drafted();
 check(
   'curves: a handle dragged bends its stretch, the one across the point mirroring it',
@@ -1018,6 +1019,9 @@ check(
 const unpulled = (await drafted())[1];
 const middleOf = unpulled.coordinates[unpulled.coordinates.length >> 1];
 const pointsBefore = JSON.stringify(await cps());
+// The double-clicks above selected the smooth point: its card stands beside it, over the line.
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
 await dragFrom(middleOf, 0, 40);
 const pulled = (await drafted())[1];
 const [mx, my] = await proj(middleOf);
@@ -1034,11 +1038,7 @@ check(
     nearest < 6,
   `the line passes ${nearest.toFixed(1)} px from the pointer`,
 );
-// A press with no drag is a click, and inserts a point on the curve. The double-clicks above
-// selected the smooth point, and with its bar open a click would only close the bar: Escape lets
-// it go first.
-await page.keyboard.press('Escape');
-await page.waitForTimeout(150);
+// A press with no drag is a click, and inserts a point on the curve.
 const [ix, iy] = await proj(pulled.coordinates[pulled.coordinates.length >> 2]);
 await page.mouse.click(box0.x + ix, box0.y + iy);
 await page.waitForTimeout(300);

@@ -1,13 +1,11 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useState } from 'react';
 
-import type { LngLat } from '@/shared/utils/geo';
-
 import { checkSpots } from './check-spots';
-import { fitToLine } from './fit-to-line';
 import { osmLikelyEnds } from './osm-likely-ends';
 import type { OsmRoute } from './osm-route-schema';
 import { seedPoints, type RouteLine } from './seed-points';
+import { fitToLine } from '../common/fit-to-line';
 import { useLinkOsmRouteMutation } from '../data/use-link-osm-route-mutation';
 import { endNames, type TravelEnds } from '../drawing/end-names';
 import type { Drawing } from '../drawing/use-drawing';
@@ -25,8 +23,6 @@ interface UseOsmRouteStartOptions {
   draw: StartableDrawing;
   /** Says something in the Playground's toast. */
   setNotice: (notice: { kind: 'problem'; text: string } | null) => void;
-  /** Hears a drawing begun into a slot, with the line it was seeded from. */
-  onSlotStart?: (routeId: string, line: readonly LngLat[]) => void;
   /** The route's own ends, once the drawing fills a route's slot (useSaveTarget): no guess then. */
   travelEnds?: TravelEnds | null;
 }
@@ -47,7 +43,6 @@ export function useOsmRouteStart({
   map,
   draw,
   setNotice,
-  onSlotStart,
   travelEnds = null,
 }: UseOsmRouteStartOptions) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -77,7 +72,6 @@ export function useOsmRouteStart({
     setIsPickerOpen(false);
     setStart({ route, part });
     draw.startWithPoints(seedPoints(part), slot?.routeId ?? null);
-    if (slot) onSlotStart?.(slot.routeId, part.line);
   };
 
   /**

@@ -1,9 +1,8 @@
-import { directionLine } from '@/features/routes/model/routes';
 import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 
-import { isOnPoint } from './curves';
 import { CLOSING } from './draw-layers';
-import type { AreaTarget, PendingOut, Picking } from './drawing-types';
+import { NUMBERED_POINTS } from './draw-point-layers';
+import type { AreaTarget } from './drawing-types';
 import type { UTurn } from './uturns';
 
 /**
@@ -11,18 +10,18 @@ import type { UTurn } from './uturns';
  * tests/unit/draw-features-test.mjs can hold it. useDrawRendering hands them to the map.
  */
 
-interface Feature<TGeometry, TProperties> {
+export interface Feature<TGeometry, TProperties> {
   type: 'Feature';
   properties: TProperties;
   geometry: TGeometry;
 }
 
-interface LineString {
+export interface LineString {
   type: 'LineString';
   coordinates: LngLat[];
 }
 
-interface Point {
+export interface Point {
   type: 'Point';
   coordinates: LngLat;
 }
@@ -37,6 +36,13 @@ export interface FeatureCollection<TFeature> {
   features: TFeature[];
 }
 
+interface LineProperties {
+  index: number;
+  snap: SnapMode;
+  /** The router has not answered for it yet: it is straight for now. */
+  isWaiting?: true;
+}
+
 /**
  * The line source: every drawn segment, by its own index, and a hotspot's
  * closing edge once it has three corners.
@@ -45,15 +51,16 @@ export function lineFeatures(
   segments: readonly Segment[],
   controlPoints: readonly LngLat[],
   area: AreaTarget | null,
-): FeatureCollection<Feature<LineString, { index: number; snap: SnapMode }>> {
+  isStandIn: (s: Segment) => boolean = () => false,
+): FeatureCollection<Feature<LineString, LineProperties>> {
   // Index before filtering: the feature's `index` must stay the segment's
   // real position, or editing one segment would edit another.
   const features = segments
     .map((s, i) => ({ s, i }))
     .filter(({ s }) => (s?.coordinates?.length ?? 0) > 1)
-    .map(({ s, i }) => ({
+    .map(({ s, i }): Feature<LineString, LineProperties> => ({
       type: 'Feature' as const,
-      properties: { index: i, snap: s.snap },
+      properties: { index: i, snap: s.snap, ...(isStandIn(s) ? { isWaiting: true } : {}) },
       geometry: { type: 'LineString' as const, coordinates: s.coordinates },
     }));
 
@@ -73,16 +80,29 @@ export function lineFeatures(
   return { type: 'FeatureCollection', features };
 }
 
+interface PointProperties {
+  index: number;
+  selected: boolean;
+  /** Large enough for its number: a line's points, or only those selected once they are too many. */
+  isNumbered: boolean;
+}
+
 /** The point source: every control point, by index, the ones selected marked. */
 export function pointFeatures(
   controlPoints: readonly LngLat[],
   selected: readonly number[],
-): FeatureCollection<Feature<Point, { index: number; selected: boolean }>> {
+): FeatureCollection<Feature<Point, PointProperties>> {
+  const isSelected = new Set(selected);
+  const areAllNumbered = controlPoints.length <= NUMBERED_POINTS;
   return {
     type: 'FeatureCollection',
     features: controlPoints.map((c, i) => ({
       type: 'Feature' as const,
-      properties: { index: i, selected: selected.includes(i) },
+      properties: {
+        index: i,
+        selected: isSelected.has(i),
+        isNumbered: areAllNumbered || isSelected.has(i),
+      },
       geometry: { type: 'Point' as const, coordinates: c },
     })),
   };
@@ -124,106 +144,4 @@ export function uTurnFeatures(
       geometry: { type: 'Point' as const, coordinates: controlPoints[u.point] },
     }));
   return { type: 'FeatureCollection', features: [...stubs, ...rings] };
-}
-
-/** Which handle a feature draws (-1: one being placed), for a drag on its dot; held if pressed. */
-export type HandleFeature = Feature<LineString | Point, { seg: number; end: 0 | 1; held?: true }>;
-
-/** A handle: the arm from its point, and the dot at its end. */
-function handleOf(point: LngLat, handle: LngLat, seg = -1, end: 0 | 1 = 0): HandleFeature[] {
-  if (isOnPoint(handle, point)) return [];
-  const properties = { seg, end };
-  return [
-    { type: 'Feature', properties, geometry: { type: 'LineString', coordinates: [point, handle] } },
-    { type: 'Feature', properties, geometry: { type: 'Point', coordinates: handle } },
-  ];
-}
-
-/** The handle a Draw stretch has at one end, and that end's point; null for a routed or straight one. */
-function handleAt(segment: Segment | undefined, end: 0 | 1): [LngLat, LngLat] | null {
-  const line = segment?.coordinates;
-  if (segment?.snap !== 'freehand' || !segment.handles || !line || line.length < 2) return null;
-  return end === 0 ? [line[0], segment.handles[0]] : [line[line.length - 1], segment.handles[1]];
-}
-
-/**
- * The points whose handles show while drawing, as a pen tool shows them: the
- * last two placed, always, and the one the editor selected, `selected`.
- */
-export function handlePoints(selected: number | null, count: number): number[] {
-  const last = [count - 2, count - 1].filter((i) => i >= 0);
-  return selected === null || last.includes(selected) ? last : [selected, ...last];
-}
-
-/** One point's two handles: the one its stretch in arrives with, and the one it leaves with. */
-function handlesOfPoint(
-  segments: readonly Segment[],
-  points: readonly LngLat[],
-  at: number,
-  pending: PendingOut | null,
-): HandleFeature[] {
-  const point = points[at];
-  if (!point) return [];
-  const into = handleAt(segments[at - 1], 1);
-  const outOf = handleAt(segments[at], 0);
-  return [
-    ...(into ? handleOf(into[0], into[1], at - 1, 1) : []),
-    ...(outOf ? handleOf(outOf[0], outOf[1], at, 0) : []),
-    ...(!segments[at] && pending?.point === point ? handleOf(point, pending.out) : []),
-  ];
-}
-
-/**
- * The handle source: the handles of the points `shown` (handlePoints), each
- * an arm and a dot: the one a point's stretch in arrives with, and the one
- * its stretch out leaves with, or, on the last point placed smooth, the
- * handle `pending` it will send the next stretch (shown, not dragged: no
- * stretch holds it yet). None for a hotspot.
- */
-export function handleFeatures(
-  segments: readonly Segment[],
-  points: readonly LngLat[],
-  area: AreaTarget | null,
-  shown: readonly number[],
-  pending: PendingOut | null,
-): FeatureCollection<HandleFeature> {
-  if (area) return { type: 'FeatureCollection', features: [] };
-  const features = shown.flatMap((at) => handlesOfPoint(segments, points, at, pending));
-  return { type: 'FeatureCollection', features };
-}
-
-/** A point being placed smooth, its two handles shown as the pen's drag pulls them. */
-export function handleLines(
-  smooth: readonly { point: LngLat; handles: [LngLat, LngLat] }[],
-): FeatureCollection<HandleFeature> {
-  return {
-    type: 'FeatureCollection',
-    features: smooth.flatMap(({ point, handles }) => [
-      ...handleOf(point, handles[0]),
-      ...handleOf(point, handles[1]),
-      {
-        type: 'Feature' as const,
-        properties: { seg: -1, end: 0 as const },
-        geometry: { type: 'Point' as const, coordinates: point },
-      },
-    ]),
-  };
-}
-
-/** The borrow source: the line being picked for Extend, and the spot picked on it; else nothing. */
-export function borrowFeatures(
-  picking: Picking | null,
-): FeatureCollection<Feature<LineString | Point, Record<string, never>>> {
-  if (!picking) return { type: 'FeatureCollection', features: [] };
-  const line = {
-    type: 'Feature' as const,
-    properties: {},
-    geometry: { type: 'LineString' as const, coordinates: directionLine(picking.direction) },
-  };
-  const spot = picking.spot && {
-    type: 'Feature' as const,
-    properties: {},
-    geometry: { type: 'Point' as const, coordinates: picking.spot.point },
-  };
-  return { type: 'FeatureCollection', features: spot ? [line, spot] : [line] };
 }

@@ -116,6 +116,19 @@ let drawn;
       metresBetween(drawn.at(-1), drawn[0]) < 1,
     `${drawn.length} point(s)`,
   );
+  // Taken back, and closed by the button that stands at its first point.
+  await page.keyboard.press('Control+z');
+  await waitFor(async () => (await drawnPoints()).length === IKOT.length);
+  await page.getByRole('button', { name: 'Close the ikot' }).click();
+  await idle();
+  await waitFor(async () => (await drawnPoints()).length > IKOT.length);
+  const byButton = await drawnPoints();
+  check(
+    '  Close the ikot, at the first point, ends the line the same way, and goes',
+    JSON.stringify(byButton) === JSON.stringify(drawn) &&
+      (await page.getByRole('button', { name: 'Close the ikot' }).count()) === 0,
+    `${byButton.length} point(s)`,
+  );
   await done();
   check(
     'Done opens the panel as an ikot: the toggle ticked for a closed line, no ends to pick',
@@ -401,6 +414,28 @@ await page.waitForTimeout(400);
 check(
   'undo down to no points leaves no draft to come back on reload (12)',
   isStored && (await page.evaluate(() => localStorage.getItem('para.draft.v1'))) === null,
+);
+await discardDrawing(page);
+await page.waitForTimeout(300);
+
+// ---- 8b. A point placed on a saved line offers a mouse to follow it
+await go(at(0, 0), 15);
+await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
+await clickAt(at(-0.001, 0.005), 300);
+await clickAt(OUT[1], 300);
+await idle();
+const follow = page.getByRole('button', { name: 'Follow this line to its end' });
+const isOffered = await waitFor(async () => await follow.isVisible());
+if (isOffered) await follow.click();
+const borrowed = () =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('para.draft.v1') ?? 'null')?.borrow ?? null);
+await waitFor(async () => (await borrowed()) !== null);
+drawn = await drawnPoints();
+check(
+  'a point placed on a saved line offers to follow it, and following ends where that line does',
+  isOffered && (await borrowed()) !== null && drawn.length > 2,
+  `${drawn.length} point(s), borrow ${JSON.stringify(await borrowed())}`,
 );
 await discardDrawing(page);
 await page.waitForTimeout(300);

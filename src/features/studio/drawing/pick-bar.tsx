@@ -1,4 +1,6 @@
-import { keepOptions, type ExtendEnds } from './toolbar-text';
+import { coarsePointer } from '@/features/routes/map/tap';
+
+import { keepOptions, pickHint, type ExtendEnds } from './extend-words';
 import type { Drawing } from './use-drawing';
 
 interface PickBarProps {
@@ -8,7 +10,7 @@ interface PickBarProps {
 }
 
 /**
- * Extend, before anything is drawn: tap where the new route leaves the line,
+ * Extend for an editor not signed in, who has no panel (ExtendPanel): tap where the new route leaves the line,
  * then keep the part before that spot or the part after it.
  */
 export function PickBar({ draw, ends }: PickBarProps) {
@@ -18,9 +20,7 @@ export function PickBar({ draw, ends }: PickBarProps) {
   return (
     <div className="absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2">
       <p className="mb-2 text-center text-xs/4 text-para-text-secondary [text-shadow:0_1px_2px_white]">
-        {spot
-          ? `${(spot.metres / 1000).toFixed(2)} km along the line · tap again to move the spot`
-          : 'Tap the highlighted line where the new route leaves it'}
+        {pickHint(spot ?? null, coarsePointer())}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-1 rounded-xl bg-para-surface-raised p-1.5 shadow-large">
         {spot ? (

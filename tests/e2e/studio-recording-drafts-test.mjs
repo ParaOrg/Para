@@ -25,6 +25,7 @@ import { toBoxDetails } from './lib/box-form.mjs';
 import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, bareStyle, harness, waitFor, waitForMapSettled } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
+import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
 const { check, tally } = harness();
@@ -150,7 +151,8 @@ const startOver = async (seed) => {
 /** Opens what the map draws at a point, and its form where it has a card first. */
 const openAt = async (at, on) => {
   const edit = on.getByRole('button', { name: /^Edit / });
-  const opened = button('Approve', on).or(edit).first();
+  const strip = on.getByTestId('draw-toolbar');
+  const opened = button('Approve', on).or(edit).or(strip).first();
   // Pressed again until it is drawn there.
   const isOpen = await waitFor(async () => {
     const [x, y] = await on.evaluate((point) => {
@@ -165,10 +167,11 @@ const openAt = async (at, on) => {
     return opened.isVisible();
   }, 15_000);
   if (!isOpen) throw new Error(`nothing opened at ${at}: ${await text(on)}`);
+  // Another editor's draft holds it at once; a route's line or a hintuan's box comes first.
   if (await button('Approve', on).count()) return;
-  await edit.click();
-  // A hotspot's form opens on its box: Approve is with its details.
-  if (at === HINTO) await toBoxDetails(on);
+  if (await edit.count()) await edit.click();
+  await strip.waitFor({ timeout: 10_000 });
+  await openDetails(on);
 };
 const drawing = () => page.getByTestId('draw-toolbar').waitFor({ timeout: 10_000 });
 
@@ -180,6 +183,7 @@ const KINDS = {
     begin: async () => {
       await page.getByRole('button', { name: /^Use this line/ }).click();
       await drawing();
+      await openDetails(page);
       await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
       await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
     },
@@ -307,7 +311,7 @@ for (const [name, kind] of Object.entries(KINDS)) {
   await button('Save as draft', sidebar()).click();
   await waitFor(() => db.tables.contribution_use.length === 1);
   // The save has ended: withdrawn before that, a hintuan's own form refuses it.
-  await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+  await sidebar().waitFor({ state: 'detached' });
   withdraw();
   await kind.open(page);
   before = publishes();
@@ -340,7 +344,7 @@ for (const [name, kind] of Object.entries(KINDS)) {
   await begin(kind);
   await button('Save as draft', sidebar()).click();
   await waitFor(() => db.tables.contribution_use.length === 1);
-  await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+  await sidebar().waitFor({ state: 'detached' });
   await kind.open(page);
   const readsUses = (method, table) => method === 'GET' && table === 'contribution_use';
   await page.route(/\/rest\/v1\/contribution_use\?/, (route) => route.abort());
@@ -381,7 +385,7 @@ for (const [name, kind] of Object.entries(KINDS)) {
     await begin(kind);
     await button('Save as draft', sidebar()).click();
     await waitFor(() => db.tables.contribution_use.length === 1);
-    await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+    await sidebar().waitFor({ state: 'detached' });
     const on = who ? await editorPage(who) : page;
     if (who) {
       db.tables.draft[0].updated_at = iso(Date.now() - 8 * 24 * 60 * MINUTE);
@@ -438,6 +442,7 @@ await publishFails(route);
 withdraw();
 await discardDrawing(page);
 await route.open(page);
+await button('Back to the line').click();
 await drawing();
 await waitForMapSettled(page);
 await page.evaluate((center) => {
@@ -471,6 +476,7 @@ for (const { at } of old) {
 const isRedrawn =
   (await points()).length === 2 &&
   !(await points()).some((p) => old.some(({ at }) => isAt(p.at, at)));
+await openDetails(page);
 await publishForm();
 check(
   'the direction drawn another way in that draft is published, nothing of the recording kept with it',
@@ -483,10 +489,9 @@ check(
 await begin(route);
 await button('Publish', sidebar()).click();
 await waitFor(() => route.published() === 1 && db.tables.draft.length === 0);
-await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+await sidebar().waitFor({ state: 'detached' });
 withdraw();
 await route.open(page);
-await drawing();
 await page.getByLabel('Via (if applicable)').fill('Quirino');
 db.fault = (_method, table) => table === 'publish_draft';
 await publishForm();
@@ -603,7 +608,7 @@ check(
     db.tables.contribution_use.length === 2,
   `${state(route)}, ${await said()}`,
 );
-await page.getByTestId('draw-toolbar').waitFor({ state: 'detached' });
+await sidebar().waitFor({ state: 'detached' });
 check('  withdrawn, that draft is refused', await isRefusedLater(), state(route));
 await discardDrawing(page);
 
@@ -615,7 +620,12 @@ const drawnWays = () =>
     .flatMap((draft) => draft.payload.directions)
     .filter((way) => way.shape)
     .map((way) => way.id);
-const reverse = () => page.getByRole('button', { name: 'Reverse' }).click();
+/** The line turned round, back on it, and its details again. */
+const reverse = async () => {
+  await button('Back to the line').click();
+  await page.getByRole('button', { name: 'Reverse' }).click();
+  await openDetails(page);
+};
 const usedWays = () => db.tables.contribution_use.map((use) => use.subject_id);
 const [out] = drawnWays();
 await reverse();

@@ -28,8 +28,10 @@ import { answerQuestion } from './lib/answer-question.mjs';
 import { readPublished } from './lib/big-map.mjs';
 import { leaveBox, toBoxDetails } from './lib/box-form.mjs';
 import { BASE, bareStyle, harness, waitFor, waitForSource } from './lib/harness.mjs';
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
+import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
 const { check, tally } = harness();
@@ -261,12 +263,9 @@ const countIn = (text) => {
   return Number(detail?.[1] ?? toolbar?.[1] ?? 0);
 };
 const pointsShown = async () => countIn(await body());
-// On a computer the sidebar already stands beside the map, a route's or a hotspot's; narrower, Done.
 const done = async () => {
   await idle();
-  if (await page.getByTestId('hotspot-panel').isVisible()) await toBoxDetails(page);
-  else if (!(await page.getByTestId('sidebar').isVisible()))
-    await page.getByRole('button', { name: /Done/ }).click();
+  await openDetails(page);
   await page.waitForTimeout(600);
 };
 const saveButton = () => page.getByRole('button', { name: 'Save as draft', exact: true });
@@ -447,6 +446,7 @@ check(
   `${await pointsShown()} points`,
 );
 const draftPanel = page.getByTestId('route-panel');
+await done();
 check(
   '  the sidebar says it is a draft, and offers Approve',
   /Status\s+Draft/.test(await page.getByTestId('line-detail').innerText()) &&
@@ -561,7 +561,7 @@ check(
   (await pointsShown()) > 0 && !(await body()).includes('This draft cannot be opened'),
   `${await pointsShown()} points`,
 );
-await page.getByRole('button', { name: 'Exit', exact: true }).click();
+await discardDrawing(page);
 await approveAll();
 check(
   '  approved, the route is drawn both ways',
@@ -582,10 +582,12 @@ check(
   (await pointsShown()) === OUT.length,
   `${await pointsShown()} points`,
 );
+await done();
 check(
   '  a published route with no draft opens as Published',
   /Status\s+Published/.test(await page.getByTestId('line-detail').innerText()),
 );
+await page.getByRole('button', { name: 'Back to the line' }).click();
 // Edit route opens in Move, where a click adds nothing: Snap, to add.
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
 await go(at(0, 0), 15);
@@ -650,10 +652,12 @@ check(
   (await pointsShown()) === OUT.length + 1,
   `${await pointsShown()} points`,
 );
+await done();
 check(
   "  and opens as a Draft: the editor's own draft is waiting",
   /Status\s+Draft/.test(await page.getByTestId('line-detail').innerText()),
 );
+await page.getByRole('button', { name: 'Back to the line' }).click();
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
 await go(at(0, 0), 15);
 await clickAt(at(0.006, 0.001), 300);
@@ -694,6 +698,7 @@ const upload = (name, text) =>
     .setInputFiles({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(text) });
 await openCard(OUT[1]);
 await page.getByRole('button', { name: 'Edit route' }).click();
+await done();
 // The signboards wait for the route's draft to be read: a save just before dropped the cached one.
 await waitFor(async () => (await page.getByTestId('signboard-editor').count()) === 1);
 check(
@@ -726,8 +731,9 @@ check(
 // a change saved on top of the draft would otherwise drop the board the draft added.
 await load();
 await openCard(OUT[1]);
-// The drawing kept on the device opens again into editing, Add signboard with it.
+// The drawing kept on the device opens again into editing, Add signboard after its Next.
 await waitFor(async () => (await pointsShown()) > 0);
+await done();
 await waitFor(async () => (await items().count()) === 1);
 check(
   "  reopened, Edit Route lists the editor's draft's board",
@@ -1228,7 +1234,12 @@ check(
   await done();
   await page.getByTestId('save-head').selectOption({ label: 'Turned Head' });
   await page.getByTestId('save-tail').selectOption({ label: 'Turned Tail' });
-  const reverse = () => page.getByRole('button', { name: 'Reverse' }).click();
+  /** The line turned round, back on it, and its details again. */
+  const reverse = async () => {
+    await page.getByRole('button', { name: 'Back to the line' }).click();
+    await page.getByRole('button', { name: 'Reverse' }).click();
+    await done();
+  };
   await reverse();
   db.fault = (_method, table) => table === 'publish_draft';
   await publishButton().click();

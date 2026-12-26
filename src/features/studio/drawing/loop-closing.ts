@@ -46,31 +46,29 @@ export function loopGaps(outbound: OutboundLine, drawn: readonly LngLat[]): Loop
   };
 }
 
-/** A last point this near the loop's close counts as closed: a second one would only double it. */
-const CLOSED_WITHIN_M = 1;
+/** An end of the drawn line that stops short of where the other way joins it. */
+export interface LoopGap {
+  end: 'start' | 'end';
+  /** Where the other way is joined, and the drawn line's own end. */
+  from: LngLat;
+  to: LngLat;
+  metres: number;
+}
 
-/**
- * The points a loop's line needs before it can close on its own first point:
- * fewer would be a line out and back, which goes round nothing.
- */
-const OWN_LOOP_POINTS = 3;
-
-/**
- * Why a click cannot close the line yet; null when it can. A line that
- * closes on its own first point (`ownStart`) needs OWN_LOOP_POINTS first.
- */
-export function whyCannotCloseLoop(
+/** The ends farther than LOOP_GAP_M from the other way's; `hasEnd` once the drawn line has reached its own. */
+export function openGaps(
+  outbound: OutboundLine,
   drawn: readonly LngLat[],
-  closeAt: LngLat,
-  ownStart = false,
-): string | null {
-  const last = drawn[drawn.length - 1];
-  if (!last) return 'add a point first';
-  if (ownStart && drawn.length < OWN_LOOP_POINTS) {
-    const missing = OWN_LOOP_POINTS - drawn.length;
-    return `add ${missing === 1 ? 'one more point' : `${missing} more points`} first`;
-  }
-  return haversine(last, closeAt) <= CLOSED_WITHIN_M ? 'the loop is closed' : null;
+  hasEnd = true,
+): LoopGap[] {
+  const { startM, endM } = loopGaps(outbound, drawn);
+  const [start, closing] = [returnTripStart(outbound), loopClosingPoint(outbound)];
+  const gaps: LoopGap[] = [];
+  if (start && startM !== null && startM > LOOP_GAP_M)
+    gaps.push({ end: 'start', from: start, to: drawn[0], metres: startM });
+  if (hasEnd && closing && endM !== null && endM > LOOP_GAP_M)
+    gaps.push({ end: 'end', from: closing, to: drawn[drawn.length - 1], metres: endM });
+  return gaps;
 }
 
 /**
@@ -81,16 +79,13 @@ export function loopNotices(
   outbound: OutboundLine,
   drawn: readonly LngLat[],
   otherName: string,
+  hasEnd = true,
 ): string[] {
-  const { startM, endM } = loopGaps(outbound, drawn);
-  const notices: string[] = [];
-  if (startM !== null && startM > LOOP_GAP_M) {
-    notices.push(`This line starts ${Math.round(startM)} m from where ${otherName} ends.`);
-  }
-  if (endM !== null && endM > LOOP_GAP_M) {
-    notices.push(`This line ends ${Math.round(endM)} m from where ${otherName} starts.`);
-  }
-  return notices;
+  return openGaps(outbound, drawn, hasEnd).map(({ end, metres }) =>
+    end === 'start'
+      ? `This line starts ${Math.round(metres)} m from where ${otherName} ends.`
+      : `This line ends ${Math.round(metres)} m from where ${otherName} starts.`,
+  );
 }
 
 /**
@@ -115,43 +110,8 @@ export function returnTripNotices(
   hotspots: readonly Hotspot[],
   drawn: readonly LngLat[],
   otherName: string,
+  hasEnd = true,
 ): string[] {
   const outbound = routeId ? outboundFor(directions, routeId, hotspots) : null;
-  return outbound ? loopNotices(outbound, drawn, otherName) : [];
-}
-
-/** The outbound line faintly under the drawing, with its start (a ring) and end (a dot) marked. */
-export interface OutboundFeature {
-  type: 'Feature';
-  properties: { role: 'line' | 'start' | 'end' };
-  geometry: { type: 'LineString'; coordinates: LngLat[] } | { type: 'Point'; coordinates: LngLat };
-}
-
-export function outboundFeatures(outbound: OutboundLine | null): {
-  type: 'FeatureCollection';
-  features: OutboundFeature[];
-} {
-  const start = outbound && loopClosingPoint(outbound);
-  const end = outbound && returnTripStart(outbound);
-  if (!outbound || !start || !end) return { type: 'FeatureCollection', features: [] };
-  return {
-    type: 'FeatureCollection',
-    features: [
-      {
-        type: 'Feature',
-        properties: { role: 'line' },
-        geometry: { type: 'LineString', coordinates: [...outbound] },
-      },
-      {
-        type: 'Feature',
-        properties: { role: 'start' },
-        geometry: { type: 'Point', coordinates: start },
-      },
-      {
-        type: 'Feature',
-        properties: { role: 'end' },
-        geometry: { type: 'Point', coordinates: end },
-      },
-    ],
-  };
+  return outbound ? loopNotices(outbound, drawn, otherName, hasEnd) : [];
 }

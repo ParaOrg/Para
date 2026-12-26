@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ReadableStream } from 'node:stream/web';
-import { routerNote } from '../../src/features/studio/drawing/router-misses.ts';
+import { routerNote, straightNotice } from '../../src/features/studio/drawing/router-misses.ts';
 import { snapSegments } from '../../src/features/studio/drawing/snap.ts';
 
 const A = [121.05, 14.7];
@@ -76,11 +76,11 @@ test('no answer is said as no answer, wherever the stretch is, with the stretche
   assert.deepEqual(said([first, drawn]).retry, [0]);
 });
 
-test('a refusal is said of the last stretch or a selected point, too far apart from no way, with nothing to retry', async () => {
+test('a refusal is said of the last stretch or a selected point, too far apart from no way', async () => {
   answer(400, { code: 'NoSegment', message: 'Could not find a matching segment for coordinate 1' });
   const [far] = await snapSegments([A, B]);
   assert.match(said([far]).text, /too far from a road/);
-  assert.deepEqual(said([far]).retry, []);
+  assert.deepEqual(said([far]).retry, [0]);
   answer(400, { code: 'NoRoute', message: 'Impossible route between points' });
   const [noWay] = await snapSegments([A, B]);
   assert.match(said([noWay]).text, /found no way/);
@@ -89,6 +89,27 @@ test('a refusal is said of the last stretch or a selected point, too far apart f
   assert.equal(said([far, drawn]), null);
   assert.match(said([far, drawn], [1]).text, /too far from a road/);
   assert.equal(said([drawn]), null, 'a stretch drawn by hand has no reason to give');
+});
+
+test('the panel counts every stretch left straight, says why, and asks for all of them again', async () => {
+  answer(503, null);
+  const none = await snapSegments([A, B, C]);
+  answer(400, { code: 'NoSegment', message: 'Could not find a matching segment for coordinate 1' });
+  const [far] = await snapSegments([A, B]);
+  const drawn = { snap: 'freehand', coordinates: [B, C] };
+  assert.equal(straightNotice([drawn]), null, 'one drawn by hand is meant');
+  assert.deepEqual(straightNotice([drawn, none[0]]), {
+    text: '1 stretch is straight because the router didn’t answer.',
+    retry: [1],
+  });
+  assert.equal(
+    straightNotice(none).text,
+    '2 stretches are straight because the router didn’t answer.',
+  );
+  assert.deepEqual(straightNotice([...none, drawn, far]), {
+    text: '3 stretches are straight: 2 got no answer, 1 is too far from a road.',
+    retry: [0, 1, 3],
+  });
 });
 
 test('called off while the answer is read, it throws the abort: the gap is not drawn straight', async () => {

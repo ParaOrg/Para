@@ -60,7 +60,7 @@ export function MapTools({ map, isMapLoaded, isDocked, locate, onOverview }: Map
         '--tools-stand': 'calc(max(var(--dock-foot,0px),var(--map-safe-bottom,0px)) + 1rem)',
       }}
     >
-      <div className="absolute top-[calc(0.75rem+var(--message-room,0px))] right-[calc(0.75rem+env(safe-area-inset-right))] flex flex-col gap-2 transition-[top] duration-base ease-enter motion-reduce:transition-none sm:top-3 lg:right-[calc(1rem+env(safe-area-inset-right))] tools-foot:top-auto tools-foot:bottom-full tools-foot:mb-(--tools-stand) tools-foot:@float:bottom-0">
+      <div className="absolute top-[calc(0.75rem+var(--message-room,0px)+var(--draw-head-room,0px))] right-[calc(0.75rem+env(safe-area-inset-right))] flex flex-col gap-2 transition-[top] duration-base ease-enter motion-reduce:transition-none sm:top-3 lg:right-[calc(1rem+env(safe-area-inset-right))] tools-foot:top-auto tools-foot:bottom-full tools-foot:mb-(--tools-stand) tools-foot:@float:bottom-0">
         <div className="hidden tools-foot:block">
           <ZoomTools map={map} />
         </div>

@@ -4,6 +4,7 @@ import { CloseIcon } from '@/shared/ui/route-icons';
 
 import { CardAction } from './card-action';
 import { CardHeading } from './card-heading';
+import { CARD } from './card-look';
 import { DeleteIcon } from './draw-toolbar-icons';
 import { canDeleteFrom } from './drawing-edits';
 import { gapsBetween, selectionDetail, sharedMode } from './point-card-words';
@@ -24,7 +25,7 @@ interface SeveralPointsCardProps {
 }
 
 /**
- * What the card of several selected points holds (Figma 5448:3641): how many and which, one switch
+ * What the card of several selected points holds (the studio's Figma, D4): how many and which, one switch
  * for the stretches between those side by side, Delete, and Clear the selection.
  */
 export function SeveralPointsCard({ draw, points, count }: SeveralPointsCardProps) {
@@ -36,12 +37,7 @@ export function SeveralPointsCard({ draw, points, count }: SeveralPointsCardProp
   const which = selectionDetail(points.map((p) => p.number));
 
   return (
-    <div
-      role="group"
-      aria-labelledby={headingId}
-      data-testid="point-bar"
-      className="flex flex-col gap-3.5 p-4 font-sn-pro"
-    >
+    <div role="group" aria-labelledby={headingId} data-testid="point-bar" className={CARD}>
       <CardHeading
         id={headingId}
         title={`${points.length} ${noun} selected`}
@@ -56,26 +52,27 @@ export function SeveralPointsCard({ draw, points, count }: SeveralPointsCardProp
           testId="stretches-between"
         />
       )}
-      <hr className="border-border-secondary" />
-      {canDeleteFrom(!!draw.area, count, points.length) ? (
+      <div>
+        {canDeleteFrom(!!draw.area, count, points.length) ? (
+          <CardAction
+            icon={<DeleteIcon />}
+            label={`Delete ${points.length} ${noun}`}
+            keyLabel="Del"
+            shortcuts="Delete Backspace"
+            isDestructive
+            onClick={draw.deleteSelected}
+          />
+        ) : (
+          <p className="text-sm/5 text-para-text-secondary">A hotspot needs 3 corners</p>
+        )}
         <CardAction
-          icon={<DeleteIcon />}
-          label={`Delete ${points.length} ${noun}`}
-          keycap="Del"
-          shortcuts="Delete Backspace"
-          isDestructive
-          onClick={draw.deleteSelected}
+          icon={<CloseIcon />}
+          label="Clear the selection"
+          keyLabel="Esc"
+          shortcuts="Escape"
+          onClick={() => draw.select(null)}
         />
-      ) : (
-        <p className="text-sm/5 text-text-tertiary">A hotspot needs 3 corners</p>
-      )}
-      <CardAction
-        icon={<CloseIcon />}
-        label="Clear the selection"
-        keycap="Esc"
-        shortcuts="Escape"
-        onClick={() => draw.select(null)}
-      />
+      </div>
     </div>
   );
 }

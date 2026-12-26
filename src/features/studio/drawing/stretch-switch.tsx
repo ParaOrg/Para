@@ -19,12 +19,12 @@ const MODES: { mode: StretchMode; label: string }[] = [
   { mode: 'freehand', label: 'Straight line' },
 ];
 
-/** How a stretch of the line runs, along the streets or straight, as a two-way switch (5448:3365). */
+/** How a stretch of the line runs, along the streets or straight, as a two-way switch (the studio's Figma, D3). */
 export function StretchSwitch({ label, mode, onChange, testId }: StretchSwitchProps) {
   const labelId = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <span id={labelId} className="text-sm/5 font-medium text-text-secondary">
+    <div className="flex flex-col gap-2">
+      <span id={labelId} className="text-sm/5 text-para-text-secondary">
         {label}
       </span>
       <div role="group" aria-labelledby={labelId} data-testid={testId} className={SEGMENTS}>

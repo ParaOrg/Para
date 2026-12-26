@@ -547,14 +547,22 @@ check(
   );
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
   await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
-  await page.getByTestId('sidebar').waitFor();
+  const newPanel = page.getByTestId('sidebar');
+  await newPanel.waitFor();
+  const beginsInDraw = await page
+    .getByRole('button', { name: 'Draw', exact: true })
+    .getAttribute('aria-pressed');
+  // Nothing on it to lose: Close asks nothing.
+  await newPanel.getByRole('button', { name: 'Close', exact: true }).click();
+  await newPanel.waitFor({ state: 'detached' });
+  await drawLine(OUT.slice(0, 2));
   check(
-    '  the next new route begins in Draw, as a bus, with nothing on it to lose',
-    (await page.getByRole('button', { name: 'Draw', exact: true }).getAttribute('aria-pressed')) ===
-      'true' && (await page.getByLabel('Transportation mode').inputValue()) === 'bus',
+    '  the next new route begins in Draw, with nothing on it to lose, and as a bus',
+    beginsInDraw === 'true' &&
+      (await page.getByLabel('Transportation mode').inputValue()) === 'bus',
   );
-  await page.getByTestId('sidebar').getByRole('button', { name: 'Exit' }).click();
-  await page.getByTestId('sidebar').waitFor({ state: 'detached' });
+  await discardDrawing(page);
+  await newPanel.waitFor({ state: 'detached' });
   await openSettings();
   await settings.getByText('Follow streets').click();
   await vehicle.selectOption({ label: 'Jeepney' });
@@ -581,46 +589,44 @@ check(
   await settings.waitFor({ state: 'detached' });
 }
 
-// ---- 3a. On a computer, the route's form stands beside the map while the line is drawn
+// ---- 3a. On a computer, the route's form floats over the map's left while the line is drawn
 {
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
   await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(300);
   const panel = page.getByTestId('sidebar');
-  const save = panel.getByRole('button', { name: /^(Publish|Save as draft)$/ }).last();
+  const next = panel.getByRole('button', { name: 'Next: details' });
   check(
-    "the route's form is beside the map from the first click, named by its heading",
-    (await panel.isVisible()) &&
-      (await page.getByRole('form', { name: 'Route Information' }).isVisible()),
+    "the route's form is over the map from the first click, named by its heading",
+    (await panel.isVisible()) && (await page.getByRole('form', { name: 'New route' }).isVisible()),
   );
-  const [side, bar] = await Promise.all([
+  const [side, bar, mapUnder] = await Promise.all([
     panel.boundingBox(),
     page.getByTestId('studio-top-bar').boundingBox(),
+    page.locator('[data-map-box]').boundingBox(),
   ]);
   check(
-    '  the Studio bar runs across the whole window, and the left panel starts under it',
+    '  it floats under the Studio bar, 384 px wide and 16 in, over a map as wide as the window',
     !!side &&
       !!bar &&
-      bar.x === 0 &&
-      bar.y === 0 &&
-      bar.width === 1280 &&
-      side.x === 0 &&
-      Math.abs(side.y - (bar.y + bar.height)) < 1,
-    JSON.stringify({ side, bar }),
+      !!mapUnder &&
+      side.x === 16 &&
+      Math.round(side.width) === 384 &&
+      side.y > bar.y + bar.height &&
+      mapUnder.x === 0 &&
+      mapUnder.width === 1280,
+    JSON.stringify({ side, bar, mapUnder }),
   );
   check(
-    '  the map beside it is live, and Done waits for a line in the toolbar',
+    '  the map under it is live, and Done waits for a line in the toolbar',
     !(await page.locator('[data-map-box]').evaluate((e) => e.inert)) &&
       (await page.getByRole('button', { name: 'Done' }).isDisabled()),
   );
   check(
-    '  Line detail says a new route is Not saved',
-    /Status\s+Not saved/.test(await page.getByTestId('line-detail').innerText()),
-  );
-  check(
-    '  Save waits for a line, and says so',
-    (await save.isDisabled()) && (await panel.innerText()).includes('Add at least 2 points'),
+    '  with nothing drawn there is nothing to go on with: no Next, and no Discard',
+    (await next.count()) === 0 &&
+      (await panel.getByRole('button', { name: 'Discard' }).count()) === 0,
   );
   await clickAt(OUT[0], 300);
   check(
@@ -629,6 +635,11 @@ check(
       (await page.getByTestId('save-tail').inputValue()) === '',
     await page.getByTestId('save-tail').inputValue(),
   );
+  check(
+    '  Next waits for a line, and says so',
+    (await next.isDisabled()) &&
+      /Add at least 2 points/.test((await next.getAttribute('title')) ?? ''),
+  );
   for (const p of OUT.slice(1)) await clickAt(p, 300);
   await idle();
   await page.waitForTimeout(300);
@@ -636,32 +647,55 @@ check(
     '  as the line reaches its places, both ends show at once',
     (await page.getByTestId('save-head').inputValue()) !== '' &&
       (await page.getByTestId('save-tail').inputValue()) !== '' &&
-      (await save.isEnabled()),
+      (await next.isEnabled()),
     await page.getByTestId('save-head').inputValue(),
   );
-  await page.getByRole('button', { name: 'Done' }).click();
+  const facts = await panel.getByTestId('draw-facts').innerText();
   check(
-    '  Done, beside the form, moves on to it: the line kept, and Move picked',
-    (await panel.evaluate((e) => e.contains(document.activeElement))) &&
+    '  under them the line in numbers: how long, how many points, how much is straight',
+    /^Distance\s+[\d.]+ k?m\s+Points\s+3\s+Straight\s+(None|[\d.]+ k?m)$/.test(facts.trim()),
+    facts,
+  );
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.waitForTimeout(300);
+  const step = {
+    isFocusIn: await panel.evaluate((e) => e.contains(document.activeElement)),
+    isForm: await page.getByRole('form', { name: 'Route Information' }).isVisible(),
+    isStripShown: await page.getByTestId('draw-toolbar').isVisible(),
+    points: await pointsShown(),
+  };
+  check(
+    "  Done goes on to the route's details, in the same form: the line kept, the strip away",
+    step.isFocusIn && step.isForm && !step.isStripShown && step.points === OUT.length,
+    JSON.stringify(step),
+  );
+  check(
+    '  Line detail says a new route is Not saved',
+    /Status\s+Not saved/.test(await page.getByTestId('line-detail').innerText()),
+  );
+  await backToMap();
+  check(
+    '  Back to the line: its points again, and the strip with Move picked',
+    (await next.isVisible()) &&
       (await page.getByRole('button', { name: 'Move' }).getAttribute('aria-pressed')) === 'true' &&
       (await pointsShown()) === OUT.length,
   );
-  const panelBox = await panel.boundingBox();
-  const mapBox = await page.locator('[data-map-box]').boundingBox();
+  const [panelBox, infoBesideBox] = await Promise.all([
+    panel.boundingBox(),
+    page.getByRole('button', { name: 'Map data sources' }).boundingBox(),
+  ]);
   check(
-    '  the form stands left of the map, 384 px wide, and the map starts where it ends',
-    panelBox !== null &&
-      mapBox !== null &&
-      panelBox.x === 0 &&
-      Math.round(panelBox.width) === 384 &&
-      Math.round(mapBox.x) === 384,
-    JSON.stringify({ panel: panelBox, map: mapBox }),
+    "  the map's ⓘ stays clear of the form",
+    !!infoBesideBox && !!panelBox && infoBesideBox.x >= panelBox.x + panelBox.width,
+    JSON.stringify({ infoBesideBox, panelBox }),
   );
-  const infoBesideBox = await page.getByRole('button', { name: 'Map data sources' }).boundingBox();
+  // Folded, the map has its room back; the tab at its edge brings it out again.
+  await panel.getByRole('button', { name: 'Fold the panel away' }).click();
+  const isAway = !(await next.isVisible());
+  await panel.getByRole('button', { name: 'Show the panel' }).click();
   check(
-    "  the map's ⓘ stays clear of the form, 12 in from the map's own left edge",
-    !!infoBesideBox && !!mapBox && Math.abs(infoBesideBox.x - mapBox.x - 12) < 1,
-    JSON.stringify(infoBesideBox),
+    '  its tab folds it away and brings it back',
+    isAway && (await next.isVisible()) && (await pointsShown()) === OUT.length,
   );
   // Shift+Tab from the toolbar's first button walks back into the form: it comes before the map in the page.
   await page.getByTestId('draw-toolbar').getByRole('button', { name: 'Move' }).focus();
@@ -677,26 +711,28 @@ check(
   );
   await page.setViewportSize({ width: 900, height: 800 });
   await page.waitForTimeout(300);
+  const narrower = await panel.boundingBox();
   check(
-    '  narrower than a computer, the form leaves and ✕ comes back',
-    !(await panel.isVisible()) && (await page.getByTitle('Discard this route').isVisible()),
+    '  narrower than a computer, the form stays, 320 px wide',
+    !!narrower && Math.round(narrower.width) === 320 && (await next.isVisible()),
+    JSON.stringify(narrower),
   );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.waitForTimeout(300);
   await discardDrawing(page);
   await page.waitForTimeout(300);
-  check('  Exit and Discard take the form away with the line', !(await panel.isVisible()));
+  check('  Close and Discard take the form away with the line', !(await panel.isVisible()));
 
-  // Exit, at the sidebar's foot: it asks before it loses a line, and ends the drawing.
+  // Close, over the points: it asks before it loses a line, and ends the drawing.
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
   await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(300);
-  const exit = panel.getByRole('button', { name: 'Exit' });
+  const close = panel.getByRole('button', { name: 'Close', exact: true });
   await clickAt(OUT[0], 300);
   await clickAt(OUT[1], 300);
   const question = page.getByTestId('leave-dialog');
   await panel.getByRole('button', { name: /^Point 2:/ }).click();
-  await exit.click();
+  await close.click();
   const asked = await question.innerText({ timeout: 5000 });
   for (const key of ['Delete', 'Control+z', 'Control+z']) await page.keyboard.press(key);
   await page.waitForTimeout(300);
@@ -710,7 +746,7 @@ check(
   await question.getByRole('button', { name: 'Keep drawing' }).click();
   await page.waitForTimeout(300);
   check(
-    '  Exit with a line asks "Discard this route?"; Keep drawing keeps the line and the form',
+    '  Close with a line asks "Discard this route?"; Keep drawing keeps the line and the form',
     /^Discard this route\?/.test(asked) && (await panel.isVisible()) && (await pointsShown()) === 2,
     asked,
   );
@@ -742,13 +778,14 @@ check(
   await page.keyboard.press('Control+Enter');
   await card.waitFor({ state: 'detached', timeout: 5000 });
   await page.waitForTimeout(200);
-  const next = await page.evaluate(() => document.activeElement?.closest('form')?.dataset.testid);
+  const inForm = await page.evaluate(() => document.activeElement?.closest('form')?.dataset.testid);
   const isOnRow = /^Point 2:/.test(await focused());
   check(
     "  Ctrl+Enter from inside the card ends on the panel's next step, not on the point's row",
-    next === 'route-panel' && !isOnRow,
+    inForm === 'route-panel' && !isOnRow,
     await focused(),
   );
+  await backToMap();
 
   // The Map design card open over the map, which stays drawn on: its keys are its own.
   await row.press('Enter');
@@ -770,7 +807,7 @@ check(
   );
   await styles.getByRole('button', { name: 'Close' }).click();
 
-  await exit.click();
+  await close.click();
   await question.getByRole('button', { name: 'Discard', exact: true }).click();
   await page.waitForTimeout(300);
   check('  and Discard ends the drawing', !(await panel.isVisible()));
@@ -922,6 +959,8 @@ check(
 );
 await backToMap();
 await page.waitForTimeout(300);
+// Back on the line it is Move that is picked, whose clicks place nothing: Snap again.
+await page.getByRole('button', { name: 'Snap' }).click();
 // A click by the connect badge closes the loop, on the outbound line's start exactly.
 {
   const [sx, sy] = await px(outLine[0]);
@@ -1098,6 +1137,7 @@ const editor = page.getByTestId('signboard-editor');
 const openSignboards = async () => {
   await openCard(OUT[1]);
   await page.getByRole('button', { name: 'Edit route' }).click();
+  await done();
   await waitFor(async () => (await editor.count()) === 1);
 };
 const exitEdit = async () => {
@@ -1162,6 +1202,7 @@ check(
     ),
 );
 await page.getByRole('button', { name: 'Edit route' }).click();
+await done();
 await waitFor(async () => (await items().count()) === 1);
 await upload(
   'second.svg',
@@ -1209,6 +1250,7 @@ check(
   `${leftInDraft} in the draft; ${await page.getByTestId('trip-signboard').count()} board(s) on the detail`,
 );
 await page.getByRole('button', { name: 'Edit route' }).click();
+await done();
 await waitFor(async () => (await editor.count()) === 1);
 
 // Removing the last two boards: a list of directions read meanwhile and answering late (held

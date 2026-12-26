@@ -1,16 +1,16 @@
-import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
+import type { MapLibreMap, MapMouseEvent, Point } from 'maplibre-gl';
 import { useEffect, type RefObject } from 'react';
 
-import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import { featuresUnder } from '@/features/routes/map/hover-query';
-import { LAYERS, useLayerReady } from '@/features/routes/map/layers';
-import type { LngLat } from '@/shared/utils/geo';
+import type { LngLat, Segment } from '@/shared/utils/geo';
 
-import { DRAW_LINE_WIDTH, EMPTY, HIT_LAYER, isGeoJSON } from './draw-layers';
+import { cursorLength } from './cursor-length';
+import { HIT_LAYER, isGeoJSON } from './draw-layers';
 import { POINT_LAYER } from './draw-point-layers';
 import type { AreaTarget, Picking } from './drawing-types';
 import { hoverSource } from './hover-source';
 import { previewRoute } from './snap';
+import { PREVIEW_SOURCE, usePreviewLayer } from './use-preview-layer';
 
 /**
  * Snap's live preview: the road from the line's last point to the cursor, as
@@ -27,9 +27,6 @@ import { previewRoute } from './snap';
  * anything is drawn; and none on a touch screen, which has no resting cursor.
  */
 
-const SRC = 'draw-preview';
-const PREVIEW_LAYER = 'draw-preview-line';
-
 /**
  * How long the cursor rests before the router is asked: shorter would ask at
  * every slowing of a sweep. The queue in router-fetch.ts still spaces the asks a
@@ -40,6 +37,7 @@ const PAUSE_MS = 120;
 /** What the preview reads at the moment the cursor rests: the drawing's own refs. */
 export interface SnapPreviewRefs {
   points: RefObject<LngLat[]>;
+  segments: RefObject<Segment[]>;
   freehand: RefObject<boolean>;
   moving: RefObject<boolean>;
   area: RefObject<AreaTarget | null>;
@@ -74,36 +72,20 @@ export function useSnapPreview(
   isPreviewOff: boolean,
   refs: SnapPreviewRefs,
 ): void {
-  const isCasingReady = useLayerReady(map, LAYERS.drawCasing);
+  const isCasingReady = usePreviewLayer(map);
 
   useEffect(() => {
-    if (!map || !isCasingReady || map.getSource(SRC)) return;
-    map.addSource(SRC, { type: 'geojson', data: EMPTY });
-    // Under the line's casing: the line drawn always sits over the road offered.
-    map.addLayer(
-      {
-        id: PREVIEW_LAYER,
-        type: 'line',
-        source: SRC,
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': STUDIO_PAINT['Paint/draw-preview'],
-          'line-width': DRAW_LINE_WIDTH,
-          // The one dotted line in the drawing: offered, not yet drawn.
-          'line-dasharray': [0, 2],
-        },
-      },
-      LAYERS.drawCasing,
-    );
-  }, [map, isCasingReady]);
-
-  useEffect(() => {
-    const src = map?.getSource(SRC);
+    const src = map?.getSource(PREVIEW_SOURCE);
     if (!map || !isDrawing || !isCasingReady || !isGeoJSON(src)) return;
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let asking: AbortController | null = null;
-    const { show: showShape, clear } = hoverSource(src);
+    const { show: showShape, clear: clearShape } = hoverSource(src);
+    const length = cursorLength(map, refs.segments.current);
+    const clear = () => {
+      clearShape();
+      length.clear();
+    };
     const callOff = () => {
       if (timer) clearTimeout(timer);
       timer = null;
@@ -123,8 +105,13 @@ export function useSnapPreview(
           !refs.area.current &&
           !refs.picking.current,
       );
-    const show = (line: LngLat[]) => showShape({ type: 'LineString', coordinates: line });
-    const ask = async (from: LngLat, to: LngLat) => {
+    const show = (line: LngLat[], at: Point) => {
+      showShape({ type: 'LineString', coordinates: line });
+      // Before a borrowed end a click goes into the line, whose length it does not only add to.
+      const join = refs.join.current;
+      if (!join || !refs.points.current.includes(join)) length.show(at, line);
+    };
+    const ask = async (from: LngLat, to: LngLat, at: Point) => {
       const controller = new AbortController();
       asking = controller;
       let line: LngLat[];
@@ -138,7 +125,7 @@ export function useSnapPreview(
       }
       // Called off, or the drawing moved on while the router answered.
       if (controller.signal.aborted || fromNow() !== from) return;
-      show(line);
+      show(line, at);
     };
     const handleMove = (e: MapMouseEvent) => {
       // What was offered goes, and is written over by the next guide if one is offered here.
@@ -151,10 +138,10 @@ export function useSnapPreview(
       if (!from) return clear();
       const to: LngLat = [e.lngLat.lng, e.lngLat.lat];
       // The straight guide at once, until the road comes.
-      show([from, to]);
+      show([from, to], e.point);
       timer = setTimeout(() => {
         timer = null;
-        void ask(from, to);
+        void ask(from, to, e.point);
       }, PAUSE_MS);
     };
 
@@ -166,6 +153,7 @@ export function useSnapPreview(
       map.off('mousedown', stop);
       map.off('mouseout', stop);
       stop();
+      length.remove();
     };
   }, [map, isDrawing, isCasingReady, controlPoints, isPreviewOff, refs]);
 }

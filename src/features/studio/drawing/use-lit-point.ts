@@ -24,11 +24,18 @@ export function useLitPoint(map: MapLibreMap | null, isDrawing: boolean, count: 
       shown = lit.get();
       if (shown !== null) map.setFeatureState({ source: POINT_SRC, id: shown }, { lit: true });
     };
+    let underMouse: number | null = null;
     const handleMove = (e: MapMouseEvent) => {
       const index: unknown = featuresUnder(map, e, [POINT_LAYER])[0]?.properties.index;
-      lit.set(typeof index === 'number' ? index : null);
+      underMouse = typeof index === 'number' ? index : null;
+      lit.set(underMouse);
     };
-    const handleOut = () => lit.set(null);
+    // The panel floats over the map: a mouse gone straight onto a row has lit the row's point
+    // before the map hears that it left.
+    const handleOut = () => {
+      if (lit.get() === underMouse) lit.set(null);
+      underMouse = null;
+    };
     const stopListening = lit.subscribe(show);
     map.on('mousemove', handleMove);
     map.on('mouseout', handleOut);
