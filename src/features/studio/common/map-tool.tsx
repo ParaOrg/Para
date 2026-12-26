@@ -46,7 +46,7 @@ export function MapTool({
         aria-label={label}
         aria-describedby={hint === label ? undefined : hintId}
         className={cn(
-          'grid size-11 place-items-center rounded-lg outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus lg:size-10',
+          'grid size-11 place-items-center rounded-lg [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus lg:size-10',
           isOn
             ? 'bg-para-action-primary text-para-icon-on-action hover:bg-para-action-primary-hover active:bg-para-action-primary-pressed'
             : 'text-para-icon-primary enabled:not-aria-disabled:hover:bg-para-surface-hover enabled:not-aria-disabled:active:bg-para-surface-pressed disabled:text-para-icon-disabled aria-disabled:text-para-icon-disabled',
