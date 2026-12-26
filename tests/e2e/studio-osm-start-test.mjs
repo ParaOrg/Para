@@ -112,11 +112,13 @@ await page.route(/\/data\/osm-routes\/v1\//, (route) => {
 // ---- 1. The picker
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
 await page.getByRole('menuitem', { name: /Route from OSM/ }).click();
-const picker = page.getByRole('region', { name: 'Start from an OSM route' });
+const picker = page.getByRole('dialog', { name: 'Start from an OSM route' });
 await picker.waitFor();
 check(
-  '"Route from OSM" opens the picker, marked as a placeholder',
-  await picker.getByText('Placeholder look').isVisible(),
+  '"Route from OSM" opens the picker, its search ready to type in',
+  await picker
+    .getByLabel('Ref, name or relation id')
+    .evaluate((field) => field === document.activeElement),
 );
 check(
   '  the picker reads the index once it opens, not before',
@@ -127,16 +129,29 @@ const result = picker.getByRole('list', { name: 'OSM routes' }).getByRole('butto
 await result.first().waitFor();
 check(
   '  the ref finds the route, with its kind and its gap',
-  (await result.count()) === 1 && /Jeepney · T999 · 1 gaps/.test(await result.first().innerText()),
+  (await result.count()) === 1 && /Jeepney · T999 · 1 gap$/m.test(await result.first().innerText()),
 );
 await picker.getByLabel('Ref, name or relation id').fill(`r${ID}`);
 check('  so does its relation id', (await result.count()) === 1);
+const isLineShown = async () =>
+  ((await page.evaluate(() => window.__src('line-preview')))?.geometry?.coordinates.flat().length ??
+    0) > 1;
+await page.waitForTimeout(300);
+const wasLineShown = await isLineShown();
+await result.first().hover();
+await page.getByTestId('preview-end').first().waitFor();
+check(
+  '  pointing at it shows its line on the map, with its ends',
+  !wasLineShown && (await isLineShown()) && (await page.getByTestId('preview-end').count()) === 2,
+  `${wasLineShown} before, ${await isLineShown()} after`,
+);
 
 // ---- 2. The card
 await result.first().click();
 await picker.getByRole('button', { name: 'Start drawing' }).waitFor();
 const card = await picker.innerText();
 check('the card reads the route’s own file', asked.includes(`r${ID}.json`));
+check('  the chosen route keeps its line on the map', await isLineShown());
 check(
   '  and says where it comes from: relation, version, the mapper’s source tag, the credit',
   [
@@ -162,6 +177,7 @@ check(
   'Start drawing closes the picker and begins a drawing',
   !(await picker.isVisible()) && (await page.getByRole('button', { name: 'Snap' }).count()) > 0,
 );
+check('  the line shown before the start goes with the picker', !(await isLineShown()));
 await page.waitForTimeout(800);
 check(
   `  seeded with ${SEEDED} control points from the route’s line`,
@@ -170,7 +186,7 @@ check(
 );
 check(
   '  the hint lists one place to check: the gap the router bridged',
-  (await hint.innerText()).includes('1 place to check') &&
+  (await hint.innerText()).includes('Places to check · 1') &&
     (await hint.innerText()).includes('A 82 m gap in OSM’s line'),
 );
 check(
@@ -190,8 +206,9 @@ check(
   ),
 );
 const likelyEnds = async () =>
-  /Likely start: (.+?)\. Likely end: (.+?)\./.exec((await hint.textContent()) ?? '')?.slice(1) ??
-  [];
+  (
+    await hint.getByRole('list', { name: 'Likely ends' }).getByRole('listitem').allTextContents()
+  ).flatMap((end) => /^[AB](.+) Likely (?:start|end)$/.exec(end)?.slice(1) ?? []);
 const asSeeded = await likelyEnds();
 await page.getByRole('button', { name: 'Reverse' }).click();
 await page.waitForTimeout(300);
@@ -369,7 +386,7 @@ const slotWrites = log.length;
 await saveButton().click();
 const isRefusalSaid = await waitFor(async () =>
   (await body()).includes(
-    'Saved, but its link to OSM route 999001 was not recorded (this account may not record links)',
+    'The route is saved, but not that it came from OSM (this account may not record links).',
   ),
 );
 await page.unroute(REFUSED_LINK);
@@ -518,7 +535,7 @@ check(
   'a row opens its drawer, focused, its route in the address, its gap measured from its file',
   (await drawer.evaluate((el) => el === document.activeElement)) &&
     new URL(page.url()).searchParams.get('route') === String(ID) &&
-    (await drawer.getByText('1 — 82 m').isVisible()),
+    (await drawer.getByText('1, of 82 m').isVisible()),
 );
 check(
   '  its In Para row names the Para route it was drawn as',
@@ -606,7 +623,15 @@ check(
 );
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goBack();
-await table.waitFor();
+// A phone lists the routes as cards, under the drawer the page reopens over the whole of it.
+const cards = page.locator('ul[aria-label="OSM routes"]');
+await cards.waitFor();
+check(
+  'on a phone the page lists its routes as cards, with no table',
+  (await cards.getByText('Philcoa → UP Ikot (test)').count()) === 1 &&
+    (await cards.getByText('Needs work · 1 gap').count()) === 1 &&
+    (await page.locator('main table').count()) === 0,
+);
 // Back is the page again, the bar's views menu on OSM routes (a phone's width); the page reopens
 // the route's drawer and the focus goes there (or, with no drawer, to the views menu), never to
 // the map waiting under the page, out of reach.
@@ -633,7 +658,7 @@ for (const key of ['Control+z', 'Delete', 'd']) {
 }
 await page.waitForTimeout(300);
 await page.goForward();
-await table.waitFor({ state: 'detached' });
+await cards.waitFor({ state: 'detached' });
 await page.waitForTimeout(800);
 check(
   'back on the page, the focus off the map (the drawer or the bar), Ctrl+Z, Delete and D leave the map as it was',

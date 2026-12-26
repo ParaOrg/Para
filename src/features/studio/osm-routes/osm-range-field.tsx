@@ -7,29 +7,24 @@ import { FIELD_BOX } from '../common/field-look';
 
 interface OsmRangeFieldProps {
   label: string;
-  /** YYYY-MM-DD. */
+  /** YYYY-MM-DD, or '' for none yet. */
   day: string;
   onChange: (day: string) => void;
 }
 
 /**
- * The custom range's From or To (4999:3653): the drawn field, a calendar and the day, holding the
- * browser's own date field so any day can be typed or picked, beyond the month shown beside it.
+ * The range's From or To (Figma 71:815): a calendar and the day, holding the browser's own date
+ * field, so any day can be typed or picked, beyond the month shown under it.
  */
 export function OsmRangeField({ label, day, onChange }: OsmRangeFieldProps) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-xs/4 font-medium text-text-tertiary">
+    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm/5 font-medium text-para-text-primary">
         {label}
       </label>
-      <div
-        className={cn(
-          FIELD_BOX,
-          'flex h-8 w-32 items-center gap-1.5 rounded-lg px-2.5 text-text-primary',
-        )}
-      >
-        <span aria-hidden className="size-3.5 shrink-0 *:size-full">
+      <div className={cn(FIELD_BOX, 'flex h-11 items-center gap-2 rounded-xl px-3')}>
+        <span aria-hidden className="size-5 shrink-0 text-para-icon-primary *:size-full">
           <CalendarIcon />
         </span>
         <input
@@ -37,7 +32,7 @@ export function OsmRangeField({ label, day, onChange }: OsmRangeFieldProps) {
           type="date"
           value={day}
           onChange={(event) => onChange(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-sm/5 font-medium outline-none [&::-webkit-calendar-picker-indicator]:hidden"
+          className="min-w-0 flex-1 bg-transparent text-base/6 font-medium text-para-text-primary outline-none [&::-webkit-calendar-picker-indicator]:hidden"
         />
       </div>
     </div>

@@ -7,7 +7,7 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { OsmRouteCard } from './osm-route-card';
 import { osmRouteKeys } from './osm-route-keys';
-import type { OsmRoute } from './osm-route-schema';
+import type { OsmRoute, OsmRouteSummary } from './osm-route-schema';
 
 /** A point `m` metres east of EDSA at Ortigas, `n` north. */
 const at = (m: number, n = 0): LngLat => [121.0565 + m / 107_700, 14.5865 + n / 110_600];
@@ -65,6 +65,14 @@ const BROKEN: OsmRoute = {
   gaps: [1, 3, 5, 7, 9].map((after) => ({ after, metres: 120 })),
 };
 
+/** The route as the index lists it. */
+const summaryOf = ({ line, gaps, stops, ...route }: OsmRoute): OsmRouteSummary => ({
+  ...route,
+  gapCount: gaps.length,
+  stopCount: stops.length,
+  coarse: line,
+});
+
 /** A client that already holds the route, or none: the fetch stand-in then answers. */
 const holding =
   (route: OsmRoute | null) =>
@@ -74,7 +82,7 @@ const holding =
     if (route) client.setQueryData(osmRouteKeys.route(route.id), route);
     return (
       <QueryClientProvider client={client}>
-        <div className="flex w-80 flex-col gap-3 rounded-2xl bg-surface p-4 font-sn-pro text-sm text-content-secondary">
+        <div className="flex w-96 flex-col gap-4 bg-para-surface-default p-5 font-sn-pro">
           <Story />
         </div>
       </QueryClientProvider>
@@ -86,7 +94,7 @@ const meta = {
   component: OsmRouteCard,
   decorators: [holding(CAROUSEL)],
   parameters: { layout: 'padded' },
-  args: { id: CAROUSEL.id, onStart: fn(), onBack: fn() },
+  args: { summary: summaryOf(CAROUSEL), onStart: fn(), onBack: fn() },
 } satisfies Meta<typeof OsmRouteCard>;
 
 export default meta;
@@ -101,7 +109,7 @@ export const Ready: Story = {
       'https://www.openstreetmap.org/relation/10183711/history',
     );
     await expect(canvas.getByText('source:ref: LTFRB Memorandum Circular 2022-067')).toBeVisible();
-    await expect(canvas.getByText(/1 gaps · 2 stops mapped/)).toBeVisible();
+    await expect(canvas.getByText('2 stops · 1 gap of 32 m')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Start drawing' }));
     await expect(args.onStart).toHaveBeenCalledWith(CAROUSEL, CAROUSEL);
   },
@@ -110,7 +118,7 @@ export const Ready: Story = {
 /** A route that goes out and comes back: each way is drawn on its own. */
 export const OutAndBack: Story = {
   decorators: [holding(OUT_AND_BACK)],
-  args: { id: OUT_AND_BACK.id },
+  args: { summary: summaryOf(OUT_AND_BACK) },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('button', { name: 'Start drawing' })).toBeNull();
@@ -123,7 +131,7 @@ export const OutAndBack: Story = {
 /** Many gaps, clipped, and a note from its mapper: the card says it may be quicker by hand. */
 export const TooBroken: Story = {
   decorators: [holding(BROKEN)],
-  args: { id: BROKEN.id },
+  args: { summary: summaryOf(BROKEN) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/Too broken to seed well/)).toBeVisible();

@@ -15,6 +15,9 @@ interface StudioMapState {
   isCovered: boolean;
   /** The map switch's choice: a map, or the OSM routes page over the map shown. Stable until the map changes. */
   chooseSwitchOption: (next: SwitchOption) => void;
+  /** The Public map has the commuters' page away, for a look at the studio's own map. */
+  isLooking: boolean;
+  onLook: (isLooking: boolean) => void;
 }
 
 /**
@@ -26,6 +29,7 @@ interface StudioMapState {
 export function useStudioMap(): StudioMapState {
   const [studioMap, setStudioMap] = useState(() => studioMapFromSearch(window.location.search));
   const isCovered = useStudioView() !== 'map';
+  const [isLooking, setIsLooking] = useState(false);
 
   useEffect(() => {
     // Back and Forward, and the studio moving itself (goToStudioAddress).
@@ -53,5 +57,5 @@ export function useStudioMap(): StudioMapState {
     [studioMap],
   );
 
-  return { studioMap, isCovered, chooseSwitchOption };
+  return { studioMap, isCovered, chooseSwitchOption, isLooking, onLook: setIsLooking };
 }

@@ -66,7 +66,7 @@ const meta = {
   component: OsmDrawerSketch,
   decorators: [
     (Story) => (
-      <div className="w-108 bg-bg-surface p-6 font-sn-pro">
+      <div className="flex w-106 flex-col gap-4 bg-para-surface-default p-5 font-sn-pro">
         <Story />
       </div>
     ),
@@ -77,19 +77,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The line with its gaps and stops; its ends told apart by the cards' Start and End pills. */
+/** The line with its gaps and stops; its ends named Start and End. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Start')).toBeVisible();
-    await expect(canvas.getByText('End')).toBeVisible();
+    await expect(canvas.getByText('Start: Bagong Silang Ph. 5')).toBeVisible();
+    await expect(canvas.getByText('End: SM Fairview')).toBeVisible();
     await expect(
       canvas.getByRole('img', { name: /Start: Bagong Silang Ph\. 5\. End: SM Fairview\./ }),
     ).toBeVisible();
   },
 };
 
-/** Long stop names: each is cut short beside its pill, never over the box's edge. */
+/** Long stop names: each is cut short beside its end, never over the box's edge. */
 export const LongNames: Story = {
   args: {
     route: {
