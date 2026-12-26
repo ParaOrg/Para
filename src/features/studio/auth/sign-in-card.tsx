@@ -1,15 +1,12 @@
-import { Button } from '@/design-system/primitives/button';
-import { ButtonLink } from '@/design-system/primitives/button-link';
 import { PasswordField } from '@/design-system/primitives/password-field';
 
 import { AuthCard } from './auth-card';
 import { AuthNotice } from './auth-notice';
 import type { AuthProblem } from './auth-problem';
-import { AuthSubmit } from './auth-submit';
 import { CheckEmailCard } from './check-email-card';
 import { EmailField } from './email-field';
-import { ForgotPasswordCard } from './forgot-password-card';
 import { ProblemNotice } from './problem-notice';
+import { SignInActions } from './sign-in-actions';
 import type { Captcha } from './use-captcha';
 import type { SignInMode } from './use-sign-in';
 
@@ -70,54 +67,42 @@ export function SignInCard({
   onSentDone,
   onDismiss,
 }: SignInCardProps) {
-  const isDoor = !onDismiss;
-  const refused = problem?.kind === 'refused' ? problem.message : undefined;
-  const leave = onDismiss ? (
-    <Button variant="secondary" label="Cancel" onClick={onDismiss} />
-  ) : (
-    <ButtonLink variant="secondary" label="Public map" href="/" />
-  );
-
   if (isSent) return <CheckEmailCard email={email} onDone={onSentDone} onDismiss={onDismiss} />;
 
-  if (mode === 'forgot') {
-    return (
-      <ForgotPasswordCard
-        email={email}
-        isBusy={isBusy}
-        problem={problem}
-        captcha={captcha}
-        leave={leave}
-        onEmailChange={onEmailChange}
-        onBack={() => onModeChange('signin')}
-        onSubmit={onSubmit}
-        onDismiss={onDismiss}
-      />
-    );
-  }
+  const isForgot = mode === 'forgot';
+  const refused = problem?.kind === 'refused' ? problem.message : undefined;
+  const isLinkRefused = !isForgot && !!linkProblem && !problem;
 
+  // One card for both, so that the bot check already passed serves whichever is sent.
   return (
     <AuthCard
-      title={title}
-      detail={detail}
-      isDoor={isDoor}
+      title={isForgot ? 'Forgot password' : title}
+      detail={isForgot ? 'We’ll email you a link to choose a new one.' : detail}
+      isDoor={!onDismiss}
       onDismiss={onDismiss}
       fields={
         <>
-          {/* A refusal is about the pair: both fields turn red, the one message under Password. */}
-          <EmailField value={email} onChange={onEmailChange} isInvalid={!!refused} />
-          <PasswordField
-            label="Password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => onPasswordChange(event.target.value)}
-            error={refused}
+          {/* Signing in, a refusal is about the pair: both turn red, the message under Password. */}
+          <EmailField
+            value={email}
+            onChange={onEmailChange}
+            isInvalid={!!refused}
+            error={isForgot ? refused : undefined}
           />
+          {!isForgot && (
+            <PasswordField
+              label="Password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => onPasswordChange(event.target.value)}
+              error={refused}
+            />
+          )}
         </>
       }
       notice={
-        linkProblem && !problem ? (
+        isLinkRefused ? (
           <AuthNotice
             sign="clock"
             title="Reset link problem"
@@ -131,16 +116,13 @@ export function SignInCard({
       captcha={captcha}
       onSubmit={onSubmit}
       actions={
-        <>
-          <AuthSubmit
-            isBusy={isBusy}
-            isReady={captcha.isReady}
-            label="Sign in"
-            busyLabel="Signing in…"
-          />
-          {leave}
-          <Button variant="plain" label="Forgot password" onClick={() => onModeChange('forgot')} />
-        </>
+        <SignInActions
+          mode={mode}
+          isBusy={isBusy}
+          isReady={captcha.isReady}
+          onModeChange={onModeChange}
+          onDismiss={onDismiss}
+        />
       }
     />
   );
