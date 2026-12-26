@@ -1,11 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { WaitingList } from './waiting-list';
+import { WaitingNote } from './waiting-note';
 import type { PublicationSubject } from '../data/publication';
 
 const meta = {
   title: 'Features/Studio/WaitingList',
   component: WaitingList,
+  args: { chosen: null, onChoose: fn(), state: { status: 'loading' } },
+  decorators: [
+    (Story) => (
+      <div className="flex w-96 flex-col gap-4 bg-para-surface-default p-5 font-sn-pro text-para-text-primary">
+        <Story />
+      </div>
+    ),
+  ],
 } satisfies Meta<typeof WaitingList>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -37,18 +47,37 @@ export const Default: Story = {
       ],
     },
   },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('list', { name: 'Reaches the map · 1' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: /Fairview – Capitol/ }));
+    await expect(args.onChoose).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+  },
 };
-export const Loading: Story = { args: { state: { status: 'loading' } } };
+
+/** One that leaves the map, shown on the studio's map beside the list. */
+export const Chosen: Story = {
+  args: {
+    ...Default.args,
+    chosen: 'route:b',
+    chosenNote: <WaitingNote status="taken_down" isShown onShowCommuters={fn()} />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: /Fairview – Capitol/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(canvas.getByText(/Commuters see it until tonight/)).toBeVisible();
+  },
+};
+export const Loading: Story = {};
 export const Empty: Story = {
   args: { state: { status: 'ready', publishedAt: PUBLISHED_AT, subjects: [] } },
 };
 export const ErrorState: Story = {
   args: {
-    state: {
-      status: 'error',
-      message: 'The waiting list could not be read. Check your connection and try again.',
-      onRetry: () => undefined,
-    },
+    state: { status: 'error', onRetry: () => undefined },
   },
 };
 export const LongContent: Story = {

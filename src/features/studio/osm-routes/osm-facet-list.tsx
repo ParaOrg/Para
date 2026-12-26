@@ -1,6 +1,5 @@
-import { Button } from '@/design-system/primitives/button';
-
 import { OsmFacetOption } from './osm-facet-option';
+import { PanelNote } from '../common/panel-note';
 
 export interface FacetChoice {
   value: string;
@@ -9,7 +8,7 @@ export interface FacetChoice {
 }
 
 interface OsmFacetListProps {
-  /** The facet's name, over its values. */
+  /** The facet's name, as a screen reader hears the group. */
   title: string;
   /** Its values; null while the index they are counted from loads. */
   choices: readonly FacetChoice[] | null;
@@ -19,10 +18,7 @@ interface OsmFacetListProps {
   failure?: { text: string; onRetry: () => void } | null;
 }
 
-/**
- * A facet's values as checkboxes with their counts (the filter menu's right side,
- * 4999:3476). A long list (Network's) scrolls inside the menu.
- */
+/** A facet's values as checkboxes with their counts. A long list (Network's) scrolls inside. */
 export function OsmFacetList({
   title,
   choices,
@@ -33,17 +29,8 @@ export function OsmFacetList({
   const toggle = (value: string, isChecked: boolean) =>
     onChange(isChecked ? [...chosen, value] : chosen.filter((other) => other !== value));
   return (
-    <div role="group" aria-label={title} className="flex w-64 flex-col gap-0.5 p-2">
-      <p
-        aria-hidden
-        className="px-2.5 pt-1 pb-0.5 text-xs/4 font-semibold text-text-tertiary uppercase"
-      >
-        {title}
-      </p>
+    <div role="group" aria-label={title}>
       <FacetValues choices={choices} chosen={chosen} failure={failure} onToggle={toggle} />
-      {!failure && (
-        <p className="px-2.5 pt-1 text-xs/4 text-text-tertiary">Counts follow the other filters.</p>
-      )}
     </div>
   );
 }
@@ -59,21 +46,14 @@ interface FacetValuesProps {
 function FacetValues({ choices, chosen, failure, onToggle }: FacetValuesProps) {
   if (failure) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-2 px-2.5 py-1.5">
-        <p className="text-sm/5 text-text-primary">{failure.text}</p>
-        <Button variant="secondary" size="small" label="Try again" onClick={failure.onRetry} />
-      </div>
+      <PanelNote tone="problem" action={{ label: 'Try again', onPress: failure.onRetry }}>
+        {failure.text}
+      </PanelNote>
     );
   }
-  if (choices === null) {
-    return (
-      <p role="status" className="px-2.5 py-1.5 text-sm/5 text-text-tertiary">
-        Loading…
-      </p>
-    );
-  }
+  if (choices === null) return <PanelNote tone="busy">Loading…</PanelNote>;
   return (
-    <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+    <div className="-mx-1 flex max-h-72 flex-col gap-1 overflow-y-auto p-1">
       {choices.map((choice, index) => (
         <OsmFacetOption
           key={choice.value}

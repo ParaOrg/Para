@@ -10,12 +10,12 @@ import { OsmDrawerActions } from './osm-drawer-actions';
 import { OsmDrawerSketch } from './osm-drawer-sketch';
 import { inParaStateOf, type DrawnState } from './osm-in-para';
 import { OsmInParaBadge } from './osm-in-para-badge';
+import { OsmNeedsWork } from './osm-needs-work';
 import { OsmRouteDetails } from './osm-route-details';
-import { MODE_LABELS, OsmModeIcon } from './osm-route-modes';
+import { MODE_LABELS, ModeTile } from './osm-route-modes';
 import type { OsmRouteSummary } from './osm-route-schema';
-import { needsWorkOf } from './osm-table-filter';
+import { needsWorkText, osmRouteEnds, osmRouteName } from './osm-route-words';
 import { useOsmRouteQuery } from './use-osm-route-query';
-import { statusClasses } from '../common/status-look';
 
 interface OsmRouteDrawerProps {
   summary: OsmRouteSummary;
@@ -25,22 +25,11 @@ interface OsmRouteDrawerProps {
   onClose: () => void;
 }
 
-/** "Needs work · 2 gaps, no stops", or null for a route that needs none. */
-function needsWorkText(summary: OsmRouteSummary): string | null {
-  const reasons = needsWorkOf(summary).map((reason) => {
-    if (reason === 'gaps') return `${summary.gapCount} ${summary.gapCount === 1 ? 'gap' : 'gaps'}`;
-    return reason === 'no-stops' ? 'no stops' : 'clipped';
-  });
-  return reasons.length === 0 ? null : `Needs work · ${reasons.join(', ')}`;
-}
-
 /**
- * One OSM route's details (4998:3111), over the table's right side, which keeps its width. Not
- * modal: a labelled panel beside the table, whose rows, filters and search keep working. The
- * focus moves into it as it opens and back to the row as it closes (✕ or Escape). It stands in the
- * box under the switch's band, beside the scrolling table, so its top is the band's bottom. The
- * route's own file is read for its sketch and gaps. Its shadow, Figma's -8 0 32 at 10%, is bound
- * to no effect style: shadow-large, the nearest, is used.
+ * One OSM route's own panel (Figma 71:1110), over the table's right side, which keeps its width; a
+ * phone's whole page. Not modal: a labelled panel beside the table, whose rows, filters and search
+ * keep working. The focus moves into it as it opens and back to the row as it closes (✕ or
+ * Escape). The route's own file is read for its sketch and gaps.
  */
 export function OsmRouteDrawer({ summary, drawnState, extractAt, onClose }: OsmRouteDrawerProps) {
   const ref = useRef<HTMLElement>(null);
@@ -51,25 +40,23 @@ export function OsmRouteDrawer({ summary, drawnState, extractAt, onClose }: OsmR
   const needsWork = needsWorkText(summary);
   const inPara = inParaStateOf(summary.id, drawnState);
   const isInParaKnown = inPara === 'yes' || inPara === 'no';
-  const fromTo = [summary.from, summary.to].filter(Boolean).join(' → ');
+  const detail = [MODE_LABELS[summary.kind], osmRouteEnds(summary)].filter(Boolean).join(' · ');
 
   return (
     <aside
       ref={ref}
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="absolute inset-y-0 right-0 z-40 flex w-120 flex-col gap-5 overflow-y-auto border-l border-stroke-secondary bg-bg-surface px-6 py-5 shadow-large focus:outline-none"
+      className="absolute inset-0 z-40 flex flex-col gap-4 overflow-y-auto bg-para-surface-default p-4 font-sn-pro focus:outline-none sm:left-auto sm:w-106 sm:border-l sm:border-para-border-subtle sm:p-5 sm:shadow-large"
     >
-      <div className="flex items-center gap-2">
-        <OsmModeIcon kind={summary.kind} />
-        {summary.ref && (
-          <span className="rounded-md bg-para-surface-sunken px-1.5 text-sm/5 font-semibold text-text-primary">
-            {summary.ref}
-          </span>
-        )}
-        <p className="flex-1 text-xs/4 font-medium text-text-tertiary">
-          {MODE_LABELS[summary.kind]} · OSM relation
-        </p>
+      <div className="flex items-center gap-3">
+        <ModeTile kind={summary.kind} size="title" />
+        <div className="min-w-0 flex-1">
+          <h2 id={titleId} className="text-lg/6.5 font-bold wrap-anywhere text-para-text-primary">
+            {osmRouteName(summary)}
+          </h2>
+          <p className="text-sm/5 wrap-anywhere text-para-text-secondary">{detail}</p>
+        </div>
         <IconButton
           variant="plain"
           size="small"
@@ -78,18 +65,12 @@ export function OsmRouteDrawer({ summary, drawnState, extractAt, onClose }: OsmR
           onClick={onClose}
         />
       </div>
-      <div className="flex flex-col gap-1">
-        <h2 id={titleId} className="text-xl/7 font-bold text-text-primary">
-          {summary.name || `Relation ${summary.id}`}
-        </h2>
-        {fromTo && <p className="text-sm/5 text-text-tertiary">{fromTo}</p>}
-        {(isInParaKnown || needsWork) && (
-          <div className="mt-0.5 flex items-center gap-1.5">
-            {isInParaKnown && <OsmInParaBadge inPara={inPara} />}
-            {needsWork && <p className={statusClasses('warning')}>{needsWork}</p>}
-          </div>
-        )}
-      </div>
+      {(isInParaKnown || needsWork) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {isInParaKnown && <OsmInParaBadge inPara={inPara} />}
+          {needsWork && <OsmNeedsWork>{needsWork}</OsmNeedsWork>}
+        </div>
+      )}
       <OsmDrawerActions routeId={summary.id} />
       <OsmDrawerSketch
         summary={summary}
@@ -98,7 +79,7 @@ export function OsmRouteDrawer({ summary, drawnState, extractAt, onClose }: OsmR
         onRetry={() => void route.refetch()}
       />
       <OsmRouteDetails summary={summary} route={route.data ?? null} drawnState={drawnState} />
-      <OsmCredit extractAt={extractAt} />
+      <OsmCredit extractAt={extractAt} size="panel" />
     </aside>
   );
 }

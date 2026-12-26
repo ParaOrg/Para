@@ -8,11 +8,11 @@ interface EndMarkProps {
   at: LngLat;
 }
 
-/** A ring on the map where an old Para route with no line ends, to draw to. A placeholder look. */
+/** A ring on the map where an old Para route with no line ends, to draw to: B's colour, as yet empty. */
 export function EndMark({ map, at }: EndMarkProps) {
   const el = useMarkerElement(
     'old-para-end',
-    'pointer-events-none size-5 rounded-full bg-surface shadow-large ring-4 ring-content-primary',
+    'pointer-events-none size-6 rounded-full border-4 border-orange-10 bg-para-surface-default shadow-large',
   );
   useMapMarker(map, el, at, { anchor: 'center' });
   return null;

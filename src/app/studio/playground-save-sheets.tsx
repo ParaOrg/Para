@@ -3,7 +3,9 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
+  DrawnFrom,
   ExtendPanel,
+  LineSourceContext,
   SaveSourceContext,
   StudioSaveSheets,
   type DrawPanels,
@@ -48,6 +50,7 @@ export function PlaygroundSaveSheets({
   draftHotspots,
 }: PlaygroundSaveSheetsProps) {
   const { onDrafted, onPublished, onUnpublished, onDiscarded } = saveFlow;
+  const lineSource = starts.isFromRoute ? <DrawnFrom starts={starts} draw={draw} /> : null;
 
   return (
     <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
@@ -55,26 +58,28 @@ export function PlaygroundSaveSheets({
         {panels.isExtending && (
           <ExtendPanel draw={draw} ends={target.extendEnds} isPhone={panels.isPhone} />
         )}
-        <StudioSaveSheets
-          panels={panels}
-          draw={draw}
-          saved={saved}
-          hotspots={hotspots}
-          target={target}
-          isWhole={starts.isWhole}
-          onStartFrom={starts.startInstead}
-          draftHotspots={draftHotspots}
-          onDrafted={(routeId) => {
-            if (routeId) void starts.osm.recordSaved(routeId);
-            onDrafted();
-          }}
-          onUnpublished={onUnpublished}
-          onDiscarded={onDiscarded}
-          onPublished={(routeId) => {
-            if (routeId) void starts.osm.recordSaved(routeId);
-            onPublished();
-          }}
-        />
+        <LineSourceContext value={lineSource}>
+          <StudioSaveSheets
+            panels={panels}
+            draw={draw}
+            saved={saved}
+            hotspots={hotspots}
+            target={target}
+            isWhole={starts.isWhole}
+            onStartFrom={starts.startInstead}
+            draftHotspots={draftHotspots}
+            onDrafted={(routeId) => {
+              if (routeId) void starts.osm.recordSaved(routeId);
+              onDrafted();
+            }}
+            onUnpublished={onUnpublished}
+            onDiscarded={onDiscarded}
+            onPublished={(routeId) => {
+              if (routeId) void starts.osm.recordSaved(routeId);
+              onPublished();
+            }}
+          />
+        </LineSourceContext>
       </SaveSourceContext>
     </div>
   );
