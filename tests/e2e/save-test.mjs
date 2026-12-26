@@ -546,7 +546,7 @@ check(
       .evaluate((el) => el === document.activeElement),
   );
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.getByTestId('sidebar').waitFor();
   check(
     '  the next new route begins in Draw, as a bus, with nothing on it to lose',

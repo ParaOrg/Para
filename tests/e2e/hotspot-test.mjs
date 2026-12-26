@@ -621,7 +621,7 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
   );
   check(
     '  and only the way north is listed as passing through',
-    /Passes through · 1.* To Fairview/.test(passes) && !/To Tala/.test(passes),
+    /Passes through .*Tala to Fairview To Fairview/.test(passes) && !/To Tala/.test(passes),
     passes,
   );
   await editor.screenshot({ path: 'hotspot-bound.png' });
@@ -818,7 +818,6 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
   await toBox(editor);
   await clickAt(editor, away);
   held = await heldOnce(editor, (h) => h.corners.length === corners.length + 1);
-  await toBoxDetails(editor);
   check(
     'entry points: a click on the map adds no corner beside the details, and one beside the box',
     atDetails === corners.length && held.corners.length === corners.length + 1,
@@ -844,6 +843,7 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
     metres(held.points[0].at, stepped) < 0.1 && held.corners.length === corners.length,
     JSON.stringify(held.points),
   );
+  await toBoxDetails(editor);
   await editor.screenshot({ path: 'hotspot-entry-points.png' });
 
   await editor.reload({ waitUntil: 'load' });
