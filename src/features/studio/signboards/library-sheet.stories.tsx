@@ -1,31 +1,30 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
-import { LibraryList } from './library-list';
+import { LibrarySheet } from './library-sheet';
 import { SAMPLE_DIRECTIONS, SAMPLE_HOTSPOTS, SAMPLE_SIGNBOARDS } from './signboard-story-data';
+import { StoryMapBox } from './story-map-box';
 
 const meta = {
   title: 'Features/Studio/SignboardLibraryList',
-  component: LibraryList,
-  // At the studio's panel's width; `phone` at a handset's.
+  component: LibrarySheet,
   decorators: [
     (Story, ctx) => (
-      <div
-        className={`flex h-150 flex-col bg-bg-surface font-sn-pro ${ctx.parameters.phone ? 'w-[390px]' : 'w-96'}`}
-      >
+      <StoryMapBox isPhone={ctx.parameters.phone === true}>
         <Story />
-      </div>
+      </StoryMapBox>
     ),
   ],
   args: {
     signboards: SAMPLE_SIGNBOARDS,
     hotspots: SAMPLE_HOTSPOTS,
     directions: SAMPLE_DIRECTIONS,
+    hidden: false,
     onOpen: fn(),
     onAdd: fn(),
     onBack: fn(),
   },
-} satisfies Meta<typeof LibraryList>;
+} satisfies Meta<typeof LibrarySheet>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -42,11 +41,17 @@ export const SearchedByHotspot: Story = {
   },
 };
 
+/** ✕ empties the search and leaves the caret in it. */
 export const NoMatch: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByRole('searchbox'), 'Naga');
-    await expect(canvas.getByRole('status')).toHaveTextContent('No signboard matches “Naga”.');
+    const search = canvas.getByRole('searchbox');
+    await userEvent.type(search, 'Naga');
+    await expect(canvas.getByRole('status')).toHaveTextContent('No signboard matches “Naga”');
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear search' }));
+    await expect(search).toHaveFocus();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(SAMPLE_SIGNBOARDS.length);
+    await userEvent.type(search, 'Naga');
   },
 };
 
@@ -58,4 +63,15 @@ export const NoHotspotYet: Story = {
   },
 };
 
+export const EveryOneHasAHotspot: Story = {
+  args: { signboards: SAMPLE_SIGNBOARDS.filter((s) => s.hotspotIds.length > 0) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('radio', { name: /No hotspot yet/ }));
+    await expect(canvas.getByRole('status')).toHaveTextContent('Every signboard has a hotspot');
+  },
+};
+
 export const Empty: Story = { args: { signboards: [] } };
+export const Loading: Story = { args: { signboards: null } };
+export const CouldNotRead: Story = { args: { signboards: null, onRetry: fn() } };

@@ -15,7 +15,7 @@ interface PanelEmptyProps {
   tone?: EmptyTone;
   title: string;
   detail: string;
-  /** The way on; none where there is nothing to do yet. */
+  /** The way on; none where there is nothing to do about it here. */
   action?: { label: string; onPress: () => void };
 }
 

@@ -7,21 +7,20 @@ import { createQueryClient } from '@/shared/lib/query-client';
 import { SignboardPage } from './signboard-page';
 import { routesListing } from './signboard-routes';
 import { SAMPLE_DIRECTIONS, SAMPLE_HOTSPOTS, SAMPLE_SIGNBOARDS } from './signboard-story-data';
+import { StoryMapBox } from './story-map-box';
 
 const [FAIRVIEW, , LITEX] = SAMPLE_SIGNBOARDS;
 
 const meta = {
   title: 'Features/Studio/SignboardPage',
   component: SignboardPage,
-  // At the studio's panel's width; `phone` at a handset's. Nothing it sends is answered: a story has no database.
+  // Nothing it sends is answered: a story has no database.
   decorators: [
     (Story, ctx) => (
       <QueryClientProvider client={createQueryClient()}>
-        <div
-          className={`flex h-200 flex-col bg-bg-surface font-sn-pro ${ctx.parameters.phone ? 'w-[390px]' : 'w-96'}`}
-        >
+        <StoryMapBox isPhone={ctx.parameters.phone === true}>
           <Story />
-        </div>
+        </StoryMapBox>
       </QueryClientProvider>
     ),
   ],
@@ -29,6 +28,7 @@ const meta = {
     signboard: FAIRVIEW,
     hotspots: SAMPLE_HOTSPOTS,
     map: null,
+    canPickOnMap: true,
     routes: routesListing(FAIRVIEW, SAMPLE_DIRECTIONS),
     way: {
       label: 'Shown to commuters going northbound',
@@ -87,7 +87,9 @@ export const NameMissing: Story = {
     const canvas = within(canvasElement);
     await userEvent.clear(canvas.getByRole('textbox', { name: 'Name' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Save signboard' }));
-    await expect(canvas.getByText('Give the signboard a name.')).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription(
+      'Give the signboard a name.',
+    );
   },
 };
 

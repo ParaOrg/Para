@@ -1,7 +1,7 @@
 import type { DirectionRow } from '@/features/routes/model/routes';
 
-import type { WaySwitch } from './signboard-page';
 import { shownTo } from './signboard-routes';
+import type { WaySwitch } from './signboard-way-switch';
 import type { DirectionSignboards } from './use-direction-signboards';
 import type { SwitchRefusal } from './use-signboard-library';
 import type { Signboard } from '../data/signboard-library-read';

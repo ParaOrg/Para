@@ -15,16 +15,14 @@ import type { Signboard } from '../data/signboard-library-read';
 import { signboardUrl } from '../data/signboards';
 
 interface RouteSignboardsProps extends MapHotspots {
-  /** The way on show, of a route this editor may change. */
+  /** The way on show. */
   direction: DirectionRow;
   directions: readonly DirectionRow[];
   library: SignboardLibraryDoor;
-  /** Where a signboard pointed at shows over its hotspot; none where a card covers the map. */
+  /** Where a signboard pointed at shows over its hotspot. */
   map?: MapLibreMap | null;
   /** What stands here where the database has no library yet. */
   fallback: ReactNode;
-  /** The room round the boards, where the card leaves it to them; `fallback` brings its own. */
-  className?: string;
 }
 
 /**
@@ -39,24 +37,21 @@ export function RouteSignboards({
   library,
   map = null,
   fallback,
-  className,
 }: RouteSignboardsProps) {
   const boards = useDirectionSignboards(direction, { hotspots, hotspotsAlong }, library);
   const [pointed, setPointed] = useState<Signboard | null>(null);
   if (boards.status === 'no-library') return fallback;
   if (boards.status !== 'ready')
     return (
-      <div className={className}>
-        <SignboardsNotice
-          listed={(direction.signboards ?? []).map(signboardUrl)}
-          onRetry={boards.status === 'failed' ? boards.retry : undefined}
-          refused={<RefusedSwitch refusal={library.refusal} directionId={direction.id} />}
-        />
-      </div>
+      <SignboardsNotice
+        listed={(direction.signboards ?? []).map(signboardUrl)}
+        onRetry={boards.status === 'failed' ? boards.retry : undefined}
+        refused={<RefusedSwitch refusal={library.refusal} directionId={direction.id} />}
+      />
     );
   const box = pointed && boxToPointAt(pointed, boards.passed, hotspots);
   return (
-    <div className={className}>
+    <>
       <SignboardSwitches
         boards={boards}
         hotspots={hotspots}
@@ -68,6 +63,6 @@ export function RouteSignboards({
       {map && pointed && box && (
         <SignboardMark key={pointed.id} map={map} hotspot={box} src={pointed.src} look="pointed" />
       )}
-    </div>
+    </>
   );
 }

@@ -2,7 +2,7 @@ interface SignboardPictureProps {
   src: string;
 }
 
-/** A signboard's picture as the lists draw it, 78 by 32 at most, beside its name, which says it. */
+/** A signboard's picture on a small white card, 80 by 40, beside its name, which says it. */
 export function SignboardPicture({ src }: SignboardPictureProps) {
   return (
     <img
@@ -10,7 +10,7 @@ export function SignboardPicture({ src }: SignboardPictureProps) {
       alt=""
       draggable={false}
       decoding="async"
-      className="h-8 w-19.5 shrink-0 object-contain"
+      className="h-10 w-20 shrink-0 rounded-md border border-para-border-default bg-para-surface-default object-contain"
     />
   );
 }

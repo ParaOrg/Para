@@ -1,11 +1,16 @@
-const ROWS = ['first', 'second', 'third'];
+interface RowsLoadingProps {
+  /** What is being read, for a screen reader: "Reading the saved routes…". */
+  words: string;
+  /** How many rows to draw. */
+  rows: number;
+}
 
-/** The route list while the routes are still being read (Figma 50:1082): three rows to come. */
-export function RouteListLoading() {
+/** A panel's list while it is still being read (Figma 50:1082, 69:1247): the rows to come. */
+export function RowsLoading({ words, rows }: RowsLoadingProps) {
   return (
     <div role="status" className="flex flex-col gap-3">
-      <span className="sr-only">Reading the saved routes…</span>
-      {ROWS.map((row) => (
+      <span className="sr-only">{words}</span>
+      {Array.from({ length: rows }, (_, row) => (
         <div
           key={row}
           aria-hidden

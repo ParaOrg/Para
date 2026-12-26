@@ -39,7 +39,9 @@ const REFUSALS: Record<string, string> = {
 /** A refusal in the editor's words; the database's own are for whoever reads the console. */
 function refusal(error: { code: string; message: string }): Error {
   console.warn(`A signboard was not saved: ${error.code} ${error.message}`);
-  return new Error(REFUSALS[error.code] ?? 'The signboard was not saved. Try again.');
+  return new Error(
+    REFUSALS[error.code] ?? 'The signboard was not saved. Check your connection, then try again.',
+  );
 }
 
 /**

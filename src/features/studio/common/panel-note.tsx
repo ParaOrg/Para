@@ -14,6 +14,7 @@ type NoteTone =
   | 'warning'
   | 'passed'
   | 'info'
+  | 'mind'
   | 'offline'
   | 'tap'
   | 'cut'
@@ -24,6 +25,8 @@ const SIGN = {
   warning: () => <StudioIcon sign="warning" />,
   info: InformationIcon,
   offline: () => <StudioIcon sign="offline" />,
+  // An i in the warning's colour: nothing is wrong, but it decides what to do next.
+  mind: InformationIcon,
   tap: () => <StudioIcon sign="tap" />,
   locked: () => <StudioIcon sign="lock" />,
   passed: () => <StudioIcon sign="passed" />,
@@ -37,6 +40,7 @@ const COLOUR = {
   warning: 'text-para-icon-warning',
   info: 'text-para-text-info',
   offline: 'text-para-icon-secondary',
+  mind: 'text-para-icon-warning',
   tap: 'text-para-text-action',
   locked: 'text-para-icon-secondary',
   passed: 'text-para-icon-success',
