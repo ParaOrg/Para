@@ -115,6 +115,17 @@ function clientWith(
 const babaanGuide = (canvas: ReturnType<typeof within>) =>
   canvas.queryByRole('button', { name: 'Drawing the last stop (babaan)' });
 
+/** Opens the end's list and picks a place in it. */
+async function chooseEnd(
+  canvas: ReturnType<typeof within>,
+  end: 'save-head' | 'save-tail',
+  place: string,
+) {
+  await userEvent.click(canvas.getByTestId(end));
+  const list = within(canvas.getByTestId('end-chooser'));
+  await userEvent.click(list.getByRole('button', { name: new RegExp(`^${place}`) }));
+}
+
 /** The footer's save, the form's submit. */
 const saveButton = (canvas: ReturnType<typeof within>) =>
   canvas.getByRole('button', { name: 'Save as draft' });
@@ -122,7 +133,7 @@ const saveButton = (canvas: ReturnType<typeof within>) =>
 const meta = {
   title: 'Features/Studio/SavePanel',
   component: SavePanel,
-  // The panel covers the map it sits over, as on a phone, so give it a map-sized box. The
+  // A phone's sheet along the map's foot, so give it a map-sized box. The
   // `beside` parameter floats it over the map's side instead, as on a computer.
   // Publish asks the review queries, so the panel sits under a query client of its own. The
   // `storedDraft` parameter puts a draft of the route in it, as Edit route's read leaves one.
@@ -203,7 +214,7 @@ const hintuan = (
 });
 /**
  * Two terminals and eleven hintuans: five boxes at SM Fairview (one typed "SM fairview"), two
- * each named Lagro and Fatima, Robinson and Malaria. The pickers must show six places, never a
+ * each named Lagro and Fatima, Robinson and Malaria. An end's list must show six places, never a
  * box name.
  */
 export const ManyBoxesOnePlace: Story = {
@@ -252,8 +263,7 @@ function drawingBack(): Drawing {
 
 /**
  * Tala – SM Fairview exists with its outbound drawn; this is its return trip,
- * drawn from SM Fairview. The panel says "Draw the return trip" over the
- * route's locked ends.
+ * drawn from SM Fairview. The route's ends are locked.
  */
 export const TheReturnTrip: Story = {
   args: { route: talaFairview, slotReversed: true, draw: drawingBack() },
@@ -362,7 +372,7 @@ const lagroFairviewOut: DirectionRow = {
 
 /**
  * Edit route on a saved direction: Head, Tail, Via, Signboard, Mode and Fare note are open,
- * and the panel says they are the route's, so a change is a change to both directions.
+ * and the panel says a change is a change to both directions.
  */
 export const EditRoute: Story = {
   args: {
@@ -377,7 +387,7 @@ export const EditRoute: Story = {
 };
 
 /**
- * A published route opened with Edit route, beside the map: Line detail says Published and the
+ * A published route opened with Edit route, beside the map: its pill says Published and the
  * footer offers Unpublish, until the line or a field changes: then Not saved, with the saves.
  */
 export const EditRoutePublished: Story = {
@@ -385,16 +395,16 @@ export const EditRoutePublished: Story = {
   args: { ...EditRoute.args, isPublished: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('line-detail')).toHaveTextContent('StatusPublished');
+    await expect(canvas.getByTestId('route-status')).toHaveTextContent('Published');
     await expect(canvas.getByRole('button', { name: 'Unpublish' })).toBeVisible();
     await userEvent.type(canvas.getByLabelText('Via (if applicable)'), 'Zabarte');
-    await expect(canvas.getByTestId('line-detail')).toHaveTextContent('StatusNot saved');
+    await expect(canvas.getByTestId('route-status')).toHaveTextContent('Not saved');
     await expect(canvas.getByRole('button', { name: 'Save as draft' })).toBeVisible();
   },
 };
 
 /**
- * Add signboard in Edit Route, beside the map: the direction's boards under Route Information, a
+ * Add signboard in Edit Route, beside the map: the direction's boards under its facts, a
  * placeholder until the owner draws it. On a phone the trip card keeps its own.
  */
 export const EditRouteSignboards: Story = {
@@ -410,7 +420,7 @@ export const EditRouteSignboards: Story = {
 
 /**
  * A route with a draft stored for it (here another editor's, as no one is signed in): the Draft
- * badge by the heading, Line detail says Draft, and Publish reads Approve.
+ * pill under the heading, and Publish reads Approve.
  */
 export const EditRouteWithDraft: Story = {
   parameters: {
@@ -434,8 +444,7 @@ export const EditRouteWithDraft: Story = {
   args: { ...EditRoute.args },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Draft', { selector: 'span' })).toBeVisible();
-    await expect(canvas.getByTestId('line-detail')).toHaveTextContent('StatusDraft');
+    await expect(canvas.getByTestId('route-status')).toHaveTextContent('Draft');
     await expect(canvas.getByRole('button', { name: 'Approve' })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Discard' })).toBeNull();
   },
@@ -467,8 +476,8 @@ export const EditRouteEndsTaken: Story = {
   args: EditRoute.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.selectOptions(canvas.getByTestId('save-head'), 'Lagro');
-    await userEvent.click(saveButton(canvas));
+    await chooseEnd(canvas, 'save-head', 'Lagro');
+    await expect(saveButton(canvas)).toBeDisabled();
     await expect(
       await canvas.findByText(/Another route already runs between these two places/),
     ).toBeVisible();
@@ -480,12 +489,12 @@ export const EditRouteTurnedRound: Story = {
   args: EditRoute.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.selectOptions(canvas.getByTestId('save-head'), 'SM Fairview');
-    await userEvent.selectOptions(canvas.getByTestId('save-tail'), 'Tala');
-    await userEvent.click(saveButton(canvas));
-    await expect(
-      await canvas.findByText(/Head and tail swapped would turn the route round/),
-    ).toBeVisible();
+    await chooseEnd(canvas, 'save-head', 'SM Fairview');
+    await chooseEnd(canvas, 'save-tail', 'Tala');
+    await expect(saveButton(canvas)).toBeDisabled();
+    await expect(canvas.getByTestId('save-reason')).toHaveTextContent(
+      'The ends are the other way round',
+    );
   },
 };
 
@@ -538,7 +547,7 @@ export const NewIkot: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('checkbox', { name: /Ikot: goes round, no ends/ })).toBeChecked();
     await expect(canvas.queryByTestId('save-head')).toBeNull();
-    await expect(canvas.getByRole('heading', { name: 'Route Information' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Route details' })).toBeVisible();
     await expect(canvas.getByTestId('save-timeline')).toHaveTextContent('Tala');
   },
 };
@@ -548,8 +557,9 @@ export const IkotWithoutASignboard: Story = {
   args: NewIkot.args,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(saveButton(canvas));
-    await expect(await canvas.findByText(/An ikot is called by its Ikot name/)).toBeVisible();
+    await expect(saveButton(canvas)).toBeDisabled();
+    await expect(canvas.getByText(/An ikot is called by its Ikot name/)).toBeVisible();
+    await expect(canvas.getByTestId('save-reason')).toHaveTextContent('Fix the Ikot name');
   },
 };
 
@@ -559,7 +569,7 @@ export const IkotSignboardTaken: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByLabelText('Ikot name'), ' up – IKOT');
-    await userEvent.click(saveButton(canvas));
+    await expect(saveButton(canvas)).toBeDisabled();
     await expect(await canvas.findByText(/Another ikot already has this signboard/)).toBeVisible();
   },
 };
@@ -567,15 +577,17 @@ export const IkotSignboardTaken: Story = {
 /** An open line, ticked by hand as an ikot: refused until it is closed on the map. */
 export const OpenLineTickedAsAnIkot: Story = {
   args: { draw: drawing([routed([{ name: 'Sinai Street', metres: 160 }])]), hotspots },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('checkbox', { name: /Ikot/ })).not.toBeChecked();
     await userEvent.click(canvas.getByRole('checkbox', { name: /Ikot/ }));
     await userEvent.type(canvas.getByLabelText('Ikot name'), 'UP – Ikot');
-    await userEvent.click(saveButton(canvas));
+    await expect(saveButton(canvas)).toBeDisabled();
     await expect(
       await canvas.findByText(/An ikot ends where it began.+go back to the map and/),
     ).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Go back and close it' }));
+    await expect(args.onBack).toHaveBeenCalled();
   },
 };
 
@@ -587,36 +599,34 @@ export const EditIkot: Story = {
     const toggle = canvas.getByRole('checkbox', { name: /Ikot: goes round, no ends/ });
     await expect(toggle).toBeChecked();
     await expect(toggle).toBeDisabled();
-    await expect(canvas.getByRole('heading', { name: 'Route Information' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'UP – Ikot' })).toBeVisible();
   },
 };
 
 /**
- * At a phone's width: the sheet fills the screen, its footer held at its foot, Back to map in
- * Exit's place. The sheet's `max-sm` reads the viewport, not the box, hence the phone viewport.
+ * At a phone's width: a sheet along the foot with its saves always in sight, the line's name in a
+ * card over the map's top.
  */
 export const Phone: Story = {
   globals: { viewport: { value: 'mobile1', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Back to map' })).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: 'Exit' })).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Back to the line' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Publish' })).toBeVisible();
   },
 };
 
-/** Beside the map on a computer: Exit in Back to map's place, and the footer's saves are Done. */
+/** Beside the map on a computer: what stands of it under its heading, and the two saves. */
 export const BesideTheMap: Story = {
   parameters: { beside: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Exit' })).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: 'Back to map' })).toBeNull();
+    await expect(canvas.getByTestId('route-status')).toHaveTextContent('Not saved');
     await expect(canvas.getByRole('button', { name: 'Publish' })).toBeVisible();
   },
 };
 
-/** An ikot beside the map: Ikot name in Origin and Destination's place, then Via and the mode. */
+/** An ikot beside the map: Ikot name in Origin and Destination's place, then Via and Vehicle. */
 export const BesideTheMapIkot: Story = {
   parameters: { beside: true },
   args: { existing: null },
@@ -625,9 +635,50 @@ export const BesideTheMapIkot: Story = {
     await userEvent.click(canvas.getByRole('checkbox', { name: /Ikot: goes round, no ends/ }));
     const labels = [...canvasElement.querySelectorAll('label')].map((l) => l.textContent.trim());
     const fields = labels.filter((l) =>
-      ['Ikot name', 'Via (if applicable)', 'Transportation mode', 'Origin'].includes(l),
+      ['Ikot name', 'Via (if applicable)', 'Vehicle', 'Origin'].includes(l),
     );
-    await expect(fields).toEqual(['Ikot name', 'Via (if applicable)', 'Transportation mode']);
+    await expect(fields).toEqual(['Ikot name', 'Via (if applicable)', 'Vehicle']);
+  },
+};
+
+/** Choosing where it starts: the places closest to the line first, a search, and the way back. */
+export const ChoosingTheOrigin: Story = {
+  parameters: { beside: true },
+  args: { hotspots: [...hotspots, lagro] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('save-head'));
+    await expect(canvas.getByRole('heading', { name: 'Choose the origin' })).toBeVisible();
+    const search = canvas.getByRole('textbox', { name: 'Place' });
+    await expect(search).toHaveFocus();
+    const near = canvas.getByRole('region', { name: 'Near the line’s start' });
+    await expect(within(near).getAllByRole('button')[0]).toHaveTextContent(/^Tala.*Terminal · /);
+    await userEvent.type(search, 'nowhere');
+    await expect(canvas.getByText('Nothing found for “nowhere”')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.getByTestId('save-head')).toHaveFocus();
+  },
+};
+
+/** The same list on a phone, over most of the screen. */
+export const PhoneChoosingTheDestination: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  args: ManyBoxesOnePlace.args,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('save-tail'));
+    await expect(canvas.getByRole('heading', { name: 'Choose the destination' })).toBeVisible();
+  },
+};
+
+/** No place at the line's end: its field says so, and the reason stays over the saves. */
+export const NoDestination: Story = {
+  parameters: { beside: true },
+  args: { hotspots: hotspots.slice(0, 1) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('save-reason')).toBeVisible();
+    await expect(saveButton(canvas)).toBeDisabled();
   },
 };
 
@@ -647,7 +698,6 @@ export const BesideTheMapTooShort: Story = {
     const canvas = within(canvasElement);
     await expect(saveButton(canvas)).toBeDisabled();
     await expect(canvas.getByText('Add at least 2 points')).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: 'Back to map' })).toBeNull();
   },
 };
 

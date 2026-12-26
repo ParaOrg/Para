@@ -58,8 +58,8 @@ export function reviewMessage(result: ReviewResult): string {
       return 'Published. The Studio map shows it now; the public map changes at the next publish.';
     case 'discarded':
       return result.usesLeft === undefined
-        ? 'Draft discarded. Published data is unchanged.'
-        : `Draft discarded. Published data is unchanged. A recording it was drawn from may still be listed as used (${result.usesLeft}).`;
+        ? 'Draft discarded. What is published is unchanged.'
+        : `Draft discarded. What is published is unchanged. A recording it was drawn from may still be listed as used (${result.usesLeft}).`;
     case 'conflict':
       return 'Published data changed since this draft began. Refresh and compare before making a new draft.';
     case 'revision_mismatch':
@@ -71,9 +71,9 @@ export function reviewMessage(result: ReviewResult): string {
     case 'draft_too_recent':
       return discardTooRecentMessage(result);
     case 'ends_taken':
-      return 'Another approved route already uses these ends and via. Change them in the sidebar and save, or discard this draft.';
+      return 'Another approved route already uses these ends and via. Change them and save, or discard this draft.';
     case 'loop_taken':
-      return 'An approved loop already uses this signboard and via. Change them in the sidebar and save, or discard this draft.';
+      return 'An approved loop already uses this signboard and via. Change them and save, or discard this draft.';
     case 'bad_payload':
     case 'payload_incomplete':
       return 'The draft is incomplete. Nothing was published. Discard it and draw it again.';

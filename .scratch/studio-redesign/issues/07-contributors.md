@@ -15,7 +15,7 @@ Figma: the page `2:217` (J, Contributors) of `uycUbCF0hKb8ORnzUCIZlm`, with its 
 - **Cut, withdrawn, unreadable, hidden, out of date** (J7, J9) are each a note in the panel, with what can be done about it.
 - **Hide, Block and Delete** (J8) ask in the studio's own dialog. What they write, and when, is unchanged.
 - **On the map** (J11): a card at the map's top right, folded on a tablet, a button and a sheet on a phone.
-- **A route started from a recording** (J10, ticket 04): its ride becomes the Transportation mode, said to come from the recording and free to change. Its flagged stops and hintos stand beside the line, **to look at only**. A card in the form says what came along and what was left behind.
+- **A route started from a recording** (J10, ticket 04): its ride becomes the Vehicle, said to come from the recording and free to change. Its flagged stops and hintos stand beside the line, **to look at only**. A card in the form says what came along and what was left behind.
 - **Three small leftovers** (ticket 06): a recording refused for a reason nobody gave says "No longer available", not "Withdrawn"; a list that cannot be read leaves the last one read in its place and says what it leaves out; and the check whether a recording may still be used gives up after 15 seconds.
 
 A recording's place still leaves the map at once on any no. A withdrawal takes the marks beside a line off too: they are read live from the recording, and kept nowhere. They are not in the drawing kept for a reload, the draft, the publish or what a point snaps to (`tests/unit/contribution-start-test.mjs`).

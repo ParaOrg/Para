@@ -13,3 +13,7 @@ export function modeWord(direction: Direction): string | undefined {
 
 /** A length to a tenth of a kilometre: "6.8 km". */
 export const kmWords = (metres: number): string => `${(metres / 1000).toFixed(1)} km`;
+
+/** How big a drawn line is: "4 points · 2.6 km". */
+export const sizeWords = (points: number, metres: number): string =>
+  `${points} ${points === 1 ? 'point' : 'points'} · ${kmWords(metres)}`;

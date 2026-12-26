@@ -6,7 +6,7 @@ import type { TransportMode } from '@/features/routes/model/routes';
 export interface DrawingOrigin {
   /** The mode the form opens on; null where it says none. */
   mode: TransportMode | null;
-  /** Under the Transportation mode, by the one that is picked. */
+  /** Under the Vehicle, by the one that is picked. */
   hintOf: (mode: TransportMode) => string | undefined;
   /** What came along with the line and what did not. */
   section: ReactNode;

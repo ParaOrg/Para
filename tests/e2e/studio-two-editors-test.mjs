@@ -242,10 +242,7 @@ async function editAndSave(page) {
   await openDetails(page);
   // Published and unchanged, the sidebar offers Unpublish, not a save: a via makes it a change.
   await page.getByLabel('Via (if applicable)').fill('Two Editors Road');
-  await page
-    .getByRole('button', { name: /^(Publish|Save as draft)$/ })
-    .last()
-    .click();
+  await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
   await page.getByText('Saved as a draft').waitFor({ timeout: 10000 });
 }
 
@@ -405,7 +402,7 @@ check(
 // lands while B's confirm is open, after the click: made before it, a refetch as the card settles
 // (staleTime 0) can read the fresh date first and rightly take Discard… away mid-click.
 await b.page.getByRole('button', { name: 'Discard…' }).click();
-const question = await answerQuestion(b.page, 'Discard', () => {
+const question = await answerQuestion(b.page, 'Discard draft', () => {
   db.tables.draft[0].updated_at = new Date().toISOString();
 });
 await b.page
@@ -425,7 +422,7 @@ db.tables.draft[0].updated_at = DAYS_8_AGO();
 await load(b.page);
 await openRouteFromPlace(b.page);
 await b.page.getByRole('button', { name: 'Discard…' }).click();
-await answerQuestion(b.page, 'Discard');
+await answerQuestion(b.page, 'Discard draft');
 await b.page.getByRole('button', { name: 'Edit route' }).waitFor({ timeout: 10000 });
 check(
   "B discards A's old draft after confirming: it is gone, and the card offers Edit route",
@@ -454,7 +451,7 @@ check(
     (await aPanel.getByRole('button', { name: 'Approve', exact: true }).isVisible()),
 );
 await aPanel.getByRole('button', { name: 'Discard', exact: true }).click();
-await answerQuestion(a.page, 'Discard');
+await answerQuestion(a.page, 'Discard draft');
 await a.page.getByText('Draft discarded').first().waitFor();
 check('A discards: no draft is left', db.tables.draft.length === 0);
 
@@ -499,10 +496,7 @@ const staleWrites = writesOf(db).length;
 await openDetails(b.page);
 // Published and unchanged, the sidebar offers Unpublish, not a save: a via makes it a change.
 await b.page.getByLabel('Via (if applicable)').fill('Two Editors Road');
-await b.page
-  .getByRole('button', { name: /^(Publish|Save as draft)$/ })
-  .last()
-  .click();
+await b.page.getByRole('button', { name: 'Save as draft', exact: true }).click();
 await b.page.getByText('This is being changed by Marisol').waitFor({ timeout: 10000 });
 check(
   "B's save from a card opened before A's draft is refused, and nothing is written",

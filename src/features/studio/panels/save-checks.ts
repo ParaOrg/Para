@@ -8,6 +8,17 @@ import { ENDS_TAKEN, LOOP_TAKEN } from '../data/route-save-input';
  * tests/unit/save-checks-test.mjs can hold the sentences and their order.
  */
 
+/** A field of the form a refusal is about, by the studio's word for it. */
+export type RefusedField = 'origin' | 'destination' | 'via' | 'ikot-name';
+
+/** Why a save cannot go. */
+export interface SaveRefusal {
+  /** The sentence. */
+  text: string;
+  /** The fields to change, the sentence under the last of them; none when it is about the line. */
+  fields: readonly RefusedField[];
+}
+
 /** What the refusals read from the form. */
 interface SaveCheck {
   headId: string;
@@ -22,16 +33,25 @@ interface SaveCheck {
 }
 
 /** Why the save cannot go, in the panel's words and order; null to go ahead. */
-export function saveRefusal(check: SaveCheck): string | null {
+export function saveRefusal(check: SaveCheck): SaveRefusal | null {
   if (!check.headId || !check.tailId) {
-    return 'Pick the place at each end. The route is named after them.';
+    return {
+      text: 'Pick the place at each end. The route is named after them.',
+      fields: [
+        ...(check.headId ? [] : ['origin' as const]),
+        ...(check.tailId ? [] : ['destination' as const]),
+      ],
+    };
   }
   if (check.headPlace && check.headPlace === check.tailPlace) {
-    return 'The two ends have to be different places.';
+    return { text: 'The two ends have to be different places.', fields: ['destination'] };
   }
-  if (check.endsTaken) return ENDS_TAKEN;
+  if (check.endsTaken) return { text: ENDS_TAKEN, fields: ['via'] };
   if (check.turnedRound) {
-    return 'Head and tail swapped would turn the route round, which Edit route cannot do: its directions keep their way round. Change one end at a time.';
+    return {
+      text: 'The ends are the other way round. This route’s directions keep their way round, so change one end at a time.',
+      fields: [],
+    };
   }
   return null;
 }
@@ -50,19 +70,41 @@ interface LoopSaveCheck {
 }
 
 /** Why an ikot cannot be saved, in the panel's words and order; null to go ahead. */
-export function loopSaveRefusal(check: LoopSaveCheck): string | null {
+export function loopSaveRefusal(check: LoopSaveCheck): SaveRefusal | null {
   if (check.signboard.trim() === '') {
-    return 'An ikot is called by its Ikot name: write what the jeep says, like UP – Ikot.';
+    return {
+      text: 'An ikot is called by its Ikot name: write what the jeep says, like UP – Ikot.',
+      fields: ['ikot-name'],
+    };
   }
   if (check.gapM > LOOP_CLOSED_M) {
     const howToClose = check.isFinger
       ? 'drag its last point onto the start point'
       : 'click the start point with Snap or Draw on';
-    return `An ikot ends where it began. This line ends ${Math.round(check.gapM)} m from its start: go back to the map and ${howToClose}.`;
+    return {
+      text: `An ikot ends where it began. This line ends ${Math.round(check.gapM)} m from its start: go back to the map and ${howToClose}.`,
+      fields: [],
+    };
   }
   if (check.placesCount < 2) {
-    return 'An ikot needs at least two places on it, so its trip has somewhere to start and somewhere to go.';
+    return {
+      text: 'An ikot needs at least two places on it, so its trip has somewhere to start and somewhere to go.',
+      fields: [],
+    };
   }
-  if (check.signboardTaken) return LOOP_TAKEN;
+  if (check.signboardTaken) return { text: LOOP_TAKEN, fields: ['ikot-name'] };
   return null;
+}
+
+const FIELD_WORD = {
+  origin: 'origin',
+  destination: 'destination',
+  via: 'via',
+  'ikot-name': 'Ikot name',
+} satisfies Record<RefusedField, string>;
+
+/** What the saves say while a refusal keeps them off: the field to fix, or, with none, the reason. */
+export function fixWords({ text, fields }: SaveRefusal): string {
+  if (fields.length === 0) return text;
+  return `Fix the ${fields.map((field) => FIELD_WORD[field]).join(' and the ')} to save this route.`;
 }

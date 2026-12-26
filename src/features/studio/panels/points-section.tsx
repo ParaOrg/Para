@@ -33,8 +33,8 @@ interface PointsSectionProps {
   isLocked: boolean;
   lit: LitPoint;
   onPick: (index: number, isAdding: boolean) => void;
-  /** Takes a point off the line; absent among the route's details, which list the ends alone. */
-  onRemove?: (index: number) => void;
+  /** Takes a point off the line. */
+  onRemove: (index: number) => void;
   /** Turns the line round; absent where it can't be. */
   onReverse?: () => void;
   /** Goes back to adding points, once the line has reached its end; absent until then. */
@@ -65,12 +65,12 @@ export function PointsSection({
       className={cn(
         'flex flex-col gap-3',
         // A long line scrolls in the list, which keeps a few rows on a window with little room.
-        onRemove && points.length > 3 ? 'min-h-40 shrink' : 'shrink-0',
+        points.length > 3 ? 'min-h-40 shrink' : 'shrink-0',
       )}
     >
       <div className="flex min-h-5 shrink-0 items-center justify-between">
         <h3 id={headingId} className="text-sm/5 font-semibold text-para-text-primary">
-          {onRemove ? 'Points' : 'Ends'}
+          Points
         </h3>
         {onReverse && (
           <span className="flex">

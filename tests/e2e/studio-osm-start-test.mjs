@@ -35,6 +35,7 @@ import {
   tables,
   writesSince,
 } from './lib/save-studio.mjs';
+import { endValue } from './lib/route-ends.mjs';
 
 const PHILCOA = [121.053065, 14.654165];
 const IKOT = [121.06234, 14.657689];
@@ -245,8 +246,7 @@ check(
 await done();
 check(
   'Done opens the save panel, its ends at Philcoa and UP - Ikot',
-  (await page.getByTestId('save-head').inputValue()) !== '' &&
-    (await page.getByTestId('save-tail').inputValue()) !== '',
+  (await endValue(page, 'save-head')) !== '' && (await endValue(page, 'save-tail')) !== '',
 );
 const before = log.length;
 const routesBefore = tables.route.length;

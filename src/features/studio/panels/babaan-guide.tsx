@@ -7,7 +7,7 @@ import { useBabaanGuideFold } from './babaan-guide-fold';
 import { BabaanGuideSteps } from './babaan-guide-steps';
 
 /**
- * How to draw a new route's last stop, its babaan (Figma 5135:2890), under the save panel's
+ * How to draw a new route's last stop, its babaan (the studio's Figma, E9), under the route's
  * fields, open until the editor folds it: its heading is the fold, a disclosure button, and the
  * fold is kept per browser (babaan-guide-fold.ts).
  */
@@ -17,7 +17,7 @@ export function BabaanGuide() {
 
   return (
     <section aria-labelledby={`${bodyId}-heading`} className="flex flex-col gap-3">
-      <h3 id={`${bodyId}-heading`} className="text-base/6 font-bold text-text-primary">
+      <h3 id={`${bodyId}-heading`} className="text-base/6 font-bold text-para-text-primary">
         <button
           type="button"
           aria-expanded={!isFolded}
@@ -29,7 +29,7 @@ export function BabaanGuide() {
           <span
             aria-hidden
             className={cn(
-              'flex size-5 shrink-0 text-text-tertiary *:size-full',
+              'flex size-5 shrink-0 text-para-icon-secondary *:size-full',
               !isFolded && 'rotate-180',
             )}
           >

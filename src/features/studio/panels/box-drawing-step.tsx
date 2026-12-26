@@ -4,7 +4,7 @@ import type { HotspotKind } from '@/features/routes/model/hotspots';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { boxNote, cornersWords } from './box-note';
-import { HotspotFormHeader } from './hotspot-form-header';
+import { FormHeader } from './form-header';
 import type { LineStatus } from './line-detail';
 import { RouteStatusPill } from './route-status-pill';
 import { PanelNote } from '../common/panel-note';
@@ -48,7 +48,7 @@ export function BoxDrawingStep({
   const note = boxNote(ring, coarsePointer());
   return (
     <>
-      <HotspotFormHeader
+      <FormHeader
         id={headingId}
         title={`${isEdit ? 'Edit' : 'New'} ${kind}`}
         backLabel="Leave the drawing"

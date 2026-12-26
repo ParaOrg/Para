@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { hotspotLabel, hotspotRing, type HotspotRow } from '@/features/routes/model/hotspots';
 import { isLoop } from '@/features/routes/model/routes';
@@ -37,12 +37,14 @@ export function useHotspotForm({
 
   const { names, aliases } = useHotspotNames(existing, hotspots);
   const { name, informal } = names;
+  // What Try again presses: the save that failed.
+  const lastIntent = useRef<SaveIntent>('draft');
   const saving = useHotspotSave({ onDrafted, onPublished, onConflict });
-  const { busy, error, setError } = saving;
+  const { busy, error, sayFailure } = saving;
   const hotspotId = existing?.id ?? area?.hotspotId ?? null;
 
   // The directions the outline can reach, read in full; Save waits for them.
-  const lined = useNearLines(ring, directions, setError);
+  const lined = useNearLines(ring, directions, sayFailure);
   const lines = lined ?? directions;
 
   const [station, setStation] = useState(existing?.line ?? null);
@@ -76,6 +78,7 @@ export function useHotspotForm({
     !arePlacesSame(ring, existing ? hotspotRing(existing) : []);
 
   const save = (intent: SaveIntent) => {
+    lastIntent.current = intent;
     void saving.save(
       { ring, hotspots, hotspotId },
       {
@@ -139,6 +142,7 @@ export function useHotspotForm({
     status,
     stored,
     save,
+    tryAgain: () => save(lastIntent.current),
     busy,
     error,
   } as const;

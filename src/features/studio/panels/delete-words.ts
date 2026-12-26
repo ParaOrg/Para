@@ -29,9 +29,10 @@ export const DELETED = `Deleted. ${LEAVES_MAP}`;
 export function takeDownQuestion(hotspot: HotspotRow): ConfirmQuestion {
   return {
     title: `Take down ${hotspot.kind} “${hotspotLabel(hotspot)}”?`,
-    detail: `${LEAVES_MAP} You can put it back.`,
+    detail:
+      'Its data is kept, and it leaves the public map at the next publish. You can put it back.',
     confirmLabel: 'Take down',
-    isDestructive: true,
+    isCautious: true,
   };
 }
 

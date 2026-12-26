@@ -14,10 +14,12 @@ const LOOK = {
 
 interface RouteStatusPillProps {
   status: RouteStatus | 'unsaved';
+  /** What published is called: on a card what it means to commuters, in a form that it is done. */
+  publishedWord?: 'Public' | 'Published';
 }
 
 /** Whether what is open is on the public map, has a draft, or is not saved yet; nothing until that is known. */
-export function RouteStatusPill({ status }: RouteStatusPillProps) {
+export function RouteStatusPill({ status, publishedWord = 'Public' }: RouteStatusPillProps) {
   if (status === 'unknown') return null;
   const { word, tone, icon } = LOOK[status];
   return (
@@ -28,7 +30,7 @@ export function RouteStatusPill({ status }: RouteStatusPillProps) {
       <span aria-hidden className="size-3.5 *:size-full">
         {icon}
       </span>
-      {word}
+      {status === 'published' ? publishedWord : word}
     </span>
   );
 }
