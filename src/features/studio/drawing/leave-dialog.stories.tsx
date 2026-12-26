@@ -75,5 +75,20 @@ export const SavedDirection: Story = {
   },
 };
 
+/** Opened from the toolbar, whose bar lets every press through to the map: it takes its own. */
+export const FromTheToolbar: Story = {
+  decorators: [
+    (Story) => (
+      <div className="pointer-events-none">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Discard' }));
+    await expect(args.onDiscard).toHaveBeenCalled();
+  },
+};
+
 /** At phone width: one under the other, Discard last. */
 export const Phone: Story = { globals: { viewport: { value: 'mobile1' } } };

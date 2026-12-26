@@ -17,8 +17,9 @@ export async function pickEnd(page, field, name) {
   await list.waitFor({ state: 'detached', timeout: 5000 });
 }
 
-/** Asks for a new place at an end of the line. */
+/** Asks for a new place at an end of the line, from its places when they are open already. */
 export async function newPlaceAt(page, field) {
-  await page.getByTestId(field).click();
-  await page.getByTestId('end-chooser').getByRole('button', { name: 'New place here' }).click();
+  const list = page.getByTestId('end-chooser');
+  if ((await list.count()) === 0) await page.getByTestId(field).click();
+  await list.getByRole('button', { name: 'New place here' }).click();
 }

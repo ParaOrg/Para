@@ -845,7 +845,7 @@ check(
   fieldSizes.length >= PHONE_SHEET_FIELDS && small.length === 0,
   `${fieldSizes.length} fields measured, ${small.length} under 16 px: ${JSON.stringify(small)}`,
 );
-const phoneSave = phone.getByRole('button', { name: /^(Publish|Save as draft)$/ }).last();
+const phoneSave = phone.getByRole('button', { name: 'Save as draft', exact: true });
 const saveAt = await rect(phoneSave);
 check(
   '  Save shows at the foot, above the home bar',

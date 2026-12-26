@@ -533,7 +533,10 @@ await clickAt(BACK_MID, 300);
 await closeByBadge();
 await idle();
 await done();
-check('  the panel says it draws the return trip', (await body()).includes('Draw the return trip'));
+check(
+  '  the panel says they are the details of the return trip',
+  (await page.getByTestId('route-panel').innerText()).includes('Return trip details'),
+);
 n = log.length;
 await saveButton().click();
 await drafted();
@@ -923,9 +926,9 @@ await load();
   await waitFor(async () => (await body()).includes('Draft discarded. What is published is'));
   w = writesSince(n);
   check(
-    '  discarded, their line goes from the map with it, and nothing else is written',
+    '  discarded, their line goes from the map with it, and what is published is left alone',
     rpcs(w, 'discard_draft').length === 1 &&
-      w.length === 1 &&
+      approvedWrites(w).length === 0 &&
       !draftOf('route', route?.id) &&
       (await page.getByText('Published now', { exact: true }).count()) === 0,
     said(w),

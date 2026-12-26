@@ -242,10 +242,7 @@ async function editAndSave(page) {
   await openDetails(page);
   // Published and unchanged, the sidebar offers Unpublish, not a save: a via makes it a change.
   await page.getByLabel('Via (if applicable)').fill('Two Editors Road');
-  await page
-    .getByRole('button', { name: /^(Publish|Save as draft)$/ })
-    .last()
-    .click();
+  await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
   await page.getByText('Saved as a draft').waitFor({ timeout: 10000 });
 }
 
@@ -499,10 +496,7 @@ const staleWrites = writesOf(db).length;
 await openDetails(b.page);
 // Published and unchanged, the sidebar offers Unpublish, not a save: a via makes it a change.
 await b.page.getByLabel('Via (if applicable)').fill('Two Editors Road');
-await b.page
-  .getByRole('button', { name: /^(Publish|Save as draft)$/ })
-  .last()
-  .click();
+await b.page.getByRole('button', { name: 'Save as draft', exact: true }).click();
 await b.page.getByText('This is being changed by Marisol').waitFor({ timeout: 10000 });
 check(
   "B's save from a card opened before A's draft is refused, and nothing is written",

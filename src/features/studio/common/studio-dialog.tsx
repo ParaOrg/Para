@@ -52,8 +52,9 @@ interface StudioDialogProps {
 
 /**
  * The studio's window (Figma 63:6, 82:1193): a card in the middle of a computer or a tablet, a
- * sheet at the foot of a phone, with the handle a sheet is known by, unless it asks a question. A modal dialog: the page
- * behind is inert, so Tab stays in it, and focus goes back to where it was when it closes.
+ * sheet at the foot of a phone, with the handle a sheet is known by, unless it asks a question. A
+ * modal dialog: the page behind is inert, so Tab stays in it, and focus goes back to where it was
+ * when it closes.
  */
 export function StudioDialog({
   labelledBy,
@@ -100,7 +101,8 @@ export function StudioDialog({
       onClose={handleClose}
       onKeyDown={handleKeyDown}
       className={cn(
-        'overflow-y-auto overscroll-contain bg-para-surface-default font-sn-pro text-para-text-primary shadow-large outline-none',
+        // Opened from the toolbar, whose bar lets presses through to the map.
+        'pointer-events-auto overflow-y-auto overscroll-contain bg-para-surface-default font-sn-pro text-para-text-primary shadow-large outline-none',
         isDimmed ? 'backdrop:bg-para-surface-scrim/50' : 'backdrop:bg-transparent',
         PLACE[place],
       )}

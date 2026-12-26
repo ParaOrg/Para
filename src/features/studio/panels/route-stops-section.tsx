@@ -69,8 +69,10 @@ export function RouteStopsSection({
             const { beyond } = stop;
             const isFirstBeyond = !!beyond && stops[i - 1]?.beyond !== beyond;
             const isLastBefore = beyond === 'start' && stops[i + 1]?.beyond !== 'start';
+            // A line can meet a place twice: an ikot does, and a line whose two ends are still one place.
+            const nth = stops.slice(0, i).filter(({ id }) => id === stop.id).length;
             return (
-              <Fragment key={stop.id}>
+              <Fragment key={`${stop.id}-${nth}`}>
                 {isFirstBeyond && beyond === 'end' && divider}
                 <StopRow
                   stop={stop}
