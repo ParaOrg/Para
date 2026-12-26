@@ -34,7 +34,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Near the first point: the badge, hidden from screen readers (the toolbar's button says it). */
+/** Near the first point: the badge, hidden from screen readers. */
 export const NearTheFirstPoint: Story = {
   play: async ({ canvasElement }) => {
     // The badge is placed in an effect, after the first paint.

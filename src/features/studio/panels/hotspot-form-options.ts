@@ -1,6 +1,7 @@
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
+import type { SaveToast } from './save-toasts';
 import type { Drawing } from '../drawing/use-drawing';
 
 /** What a hotspot's sidebar (HotspotPanel) and its form (useHotspotForm) are given. */
@@ -26,5 +27,5 @@ export interface HotspotFormOptions {
    */
   onConflict?: () => Promise<void>;
   /** The editor's own draft of the hotspot was dropped (Discard draft). */
-  onDiscarded?: (said: string) => void;
+  onDiscarded?: (said: SaveToast) => void;
 }

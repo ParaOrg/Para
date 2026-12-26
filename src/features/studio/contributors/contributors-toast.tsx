@@ -39,7 +39,11 @@ export function ContributorsToast({ notice, onDismiss }: ContributorsToastProps)
           </p>
         )}
       </div>
-      {notice?.kind === 'problem' && <Toast onDismiss={onDismiss}>{notice.text}</Toast>}
+      {notice?.kind === 'problem' && (
+        <Toast kind="problem" onDismiss={onDismiss}>
+          {notice.text}
+        </Toast>
+      )}
     </>
   );
 }

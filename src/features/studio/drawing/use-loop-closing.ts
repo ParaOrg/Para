@@ -86,10 +86,10 @@ function addOutboundLayers(map: MapLibreMap): void {
   );
 }
 
-/** What the toolbar needs to end a line where something began. */
+/** Where a line ends when it ends where something began. */
 export interface LoopPlan {
   closeAt: LngLat;
-  /** The way already drawn, which the toolbar's words name; null for a line that closes on its own first point. */
+  /** The way already drawn; null for a line that closes on its own first point. */
   other: 'papunta' | 'pabalik' | null;
 }
 
@@ -149,7 +149,7 @@ export function useLoopClosing(
         ? { closeAt: outboundStart, other: slotReversed === false ? 'pabalik' : 'papunta' }
         : null;
 
-  // Where a click closes the line: only while the toolbar's button could.
+  // Where a click closes the line: only once it has enough points, and is open.
   const closable =
     loop && !whyCannotCloseLoop(controlPoints, loop.closeAt, loop.other === null)
       ? loop.closeAt

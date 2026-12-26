@@ -22,7 +22,10 @@ const meta = {
     ),
   ],
   args: {
-    toast: { text: '"Tala" is where Tala – SM Fairview ends. Delete that route first.' },
+    toast: {
+      kind: 'problem',
+      text: '"Tala" is where Tala – SM Fairview ends. Delete that route first.',
+    },
     onDismiss: fn(),
   },
 } satisfies Meta<typeof SaveToasts>;
@@ -33,16 +36,24 @@ type Story = StoryObj<typeof meta>;
 /** A problem: announced as one. */
 export const Notice: Story = {
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('alert')).toBeVisible();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toBeVisible();
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
   },
 };
 
-/** A publish: what changes now and what at the next publish. */
+/** A publish: what changes now and what at the next publish. A success, so no alert. */
 export const Published: Story = {
   args: {
     toast: {
+      kind: 'success',
       text: 'Published. The Studio map shows it now; the public map changes at the next publish.',
     },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent(/^Published\./);
+    await expect(canvas.queryByRole('alert')).toBeNull();
   },
 };
 
@@ -50,6 +61,7 @@ export const Published: Story = {
 export const LongContent: Story = {
   args: {
     toast: {
+      kind: 'problem',
       text: '"Novaliches Bayan" is where Novaliches Bayan – SM Fairview – Lagro via Quirino Highway ends, and where two more routes start. Delete those routes first.',
     },
   },
@@ -62,6 +74,13 @@ export const LongContent: Story = {
  */
 export const Phone: Story = {
   args: LongContent.args,
+  parameters: { phone: true },
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+};
+
+/** A success on a phone. */
+export const PhonePublished: Story = {
+  args: Published.args,
   parameters: { phone: true },
   globals: { viewport: { value: 'mobile1', isRotated: false } },
 };

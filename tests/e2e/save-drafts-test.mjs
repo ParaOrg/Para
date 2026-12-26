@@ -24,6 +24,7 @@
 // flow starts from the approved map as save-test's does.
 import { chromium } from 'playwright';
 
+import { answerQuestion } from './lib/answer-question.mjs';
 import { readPublished } from './lib/big-map.mjs';
 import { BASE, bareStyle, harness, waitFor, waitForSource } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
@@ -146,12 +147,6 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + String(e)));
 page.on('console', (msg) => {
   if (msg.type() === 'error' && /Warning|key/.test(msg.text()))
     errors.push(msg.text().slice(0, 160));
-});
-let confirmAnswer = true;
-const confirms = [];
-page.on('dialog', (d) => {
-  confirms.push(d.message());
-  return confirmAnswer ? d.accept() : d.dismiss();
 });
 await bareStyle(page, '#e8e8e8');
 await signInAsEditor(page);
@@ -762,30 +757,28 @@ const stateBefore = structuredClone({
   l: tables.route_stop,
   s: tables.stop,
 });
-confirmAnswer = false;
-confirms.length = 0;
 n = log.length;
 await pressDelete();
+const asked = await answerQuestion(page, 'Cancel');
 await page.waitForTimeout(800);
 w = writesSince(n);
 check(
   'Delete with an own draft, Cancel: nothing changes',
-  confirms.length === 1 &&
-    OWN_CONFIRM.test(confirms[0] ?? '') &&
+  OWN_CONFIRM.test(asked) &&
     w.length === 0 &&
     draftOf('route', route?.id)?.id === ownDraft?.id &&
     draftOf('route', route?.id)?.revision === ownDraft?.revision &&
     !!tables.route_variant.find((v) => v.id === outV?.id)?.shape,
-  `${confirms.join(' | ')}; ${said(w)}`,
+  `${asked}; ${said(w)}`,
 );
-confirmAnswer = true;
 n = log.length;
 await pressDelete();
+await answerQuestion(page, 'Delete');
 await waitFor(async () => (await page.getByRole('button', { name: 'Edit route' }).count()) === 0);
 await page.waitForTimeout(800);
 w = writesSince(n);
 check(
-  'Delete with an own draft, OK: the draft is discarded, then the direction is deleted and approved',
+  'Delete with an own draft, Delete: the draft is discarded, then the direction is deleted and approved',
   rpcs(w, 'discard_draft').length === 1 &&
     rpcs(w, 'save_draft').length === 0 &&
     w.findIndex((x) => x.table === 'claim_draft') >
@@ -812,14 +805,13 @@ tables.draft.push({
   id: 'other-editors-draft',
   editor_id: '00000000-0000-4000-8000-0000000000ee',
 });
-confirms.length = 0;
 n = log.length;
 await pressDelete();
 await waitFor(async () => (await body()).includes('This is being changed by'));
 w = writesSince(n);
 check(
   "Delete refuses on another editor's draft: no confirm, no write",
-  confirms.length === 0 &&
+  (await page.getByTestId('confirm-dialog').count()) === 0 &&
     w.length === 0 &&
     !!tables.route_variant.find((v) => v.id === outV?.id)?.shape,
   said(w),
@@ -842,6 +834,7 @@ db.meanwhile = {
 };
 n = log.length;
 await pressDelete();
+await answerQuestion(page, 'Delete');
 await waitFor(async () => (await body()).includes(CONFLICT_SAID), 25000);
 w = writesSince(n);
 check(
@@ -862,6 +855,7 @@ await load();
 await openCard(OUT[1]);
 n = log.length;
 await pressDelete();
+await answerQuestion(page, 'Delete');
 await waitFor(async () => (await page.getByRole('button', { name: 'Edit route' }).count()) === 0);
 await page.waitForTimeout(800);
 w = writesSince(n);
@@ -896,6 +890,7 @@ check(
 await openCard(BACK_MID);
 n = log.length;
 await pressDelete();
+await answerQuestion(page, 'Delete');
 await waitFor(async () => (await page.getByRole('button', { name: 'Edit route' }).count()) === 0);
 await page.waitForTimeout(800);
 w = writesSince(n);
@@ -1046,6 +1041,7 @@ await clickAt([P1[0] + R * 0.7, P1[1] - R * 0.7], 700);
 }
 n = log.length;
 await page.getByRole('button', { name: 'Delete' }).click();
+await answerQuestion(page, 'Take down');
 await waitFor(() => tables.stop.find((x) => x.id === head?.id)?.status === 'taken_down');
 await page.setViewportSize({ width: 1280, height: 800 });
 w = writesSince(n);

@@ -20,6 +20,7 @@
 // was made and never answered has the map read again, and stores no second draft.
 import { chromium } from 'playwright';
 
+import { answerQuestion } from './lib/answer-question.mjs';
 import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, bareStyle, harness, waitFor, waitForMapSettled } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
@@ -110,7 +111,6 @@ async function editorPage(who) {
   const page = await context.newPage();
   // Between two cases the page is a blank one, where nothing may be stored.
   page.on('pageerror', (e) => page.url() !== 'about:blank' && errors.push(String(e)));
-  page.on('dialog', (dialog) => void dialog.accept());
   await bareStyle(page);
   await signInAsEditor(page, who);
   db = await fakeStudioDb(page, SEED, db);
@@ -386,6 +386,7 @@ for (const [name, kind] of Object.entries(KINDS)) {
     await button(who ? 'Discard…' : 'Discard', on)
       .first()
       .click();
+    await answerQuestion(on, 'Discard');
     check(
       `  a draft discarded${whose} takes the recording’s use back with it`,
       (await waitFor(

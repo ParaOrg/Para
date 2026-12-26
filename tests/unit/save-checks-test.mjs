@@ -56,7 +56,10 @@ test('the order: no end, then the same place, then ends taken, then turned round
 // ---------------------------------------------------------------- an ikot (0021)
 
 /** An ikot that may be saved: a signboard, a closed line, two places on it, nothing taken. */
-const okIkot = { signboard: 'UP – Ikot', gapM: 0, placesCount: 3, signboardTaken: false };
+const okIkot = {
+  ...{ signboard: 'UP – Ikot', gapM: 0, placesCount: 3 },
+  ...{ signboardTaken: false, isFinger: false },
+};
 
 test('an ikot with a signboard, a closed line and places goes ahead', () => {
   assert.equal(loopSaveRefusal(okIkot), null);
@@ -71,7 +74,12 @@ test('each ikot refusal in the words the panel shows', () => {
   );
   assert.equal(
     loopSaveRefusal({ ...okIkot, gapM: 120.4 }),
-    'An ikot ends where it began. This line ends 120 m from its start: go back to the map and press ⟲ Close the loop.',
+    'An ikot ends where it began. This line ends 120 m from its start: go back to the map and click the start point with Snap or Draw on.',
+  );
+  // A finger's tap on the start point selects it, so a phone is told what does close the line.
+  assert.match(
+    loopSaveRefusal({ ...okIkot, gapM: 120.4, isFinger: true }),
+    /120 m from its start: go back to the map and drag its last point onto the start point\.$/,
   );
   assert.equal(
     loopSaveRefusal({ ...okIkot, placesCount: 1 }),

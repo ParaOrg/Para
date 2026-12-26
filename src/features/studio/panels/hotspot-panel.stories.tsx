@@ -273,8 +273,9 @@ export const BesideTheMapPublishedUnpublishRefused: Story = {
   args: { ...EditTerminal.args, onCancel: undefined, saveBlocked: null, isPublished: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    window.confirm = () => true;
     await userEvent.click(canvas.getByRole('button', { name: 'Unpublish' }));
+    const question = within(await canvas.findByTestId('confirm-dialog'));
+    await userEvent.click(question.getByRole('button', { name: 'Unpublish' }));
     await expect(await canvas.findByRole('alert')).toBeVisible();
   },
 };

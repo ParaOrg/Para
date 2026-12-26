@@ -23,6 +23,7 @@
 // Publish is refused. B's Keep my draft on A's draft, sent straight to the database, is refused (refresh_draft_base).
 import { chromium } from 'playwright';
 
+import { answerQuestion } from './lib/answer-question.mjs';
 import { BASE, bareStyle, comeBackTo, harness, waitForSource } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
@@ -406,13 +407,10 @@ check(
 // Stale card: the draft is changed after the card opened, so the database refuses. The change
 // lands while B's confirm is open, after the click: made before it, a refetch as the card settles
 // (staleTime 0) can read the fresh date first and rightly take Discard… away mid-click.
-let question = '';
-b.page.once('dialog', (dialog) => {
-  question = dialog.message();
-  db.tables.draft[0].updated_at = new Date().toISOString();
-  void dialog.accept();
-});
 await b.page.getByRole('button', { name: 'Discard…' }).click();
+const question = await answerQuestion(b.page, 'Discard', () => {
+  db.tables.draft[0].updated_at = new Date().toISOString();
+});
 await b.page
   .getByText('Nothing was discarded. This draft was changed in the last 7 days.')
   .waitFor({
@@ -429,8 +427,8 @@ check(
 db.tables.draft[0].updated_at = DAYS_8_AGO();
 await load(b.page);
 await openRouteFromPlace(b.page);
-b.page.once('dialog', (dialog) => void dialog.accept());
 await b.page.getByRole('button', { name: 'Discard…' }).click();
+await answerQuestion(b.page, 'Discard');
 await b.page.getByRole('button', { name: 'Edit route' }).waitFor({ timeout: 10000 });
 check(
   "B discards A's old draft after confirming: it is gone, and the card offers Edit route",
@@ -442,7 +440,6 @@ db.tables.draft.push({ ...aDraft, updated_at: new Date().toISOString() });
 // ---- A discards from the sidebar; B can claim the route.
 // A tap on A's own dashed line opens the route line detail to read first; its Edit route opens
 // A's draft, whose footer has Discard for its maker.
-a.page.on('dialog', (dialog) => void dialog.accept());
 await openRoute(a.page);
 const aDetail = a.page.getByTestId('route-line-detail');
 await aDetail.waitFor({ timeout: 10000 });
@@ -459,6 +456,7 @@ check(
     (await aPanel.getByRole('button', { name: 'Approve', exact: true }).isVisible()),
 );
 await aPanel.getByRole('button', { name: 'Discard', exact: true }).click();
+await answerQuestion(a.page, 'Discard');
 await a.page.getByText('Draft discarded').first().waitFor();
 check('A discards: no draft is left', db.tables.draft.length === 0);
 

@@ -13,7 +13,7 @@ interface UseOldParaRouteStartOptions {
   map: MapLibreMap | null;
   draw: StartableDrawing;
   /** Says something in the Playground's toast. */
-  setNotice: (text: string | null) => void;
+  setNotice: (notice: { kind: 'problem'; text: string } | null) => void;
   /** Hears a drawing begun into a slot, with the line it was seeded from. */
   onSlotStart?: (routeId: string, line: readonly LngLat[]) => void;
 }
@@ -53,7 +53,10 @@ export function useOldParaRouteStart({
 
   const canBegin = () => {
     if (!draw.drawing) return true;
-    setNotice('Finish or cancel the drawing in progress first, then start again.');
+    setNotice({
+      kind: 'problem',
+      text: 'Finish or cancel the drawing in progress first, then start again.',
+    });
     return false;
   };
 

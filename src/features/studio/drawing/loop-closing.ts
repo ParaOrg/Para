@@ -56,7 +56,7 @@ const CLOSED_WITHIN_M = 1;
 const OWN_LOOP_POINTS = 3;
 
 /**
- * Why "Close the loop" cannot be pressed yet; null when it can. A line that
+ * Why a click cannot close the line yet; null when it can. A line that
  * closes on its own first point (`ownStart`) needs OWN_LOOP_POINTS first.
  */
 export function whyCannotCloseLoop(

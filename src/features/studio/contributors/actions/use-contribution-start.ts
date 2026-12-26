@@ -15,6 +15,7 @@ import { DRAWN_FROM_UNAVAILABLE } from '../../data/upload-available';
 import { useUploadCheck } from '../../data/use-contributions-query';
 import type { Drawing } from '../../drawing/use-drawing';
 import type { SaveSource } from '../../panels/save-source';
+import type { SaveToast } from '../../panels/save-toasts';
 
 /** The part of a drawing the start needs; the Playground's own state. */
 type StartableDrawing = Pick<
@@ -33,7 +34,7 @@ interface UseContributionStartOptions {
   map: MapLibreMap | null;
   draw: StartableDrawing;
   /** Says something in the Playground's toast. */
-  setNotice: (text: string | null) => void;
+  setNotice: (toast: SaveToast | null) => void;
 }
 
 /**
@@ -62,7 +63,10 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
   /** Begins the drawing in the Playground; one already under way is never thrown away. */
   const begin = (next: ContributionStart) => {
     if (draw.drawing) {
-      setNotice('Finish or cancel the drawing in progress first, then start again.');
+      setNotice({
+        kind: 'problem',
+        text: 'Finish or cancel the drawing in progress first, then start again.',
+      });
       return;
     }
     const around: LngLat[] = next.kind === 'direction' ? next.points : next.ring;

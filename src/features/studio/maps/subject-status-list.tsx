@@ -4,6 +4,8 @@ import { SubjectStatusView } from './subject-status-view';
 import type { PublicationSubject } from '../data/publication';
 import { reviewMessage } from '../data/review-commands';
 import { usePublicationQuery, useSubjectStatusMutation } from '../data/use-review-query';
+import type { ConfirmQuestion } from '../panels/confirm-dialog';
+import { useConfirm } from '../panels/use-confirm';
 
 /** How many routes and places a search lists: the search box is narrow, a name narrows it. */
 const MAX_SHOWN = 5;
@@ -19,11 +21,19 @@ interface SubjectStatusListProps {
 }
 
 const QUESTION = {
-  approved: (label: string) =>
-    `Take down "${label}"? Its data is kept, and it leaves the public map at the next publish. You can put it back.`,
-  taken_down: (label: string) =>
-    `Put back "${label}"? It returns to the public map at the next publish, if no route or terminal conflicts.`,
-} satisfies Record<PublicationSubject['status'], (label: string) => string>;
+  approved: (label: string) => ({
+    title: `Take down "${label}"?`,
+    detail:
+      'Its data is kept, and it leaves the public map at the next publish. You can put it back.',
+    confirmLabel: 'Take down',
+    isDestructive: true,
+  }),
+  taken_down: (label: string) => ({
+    title: `Put back "${label}"?`,
+    detail: 'It returns to the public map at the next publish, if no route or terminal conflicts.',
+    confirmLabel: 'Put back',
+  }),
+} satisfies Record<PublicationSubject['status'], (label: string) => ConfirmQuestion>;
 
 /**
  * Under the studio's search: the approved and taken-down routes and places whose name holds what is
@@ -33,11 +43,12 @@ const QUESTION = {
 export function SubjectStatusList({ query, onChanged }: SubjectStatusListProps) {
   const publication = usePublicationQuery();
   const mutation = useSubjectStatusMutation();
+  const { confirm, confirmDialog } = useConfirm();
   const [notice, setNotice] = useState<string | null>(null);
   const text = query.trim().toLowerCase();
 
-  const handlePress = (subject: PublicationSubject) => {
-    if (mutation.isPending || !window.confirm(QUESTION[subject.status](subject.label))) return;
+  const handlePress = async (subject: PublicationSubject) => {
+    if (mutation.isPending || !(await confirm(QUESTION[subject.status](subject.label)))) return;
     setNotice(null);
     mutation.mutateAsync(subject).then(
       (result) => {
@@ -59,21 +70,24 @@ export function SubjectStatusList({ query, onChanged }: SubjectStatusListProps) 
           .filter((subject) => subject.label.toLowerCase().includes(text))
           .slice(0, MAX_SHOWN);
   return (
-    <SubjectStatusView
-      state={
-        text.length < 2
-          ? 'idle'
-          : publication.isPending
-            ? 'reading'
-            : publication.isError
-              ? 'failed'
-              : 'ready'
-      }
-      matches={matches}
-      notice={notice}
-      isBusy={mutation.isPending}
-      onPress={handlePress}
-      onRetry={() => void publication.refetch()}
-    />
+    <>
+      <SubjectStatusView
+        state={
+          text.length < 2
+            ? 'idle'
+            : publication.isPending
+              ? 'reading'
+              : publication.isError
+                ? 'failed'
+                : 'ready'
+        }
+        matches={matches}
+        notice={notice}
+        isBusy={mutation.isPending}
+        onPress={(subject) => void handlePress(subject)}
+        onRetry={() => void publication.refetch()}
+      />
+      {confirmDialog}
+    </>
   );
 }

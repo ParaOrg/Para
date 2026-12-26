@@ -457,8 +457,9 @@ export const EditRoutePublishedUnpublishRefused: Story = {
   args: { ...EditRoute.args, isPublished: true, onCancel: undefined, saveBlocked: null },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    window.confirm = () => true;
     await userEvent.click(canvas.getByRole('button', { name: 'Unpublish' }));
+    const question = within(await canvas.findByTestId('confirm-dialog'));
+    await userEvent.click(question.getByRole('button', { name: 'Unpublish' }));
     // The refusal makes the drafts read again, and Add signboard's read has no database here:
     // its own notice is an alert too. The Unpublish one is the other.
     const alerts = await canvas.findAllByRole('alert');
@@ -579,7 +580,9 @@ export const OpenLineTickedAsAnIkot: Story = {
     await userEvent.click(canvas.getByRole('checkbox', { name: /Ikot/ }));
     await userEvent.type(canvas.getByLabelText('Ikot name'), 'UP – Ikot');
     await userEvent.click(saveButton(canvas));
-    await expect(await canvas.findByText(/An ikot ends where it began/)).toBeVisible();
+    await expect(
+      await canvas.findByText(/An ikot ends where it began.+go back to the map and/),
+    ).toBeVisible();
   },
 };
 

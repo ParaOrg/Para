@@ -1,6 +1,7 @@
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionDrawing, DirectionRow } from '@/features/routes/model/routes';
 
+import type { SaveToast } from './save-toasts';
 import { useIsWideScreen } from './use-is-wide-screen';
 import { isAnothersDraft } from '../data/draft-lock';
 import type { DraftRow } from '../data/review-schema';
@@ -43,7 +44,7 @@ interface UseOpenDraftOptions {
   /** Opens a hotspot's card, which opens its sidebar beside the map on a computer. */
   openPlace: (hotspotId: string) => void;
   /** Says what went wrong opening it. */
-  setNotice: (text: string) => void;
+  setNotice: (toast: SaveToast) => void;
   /** Which draft-only route's detail is open (useDraftTrip): the page reads it before the cards. */
   draftTrip: { open: (directionId: string | null) => void };
 }
@@ -78,7 +79,7 @@ export function useOpenDraft({
 
   // A draft whose payload cannot be read says so.
   const cannotOpen = (): DraftOpening => {
-    setNotice(CANNOT_OPEN);
+    setNotice({ kind: 'problem', text: CANNOT_OPEN });
     return 'unreadable';
   };
 
@@ -93,7 +94,8 @@ export function useOpenDraft({
     if (isAnothers(draft)) return 'held';
     fetchToEdit(drafted).then(
       ({ hotspot }) => editHotspot(draw, hotspot),
-      (err: unknown) => setNotice(err instanceof Error ? err.message : String(err)),
+      (err: unknown) =>
+        setNotice({ kind: 'problem', text: err instanceof Error ? err.message : String(err) }),
     );
     return 'opened';
   };

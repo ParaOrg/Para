@@ -45,6 +45,8 @@ interface LoopSaveCheck {
   placesCount: number;
   /** Another ikot already has this signboard and via. */
   signboardTaken: boolean;
+  /** Drawn with a finger, whose tap on the start point selects it and closes nothing. */
+  isFinger: boolean;
 }
 
 /** Why an ikot cannot be saved, in the panel's words and order; null to go ahead. */
@@ -53,7 +55,10 @@ export function loopSaveRefusal(check: LoopSaveCheck): string | null {
     return 'An ikot is called by its Ikot name: write what the jeep says, like UP – Ikot.';
   }
   if (check.gapM > LOOP_CLOSED_M) {
-    return `An ikot ends where it began. This line ends ${Math.round(check.gapM)} m from its start: go back to the map and press ⟲ Close the loop.`;
+    const howToClose = check.isFinger
+      ? 'drag its last point onto the start point'
+      : 'click the start point with Snap or Draw on';
+    return `An ikot ends where it began. This line ends ${Math.round(check.gapM)} m from its start: go back to the map and ${howToClose}.`;
   }
   if (check.placesCount < 2) {
     return 'An ikot needs at least two places on it, so its trip has somewhere to start and somewhere to go.';

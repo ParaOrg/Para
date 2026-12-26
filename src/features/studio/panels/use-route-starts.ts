@@ -6,6 +6,7 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import type { AddWay } from './add-way';
 import { sameWayNotice } from './return-trip-notes';
+import type { SaveToast } from './save-toasts';
 import type { OtherStart } from './start-choices';
 import type { SaveTarget } from './use-save-target';
 import type { Drawing } from '../drawing/use-drawing';
@@ -16,7 +17,7 @@ interface UseRouteStartsOptions {
   map: MapLibreMap | null;
   draw: StartableDrawing & Pick<Drawing, 'target' | 'cancel' | 'upload'>;
   /** Says something in the Playground's toast. */
-  setNotice: (text: string | null) => void;
+  setNotice: (toast: SaveToast | null) => void;
   /** The saved directions, for the slot's route and its drawn way, and the hotspots they end at. */
   saved: { directions: readonly DirectionRow[] };
   hotspots: { hotspots: readonly Hotspot[] };
@@ -42,7 +43,7 @@ export function useRouteStarts({
 }: UseRouteStartsOptions) {
   const onSlotStart = (routeId: string, line: readonly LngLat[]) => {
     const notice = sameWayNotice(directions, routeId, hotspots, line);
-    if (notice) setNotice(notice);
+    if (notice) setNotice({ kind: 'problem', text: notice });
   };
   const osm = useOsmRouteStart({
     map,

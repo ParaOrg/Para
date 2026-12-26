@@ -14,6 +14,7 @@
 import { basename } from 'node:path';
 
 import { chromium } from 'playwright';
+import { answerQuestion } from './answer-question.mjs';
 import { readPublished } from './big-map.mjs';
 import { BASE, bareStyle, harness, waitFor } from './harness.mjs';
 import { fakeTurnstile } from './fake-turnstile.mjs';
@@ -618,7 +619,6 @@ export async function open(signedIn, path, phone = false) {
     if (msg.type() === 'error' && /Warning|key/.test(msg.text()))
       warnings.push(msg.text().slice(0, 160));
   });
-  page.on('dialog', (d) => d.accept());
   await bareStyle(page, '#e8e8e8');
   await page.route(/\/rest\/v1\//, async (r) => {
     const out = await serve(r.request());
@@ -938,13 +938,17 @@ export async function addReturnTrip() {
   } else await page.getByTestId('trip-ends-switch').click();
 }
 
-/** The open trip's Delete: in the ⋮ menu on a computer's route line detail, on a phone's card. */
+/**
+ * The open trip's Delete, and its question's yes: in the ⋮ menu on a computer's route line detail,
+ * on a phone's card. Gives back what it asked.
+ */
 export async function pressDelete() {
   const more = page.getByTestId('route-line-detail').getByRole('button', { name: 'More' });
   if (await more.count()) {
     await more.click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
   } else await page.getByRole('button', { name: 'Delete' }).click();
+  return answerQuestion(page, 'Delete');
 }
 
 /**

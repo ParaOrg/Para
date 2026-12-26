@@ -107,13 +107,15 @@ export function HotspotPanel({
         busyIntent={form.busy}
         status={status}
         isUnpublishing={unpublishing.isBusy}
-        onUnpublish={() => unpublishing.unpublish(existing?.name ?? `this ${kind}`)}
+        onUnpublish={() => void unpublishing.unpublish(existing?.name ?? `this ${kind}`)}
         saveBlocked={blocked}
         onExit={handleExit}
         onCancel={onCancel}
         {...stored.footer}
       />
 
+      {unpublishing.confirmDialog}
+      {stored.confirmDialog}
       {isLeaving && (
         <LeaveDialog
           words={leaveWords(draw)}

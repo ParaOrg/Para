@@ -2,10 +2,20 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { sampleEntryPoints } from './entry-points-story-data';
-import { SAMPLE_POINTS, sampleDrawing } from './sample-drawing';
+import { missedSegment, RouterRefusal } from './router-misses';
+import { routedStretch, SAMPLE_POINTS, sampleDrawing } from './sample-drawing';
 import { StripNote } from './strip-note';
 
 const drawn = { controlPoints: SAMPLE_POINTS };
+/** The sample line's last stretch, left straight for `why`. */
+const missed = (why: Error) => ({
+  ...drawn,
+  segments: [
+    routedStretch(SAMPLE_POINTS[0], SAMPLE_POINTS[1]),
+    routedStretch(SAMPLE_POINTS[1], SAMPLE_POINTS[2]),
+    missedSegment(SAMPLE_POINTS[2], SAMPLE_POINTS[3], why),
+  ],
+});
 
 const meta = {
   title: 'Features/Studio/StripNote',
@@ -58,6 +68,39 @@ export const NoHintInMove: Story = {
   args: { draw: sampleDrawing({ ...drawn, moving: true }) },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('draw-hint')).toBeNull();
+  },
+};
+
+/** The router did not answer: the stretch is straight, and can be asked for again. */
+export const RouterUnanswered: Story = {
+  args: { draw: sampleDrawing(missed(new Error('OSRM 503'))) },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Drawn straight: no answer from the router.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(args.draw.setStretches).toHaveBeenCalledWith([2], 'snapped');
+  },
+};
+
+/** The router did not answer, at phone width. */
+export const RouterUnansweredPhone: Story = {
+  args: RouterUnanswered.args,
+  decorators: [
+    (Story) => (
+      <div className="flex w-75 justify-center">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+/** The router refused the last point: asking again would change nothing. */
+export const RouterTooFar: Story = {
+  args: { draw: sampleDrawing(missed(new RouterRefusal('NoSegment', 'coordinate 1'))) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Drawn straight: too far from a road.')).toBeVisible();
+    await expect(canvas.queryByRole('button')).toBeNull();
   },
 };
 

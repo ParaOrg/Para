@@ -10,6 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ReadableStream } from 'node:stream/web';
+import { routerNote } from '../../src/features/studio/drawing/router-misses.ts';
 import { snapSegments } from '../../src/features/studio/drawing/snap.ts';
 
 const A = [121.05, 14.7];
@@ -24,6 +25,9 @@ const answer = (status, body) => {
       headers: { 'content-type': 'application/json' },
     });
 };
+
+/** What the strip says of a line, with the points in `selected` picked. */
+const said = (segments, selected = []) => routerNote({ segments, selected });
 
 const step = (name, distance, coordinates) => ({ name, distance, geometry: { coordinates } });
 
@@ -57,6 +61,34 @@ test('an answer of another shape draws every gap straight, and does not throw', 
       ['freehand', [B, C]],
     ],
   );
+});
+
+test('no answer is said as no answer, wherever the stretch is, with the stretches to ask again', async () => {
+  answer(503, null);
+  const unanswered = await snapSegments([A, B, C]);
+  assert.match(said(unanswered).text, /no answer from the router/);
+  assert.deepEqual(said(unanswered).retry, [0, 1]);
+  globalThis.fetch = async () => {
+    throw new TypeError('Failed to fetch');
+  };
+  const [first] = await snapSegments([A, B]);
+  const drawn = { snap: 'freehand', coordinates: [B, C] };
+  assert.deepEqual(said([first, drawn]).retry, [0]);
+});
+
+test('a refusal is said of the last stretch or a selected point, too far apart from no way, with nothing to retry', async () => {
+  answer(400, { code: 'NoSegment', message: 'Could not find a matching segment for coordinate 1' });
+  const [far] = await snapSegments([A, B]);
+  assert.match(said([far]).text, /too far from a road/);
+  assert.deepEqual(said([far]).retry, []);
+  answer(400, { code: 'NoRoute', message: 'Impossible route between points' });
+  const [noWay] = await snapSegments([A, B]);
+  assert.match(said([noWay]).text, /found no way/);
+
+  const drawn = { snap: 'freehand', coordinates: [B, C] };
+  assert.equal(said([far, drawn]), null);
+  assert.match(said([far, drawn], [1]).text, /too far from a road/);
+  assert.equal(said([drawn]), null, 'a stretch drawn by hand has no reason to give');
 });
 
 test('called off while the answer is read, it throws the abort: the gap is not drawn straight', async () => {
