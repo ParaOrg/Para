@@ -48,6 +48,17 @@
 @custom-variant usable (&:not(:disabled));
 
 /*
+ * `tools-foot:` is the studio's map tools standing at the map's foot, all of them, zoom and Help
+ * too: a computer, or a tablet held upright. Anything smaller or shorter has the few a phone
+ * shows, at the map's top right, where a sheet at the foot leaves them clear (MapTools).
+ */
+@custom-variant tools-foot {
+  @media ((width >= 40rem) and (height >= 52rem)) or ((width >= 64rem) and (height >= 30rem)) {
+    @slot;
+  }
+}
+
+/*
  * BottomSheet (src/shared/ui/bottom-sheet.tsx) stops being a sheet once
  * the map is wide enough for what it floats as: its `corner` and `dock` kinds at
  * --container-float, its `card` kind at --container-wide (the widths are

@@ -18,9 +18,10 @@ import {
   listDirections,
   loadHotspotsFromSupabase,
   supabaseConfigError,
-  NEW_MENU_DOCK_FOOT,
   STUDIO_BASEMAPS,
   STUDIO_BASEMAP_THUMBNAILS,
+  SavedRoutesStatus,
+  StudioMessages,
   StudioSearch,
   type ContributionStart,
   type usePasswordRecovery,
@@ -46,15 +47,15 @@ import { isRidePickingOn } from '@/shared/config/env';
 import { useTurn } from '@/shared/hooks/commit-turn';
 
 import { AccountDialogs } from './account-dialogs';
-import { MapProblemBanner } from './map-problem-banner';
 import { MemoizedMapCreditsDock, MemoizedMapView } from './memoized-parts';
 import { OtherMaps } from './other-maps';
 import { PlaygroundCards } from './playground-cards';
 import { PlaygroundSaveSheets } from './playground-save-sheets';
 import { PlaygroundTools } from './playground-tools';
 import { HOTSPOT_MARKS, STUDIO_MAP_VIEW } from './studio-map-marks';
+import { useWorkshopOverview } from './use-workshop-overview';
 import { WorkshopBar } from './workshop-bar';
-import { WorkshopLocation } from './workshop-location';
+import { WorkshopMapTools } from './workshop-map-tools';
 
 /** A draft's dashed line is DraftLines' to open: a tap on it is not an empty one. */
 const DRAFT_TAP_LAYERS = [DRAFT_LINES_HIT];
@@ -235,6 +236,14 @@ export function Workshop({ session, recovery }: WorkshopProps) {
 
   // The map's credits, opened by its ⓘ: the page is out of reach under them.
   const credits = useMapCredits(root);
+  const showOverview = useWorkshopOverview({
+    map,
+    draw,
+    directions: saved.directions,
+    routeCards,
+    isRouteOpen: !!saved.selected || cards.choosing,
+    draftTrip: draftTrip.trip,
+  });
   const reloadMap = () => void Promise.all([saved.reload(), hotspots.reload()]);
 
   return (
@@ -265,16 +274,13 @@ export function Workshop({ session, recovery }: WorkshopProps) {
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
           <div ref={setContributorsPanel} className="contents" />
-          {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet); the New + says what it stands in the corner. */}
+          {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet). */}
           <div
             ref={root}
             data-map-box
             data-dock-host
             inert={isSheetOpen}
-            className={
-              'group/map @container relative min-h-0 min-w-0 flex-1 overflow-clip' +
-              (!draw.drawing && !cards.choosing ? ' ' + NEW_MENU_DOCK_FOOT : '')
-            }
+            className="group/map @container relative min-h-0 min-w-0 flex-1 overflow-clip"
           >
             {/* Inert on the other maps, so a keyboard cannot pan the camera that waits there. */}
             <div inert={!isPlayground && !isContributors} className="contents">
@@ -294,19 +300,24 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                   buttonRef={credits.buttonRef}
                 />
               )}
-              <WorkshopLocation
+              <WorkshopMapTools
                 map={map}
                 isMapLoaded={isMapLoaded}
                 saved={saved}
                 hotspots={hotspots}
                 routeCards={routeCards}
-                isPlayground={isPlayground}
                 cameraTurn={locatorTurn}
                 hushedAt={hushedAt}
+                onOverview={showOverview}
               />
             </div>
 
-            <MapProblemBanner config={supabaseConfigError} load={saved.error ?? hotspots.error} />
+            <SavedRoutesStatus
+              config={supabaseConfigError}
+              hasFailed={!!(saved.error ?? hotspots.error)}
+              isReading={isMapLoaded && saved.loading && saved.directions.length === 0}
+              onRetry={reloadMap}
+            />
 
             <OtherMaps
               studioMap={studioMap}
@@ -336,6 +347,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 onSubjectChanged={isPlayground ? reloadMap : undefined}
               />
             )}
+
+            <StudioMessages isDocked={cards.open} />
 
             {/* Out of the page's reach, not unmounted, on the other maps. */}
             <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>

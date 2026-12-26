@@ -360,7 +360,7 @@ check('  approved, both are places on the map', !!head && !!tail);
 // ---- 2. A route between them, saved as a draft with its slot
 await go(at(0, 0), 15);
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.waitForTimeout(200);
 for (const p of OUT) await clickAt(p, 300);
 await done();
@@ -914,7 +914,7 @@ const IKOT = [
 ];
 await go(at(0, 0), 15);
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.waitForTimeout(200);
 for (const p of IKOT) await clickAt(p, 300);
 await closeByBadge();
@@ -1071,7 +1071,7 @@ check(
   const form = (end) => page.getByRole('group', { name: `New place for the ${end}` });
   await go(at(0, 0.02), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   for (const p of L) await clickAt(p, 300);
   await done();
@@ -1130,7 +1130,7 @@ check(
 {
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   for (const p of [P1, at(0, 0.0035), P2]) await clickAt(p, 300);
   await idle();
@@ -1203,7 +1203,7 @@ check(
   await load();
   await go(at(0, -0.02), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   for (const p of [at(-0.0035, -0.022), at(0, -0.0232), at(0.0035, -0.022)]) await clickAt(p, 300);
   await done();

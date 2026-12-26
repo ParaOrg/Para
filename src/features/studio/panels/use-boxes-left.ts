@@ -12,7 +12,7 @@ interface Told {
   isUpdated: boolean;
 }
 
-/** What boxesLeftToasts says: the boxes a publish could not update at their place, and Try again. */
+/** What boxesLeftMessage says: the boxes a publish could not update at their place, and Try again. */
 export interface BoxesLeftState extends Told {
   onRetry: () => void;
 }
@@ -40,7 +40,7 @@ export function useBoxesLeft(onRetried: () => void): BoxesLeftState {
     [],
   );
   const retry = useRetryBoxesLeftMutation();
-  // The button can be pressed again while its toast slides away, before the next render.
+  // The button can be pressed again while its message is still up, before the next render.
   const isRetrying = useRef(false);
   const onRetry = () => {
     if (isRetrying.current) return;

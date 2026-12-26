@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { discardedToast } from './discarded-toast';
 import { DISCARD_OTHERS_QUESTION, DISCARD_QUESTION, KEEP_QUESTION } from './draft-questions';
-import type { SaveToast } from './save-toasts';
+import type { SaveToast } from './save-toast';
 import { useConfirm } from './use-confirm';
 import { useStudioSession } from '../auth/use-studio-session';
 import { otherDiscardOf } from '../data/draft-discard';

@@ -286,7 +286,7 @@ const view = async (points) => {
 };
 const newRoute = async () => {
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.getByTestId('draw-toolbar').waitFor({ timeout: 5000 });
 };
 const discard = async () => {
@@ -723,7 +723,7 @@ const toolPressed = (name) =>
   page.getByTestId('snap-draw').getByRole('button', { name }).getAttribute('aria-pressed');
 await view([A, B, C, D, E]);
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 5000 });
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
 await clickAt(A);

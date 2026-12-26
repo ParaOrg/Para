@@ -21,6 +21,7 @@ import { imagesOf } from './pin-images';
 import { addPins, removePins, setPins, setRideNameLit } from './pin-layers';
 import { keyAt } from './place-layers';
 import { addRecordingImages, FIXED_IMAGES } from './recording-images';
+import { setOwnOverview } from '../common/own-overview';
 import type { Contribution, ContributionDetail } from '../data/contributions-read';
 
 interface ContributionLayers {
@@ -129,8 +130,13 @@ export function useContributionLayers(
       return;
     const sw: LngLat = [west, south];
     const ne: LngLat = [east, north];
-    const padding = fitRoom(panel, map.getContainer().clientHeight, isStripAtFoot);
-    map.fitBounds([sw, ne], { padding, maxZoom: 16, duration: 0 });
+    const fit = (duration: number) => {
+      const padding = fitRoom(panel, map.getContainer().clientHeight, isStripAtFoot);
+      map.fitBounds([sw, ne], { padding, maxZoom: 16, duration });
+    };
+    fit(0);
+    // The map's Overview tool takes the camera back to it.
+    return setOwnOverview(() => fit(700));
   }, [map, openedId, west, south, east, north, panel, isStripAtFoot]);
 
   useEffect(() => {

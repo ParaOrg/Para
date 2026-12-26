@@ -300,7 +300,7 @@ await page.waitForTimeout(300);
   const L = [at(-0.003, 0.02), at(0, 0.0212), at(0.003, 0.02)];
   await go(at(0, 0.02), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   for (const p of L) await clickAt(p, 300);
   await done();
@@ -459,7 +459,7 @@ await page.waitForTimeout(300);
   const L = [at(-0.004, 0.0004), at(-0.0035, 0.002)];
   await go(at(-0.004, 0.001), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   for (const p of L) await clickAt(p, 300);
   await done();
@@ -618,7 +618,7 @@ await guest.evaluate(
 );
 await guest.waitForTimeout(400);
 await guest.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await guest.getByRole('menuitem', { name: /Routes/ }).click();
+await guest.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 for (const p of OUT) {
   const q = await guest.evaluate((ll) => {
     const r = window.__map.project(ll);
@@ -745,7 +745,7 @@ check(
 // again; on a phone its views fold into one menu button beside "Studio".
 const bandBox = await rect(phone.getByTestId('studio-top-bar'));
 const accountBox = await rect(phone.getByRole('button', { name: /^Account, / }));
-const ctrlBox = await rect(phone.locator('.maplibregl-ctrl-top-right'));
+const ctrlBox = await rect(phone.getByRole('button', { name: 'Turn on my location' }));
 check(
   'phone: the account button is in the Studio bar, below the notch',
   !!accountBox && accountBox.y >= 47 && accountBox.y + accountBox.height <= 99,
@@ -757,7 +757,7 @@ check(
     (await phone.getByRole('radiogroup', { name: 'Studio view' }).count()) === 0,
 );
 check(
-  'phone: the notch is paid once — the bar ends 52 under it, the map controls within 16 px of it',
+  'phone: the notch is paid once — the bar ends 52 under it, the map tools within 16 px of it',
   !!bandBox &&
     !!ctrlBox &&
     bandBox.y + bandBox.height === 99 &&
@@ -779,7 +779,7 @@ await phone.evaluate(
 );
 await phone.waitForTimeout(400);
 await phone.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
-await phone.getByRole('menuitem', { name: /Routes/ }).tap();
+await phone.getByRole('menuitem', { name: /^Route(?! from)/ }).tap();
 const pbox = await phone.locator('canvas.maplibregl-canvas').boundingBox();
 for (const p of [P1, at(0, -0.003), P2]) {
   const q = await phone.evaluate((ll) => {
@@ -1003,7 +1003,7 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
 {
   const handset = await open(true, '/studio/', true);
   await handset.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
-  await handset.getByRole('menuitem', { name: /Routes/ }).tap();
+  await handset.getByRole('menuitem', { name: /^Route(?! from)/ }).tap();
   await handset.evaluate(
     (c) => {
       window.__map.jumpTo({ center: c, zoom: 14.5 });
@@ -1055,7 +1055,7 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   await form.getByRole('button', { name: 'Back to map' }).tap();
   await discardDrawing(handset);
   await handset.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
-  await handset.getByRole('menuitem', { name: /Routes/ }).tap();
+  await handset.getByRole('menuitem', { name: /^Route(?! from)/ }).tap();
   for (const ll of pointsAt(0.0065).slice(0, 3)) await pressAt(handset, ll);
   await showForm();
   check(
