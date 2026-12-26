@@ -150,7 +150,8 @@ const startOver = async (seed) => {
 /** Opens what the map draws at a point, and its form where it has a card first. */
 const openAt = async (at, on) => {
   const edit = on.getByRole('button', { name: /^Edit / });
-  const opened = button('Approve', on).or(edit).first();
+  const strip = on.getByTestId('draw-toolbar');
+  const opened = button('Approve', on).or(edit).or(strip).first();
   // Pressed again until it is drawn there.
   const isOpen = await waitFor(async () => {
     const [x, y] = await on.evaluate((point) => {
@@ -167,8 +168,8 @@ const openAt = async (at, on) => {
   if (!isOpen) throw new Error(`nothing opened at ${at}: ${await text(on)}`);
   // A hintuan's form and another editor's draft hold it at once; a route's line comes first.
   if (await button('Approve', on).count()) return;
-  await edit.click();
-  await on.getByTestId('draw-toolbar').waitFor({ timeout: 10_000 });
+  if (await edit.count()) await edit.click();
+  await strip.waitFor({ timeout: 10_000 });
   await openDetails(on);
 };
 const drawing = () => page.getByTestId('draw-toolbar').waitFor({ timeout: 10_000 });
