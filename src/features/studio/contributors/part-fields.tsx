@@ -1,6 +1,7 @@
 import { TextField } from '@/design-system/primitives/text-field';
 
 import type { PartFieldsState } from './use-part-fields';
+import { PanelNote } from '../common/panel-note';
 import type { PartEnd } from '../strip/part-range';
 
 export const PART_FIELD_LABELS: Record<PartEnd, string> = { from: 'From (km)', to: 'To (km)' };
@@ -17,7 +18,7 @@ export function PartFields({
   handleKeyDown,
 }: PartFieldsState) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       <div className="flex items-start gap-3">
         {ENDS.map((end) => (
           <div key={end} className="min-w-0 flex-1">
@@ -35,9 +36,7 @@ export function PartFields({
           </div>
         ))}
       </div>
-      <p role="status" className="text-sm/5 text-text-tertiary empty:hidden">
-        {moved}
-      </p>
+      {moved && <PanelNote tone="info">{moved}</PanelNote>}
     </div>
   );
 }

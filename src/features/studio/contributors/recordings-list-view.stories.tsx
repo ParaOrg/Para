@@ -14,6 +14,7 @@ interface ListStoryProps {
   hasFailed?: boolean;
   isCut?: boolean;
   returnToId?: string | null;
+  isPhone?: boolean;
   onRetry?: () => void;
 }
 
@@ -25,6 +26,7 @@ function ListStory({
   hasFailed = false,
   isCut = false,
   returnToId = null,
+  isPhone = false,
   onRetry = () => undefined,
 }: ListStoryProps) {
   const filters = useRecordingsFilters();
@@ -34,12 +36,14 @@ function ListStory({
       filters={filters}
       counts={isRead ? tabCounts(contributions, filters.ride) : null}
       rows={rowsOf(contributions, filters.tab, filters.ride)}
+      listedDays={filters.days}
       countRead={contributions.length}
       isSignedIn={isSignedIn}
       isLoading={isLoading}
       hasFailed={hasFailed}
       isCut={isCut}
       returnToId={returnToId}
+      isPhone={isPhone}
       onRetry={onRetry}
       onSignIn={() => undefined}
       onOpenPlayground={() => undefined}
@@ -54,7 +58,7 @@ const meta = {
   component: ListStory,
   decorators: [
     (Story) => (
-      <div className="flex h-200 w-96 flex-col bg-bg-surface font-sn-pro">
+      <div className="flex h-200 w-96 flex-col bg-para-surface-raised font-sn-pro">
         <Story />
       </div>
     ),
@@ -63,6 +67,12 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** Chooses from a filter's menu, opened from its pill. */
+async function choose(canvas: ReturnType<typeof within>, filter: RegExp, choice: string) {
+  await userEvent.click(canvas.getByRole('button', { name: filter }));
+  await userEvent.click(canvas.getByRole('menuitemradio', { name: choice }));
+}
 
 /** It opens on what no route or hintuan has been drawn from yet. */
 export const Waiting: Story = {
@@ -96,7 +106,7 @@ export const All: Story = {
 export const OneRide: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.selectOptions(canvas.getByLabelText('Ride'), 'Bus');
+    await choose(canvas, /^Ride: /, 'Bus');
     await expect(canvas.getByRole('button', { name: 'Waiting 1' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'All 2' })).toBeVisible();
     await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
@@ -107,10 +117,24 @@ export const OneRide: Story = {
 export const NoneOfRide: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.selectOptions(canvas.getByLabelText('Ride'), 'Ferry');
+    await choose(canvas, /^Ride: /, 'Ferry');
     await expect(canvas.getByText('No Ferry recordings waiting')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Show any ride' }));
     await expect(canvas.getAllByRole('listitem')).toHaveLength(5);
+  },
+};
+
+/** On a phone, the filters open together in a sheet. */
+export const FiltersSheet: Story = {
+  args: { isPhone: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /^Ride: / }));
+    const sheet = within(await canvas.findByRole('dialog', { name: 'Filters' }));
+    await userEvent.click(sheet.getByRole('radio', { name: 'Bus' }));
+    await userEvent.click(sheet.getByRole('button', { name: /^Show 1 / }));
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
+    await expect(canvas.getByRole('button', { name: 'Ride: Bus' })).toBeVisible();
   },
 };
 
@@ -135,7 +159,7 @@ export const Empty: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Show the last 90 days' }));
     await expect(canvas.getByText('No recordings in the last 90 days')).toBeVisible();
     await expect(canvas.queryByRole('button', { name: /Show the last/ })).toBeNull();
-    await userEvent.selectOptions(canvas.getByLabelText('Received in'), 'Last 30 days');
+    await choose(canvas, /^Received in: /, 'Last 30 days');
   },
 };
 

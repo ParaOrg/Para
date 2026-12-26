@@ -6,6 +6,8 @@ export const contributionKeys = {
   lists: () => [...contributionKeys.all, 'list'] as const,
   list: (days: ContributionPeriod, showHidden: boolean) =>
     [...contributionKeys.all, 'list', days, showHidden] as const,
+  /** Of no list, for what watches one only at times. */
+  noList: () => [...contributionKeys.all, 'no-list'] as const,
   /** Every phone read: an upload deleted changes its phone's count. */
   phones: () => [...contributionKeys.all, 'phone'] as const,
   phone: (contributorId: string) => [...contributionKeys.all, 'phone', contributorId] as const,

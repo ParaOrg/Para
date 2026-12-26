@@ -1,10 +1,11 @@
-import { memo } from 'react';
+import { memo, use } from 'react';
 
 import { LOOP_CLOSED_M, isLineMode, type DirectionRow } from '@/features/routes/model/routes';
 
 import { BabaanGuide } from './babaan-guide';
 import { DetailsNotices } from './details-notices';
 import { DraftAlert } from './draft-alert';
+import { DrawingOriginContext } from './drawing-origin';
 import type { DrawnLine } from './drawn-line-sections';
 import { EditRouteSignboards } from './edit-route-signboards';
 import { EndsSection } from './ends-section';
@@ -67,6 +68,7 @@ export function RouteDetailsStep({
   const { ends, facts, isLoop, routeLocked } = panel;
   const modeLocked = routeLocked || isLineMode(existing?.route.mode); // a saved line stays one
   const { head, tail } = ends;
+  const origin = use(DrawingOriginContext);
   return (
     <>
       <div className={isPhone ? 'flex flex-col gap-5' : `${BESIDE_BODY} *:shrink-0`}>
@@ -88,6 +90,7 @@ export function RouteDetailsStep({
           />
         )}
         <RouteFields panel={panel} isModeLocked={modeLocked} />
+        {origin?.section}
         {/* A new route only: elsewhere an end changed is the route's, for both its directions, and a
             new place's box would stand at the line's start on the way back. */}
         {!isLoop && !panel.parent && <BabaanGuide />}

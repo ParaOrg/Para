@@ -376,7 +376,6 @@ flowchart TD
   features_studio_contributors --> features_studio_common
   features_studio_contributors --> features_studio_data
   features_studio_contributors --> features_studio_drawing
-  features_studio_contributors --> features_studio_osm_routes
   features_studio_contributors --> features_studio_panels
   features_studio_contributors --> features_studio_strip
   features_studio_contributors --> shared_hooks
@@ -485,7 +484,6 @@ flowchart TD
   features_studio_signboards --> features_studio_panels
   features_studio_signboards --> shared_ui
   features_studio_signboards --> shared_utils
-  features_studio_strip --> features_routes_map
   features_studio_strip --> shared_utils
   shared_lib --> shared_config
   shared_lib --> shared_utils
@@ -537,7 +535,7 @@ flowchart TD
 | `features/studio` | `features/studio/auth`, `features/studio/common`, `features/studio/contributors`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `features/studio/old-para-routes`, `features/studio/osm-routes`, `features/studio/panels`, `features/studio/public-view`, `features/studio/settings`, `features/studio/signboards` |
 | `features/studio/auth` | `design-system/primitives`, `features/routes/map`, `features/studio/common`, `features/studio/data`, `shared/lib`, `shared/ui` |
 | `features/studio/common` | `design-system/primitives`, `features/routes/cards`, `features/routes/map`, `features/routes/model`, `features/studio/contributors`, `features/studio/drawing`, `features/studio/panels`, `shared/hooks`, `shared/ui`, `shared/utils` |
-| `features/studio/contributors` | `design-system/foundation`, `design-system/primitives`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/common`, `features/studio/data`, `features/studio/drawing`, `features/studio/osm-routes`, `features/studio/panels`, `features/studio/strip`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
+| `features/studio/contributors` | `design-system/foundation`, `design-system/primitives`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/common`, `features/studio/data`, `features/studio/drawing`, `features/studio/panels`, `features/studio/strip`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/studio/data` | `features/routes/geo`, `features/routes/model`, `features/routes/published`, `features/studio/auth`, `shared/types`, `shared/utils` |
 | `features/studio/drawing` | `design-system/foundation`, `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/common`, `features/studio/data`, `features/studio/maps`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/studio/maps` | `design-system/foundation`, `design-system/primitives`, `features/routes/cards`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `features/routes/search`, `features/studio/common`, `features/studio/contributors`, `features/studio/data`, `features/studio/drawing`, `features/studio/osm-routes`, `features/studio/panels`, `shared/hooks`, `shared/ui`, `shared/utils` |
@@ -547,7 +545,7 @@ flowchart TD
 | `features/studio/public-view` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/studio/common`, `features/studio/data`, `features/studio/maps`, `features/studio/osm-routes`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/studio/settings` | `design-system/primitives`, `features/routes/map`, `features/studio/auth`, `features/studio/common`, `features/studio/drawing`, `features/studio/panels`, `shared/config`, `shared/ui`, `shared/utils` |
 | `features/studio/signboards` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/common`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `features/studio/panels`, `shared/ui`, `shared/utils` |
-| `features/studio/strip` | `features/routes/map`, `shared/utils` |
+| `features/studio/strip` | `shared/utils` |
 | `shared/config` | — |
 | `shared/hooks` | — |
 | `shared/lib` | `shared/config`, `shared/utils` |
@@ -574,7 +572,7 @@ A feature's `index.ts` is the only door into it for code outside the feature. Wh
 
 ### `features/studio`
 
-`AuthDialogs`, `NotEditor`, `SignIn`, `skipSignInForTests`, `useAuthFlow`, `usePasswordRecovery`, `StudioSessionProvider`, `SessionLoading`, `StudioDoor`, `useEditorSession`, `pickBasemap`, `setLabelsShown`, `useMapLook`, `useMessage`, `ownOverview`, `loadHotspotsFromSupabase`, `lineOf`, `listDirections`, `signOutEverywhere`, `signOutOfStudio`, `MapSourcesWindow`, `SettingsWindow`, `getSupabase`, `setSupabase`, `supabaseConfig`, `supabaseConfigError`, `DrawToolbar`, `STUDIO_BASEMAP_THUMBNAILS`, `startStudioBasemap`, `STUDIO_BASEMAPS`, `useBoxColours`, `useBoxInSight`, `useDrawing`, `useWarmTrainEdge`, `useFollow`, `useLoopClosing`, `DRAFT_LINES_HIT`, `LocateTool`, `LocateState`, `BackToRoute`, `makeStudioMapLoader`, `RouteNameHint`, `SavedRoutesStatus`, `MapTools`, `MapPlaceholder`, `MapSwitch`, `ViewsMenu`, `SwitchOption`, `useDraftsOnMap`, `StudioDrafts`, `StudioSearch`, `useStudioMap`, `useStudioView`, `useWheelNavigation`, `DrawingOnMap`, `AccountMenu`, `StudioBrand`, `NewMenu`, `StartHere`, `DrawnFrom`, `LineSourceContext`, `SaveSourceContext`, `LINE_SOURCE_HINT`, `saveMessage`, `StudioMessages`, `StudioHotspotCard`, `ExtendPanel`, `StudioSaveSheets`, `useDrawPanels`, `DrawPanels`, `RouteList`, `StudioRouteLineDetail`, `boxesLeftMessage`, `useBoxesLeft`, `useDeleteActions`, `useDraftOnly`, `useOpenDraft`, `useDraftTrip`, `DraftTrip`, `useSaveFlow`, `useSaveTarget`, `useIsWideScreen`, `AddWay`, `useRouteStarts`, `RouteStarts`, `SignboardLibrary`, `useLibraryBack`, `useSignboardLibrary`, `SignboardLibraryDoor`, `StudioPublicView`, `StudioContributors`, `ContributionHint`, `useContributionStart`, `ContributionStart`, `CONTRIBUTIONS`, `OsmRouteStartTools`, `useOsmRouteStart`, `OsmRouteStart`, `OsmRoutesPage`, `preloadOsmRoutesPage`, `goToStudioAddress`, `mapAddress`, `OldParaRouteStartTools`, `useOldParaRouteStart`, `fitToLine`
+`AuthDialogs`, `NotEditor`, `SignIn`, `skipSignInForTests`, `useAuthFlow`, `usePasswordRecovery`, `StudioSessionProvider`, `SessionLoading`, `StudioDoor`, `useEditorSession`, `pickBasemap`, `setLabelsShown`, `useMapLook`, `useMessage`, `ownOverview`, `loadHotspotsFromSupabase`, `lineOf`, `listDirections`, `signOutEverywhere`, `signOutOfStudio`, `MapSourcesWindow`, `SettingsWindow`, `getSupabase`, `setSupabase`, `supabaseConfig`, `supabaseConfigError`, `DrawToolbar`, `STUDIO_BASEMAP_THUMBNAILS`, `startStudioBasemap`, `STUDIO_BASEMAPS`, `useBoxColours`, `useBoxInSight`, `useDrawing`, `useWarmTrainEdge`, `useFollow`, `useLoopClosing`, `DRAFT_LINES_HIT`, `LocateTool`, `LocateState`, `BackToRoute`, `makeStudioMapLoader`, `RouteNameHint`, `SavedRoutesStatus`, `MapTools`, `MapPlaceholder`, `MapSwitch`, `ViewsMenu`, `SwitchOption`, `useDraftsOnMap`, `StudioDrafts`, `StudioSearch`, `useStudioMap`, `useStudioView`, `useWheelNavigation`, `DrawingOnMap`, `AccountMenu`, `StudioBrand`, `NewMenu`, `StartHere`, `DrawnFrom`, `LineSourceContext`, `SaveSourceContext`, `LINE_SOURCE_HINT`, `saveMessage`, `StudioMessages`, `StudioHotspotCard`, `ExtendPanel`, `StudioSaveSheets`, `useDrawPanels`, `DrawPanels`, `RouteList`, `StudioRouteLineDetail`, `boxesLeftMessage`, `useBoxesLeft`, `useDeleteActions`, `useDraftOnly`, `useOpenDraft`, `useDraftTrip`, `DraftTrip`, `useSaveFlow`, `useSaveTarget`, `useIsWideScreen`, `AddWay`, `useRouteStarts`, `RouteStarts`, `SignboardLibrary`, `useLibraryBack`, `useSignboardLibrary`, `SignboardLibraryDoor`, `StudioPublicView`, `StudioContributors`, `ContributionHint`, `DrawnFromRecordingForm`, `useContributionStart`, `ContributionStart`, `CONTRIBUTIONS`, `OsmRouteStartTools`, `useOsmRouteStart`, `OsmRouteStart`, `OsmRoutesPage`, `preloadOsmRoutesPage`, `goToStudioAddress`, `mapAddress`, `OldParaRouteStartTools`, `useOldParaRouteStart`, `fitToLine`
 
 ## Entry points
 

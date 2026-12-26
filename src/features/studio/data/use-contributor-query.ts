@@ -4,7 +4,7 @@ import { NoAnswerError } from './answer-limit';
 import { contributionKeys } from './contribution-keys';
 import { blockContributor, noteAsKept, unblockContributor } from './contributions-write';
 import { fetchContributor, type ContributorInfo } from './contributor-read';
-import { FAILS_OFFLINE } from './use-contributions-query';
+import { FAILS_OFFLINE } from './use-upload-check';
 
 /** The phone a recording came from; nothing is read for one no longer linked to its phone. */
 export function useContributorQuery(contributorId: string | null) {

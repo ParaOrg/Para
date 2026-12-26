@@ -28,6 +28,7 @@ import { chromium } from 'playwright';
 import { copiesFor, readPublished, shift } from './lib/big-map.mjs';
 import { BASE, bareStyle, harness } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
+import { filterRecordings } from './lib/filter-recordings.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 import { busyReader, countLongTasks, startProfile, whereItWent } from './lib/profile.mjs';
 
@@ -644,7 +645,7 @@ check(
 
   // Each choice: the period, and Hidden.
   const choose = async (days, showHidden) => {
-    await cpage.getByLabel('Received in').selectOption(String(days));
+    await filterRecordings(cpage, 'Received in', `Last ${days} days`);
     const hidden = cpage.getByRole('switch', { name: 'Hidden' });
     if (((await hidden.getAttribute('aria-checked')) === 'true') !== showHidden)
       await hidden.click();

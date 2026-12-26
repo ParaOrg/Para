@@ -19,19 +19,4 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Direction: Story = {
-  args: { source: { kind: 'direction', names: { start: 'SM Fairview', end: 'Cubao' } } },
-};
-
-export const DirectionWithoutNames: Story = {
-  args: { source: { kind: 'direction', names: { start: '', end: '' } } },
-};
-
-/** After a reload: the drawing is kept, the names its phone gave are not. */
-export const DirectionAfterReload: Story = {
-  args: { source: { kind: 'direction', names: null } },
-};
-
-export const Hintuan: Story = {
-  args: { source: { kind: 'hintuan', names: null } },
-};
+export const Default: Story = {};

@@ -30,20 +30,26 @@ export interface WayPoint {
   seconds: number;
 }
 
-/** A stop flagged or a hinto may start a hintuan's box, where it was made on a ride. */
-export const canDrawHintuan = ({ kind, mode, at }: WayPoint): boolean =>
-  (kind === 'flag' || kind === 'hinto') && mode === 'ride' && at !== null;
+/** A stop flagged or a hinto: what its contributor marked, not where it began or ended. */
+export const isMark = ({ kind }: WayPoint): boolean => kind === 'flag' || kind === 'hinto';
 
-/** Everything along a recording in the order it happened: its start, its stops and hintos, its end. */
-export function alongTheWay(c: Contribution, detail: ContributionDetail): WayPoint[] {
-  const { trail, marks, hintos, parts } = detail;
-  const point = (over: Pick<WayPoint, 'key' | 'kind' | 'time' | 'at'> & Partial<WayPoint>) => ({
+/** A stop flagged or a hinto may start a hintuan's box, where it was made on a ride. */
+export const canDrawHintuan = (point: WayPoint): boolean =>
+  isMark(point) && point.mode === 'ride' && point.at !== null;
+
+const pointOf =
+  (parts: ContributionDetail['parts']) =>
+  (over: Pick<WayPoint, 'key' | 'kind' | 'time' | 'at'> & Partial<WayPoint>): WayPoint => ({
     mode: modeAt(parts, over.time),
     note: null,
     seconds: 0,
     ...over,
   });
-  const between: WayPoint[] = [
+
+/** The stops flagged and the hintos of a recording, in the order they happened. */
+export function marksAlong({ trail, marks, hintos, parts }: ContributionDetail): WayPoint[] {
+  const point = pointOf(parts);
+  return [
     ...marks.map(({ at: time, note }, i) =>
       point({ key: `flag-${i}`, kind: 'flag', time, at: placeMark(trail, time), note }),
     ),
@@ -51,9 +57,15 @@ export function alongTheWay(c: Contribution, detail: ContributionDetail): WayPoi
       point({ key: `hinto-${seq}`, kind: 'hinto', time, at, seconds }),
     ),
   ].sort((a, b) => a.time - b.time);
+}
+
+/** Everything along a recording in the order it happened: its start, its stops and hintos, its end. */
+export function alongTheWay(c: Contribution, detail: ContributionDetail): WayPoint[] {
+  const { trail, parts } = detail;
+  const point = pointOf(parts);
   return [
     point({ key: 'start', kind: 'start', time: c.startedAt, at: trail[0]?.at ?? null }),
-    ...between,
+    ...marksAlong(detail),
     point({ key: 'end', kind: 'end', time: c.endedAt, at: trail.at(-1)?.at ?? null }),
   ];
 }

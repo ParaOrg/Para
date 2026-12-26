@@ -10,7 +10,7 @@ import {
   showContribution,
 } from './contributions-write';
 import { forgetRecording } from './unavailable-recordings';
-import { FAILS_OFFLINE } from './use-contributions-query';
+import { FAILS_OFFLINE } from './use-upload-check';
 
 /*
  * Each change shows at once in what was read before it, and the lists are read again behind that:

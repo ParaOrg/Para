@@ -37,7 +37,7 @@ const onlyNewest = (days: ContributionPeriod): string =>
 interface EmptyWords {
   title: string;
   detail: string;
-  action?: { label: string; onAction: () => void };
+  action?: { label: string; onPress: () => void };
 }
 
 /**
@@ -57,7 +57,7 @@ export function emptyWords(
       ...(days < LONGEST_PERIOD && {
         action: {
           label: `Show the last ${LONGEST_PERIOD} days`,
-          onAction: () => filters.setDays(LONGEST_PERIOD),
+          onPress: () => filters.setDays(LONGEST_PERIOD),
         },
       }),
     };
@@ -68,7 +68,7 @@ export function emptyWords(
     return {
       title: noneOf(ride, tab) + ofWhich,
       detail: isCut ? `${why} ${onlyNewest(days)}` : why,
-      action: { label: 'Show any ride', onAction: () => filters.setRide('any') },
+      action: { label: 'Show any ride', onPress: () => filters.setRide('any') },
     };
   }
   const why =
@@ -78,6 +78,9 @@ export function emptyWords(
   return {
     title: NONE_IN[tab] + ofWhich,
     detail: isCut ? onlyNewest(days) : why,
-    action: { label: 'Show all', onAction: () => filters.setTab('all') },
+    // Nothing used says what is still to come: there is nothing to do about it here.
+    ...(tab !== 'used' && {
+      action: { label: 'Show all', onPress: () => filters.setTab('all') },
+    }),
   };
 }

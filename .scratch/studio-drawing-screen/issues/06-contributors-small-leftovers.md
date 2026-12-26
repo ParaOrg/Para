@@ -1,6 +1,6 @@
 # 06: Contributors, three small leftovers
 
-Status: ready-for-agent
+Status: resolved (2026-12-26, `../../studio-redesign/issues/07-contributors.md`)
 Blocked by: 02
 
 Found while 02 was reviewed. None of them shows a withdrawn recording's place, so they waited. Each is its own change. No new look: where words are new, reuse the ones the studio already has.

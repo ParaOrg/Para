@@ -1,17 +1,18 @@
-import { useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { TextAreaField } from '@/design-system/primitives/text-area-field';
-import { useModalDialog } from '@/shared/hooks/use-modal-dialog';
 
 import { BusyButton } from '../../common/busy-button';
+import { PanelNote } from '../../common/panel-note';
+import { StudioDialog } from '../../common/studio-dialog';
 
 /** The longest note the database keeps. */
 const NOTE_LENGTH = 500;
 
 const CONFIRM_LOOK = {
-  primary: { variant: 'primary', size: 'small' },
-  error: { variant: 'error', size: 'small' },
+  primary: { variant: 'primary' },
+  error: { variant: 'error' },
 } as const;
 
 interface QuestionDialogProps {
@@ -32,7 +33,7 @@ interface QuestionDialogProps {
 }
 
 /**
- * Asked before something is done to a recording or its phone (6g, 5460:9652), one question at a
+ * Asked before something is done to a recording or its phone (the studio's Figma, J8), one question at a
  * time. It opens on its reason, or on the answer that does nothing. Once confirmed it stays until
  * that has ended, so its end is always said: it is not cancelled, and not confirmed twice.
  */
@@ -47,7 +48,6 @@ export function QuestionDialog({
   onCancel,
   onConfirm,
 }: QuestionDialogProps) {
-  const dialogRef = useModalDialog();
   const titleId = useId();
   const detailId = useId();
   // Asked at the press itself: a second one may come before the first has drawn its button again.
@@ -71,33 +71,27 @@ export function QuestionDialog({
   const cancel = () => {
     if (!isRunningRef.current) onCancel();
   };
-  const handleEscape = (event: SyntheticEvent<HTMLDialogElement>) => {
-    event.preventDefault();
-    cancel();
-  };
-  // A second Escape in a row closes a dialog whatever `cancel` was told.
-  const handleClosed = (event: SyntheticEvent<HTMLDialogElement>) => {
-    const dialog = event.currentTarget;
-    if (dialog.open) return;
+  const handleClosed = (dialog: HTMLDialogElement) => {
     if (isRunningRef.current) dialog.showModal();
     else onCancel();
   };
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={titleId}
-      aria-describedby={detailId}
-      onCancel={handleEscape}
-      onClose={handleClosed}
-      className="pointer-events-auto m-auto w-[calc(100%-2rem)] max-w-112 rounded-2xl bg-bg-surface p-6 font-sn-pro shadow-large backdrop:bg-para-surface-scrim/45"
+    <StudioDialog
+      labelledBy={titleId}
+      describedBy={detailId}
+      place="question"
+      onDismiss={cancel}
+      onClosed={handleClosed}
     >
-      <div className="flex flex-col gap-3.5">
-        <h2 id={titleId} className="text-xl/7 font-bold text-text-primary">
-          {title}
-        </h2>
-        <p id={detailId} className="text-sm/5 text-text-secondary">
-          {detail}
-        </p>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <h2 id={titleId} className="text-xl/7 font-bold text-para-text-primary sm:text-base/6">
+            {title}
+          </h2>
+          <p id={detailId} className="text-sm/5 text-para-text-secondary">
+            {detail}
+          </p>
+        </div>
         {note && (
           <TextAreaField
             label={note.label}
@@ -107,16 +101,11 @@ export function QuestionDialog({
             onChange={(event) => note.onChange(event.target.value)}
           />
         )}
-        {error && (
-          <p role="alert" className="text-sm/5 text-text-error">
-            {error}
-          </p>
-        )}
-        <div className="flex flex-wrap justify-end gap-2">
+        {error && <PanelNote tone="problem">{error}</PanelNote>}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {/* Not `disabled`, which would drop the focus out of the dialog. */}
           <Button
             variant="secondary"
-            size="small"
             label={cancelLabel}
             aria-disabled={isRunning}
             onClick={cancel}
@@ -130,6 +119,6 @@ export function QuestionDialog({
           />
         </div>
       </div>
-    </dialog>
+    </StudioDialog>
   );
 }

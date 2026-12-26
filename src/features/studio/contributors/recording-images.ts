@@ -2,47 +2,34 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import { MAP_COLOURS, MAP_PAINT, TEXT_COLOURS } from '@/design-system/foundation/map-colours';
 import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
-import { endImage, startImage } from '@/features/routes/map/trail-end-image';
 import { flagImage } from '@/features/routes/map/trail-flag-image';
 import { labelImage } from '@/features/routes/map/trail-label-image';
 import { FOOT_IMAGE, addFootImage } from '@/features/routes/map/walk-foot';
 
 import { CUT_WORDS } from './along-the-way';
 import { pillImage } from './pill-image';
-import { CUT_PATHS, PAUSE_PATHS } from './recording-icon-paths';
+import { endDisc, hintoDisc, startDisc } from './recording-discs';
+import { CUT_PATHS } from './recording-icon-paths';
 
 /*
- * The images a recording stands on the studio's map, by name (6b, 5455:8547): its two ends, a
- * stop flagged, a hinto with its minutes, a ride's name, where it may have been cut, and the
+ * The images a recording stands on the studio's map with, by name (the studio's Figma, J3): its two
+ * ends, a stop flagged, a hinto, a ride's name, where it may have been cut, and the
  * arrow along its line.
  */
 
 export const START_IMAGE = 'studio-recording-start';
 export const END_IMAGE = 'studio-recording-end';
 export const FLAG_IMAGE = 'studio-recording-flag';
+export const HINTO_IMAGE = 'studio-recording-hinto';
 export const CUT_IMAGE = 'studio-recording-cut';
 export const ARROW_IMAGE = 'studio-recording-arrow';
 /** A flagged stop's label is this and the place it is at. */
 export const PLACE_IMAGE = 'studio-recording-place:';
-/** A hinto's image is this and its words: one image a length. */
-export const HINTO_IMAGE = 'studio-recording-hinto:';
 /** A ride's name, and the same while its row is pointed at: each followed by its words. */
 export const RIDE_IMAGE = 'studio-recording-ride:';
 export const RIDE_LIT_IMAGE = 'studio-recording-ride-lit:';
 
-const INK = MAP_COLOURS['Map/Trail/end'];
 const BRAND = MAP_COLOURS['Map/RouteLine/surface-selected'];
-
-const hintoImage = (words: string) =>
-  pillImage({
-    words,
-    height: 23,
-    side: 7,
-    gap: 3,
-    icon: { paths: PAUSE_PATHS, size: 14 },
-    colour: INK,
-    border: { colour: INK, width: 1.5 },
-  });
 
 const rideImage = (words: string, isLit: boolean) =>
   pillImage({
@@ -99,9 +86,10 @@ function arrowImage(): ImageData | null {
 }
 
 const FIXED: ReadonlyMap<string, () => ImageData | null> = new Map([
-  [START_IMAGE, startImage],
-  [END_IMAGE, endImage],
+  [START_IMAGE, startDisc],
+  [END_IMAGE, endDisc],
   [FLAG_IMAGE, flagImage],
+  [HINTO_IMAGE, hintoDisc],
   [CUT_IMAGE, cutImage],
   [ARROW_IMAGE, arrowImage],
 ]);
@@ -109,7 +97,6 @@ const FIXED: ReadonlyMap<string, () => ImageData | null> = new Map([
 /** The images whose words are in their name. */
 const WORDED: readonly (readonly [string, (words: string) => ImageData | null])[] = [
   [PLACE_IMAGE, labelImage],
-  [HINTO_IMAGE, hintoImage],
   [RIDE_IMAGE, (words) => rideImage(words, false)],
   [RIDE_LIT_IMAGE, (words) => rideImage(words, true)],
 ];

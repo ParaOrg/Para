@@ -16,8 +16,8 @@ export const FOOT_ROOM = '--dock-foot';
 const PANEL_WIDTH = '--draw-panel-width';
 /** A phone's sheet over its summary, with the strip over it. */
 const PHONE_FOOT_PX = 236;
-/** The same with the sheet open (RouteFormFrame's 24 rem). */
-const PHONE_OPEN_FOOT_PX = 456;
+/** The same with the sheet open, or with the card of what came from a recording in it. */
+const PHONE_OPEN_FOOT_PX = 460;
 
 /** MapLibre's fit padding, a side at a time. */
 interface FitPadding {
@@ -33,10 +33,13 @@ const pxOf = (map: MapLibreMap, name: string): number =>
 /** How much of the map's left the drawing's panel stands over, in pixels. */
 export const panelRoom = (map: MapLibreMap): number => pxOf(map, PANEL_ROOM);
 
+/** How much of the map's foot something stands over, in pixels. */
+export const footRoom = (map: MapLibreMap): number => pxOf(map, FOOT_ROOM);
+
 /** How far from the map's middle the middle of what the drawing's panel leaves of it is. */
 export const roomOffset = (map: MapLibreMap): [number, number] => [
   panelRoom(map) / 2,
-  -pxOf(map, FOOT_ROOM) / 2,
+  -footRoom(map) / 2,
 ];
 
 /**

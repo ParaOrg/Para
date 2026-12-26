@@ -10,15 +10,16 @@ import type { Contribution, ContributionDetail } from '../data/contributions-rea
 interface StripStoryProps {
   contribution: Contribution;
   detail: ContributionDetail;
+  isInPanel: boolean;
 }
 
 /** The strip with its own pointing, as the opened recording gives it. */
-function StripStory({ contribution, detail }: StripStoryProps) {
+function StripStory({ contribution, detail, isInPanel }: StripStoryProps) {
   const recording = storyOpened(contribution, detail);
   const place = usePointedPlace(recording.way);
   return (
-    <div className="bg-bg-surface px-6 py-4">
-      <RecordingStrip {...{ contribution, detail, recording, place }} />
+    <div className="bg-para-surface-raised px-5 py-4">
+      <RecordingStrip {...{ contribution, detail, recording, place, isInPanel }} />
     </div>
   );
 }
@@ -27,7 +28,7 @@ const meta = {
   title: 'Features/Studio/RecordingStrip',
   component: StripStory,
   parameters: { layout: 'fullscreen' },
-  args: { contribution: STORY_JEEP, detail: STORY_JEEP_DETAIL },
+  args: { contribution: STORY_JEEP, detail: STORY_JEEP_DETAIL, isInPanel: false },
 } satisfies Meta<typeof StripStory>;
 
 export default meta;
@@ -46,7 +47,7 @@ export const Default: Story = {
     });
     await userEvent.click(stop);
     await expect(stop).toHaveAttribute('aria-expanded', 'true');
-    await expect(canvas.getByTestId('strip-band')).toBeInTheDocument();
+    await expect(canvas.getByTestId('strip-lit')).toBeInTheDocument();
   },
 };
 
@@ -57,7 +58,7 @@ export const ByKeyboard: Story = {
     const [start, stop] = canvas.getAllByRole('button');
     await userEvent.tab();
     await expect(start).toHaveFocus();
-    await expect(canvas.getByTestId('strip-band')).toBeInTheDocument();
+    await expect(canvas.getByTestId('strip-lit')).toBeInTheDocument();
     await userEvent.tab();
     await expect(stop).toHaveAttribute('aria-expanded', 'false');
     await userEvent.keyboard('{Enter}');
@@ -75,7 +76,7 @@ export const ByMouse: Story = {
   },
 };
 
-/** The phone lost its place for five minutes: that stretch is pale, and says so. */
+/** The phone lost its place for five minutes: that stretch is dotted, and says so. */
 export const LostSignal: Story = {
   args: {
     contribution: { ...STORY_JEEP, lostSeconds: 300 },
@@ -101,6 +102,7 @@ export const TwoRides: Story = {
 
 /** On a phone, in the panel: the names that would cover another step back. */
 export const Narrow: Story = {
+  args: { isInPanel: true },
   decorators: [
     (Story) => (
       <div className="w-97.5">

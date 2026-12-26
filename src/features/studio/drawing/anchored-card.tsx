@@ -16,7 +16,7 @@ const ROOM = {
   drawing:
     'right-4 left-[calc(1rem+var(--panel-room,0px))] top-[calc(1rem+var(--map-safe-top)+var(--draw-head-room,0px))] bottom-[calc(5.5rem+max(var(--dock-foot,0px),env(safe-area-inset-bottom)))] md:top-[calc(4.75rem+var(--map-safe-top))] md:bottom-4',
   recording:
-    'inset-x-4 top-4 bottom-[calc(55%+1rem)] sm:bottom-[calc(1rem+var(--map-safe-bottom,0px))] sm:left-104 lg:left-4',
+    'top-4 right-4 left-[calc(1rem+var(--panel-room,0px))] bottom-[calc(1rem+var(--dock-foot,0px))]',
 } as const;
 
 /** The sides of its point a card is tried on, in turn. */
@@ -26,7 +26,7 @@ const SIDES = {
 } as const satisfies Record<keyof typeof ROOM, readonly CardSide[]>;
 
 /** As wide as each is drawn: a drawing's beside its point, a recording's over it with a corner on it. */
-const WIDTH = { drawing: 'w-72', recording: 'w-76' } satisfies Record<keyof typeof ROOM, string>;
+const WIDTH = { drawing: 'w-72', recording: 'w-75' } satisfies Record<keyof typeof ROOM, string>;
 
 interface AnchoredCardProps {
   map: MapLibreMap;

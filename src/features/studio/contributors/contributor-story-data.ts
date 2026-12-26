@@ -34,6 +34,7 @@ const recording = (id: number, over: Partial<Contribution>): Contribution => {
     hiddenAt: null,
     hiddenNote: '',
     isAvailable: true,
+    isWithdrawn: false,
     consentWithdrawnAt: null,
     farePhp: null,
     isUsed: false,
@@ -79,6 +80,7 @@ export const STORY_WITHDRAWN = recording(8, {
   line: null,
   box: null,
   isAvailable: false,
+  isWithdrawn: true,
   consentWithdrawnAt: STORY_START,
 });
 
