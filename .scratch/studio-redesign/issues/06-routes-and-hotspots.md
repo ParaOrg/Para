@@ -46,7 +46,6 @@ What is written, and in which order, when a route or a hotspot is saved, approve
 ## Left for later steps
 
 - Route details, saving and publishing a route (step 4), the Drafts list (step 5) and signboards (step 9) work in the new panel as they did.
-- `common/draw-room.ts`, `common/use-draw-room.ts` and the panel's widths in `studio-hotspots.css` are the same as step 3's own. Whoever joins the two keeps one.
 
 ## Weight
 
