@@ -643,9 +643,15 @@ jobs:
       # share a runner, grouped by the uploads setting their dev server needs.
       matrix:
         include:
-          - name: studio-scale-test, studio-contributors-test, studio-recording-strip-test, studio-recording-drafts-test
+          # The four suites with uploads on, as two jobs of about equal time (2026-12-25, median of
+          # ten runs): 39 s, 179 s and 50 s here, 237 s for the drafts.
+          - name: studio-scale-test, studio-contributors-test, studio-recording-strip-test
             slug: studio-uploads
-            suites: studio-scale-test studio-contributors-test studio-recording-strip-test studio-recording-drafts-test
+            suites: studio-scale-test studio-contributors-test studio-recording-strip-test
+            uploads: true
+          - name: studio-recording-drafts-test
+            slug: studio-recording-drafts-test
+            suites: studio-recording-drafts-test
             uploads: true
           - name: turnstile-test, studio-public-view-test, studio-two-editors-test, studio-signboards-test
             slug: studio-review
@@ -672,8 +678,8 @@ jobs:
           # The suites written for the recorder and the editor run with uploads
           # off; upload-test turns them on below, against its stand-in.
           echo VITE_CONTRIBUTIONS=0 >> .env.local
-      # The two suites that open the Contributors map read uploads from their
-      # own stand-in, so they run with uploads on.
+      # The suites that open the Contributors map read uploads from their own
+      # stand-in, so they run with uploads on.
       - name: Turn uploads on, for the Contributors map's suites
         if: matrix.uploads
         run: echo VITE_CONTRIBUTIONS=1 >> .env.local
