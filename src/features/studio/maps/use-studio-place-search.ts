@@ -3,12 +3,12 @@ import { useId, useState, type KeyboardEvent } from 'react';
 import type { SearchRow } from '@/features/routes/search/search-rows';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { optionId } from './option-id';
 import { recentSearchOf, type RecentSearch } from './recent-searches';
 import type { SearchScope } from './search-groups';
 import { searchKeyAction } from './search-keys';
-import { searchRowFacts } from './search-row-facts';
+import { isPastedSpot, searchRowFacts } from './search-row-facts';
 import { studioSearchAnnouncement } from './studio-search-announcement';
-import { optionId } from './studio-search-results';
 import { useFocusWithin } from './use-focus-within';
 import { useRecentSearches } from './use-recent-searches';
 import { useStudioSearchResults, type StudioPlaceSearchInputs } from './use-studio-search-results';
@@ -37,7 +37,7 @@ export function useStudioPlaceSearch({
   const results = useStudioSearchResults(query, scope, from, sources);
   const recent = useRecentSearches(editorId);
 
-  const recents = recent.inScope(scope);
+  const { recents } = recent;
   const hasText = query.trim() !== '';
   const isOpen = !isDismissed && (hasText || focus.isFocusWithin);
   const isTyping = isOpen && hasText;
@@ -50,6 +50,8 @@ export function useStudioPlaceSearch({
     setQuery(text);
     setActiveIndex(-1);
     setIsDismissed(!isShown);
+    // The chips go with the words: the next search starts from every kind.
+    if (text.trim() === '') setScope('all');
   };
 
   const handleQueryChange = (text: string) => {
@@ -68,10 +70,9 @@ export function useStudioPlaceSearch({
   };
 
   const pickRow = (row: SearchRow) => {
-    const picked = recentSearchOf(row);
-    if (picked) recent.remember(picked);
+    recent.remember(recentSearchOf(row));
     // Pasted coordinates stay as pasted; any other pick puts its name in the field.
-    show(picked ? searchRowFacts(row).label : query, false);
+    show(isPastedSpot(row) ? query : searchRowFacts(row).label, false);
     onPickRow(row);
   };
 
@@ -87,10 +88,11 @@ export function useStudioPlaceSearch({
     document.getElementById(optionId(listId, index))?.scrollIntoView({ block: 'nearest' });
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  /** True when the key picked a row. */
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): boolean => {
     const state = { isOpen, count, activeIndex: active, hasText, canForget: isRecent };
     const action = searchKeyAction(event.key, state);
-    if (!action) return;
+    if (!action) return false;
     // The field's own key: taken here, so the card behind the field does not act on it too.
     event.preventDefault();
     if (action.type === 'open') setIsDismissed(false);
@@ -100,6 +102,7 @@ export function useStudioPlaceSearch({
     else if (action.type === 'forget') recent.forget(recents[action.index]);
     else if (isTyping) pickRow(results.rows[action.index]);
     else pickRecent(recents[action.index]);
+    return action.type === 'pick';
   };
 
   return {
@@ -112,6 +115,7 @@ export function useStudioPlaceSearch({
     isTyping,
     isRecent,
     isEmpty,
+    isLooking: isTyping && results.isLooking,
     landmarks: results.landmarks,
     announcement: studioSearchAnnouncement({
       query,
@@ -125,8 +129,13 @@ export function useStudioPlaceSearch({
     handleKeyDown,
     handleClear: () => clear(true),
     handleFieldClick: () => setIsDismissed(false),
+    /** The search over, its words with it: the picked place's ✕. */
+    handleDismiss: () => clear(false),
     /** The list closed with the field left as it is, as Esc closes it: the field folded away. */
-    handleClose: () => show(query, false),
+    handleClose: () => {
+      setActiveIndex(-1);
+      setIsDismissed(true);
+    },
     handleFocus: focus.handleFocus,
     /** Start reading every source not yet read: the field's focus, so they are often in by a letter. */
     ask: results.ask,

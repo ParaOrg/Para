@@ -6,14 +6,16 @@ import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
 import type { StreetLoaders } from '@/features/routes/search/street-files';
 import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
-import type { AreaLoaders } from '@/features/routes/search/use-areas';
+import type { AreaLoaders, AreaSource } from '@/features/routes/search/use-areas';
 import type { LoadLandmarks } from '@/features/routes/search/use-landmarks';
 
 import { StudioSearchView } from './studio-search-view';
+import { SubjectStatusList } from './subject-status-list';
 import { useSearchPicks } from './use-search-picks';
 import { useSlashToFocus } from './use-slash-to-focus';
 import { useStoreSpots } from './use-store-spots';
 import type { LoadStores } from './use-stores';
+import { useStreetLine } from './use-street-line';
 import { useStudioPlaceSearch } from './use-studio-place-search';
 import type { DraftRow } from '../data/review-schema';
 import { searchableHotspots } from '../data/search-hotspots';
@@ -53,13 +55,12 @@ interface StudioSearchProps {
 }
 
 /**
- * Place search in the studio (Studio search proposal, Figma 5114:2707), on the workshop and the
- * Contributors map, its field in the Studio bar (5300:3087): results in groups, Transit, Areas,
- * Places, Streets, narrowed by the scope chips, and the editor's recent searches before anything
- * is typed. A saved hotspot opens its card in the workshop; anything else, or anything found
- * while a line is drawn, only moves the camera and says on the map what was picked, with the
- * search's dot (or a city's outline) until the search starts over. It never touches the drawing
- * or a draft.
+ * Place search in the studio (Figma page C, 2:210), on the workshop and the Contributors map, its
+ * field in the Studio bar: results in groups, Transit, Areas, Places, Streets, narrowed by the
+ * scope chips, and the editor's recent searches before anything is typed. A saved hotspot opens its
+ * card in the workshop; anything else, or anything found while a line is drawn, only moves the
+ * camera and says on the map what was picked, with the search's pin (or an area's outline) until
+ * the search starts over. It never touches the drawing or a draft.
  */
 export function StudioSearch({
   map,
@@ -88,6 +89,7 @@ export function StudioSearch({
   );
 
   const picks = useSearchPicks({ map, searchable, ...props });
+  useStreetLine(map, picks.street);
   const area = useAreaBoundary({ map, onMark: picks.showMark, load: props.loadAreas });
   const { spots, statusFor } = useStoreSpots(
     map,
@@ -95,6 +97,21 @@ export function StudioSearch({
     props.loadStores,
     props.loadStreets,
   );
+
+  // A barangay is outlined here as a city is (Figma 65:1704), its dot left out.
+  const areas: AreaSource = {
+    ...area.areas,
+    onPick: (picked) => {
+      area.areas.onPick(picked);
+      if (picked.kind !== 'barangay') return;
+      picks.dropMark();
+      area.show(picked);
+    },
+  };
+
+  const hideBoundary = () => {
+    if (area.boundary) area.control.onHide();
+  };
 
   const search = useStudioPlaceSearch({
     hotspots: searchable.hotspots,
@@ -106,12 +123,19 @@ export function StudioSearch({
     areas: area.areas,
     spots,
     editorId: isSignedIn ? editorId : undefined,
-    onPickRow: (row) => picks.pickRow(row, area.areas, spots),
-    onPickRecent: (recent) => picks.pickRecent(recent, area.areas),
+    // An outline stays only while it is what was picked: the next area takes its place itself.
+    onPickRow: (row) => {
+      if (row.type !== 'area') hideBoundary();
+      picks.pickRow(row, areas, spots);
+    },
+    onPickRecent: (recent) => {
+      if (recent.target.type !== 'area') hideBoundary();
+      picks.pickRecent(recent, areas);
+    },
     onRestart: picks.forget,
     onClear: () => {
       picks.forget();
-      if (area.control.boundary) area.control.onHide();
+      hideBoundary();
     },
   });
 
@@ -125,9 +149,20 @@ export function StudioSearch({
       area={area}
       spots={{ ...spots, ...statusFor(search.query) }}
       picked={picks.picked}
+      // A drawing's panel and the Contributors panel stand at a phone's foot.
+      phonePlace={props.isDrawing || !props.onOpenHotspot ? 'top' : 'foot'}
       mark={picks.mark}
       onFocus={search.ask}
-      onSubjectChanged={isSignedIn ? props.onSubjectChanged : undefined}
+      subjects={
+        isSignedIn &&
+        props.onSubjectChanged && (
+          <SubjectStatusList
+            query={search.query}
+            hotspots={hotspots}
+            onChanged={props.onSubjectChanged}
+          />
+        )
+      }
     />
   );
 }

@@ -35,7 +35,7 @@ const meta = {
       client.setQueryData(reviewKeys.publication(), STATE);
       return (
         <QueryClientProvider client={client}>
-          <div className="w-80 bg-surface-quaternary p-3 font-sn-pro">
+          <div className="w-100 bg-para-surface-raised p-2 font-sn-pro">
             <Story />
           </div>
         </QueryClientProvider>
@@ -43,7 +43,7 @@ const meta = {
     },
   ],
   parameters: { layout: 'padded' },
-  args: { query: 'tala', onChanged: fn() },
+  args: { query: 'tala', hotspots: [], onChanged: fn() },
 } satisfies Meta<typeof SubjectStatusList>;
 
 export default meta;
@@ -63,7 +63,7 @@ export const PutBackDeclined: Story = {
     const button = canvas.getByRole('button', { name: 'Put back' });
     await userEvent.click(button);
     const question = within(
-      await canvas.findByRole('dialog', { name: 'Put back "Tala – Novaliches via Zabarte"?' }),
+      await canvas.findByRole('dialog', { name: 'Put back “Tala – Novaliches via Zabarte”?' }),
     );
     await userEvent.click(question.getByRole('button', { name: 'Cancel' }));
     await expect(canvas.queryByRole('dialog')).toBeNull();

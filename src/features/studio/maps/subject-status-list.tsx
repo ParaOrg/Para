@@ -1,11 +1,14 @@
 import { useState } from 'react';
 
-import { SubjectStatusView } from './subject-status-view';
+import type { Hotspot } from '@/features/routes/model/hotspots';
+
+import { hotspotIcon } from './search-row-facts';
+import type { SearchTileKind } from './search-tile';
+import { SubjectStatusDialog } from './subject-status-dialog';
+import { SubjectStatusView, type SubjectStatusState } from './subject-status-view';
 import type { PublicationSubject } from '../data/publication';
 import { reviewMessage } from '../data/review-commands';
 import { usePublicationQuery, useSubjectStatusMutation } from '../data/use-review-query';
-import type { ConfirmQuestion } from '../panels/confirm-dialog';
-import { useConfirm } from '../panels/use-confirm';
 
 /** How many routes and places a search lists: the search box is narrow, a name narrows it. */
 const MAX_SHOWN = 5;
@@ -16,52 +19,61 @@ export const NOT_CHANGED = 'Couldn’t change it. Check your connection and try 
 interface SubjectStatusListProps {
   /** What is typed in the studio's search. */
   query: string;
+  /** The studio's hotspots: what a place's tile draws. One on no map draws a pin. */
+  hotspots: readonly Hotspot[];
   /** Taken down or put back: the map's routes and places are read again. */
   onChanged: () => void;
 }
 
-const QUESTION = {
-  approved: (label: string) => ({
-    title: `Take down "${label}"?`,
-    detail:
-      'Its data is kept, and it leaves the public map at the next publish. You can put it back.',
-    confirmLabel: 'Take down',
-    isDestructive: true,
-  }),
-  taken_down: (label: string) => ({
-    title: `Put back "${label}"?`,
-    detail: 'It returns to the public map at the next publish, if no route or terminal conflicts.',
-    confirmLabel: 'Put back',
-  }),
-} satisfies Record<PublicationSubject['status'], (label: string) => ConfirmQuestion>;
-
 /**
  * Under the studio's search: the approved and taken-down routes and places whose name holds what is
- * typed, each with Take down or Put back. A taken-down route is on no map, so this is where it is
- * found again. Its look is SubjectStatusView's.
+ * typed, each with Take down or Put back, asked first (SubjectStatusDialog). A taken-down route is
+ * on no map, so this is where it is found again. Its look is SubjectStatusView's.
  */
-export function SubjectStatusList({ query, onChanged }: SubjectStatusListProps) {
+export function SubjectStatusList({ query, hotspots, onChanged }: SubjectStatusListProps) {
   const publication = usePublicationQuery();
   const mutation = useSubjectStatusMutation();
-  const { confirm, confirmDialog } = useConfirm();
+  const [asked, setAsked] = useState<PublicationSubject | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const text = query.trim().toLowerCase();
 
-  const handlePress = async (subject: PublicationSubject) => {
-    if (mutation.isPending || !(await confirm(QUESTION[subject.status](subject.label)))) return;
-    setNotice(null);
+  const ask = (subject: PublicationSubject | null) => {
+    setAsked(subject);
+    setProblem(null);
+    if (subject) setNotice(null);
+  };
+
+  const handleAnswer = (subject: PublicationSubject) => {
+    if (mutation.isPending) return;
+    setProblem(null);
     mutation.mutateAsync(subject).then(
       (result) => {
-        setNotice(
-          result.code === 'blocked'
-            ? 'A route still ends here. Change or take down that route first.'
-            : reviewMessage(result),
-        );
-        if (result.code === 'taken_down' || result.code === 'put_back') onChanged();
+        if (result.code === 'taken_down' || result.code === 'put_back') {
+          ask(null);
+          setNotice(reviewMessage(result));
+          onChanged();
+        } else
+          setProblem(
+            result.code === 'blocked'
+              ? 'A route still ends here. Change or take down that route first.'
+              : reviewMessage(result),
+          );
       },
-      () => setNotice(NOT_CHANGED),
+      () => setProblem(NOT_CHANGED),
     );
   };
+
+  const tileKindOf = (subject: PublicationSubject): SearchTileKind => {
+    if (subject.kind === 'route') return 'route';
+    const hotspot = hotspots.find(({ id }) => id === subject.id);
+    return hotspot ? hotspotIcon(hotspot) : 'place';
+  };
+
+  let state: SubjectStatusState = 'ready';
+  if (text.length < 2) state = 'idle';
+  else if (publication.isPending) state = 'reading';
+  else if (publication.isError) state = 'failed';
 
   const matches =
     text.length < 2 || !publication.data
@@ -72,22 +84,22 @@ export function SubjectStatusList({ query, onChanged }: SubjectStatusListProps) 
   return (
     <>
       <SubjectStatusView
-        state={
-          text.length < 2
-            ? 'idle'
-            : publication.isPending
-              ? 'reading'
-              : publication.isError
-                ? 'failed'
-                : 'ready'
-        }
+        state={state}
         matches={matches}
+        tileKindOf={tileKindOf}
         notice={notice}
-        isBusy={mutation.isPending}
-        onPress={(subject) => void handlePress(subject)}
+        onPress={ask}
         onRetry={() => void publication.refetch()}
       />
-      {confirmDialog}
+      {asked && (
+        <SubjectStatusDialog
+          subject={asked}
+          isBusy={mutation.isPending}
+          problem={problem}
+          onAnswer={() => handleAnswer(asked)}
+          onCancel={() => ask(null)}
+        />
+      )}
     </>
   );
 }

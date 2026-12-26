@@ -9,60 +9,85 @@ type StudioSearchFieldProps = Omit<
   'className' | 'style' | 'type' | 'value' | 'children'
 > & {
   value: string;
-  /** Opened from the magnifier, across the bar: larger, its placeholder in full. */
-  isSpread: boolean;
+  /** The search is open: larger, white with an edge, its placeholder in full. */
+  isOpen: boolean;
   /** ✕, shown once something is typed: the caller clears the search; the caret stays. */
   onClear: () => void;
   ref?: Ref<HTMLInputElement>;
 };
 
 /**
- * The studio search's field, inset in the Studio bar (Figma 66:4930 and, spread, 66:6709): a
- * magnifier, the text, and ✕ once something is typed. Grey at rest; white with the violet border
- * while it has focus, which is how focus shows. Named "Search places" for a screen reader; "/"
- * puts the caret in it.
+ * The studio search's field: in the Studio bar at rest, grey (Figma 66:4930); at the head of its
+ * card once open, white with the violet border while it has focus (65:6), which is how focus
+ * shows. Named "Search places" for a screen reader; "/" puts the caret in it, and pointing at it
+ * says so.
  */
 export function StudioSearchField({
   value,
-  isSpread,
+  isOpen,
   onClear,
   ref,
   ...input
 }: StudioSearchFieldProps) {
   return (
-    <div
-      className={cn(
-        'flex w-full items-center gap-2 rounded-xl border border-transparent bg-para-surface-sunken pr-1 pl-2.75 focus-within:border-para-border-focus focus-within:bg-para-surface-default focus-within:inset-ring focus-within:inset-ring-para-border-focus',
-        isSpread ? 'h-10' : 'h-9',
-      )}
-    >
-      <span aria-hidden className="block size-4.5 shrink-0 text-para-icon-secondary *:size-full">
-        <MagnifierIcon />
-      </span>
-      <input
-        {...input}
-        ref={ref}
-        type="text"
-        value={value}
-        aria-label="Search places"
-        placeholder={isSpread ? 'Search transit, areas, places, streets' : 'Search a place'}
+    <div className="group/field relative min-w-0 flex-1">
+      <div
         className={cn(
-          'min-w-0 flex-1 bg-transparent text-ellipsis text-para-text-primary outline-none placeholder:text-para-text-secondary',
-          // Under 16 a phone zooms the page as the caret comes.
-          isSpread ? 'text-base/6' : 'text-sm/5',
+          'flex w-full items-center gap-2 rounded-xl border pr-1 pl-2.75 focus-within:border-para-border-focus focus-within:bg-para-surface-default focus-within:inset-ring focus-within:inset-ring-para-border-focus',
+          isOpen
+            ? 'h-12 border-para-border-control bg-para-surface-default @bar-wide/bar:h-11'
+            : 'h-9 border-transparent bg-para-surface-sunken',
         )}
-      />
-      {value !== '' && (
-        <button
-          type="button"
-          aria-label="Clear search"
-          title="Clear search"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={onClear}
-          className="block size-7 shrink-0 rounded-lg p-1 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-para-border-focus"
+      >
+        <span
+          aria-hidden
+          className={cn(
+            'block shrink-0 text-para-icon-secondary *:size-full',
+            isOpen ? 'size-5' : 'size-4.5',
+          )}
         >
-          <CrossIcon />
-        </button>
+          <MagnifierIcon />
+        </span>
+        <input
+          {...input}
+          ref={ref}
+          type="text"
+          value={value}
+          aria-label="Search places"
+          aria-keyshortcuts="/"
+          placeholder={isOpen ? 'Search transit, areas, places, streets' : 'Search a place'}
+          className={cn(
+            'min-w-0 flex-1 bg-transparent text-ellipsis text-para-text-primary outline-none placeholder:text-para-text-secondary',
+            // Under 16 a phone zooms the page as the caret comes.
+            isOpen ? 'text-base/6 font-medium' : 'text-sm/5',
+          )}
+        />
+        {value !== '' && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            title="Clear search"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onClear}
+            className={cn(
+              'grid shrink-0 place-items-center rounded-lg text-para-icon-secondary outline-none hover:bg-para-surface-hover focus-visible:ring-2 focus-visible:ring-para-border-focus',
+              isOpen ? 'size-10 @bar-wide/bar:size-8' : 'size-7',
+            )}
+          >
+            <span className="size-5 *:size-full">
+              <CrossIcon />
+            </span>
+          </button>
+        )}
+      </div>
+      {!isOpen && (
+        <span
+          role="tooltip"
+          aria-hidden
+          className="pointer-events-none absolute top-full left-0 mt-2 flex w-max gap-2 rounded-md bg-para-surface-inverse font-sn-pro text-sm/5 text-para-text-inverse opacity-0 transition-opacity duration-quick ease-exit group-hover/field:opacity-100 group-hover/field:delay-tooltip group-hover/field:duration-base group-hover/field:ease-enter"
+        >
+          Search <span className="opacity-60">/</span>
+        </span>
       )}
     </div>
   );
