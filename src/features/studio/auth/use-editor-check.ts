@@ -2,7 +2,8 @@ import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 
 import { editorStatusOf, type EditorVerdict } from './editor-status';
-import { fetchIsEditor, signOutOfStudio } from '../data/editor-check';
+import { fetchIsEditor } from '../data/editor-check';
+import { signOutOfStudio } from '../data/sign-out';
 
 /**
  * Asks, once per account, whether the signed-in account is an editor: after a

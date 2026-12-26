@@ -16,7 +16,7 @@ export { useMessage } from './common/messages';
 export { ownOverview } from './common/own-overview';
 export { loadHotspotsFromSupabase } from './data/hotspots-read';
 export { lineOf, listDirections } from './data/live';
-export { signOutEverywhere } from './data/sign-out';
+export { signOutEverywhere, signOutOfStudio } from './data/sign-out';
 export { MapSourcesWindow } from './settings/map-sources-window';
 export { SettingsWindow } from './settings/settings-window';
 export { getSupabase, setSupabase, supabaseConfig, supabaseConfigError } from './data/supabase';
