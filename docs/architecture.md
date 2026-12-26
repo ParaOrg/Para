@@ -340,6 +340,7 @@ flowchart TD
   features_routes_search --> shared_ui
   features_routes_search --> shared_utils
   features_studio --> features_studio_auth
+  features_studio --> features_studio_common
   features_studio --> features_studio_contributors
   features_studio --> features_studio_data
   features_studio --> features_studio_drawing
@@ -357,6 +358,8 @@ flowchart TD
   features_studio_auth --> shared_lib
   features_studio_auth --> shared_ui
   features_studio_common --> design_system_primitives
+  features_studio_common --> features_routes_map
+  features_studio_common --> features_studio_drawing
   features_studio_common --> shared_utils
   features_studio_contributors --> design_system_foundation
   features_studio_contributors --> design_system_primitives
@@ -497,9 +500,9 @@ flowchart TD
 | `features/routes/model` | `features/routes/geo`, `features/routes/published`, `shared/utils` |
 | `features/routes/published` | `features/routes/model` |
 | `features/routes/search` | `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `shared/ui`, `shared/utils` |
-| `features/studio` | `features/studio/auth`, `features/studio/contributors`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `features/studio/old-para-routes`, `features/studio/osm-routes`, `features/studio/panels`, `features/studio/public-view`, `features/studio/signboards` |
+| `features/studio` | `features/studio/auth`, `features/studio/common`, `features/studio/contributors`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `features/studio/old-para-routes`, `features/studio/osm-routes`, `features/studio/panels`, `features/studio/public-view`, `features/studio/signboards` |
 | `features/studio/auth` | `design-system/primitives`, `features/routes/map`, `features/studio/common`, `features/studio/data`, `shared/hooks`, `shared/lib`, `shared/ui` |
-| `features/studio/common` | `design-system/primitives`, `shared/utils` |
+| `features/studio/common` | `design-system/primitives`, `features/routes/map`, `features/studio/drawing`, `shared/utils` |
 | `features/studio/contributors` | `design-system/foundation`, `design-system/primitives`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/common`, `features/studio/data`, `features/studio/drawing`, `features/studio/osm-routes`, `features/studio/panels`, `features/studio/strip`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/studio/data` | `features/routes/geo`, `features/routes/model`, `features/routes/published`, `features/studio/auth`, `shared/types`, `shared/utils` |
 | `features/studio/drawing` | `design-system/foundation`, `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/common`, `features/studio/data`, `features/studio/maps`, `shared/hooks`, `shared/ui`, `shared/utils` |
@@ -536,7 +539,7 @@ A feature's `index.ts` is the only door into it for code outside the feature. Wh
 
 ### `features/studio`
 
-`AuthDialogs`, `NotEditor`, `SignIn`, `skipSignInForTests`, `useAuthFlow`, `usePasswordRecovery`, `StudioSessionProvider`, `useEditorSession`, `loadHotspotsFromSupabase`, `lineOf`, `listDirections`, `getSupabase`, `setSupabase`, `supabaseConfig`, `supabaseConfigError`, `DrawToolbar`, `STUDIO_BASEMAP_THUMBNAILS`, `startStudioBasemap`, `STUDIO_BASEMAPS`, `useDrawing`, `useWarmTrainEdge`, `useFollow`, `useLoopClosing`, `DRAFT_LINES_HIT`, `FootbridgesSwitch`, `MapPlaceholder`, `MapSwitch`, `ViewsMenu`, `SwitchOption`, `StudioDrafts`, `StudioSearch`, `useStudioMap`, `useStudioView`, `useWheelNavigation`, `DrawingOnMap`, `AccountMenu`, `StudioBrand`, `NEW_MENU_DOCK_FOOT`, `NewMenu`, `SaveSourceContext`, `SaveToasts`, `StudioHotspotCard`, `StudioSaveSheets`, `StudioRouteLineDetail`, `isPanelReachable`, `StudioTripCard`, `boxesLeftToasts`, `useBoxesLeft`, `useDeleteActions`, `useDraftOnly`, `useOpenDraft`, `useDraftTrip`, `DraftTrip`, `useSaveFlow`, `useSaveTarget`, `useIsWideScreen`, `AddWay`, `useRouteStarts`, `RouteStarts`, `FullScreenLibrary`, `SignboardLibrary`, `useLibraryBack`, `useSignboardLibrary`, `SignboardLibraryDoor`, `StudioPublicView`, `StudioContributors`, `ContributionHint`, `useContributionStart`, `ContributionStart`, `CONTRIBUTIONS`, `OsmRouteStartTools`, `useOsmRouteStart`, `OsmRouteStart`, `OsmRoutesPage`, `preloadOsmRoutesPage`, `goToStudioAddress`, `mapAddress`, `OldParaRouteStartTools`, `useOldParaRouteStart`
+`AuthDialogs`, `NotEditor`, `SignIn`, `skipSignInForTests`, `useAuthFlow`, `usePasswordRecovery`, `StudioSessionProvider`, `useEditorSession`, `pickBasemap`, `setLabelsShown`, `useMapLook`, `loadHotspotsFromSupabase`, `lineOf`, `listDirections`, `getSupabase`, `setSupabase`, `supabaseConfig`, `supabaseConfigError`, `DrawToolbar`, `STUDIO_BASEMAP_THUMBNAILS`, `startStudioBasemap`, `STUDIO_BASEMAPS`, `useDrawing`, `useWarmTrainEdge`, `useFollow`, `useLoopClosing`, `DRAFT_LINES_HIT`, `FootbridgesSwitch`, `MapPlaceholder`, `MapSwitch`, `ViewsMenu`, `SwitchOption`, `StudioDrafts`, `StudioSearch`, `useStudioMap`, `useStudioView`, `useWheelNavigation`, `DrawingOnMap`, `AccountMenu`, `StudioBrand`, `NEW_MENU_DOCK_FOOT`, `NewMenu`, `SaveSourceContext`, `SaveToasts`, `StudioHotspotCard`, `StudioSaveSheets`, `StudioRouteLineDetail`, `isPanelReachable`, `StudioTripCard`, `boxesLeftToasts`, `useBoxesLeft`, `useDeleteActions`, `useDraftOnly`, `useOpenDraft`, `useDraftTrip`, `DraftTrip`, `useSaveFlow`, `useSaveTarget`, `useIsWideScreen`, `AddWay`, `useRouteStarts`, `RouteStarts`, `FullScreenLibrary`, `SignboardLibrary`, `useLibraryBack`, `useSignboardLibrary`, `SignboardLibraryDoor`, `StudioPublicView`, `StudioContributors`, `ContributionHint`, `useContributionStart`, `ContributionStart`, `CONTRIBUTIONS`, `OsmRouteStartTools`, `useOsmRouteStart`, `OsmRouteStart`, `OsmRoutesPage`, `preloadOsmRoutesPage`, `goToStudioAddress`, `mapAddress`, `OldParaRouteStartTools`, `useOldParaRouteStart`
 
 ## Entry points
 
