@@ -26,6 +26,7 @@ import { chromium } from 'playwright';
 
 import { answerQuestion } from './lib/answer-question.mjs';
 import { readPublished } from './lib/big-map.mjs';
+import { leaveBox, toBoxDetails } from './lib/box-form.mjs';
 import { BASE, bareStyle, harness, waitFor, waitForSource } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
@@ -263,7 +264,8 @@ const pointsShown = async () => countIn(await body());
 // On a computer the sidebar already stands beside the map, a route's or a hotspot's; narrower, Done.
 const done = async () => {
   await idle();
-  if (!(await page.getByTestId('sidebar').isVisible()))
+  if (await page.getByTestId('hotspot-panel').isVisible()) await toBoxDetails(page);
+  else if (!(await page.getByTestId('sidebar').isVisible()))
     await page.getByRole('button', { name: /Done/ }).click();
   await page.waitForTimeout(600);
 };
@@ -345,8 +347,7 @@ await placeCard.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
 check('  Escape closes it', (await placeCard.count()) === 0);
 await clickAt(P1, 700);
 await placeCard.getByRole('button', { name: 'Edit hintuan' }).click();
-const hotspotPanel = page.getByTestId('hotspot-panel');
-await waitFor(async () => (await hotspotPanel.count()) > 0);
+const hotspotPanel = await toBoxDetails(page);
 check(
   '  its Edit hintuan opens the sidebar on the draft, with no review sheet and no card',
   (await hotspotPanel.count()) === 1 &&
@@ -358,7 +359,7 @@ check(
   '  and offers Approve',
   await hotspotPanel.getByRole('button', { name: 'Approve' }).isVisible(),
 );
-await hotspotPanel.getByRole('button', { name: 'Exit' }).click();
+await leaveBox(page);
 await waitFor(async () => (await hotspotPanel.count()) === 0);
 await approveAll();
 const head = tables.stop.find((s) => s.name === 'Stand-in Head');

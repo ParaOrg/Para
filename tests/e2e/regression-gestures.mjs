@@ -663,9 +663,9 @@ for (const [dx, dy] of [
 }
 check('terminal: 4 corners, fill present', (await pts()) === 4 && (await pts('draw-area')) === 1);
 check(
-  'a new terminal is drawn in the brand colour',
+  'a new terminal is drawn in a terminal’s blue',
   (await page.evaluate(() => window.__map.getPaintProperty('draw-area-fill', 'fill-color'))) ===
-    '#4900be',
+    '#1447e6',
 );
 c = await cp();
 p1 = await proj(c[1]);

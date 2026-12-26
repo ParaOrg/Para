@@ -88,7 +88,7 @@ export const OneLost: Story = {
     await expect(
       canvas.getByText("With this bound, 1 direction doesn't stop at Lagro."),
     ).toBeVisible();
-    await expect(canvas.getAllByText('Jeepney · Lagro to Philcoa')).toHaveLength(2);
+    await expect(canvas.getAllByText('Jeep · Lagro to Philcoa')).toHaveLength(2);
   },
 };
 
@@ -156,7 +156,7 @@ export const OwnEnd: Story = {
     await expect(
       canvas.getByText('This one starts or ends here, so it still stops.'),
     ).toBeVisible();
-    await expect(canvas.getByRole('listitem')).toHaveTextContent('Jeepney · Lagro to Philcoa');
+    await expect(canvas.getByRole('listitem')).toHaveTextContent('Jeep · Lagro to Philcoa');
   },
 };
 

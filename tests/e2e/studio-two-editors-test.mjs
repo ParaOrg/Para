@@ -24,6 +24,7 @@
 import { chromium } from 'playwright';
 
 import { answerQuestion } from './lib/answer-question.mjs';
+import { toBoxDetails } from './lib/box-form.mjs';
 import { BASE, bareStyle, comeBackTo, harness, waitForSource } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
@@ -619,6 +620,7 @@ for (const { kind, id, open, field, published, payload } of [
     open: async () => {
       await tapAt(b.page, T2_BOX, 17);
       await b.page.getByRole('button', { name: 'Edit terminal' }).click();
+      await toBoxDetails(b.page);
     },
     field: () => b.page.getByPlaceholder('SM Fairview Terminal A'),
     published: () => rowOf('hotspot', T2).name,

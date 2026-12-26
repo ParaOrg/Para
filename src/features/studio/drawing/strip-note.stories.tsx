@@ -63,6 +63,14 @@ export const DrawToolHint: Story = {
   },
 };
 
+/** A hotspot's box with nothing drawn yet: where its first corner goes. */
+export const FirstCorner: Story = {
+  args: { draw: sampleDrawing({ area: { kind: 'hintuan', hotspotId: null } }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Click where the first corner goes.')).toBeVisible();
+  },
+};
+
 /** Move picked: a click adds nothing, and nothing is said. */
 export const NoHintInMove: Story = {
   args: { draw: sampleDrawing({ ...drawn, moving: true }) },
@@ -155,7 +163,6 @@ export const FollowOffer: Story = {
 /** The next entry point waiting for its place beside the form, one selected meanwhile: the map's next click is not a move, so nothing is said of moving. */
 export const PlacingWithOneSelected: Story = {
   args: {
-    isBeside: true,
     draw: sampleDrawing({
       ...drawn,
       area: { kind: 'hintuan', hotspotId: null },
@@ -170,7 +177,6 @@ export const PlacingWithOneSelected: Story = {
 /** The same one selected with nothing waiting: how to move it. */
 export const EntryPointSelected: Story = {
   args: {
-    isBeside: true,
     draw: sampleDrawing({
       ...drawn,
       area: { kind: 'hintuan', hotspotId: null },

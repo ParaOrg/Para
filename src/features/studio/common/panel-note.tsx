@@ -1,16 +1,19 @@
 import type { ComponentType, ReactNode } from 'react';
 
 import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
+import { InformationIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
 import { BusySpinner } from './busy-spinner';
 import { StudioIcon } from './studio-icon';
 
-type NoteTone = 'problem' | 'locked' | 'busy' | 'warning' | 'passed';
+type NoteTone = 'problem' | 'locked' | 'busy' | 'warning' | 'passed' | 'info' | 'tap';
 
 const SIGN = {
   problem: AlertCircleIcon,
-  warning: AlertCircleIcon,
+  warning: () => <StudioIcon sign="warning" />,
+  info: InformationIcon,
+  tap: () => <StudioIcon sign="tap" />,
   locked: () => <StudioIcon sign="lock" />,
   passed: () => <StudioIcon sign="passed" />,
   busy: BusySpinner,
@@ -19,6 +22,8 @@ const SIGN = {
 const COLOUR = {
   problem: 'text-para-icon-danger',
   warning: 'text-para-icon-warning',
+  info: 'text-para-text-info',
+  tap: 'text-para-text-action',
   locked: 'text-para-icon-secondary',
   passed: 'text-para-icon-success',
   busy: 'text-para-icon-secondary',

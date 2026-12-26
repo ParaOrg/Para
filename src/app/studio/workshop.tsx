@@ -50,6 +50,7 @@ import { PlaygroundCards } from './playground-cards';
 import { PlaygroundSaveSheets } from './playground-save-sheets';
 import { PlaygroundTools } from './playground-tools';
 import { HOTSPOT_MARKS, STUDIO_MAP_VIEW } from './studio-map-marks';
+import { useDrawingForm } from './use-drawing-form';
 import { WorkshopBar } from './workshop-bar';
 import { WorkshopMapTools } from './workshop-map-tools';
 import { WorkshopSearch } from './workshop-search';
@@ -85,7 +86,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const isContributors = CONTRIBUTIONS && studioMap === 'contributors';
   // Sign-in, the password change and a reset link's (useAuthFlow).
   const auth = useAuthFlow(session, recovery);
-  const { isSignedIn, isAccountDialogOpen, openSignIn } = auth;
+  const { isSignedIn, isAccountDialogOpen } = auth;
 
   // Read at each event, once loaded below: a right-click's line to follow, a tap's hotspot box.
   const draw = useDrawing(map, {
@@ -115,7 +116,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     reloadRoutes: saved.reload,
     reloadHotspots: hotspots.reload,
   });
-  const { isSaving, setIsSaving, setNotice } = saveFlow;
+  const { isSaving, setNotice } = saveFlow;
   // A drawing begun from an upload (Use this line, Draw a hintuan here), and the
   // record of which uploads its save came from (contributors/actions).
   const contribution = useContributionStart({ map, draw, setNotice });
@@ -200,25 +201,23 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // The New +'s and "+ Add route"'s pickers: from an OSM route, or an old Para route.
   const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip, target });
 
-  const onDone = () => {
-    draw.entryPoints.stopPlacing();
-    if (!isSignedIn) openSignIn();
-    else setIsSaving(true);
-  };
-
-  // On a computer, a signed-in editor's sidebar stands beside the map the whole time a route or a
-  // hotspot is drawn. Not while Extend is still choosing where to leave a line: there is none yet.
-  const isBeside = isWideScreen && isPlayground && isSignedIn && draw.drawing && !draw.picking;
+  const { isBeside, boxStep, onDone } = useDrawingForm({
+    map,
+    draw,
+    auth,
+    saveFlow,
+    isPlayground,
+  });
 
   // Nothing behind a save sheet or an account dialog can be reached, the bar's search too: the
-  // toolbar would change the line under it. A sheet steps aside for an entry point's tap.
-  const isFormOpen = isSaving && !isBeside && !draw.entryPoints.isPlacing;
-  const isSheetOpen = (isPlayground && isFormOpen && draw.drawing) || isAccountDialogOpen;
+  // toolbar would change the line under it.
+  const isSheetOpen =
+    (isPlayground && isSaving && !isBeside && draw.drawing) || isAccountDialogOpen;
 
   // Delete on the trip's card and the hotspot's: signed out, it asks for sign-in.
   const deletes = useDeleteActions({
     signedIn: isSignedIn,
-    onSignInNeeded: openSignIn,
+    onSignInNeeded: auth.openSignIn,
     saved,
     hotspots,
     setNotice,
@@ -229,7 +228,11 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const reloadMap = () => void Promise.all([saved.reload(), hotspots.reload()]);
 
   return (
-    <div className="relative flex h-full w-full flex-col">
+    <div
+      data-draw-host
+      data-hotspot-drawing={isCovered ? undefined : boxStep}
+      className="relative flex h-full w-full flex-col"
+    >
       <div inert={credits.state === 'open'} className="contents">
         <WorkshopBar
           session={session}
@@ -245,6 +248,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
           <PlaygroundSaveSheets
             isPlayground={isPlayground}
             isBeside={isBeside}
+            onNext={onDone}
             draw={draw}
             saved={saved}
             hotspots={hotspots}
@@ -275,11 +279,13 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               />
               {/* The credits' ⓘ, at the map's bottom left; MapLibre's corner credits step aside. */}
               {!credits.isSheetMissing && (
-                <MemoizedMapCreditsDock
-                  isDocked={cards.open}
-                  onOpen={credits.open}
-                  buttonRef={credits.buttonRef}
-                />
+                <div data-clear-of-drawing className="pointer-events-none absolute inset-0">
+                  <MemoizedMapCreditsDock
+                    isDocked={cards.open}
+                    onOpen={credits.open}
+                    buttonRef={credits.buttonRef}
+                  />
+                </div>
               )}
               <WorkshopMapTools
                 map={map}
@@ -310,7 +316,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               userId={session?.user.id}
               isSignedIn={isSignedIn}
               hasLine={draw.drawing}
-              onSignIn={openSignIn}
+              onSignIn={auth.openSignIn}
               chooseSwitchOption={chooseSwitchOption}
               onContributionStart={handleContributionStart}
             />

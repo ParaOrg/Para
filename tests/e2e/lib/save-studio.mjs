@@ -16,6 +16,7 @@ import { basename } from 'node:path';
 import { chromium } from 'playwright';
 import { answerQuestion } from './answer-question.mjs';
 import { readPublished } from './big-map.mjs';
+import { toBoxDetails } from './box-form.mjs';
 import { BASE, bareStyle, harness, waitFor } from './harness.mjs';
 import { fakeTurnstile } from './fake-turnstile.mjs';
 import { draftWorkflow } from './fake-studio-db.mjs';
@@ -769,12 +770,17 @@ const countIn = (text) => {
 };
 export const pointsShown = async () => countIn(await body());
 /**
- * Done: on a computer the sidebar already stands beside the map, a route's or a
- * hotspot's, whose saves are Done, so the toolbar has none; a phone or a
- * signed-out editor still press it.
+ * On to what is saved: a hotspot's box by its form's Next, to its details; a route's sidebar
+ * already stands beside a computer's map, whose saves are Done, so the toolbar has none; a phone
+ * or a signed-out editor still press it.
  */
 export const done = async () => {
   await idle();
+  if (await page.getByTestId('hotspot-panel').isVisible()) {
+    await toBoxDetails(page);
+    await page.waitForTimeout(600);
+    return;
+  }
   if (await page.getByTestId('sidebar').isVisible()) {
     await page.waitForTimeout(600);
     return;
@@ -783,7 +789,7 @@ export const done = async () => {
   await page.waitForTimeout(600);
 };
 export const routePanel = () => page.getByTestId('route-panel');
-/** Back to the map from a form that covers it; beside the map there is nothing to go back from. */
+/** Back to the map from a route's form that covers it; beside the map there is nothing to go back from. */
 export const backToMap = async () => {
   const back = page.getByRole('button', { name: 'Back to map' });
   if (await back.isVisible()) await back.click();

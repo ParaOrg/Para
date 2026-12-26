@@ -5,14 +5,17 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
+import type { BoxStep } from './box-step';
+import { HotspotFormFrame } from './hotspot-form-frame';
 import { HotspotPanel } from './hotspot-panel';
 import { KeptSaveSheet } from './kept-save-sheet';
-import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
+import { SaveBesideFrame } from './save-frames';
 import { SavePanel } from './save-panel';
 import type { SaveToast } from './save-toast';
 import type { OtherStart } from './start-choices';
 import type { SaveTarget } from './use-save-target';
 import { useStudioSession } from '../auth/use-studio-session';
+import { useIsPhoneScreen } from '../common/use-is-phone-screen';
 import { isAnothersDraft } from '../data/draft-lock';
 import { reviewKeys } from '../data/review-keys';
 import type { DraftRow } from '../data/review-schema';
@@ -28,8 +31,8 @@ interface StudioSaveSheetsProps {
   /** Whether Done has opened the save form. */
   isSaving: boolean;
   /**
-   * The sidebar stands beside the map the whole time its line or outline is
-   * drawn, rather than covering the map at Done (a computer's screen, signed in).
+   * The form is up the whole time its line or box is drawn (signed in: a box's on every screen, a
+   * route's on a computer), rather than covering the map at Done.
    */
   isBeside?: boolean;
   draw: Drawing;
@@ -50,13 +53,15 @@ interface StudioSaveSheetsProps {
   onUnpublished?: () => void;
   /** The editor's own draft was dropped (Discard draft): the drawing ends. */
   onDiscarded?: (said: SaveToast) => void;
+  /** On to a hotspot's details, as the strip's Done goes. */
+  onNext: () => void;
   onCancel: () => void;
 }
 
 /**
- * The sidebar: a hotspot's for an area trace, a route's for a line; beside the
- * map the whole time it is drawn on a computer, over the map once Done is
- * pressed on a phone.
+ * The drawing's form: a hotspot's for an area trace, up the whole time it is drawn
+ * (HotspotFormFrame); a route's for a line, beside the map on a computer and over it once Done is
+ * pressed elsewhere.
  */
 export function StudioSaveSheets({
   isSaving,
@@ -71,9 +76,12 @@ export function StudioSaveSheets({
   onPublished,
   onUnpublished,
   onDiscarded,
+  onNext,
   onCancel,
   draftHotspots = [],
 }: StudioSaveSheetsProps) {
+  const isPhone = useIsPhoneScreen();
+  const step: BoxStep = isSaving ? 'details' : 'drawing';
   // The hotspot being edited, when the area trace came from a saved one, or from a draft only.
   const approvedHotspot = draw.area?.hotspotId
     ? ([...hotspots.hotspots, ...draftHotspots].find((s) => s.id === draw.area?.hotspotId) ?? null)
@@ -162,27 +170,19 @@ export function StudioSaveSheets({
   return (
     <>
       {isBeside && draw.drawing && draw.area && (
-        <SaveBesideFrame>
+        <HotspotFormFrame step={step} isPhone={isPhone} isPlacing={draw.entryPoints.isPlacing}>
           <HotspotPanel
             // A new outline is a new form; the form takes its fields once, so it starts again
             // when the read lands after it opened.
             key={`${draw.area.hotspotId ?? 'new'}:${isHotspotRead ? 'read' : 'reading'}`}
             {...hotspotForm}
+            step={step}
+            isPhone={isPhone}
             isPublished={!!approvedHotspot && isHotspotRead && !hasOwnHotspotDraft}
-            saveBlocked={whyCannotSave(draw)}
+            onNext={onNext}
+            onBack={onCancel}
           />
-        </SaveBesideFrame>
-      )}
-
-      {!isBeside && isSaving && draw.drawing && draw.area && (
-        <SaveSheetFrame isAside={draw.entryPoints.isPlacing}>
-          <HotspotPanel
-            // The form takes its fields once: started again if the read lands after it opened.
-            key={isHotspotRead ? 'read' : 'reading'}
-            {...hotspotForm}
-            onCancel={onCancel}
-          />
-        </SaveSheetFrame>
+        </HotspotFormFrame>
       )}
 
       {isBeside && draw.drawing && !draw.area && (

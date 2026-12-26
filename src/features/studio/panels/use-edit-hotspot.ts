@@ -4,12 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import { APP_MOVE } from '@/features/routes/map/map-view';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
+import { drawingPadding } from '../common/draw-room';
 import { useFetchHotspotToEdit } from '../data/use-hotspot-to-edit-query';
 import { editHotspot } from '../drawing/edit-hotspot';
 import type { Drawing } from '../drawing/use-drawing';
 
 /** Its box is a few pixels across from further out than this, too small to take its corners. */
 const EDIT_ZOOM = 16;
+/** Room round the box: a phone's card over its top takes this much. */
+const FORM_MARGIN_PX = 80;
 
 interface UseEditHotspotOptions {
   hotspot: HotspotRow;
@@ -52,8 +55,18 @@ export function useEditHotspot({ hotspot, map, draw, onCloseAll }: UseEditHotspo
     if (!isMounted.current) return;
     onCloseAll();
     // In close enough to take its corners; already that close, the map stays where it is.
-    if (map && map.getZoom() < EDIT_ZOOM)
-      map.flyTo({ center: hotspot.point.coordinates, zoom: EDIT_ZOOM }, APP_MOVE);
+    // Its middle goes to the middle of what the form leaves of the map.
+    if (map && map.getZoom() < EDIT_ZOOM) {
+      const { left, right, top, bottom } = drawingPadding(map, FORM_MARGIN_PX);
+      map.flyTo(
+        {
+          center: hotspot.point.coordinates,
+          zoom: EDIT_ZOOM,
+          offset: [(left - right) / 2, (top - bottom) / 2],
+        },
+        APP_MOVE,
+      );
+    }
     editHotspot(draw, opened);
   };
   return { edit: () => void edit(), hasFailed, clearFailure: () => setHasFailed(false) };

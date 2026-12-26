@@ -7,6 +7,7 @@ import { groupBySignboard } from './hotspot-checks';
 import type { HotspotFormOptions } from './hotspot-form-options';
 import { areEntryPointsSame, arePlacesSame, areTicksSame, isBoxAsStored } from './is-as-stored';
 import type { SaveIntent } from './save-intent';
+import { sharedPlaceWords } from './shared-place-words';
 import { useBoxBound } from './use-box-bound';
 import { useHintuanLinks } from './use-hintuan-links';
 import { useHotspotNames } from './use-hotspot-names';
@@ -36,16 +37,8 @@ export function useHotspotForm({
 
   const { names, aliases } = useHotspotNames(existing, hotspots);
   const { name, informal } = names;
-  const {
-    busy,
-    error,
-    setError,
-    save: saveHotspot,
-  } = useHotspotSave({
-    onDrafted,
-    onPublished,
-    onConflict,
-  });
+  const saving = useHotspotSave({ onDrafted, onPublished, onConflict });
+  const { busy, error, setError } = saving;
   const hotspotId = existing?.id ?? area?.hotspotId ?? null;
 
   // The directions the outline can reach, read in full; Save waits for them.
@@ -83,7 +76,7 @@ export function useHotspotForm({
     !arePlacesSame(ring, existing ? hotspotRing(existing) : []);
 
   const save = (intent: SaveIntent) => {
-    void saveHotspot(
+    void saving.save(
       { ring, hotspots, hotspotId },
       {
         kind,
@@ -125,17 +118,20 @@ export function useHotspotForm({
   return {
     kind,
     names,
-    checklist: { groups, ticked, onToggle: toggle },
+    checklist: { groups, ticked, onToggle: toggle, hasIkot: directions.some(isLoop) },
     /** The bound's control, and what the bound chosen does; null on a box that takes none. */
     boxBound: choice && { ...choice, preview, place: hotspotLabel(box) },
     passes: {
       groups: hintuanGroups,
       besideIds,
-      station,
-      onStationChange: setStation,
       isReading: !areLinesRead,
       isEverySkipped: hintuanGroups.length === 0 && !!preview && preview.skipped.length > 0,
     },
+    /** The one line that stops at it, where it is a station; the Carousel's is the editor's to choose. */
+    station,
+    onStationChange: setStation,
+    /** The boxes its names make it one of, in words; null when it stands alone. */
+    sharedWith: sharedPlaceWords(names, hotspots, existing),
     /** Whether the lines the outline reaches are in: until then a save can't say what it links. */
     areLinesRead,
     corners: ring.length,

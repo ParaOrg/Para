@@ -22,6 +22,7 @@
 // a reload, which Approve publishes as it is on screen, as it does a name typed back after a
 // Publish that failed.
 import { chromium } from 'playwright';
+import { leaveBox, toBox, toBoxDetails } from './lib/box-form.mjs';
 import { discardDrawing } from './lib/discard-drawing.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import {
@@ -173,8 +174,8 @@ check(
   `${probe.lineFeatures} features, closing=${probe.hasClosing}`,
 );
 check(
-  'a new hotspot is drawn in the brand colour',
-  probe.fillColor === '#4900be' && probe.lineColor === '#4900be',
+  'a new hintuan is drawn in a hintuan’s green',
+  probe.fillColor === '#008236' && probe.lineColor === '#008236',
   `${probe.fillColor}/${probe.lineColor}`,
 );
 check('no router calls made while tracing an area', routerCalls === 0, `${routerCalls}`);
@@ -508,12 +509,8 @@ async function editBox(editor, [lng, lat]) {
     );
   for (let i = 0; i < 4 && !(await isPressed()); i++)
     await editor.getByTestId('dock-handle').first().click();
-  const panel = editor.getByTestId('hotspot-panel');
-  // On a phone the outline is drawn first, and the form comes over the map at Done.
-  const doneButton = editor.getByRole('button', { name: /Done/ });
-  await panel.or(doneButton).first().waitFor({ timeout: 10000 });
-  if (!(await panel.isVisible())) await doneButton.click();
-  await panel.waitFor({ timeout: 10000 });
+  // Its box first, then its names and what it links.
+  const panel = await toBoxDetails(editor);
   await editor.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
   return panel;
 }
@@ -542,7 +539,7 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
       `bound: ${name} is not asked which way it serves`,
       (await panel.getByRole('radio').count()) === 0,
     );
-    await panel.getByRole('button', { name: 'Exit' }).click();
+    await leaveBox(editor);
     await panel.waitFor({ state: 'detached', timeout: 10000 });
   }
 
@@ -600,8 +597,8 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
   check(
     'bound: across the road each way is unclear, so both still stop, listed under one warning',
     across.startsWith('Which way these go past this box is unclear, so they still stop. ') &&
-      /Jeepney · Tala to Fairview/.test(across) &&
-      /Jeepney · Fairview to Tala/.test(across) &&
+      /Jeep · Tala to Fairview/.test(across) &&
+      /Jeep · Fairview to Tala/.test(across) &&
       !/Skipped|No saved route goes/.test(across),
     across,
   );
@@ -614,7 +611,7 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
   check(
     'bound: Northbound skips the way south, and says Lagro loses it',
     north ===
-      "Skipped, going the other way · 1 Jeepney · Fairview to Tala With this bound, 1 direction doesn't stop at Lagro.",
+      "Skipped, going the other way · 1 Jeep · Fairview to Tala With this bound, 1 direction doesn't stop at Lagro.",
     north,
   );
   check(
@@ -624,7 +621,7 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
   );
   check(
     '  and only the way north is listed as passing through',
-    /Tala → Fairview/.test(passes) && !/Fairview → Tala/.test(passes),
+    /Passes through · 1.* To Fairview/.test(passes) && !/To Tala/.test(passes),
     passes,
   );
   await editor.screenshot({ path: 'hotspot-bound.png' });
@@ -651,7 +648,7 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
   check(
     'bound: on a phone a tap picks it, the skipped directions show, and nothing runs off the side',
     (await section.getByRole('radio', { name: 'Southbound' }).isChecked()) &&
-      /Jeepney · Tala to Fairview/.test(await saidIn(section)) &&
+      /Jeep · Tala to Fairview/.test(await saidIn(section)) &&
       width[0] <= width[1],
     width.join(' of '),
   );
@@ -812,16 +809,20 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
     metres(stepped, dragged).toFixed(2),
   );
 
-  // The first click away only lets the entry point go; the next adds a corner.
+  // The first click away only lets the entry point go; the next adds no corner while the details
+  // are open, and one once the form is back at its box.
   const away = northOf(BONI, -90);
   await clickAt(editor, away);
-  const deselected = (await heldIn(editor)).corners.length;
+  await clickAt(editor, away);
+  const atDetails = (await heldIn(editor)).corners.length;
+  await toBox(editor);
   await clickAt(editor, away);
   held = await heldOnce(editor, (h) => h.corners.length === corners.length + 1);
+  await toBoxDetails(editor);
   check(
-    'entry points: with one selected a click on the map only lets it go, and the next adds a corner',
-    deselected === corners.length && held.corners.length === corners.length + 1,
-    `${corners.length}, ${deselected}, ${held.corners.length} corners`,
+    'entry points: a click on the map adds no corner beside the details, and one beside the box',
+    atDetails === corners.length && held.corners.length === corners.length + 1,
+    `${corners.length}, ${atDetails}, ${held.corners.length} corners`,
   );
   await editor.keyboard.press('Control+z');
   const once = await heldOnce(editor, (h) => h.corners.length === corners.length);
@@ -847,7 +848,7 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
 
   await editor.reload({ waitUntil: 'load' });
   await marksOn(editor).first().waitFor({ timeout: 30000 });
-  await panel.waitFor({ timeout: 10000 });
+  await toBoxDetails(editor);
   await editor.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
   check(
     'entry points: a reload keeps them, with their bounds',
@@ -993,6 +994,7 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
   panel = await editBox(editor, ZABARTE);
   // West of the box, between its last corner and its first: the outline must not cross itself.
   const fifth = [ZABARTE[0] - HALF * 2, ZABARTE[1]];
+  await toBox(editor);
   await clickAt(editor, fifth);
   await heldOnce(editor, ({ corners }) => corners.length === 5);
 
@@ -1000,7 +1002,7 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
   await clickAt(editor, fifth);
   const card = editor.getByTestId('point-bar');
   await card.waitFor({ timeout: 5000 });
-  await panel.getByRole('button', { name: 'Exit' }).click();
+  await leaveBox(editor);
   await editor.getByTestId('leave-dialog').waitFor({ timeout: 5000 });
   for (const key of ['Delete', 'Control+z', 'Escape']) await editor.keyboard.press(key);
   await editor.getByTestId('leave-dialog').waitFor({ state: 'detached', timeout: 5000 });
@@ -1011,6 +1013,7 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
   );
   await editor.reload({ waitUntil: 'load' });
   await panel.waitFor({ timeout: 30000 });
+  await toBoxDetails(editor);
   await editor.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
   await panel.getByRole('button', { name: 'Approve', exact: true }).click();
   const published = () => db.tables.stop.find((row) => row.id === stopId(7));

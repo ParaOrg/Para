@@ -46,7 +46,7 @@ interface PlaygroundToolsProps {
   onNewMenuOpenChange: (isOpen: boolean) => void;
   /** The drawing's form stands beside the map. */
   isBeside: boolean;
-  /** Done on the strip, where there is no form beside the map yet: it opens the form. */
+  /** Done on the strip: a hotspot's details, or a route's form where none stands beside it. */
   onDone: () => void;
 }
 
@@ -83,11 +83,12 @@ export function PlaygroundTools({
     saveMessage(toast, () => setNotice(null)),
     toast,
   );
-  // Nothing stays selected under the form, as nothing does beside it (useFinish).
+  // Nothing stays selected under the form (useFinish).
   const handleDoneOverMap = () => {
     draw.select(null);
     onDone();
   };
+  const handleDoneBeside = draw.area ? onDone : draw.finish;
 
   return (
     <>
@@ -119,13 +120,14 @@ export function PlaygroundTools({
       {draw.drawing ? (
         <DrawToolbar
           draw={draw}
-          onDone={isBeside ? (draw.area ? undefined : draw.finish) : handleDoneOverMap}
+          onDone={isBeside ? handleDoneBeside : handleDoneOverMap}
           isBeside={isBeside}
+          isAway={isSaving && !!draw.area}
           keys={
             isPlayground &&
             !isCovered &&
-            // A form out of the way for an entry point's tap leaves the map its keys.
-            (!isSaving || draw.entryPoints.isPlacing) &&
+            // A hotspot's details leave the map and its keys to its corners and entry points.
+            (!isSaving || !!draw.area) &&
             !isAccountDialogOpen
           }
           ends={extendEnds}

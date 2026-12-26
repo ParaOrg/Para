@@ -7,8 +7,8 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { createQueryClient } from '@/shared/lib/query-client';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { HotspotFormFrame } from './hotspot-form-frame';
 import { HotspotPanel } from './hotspot-panel';
-import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { sampleEntryPoints, sampleStation } from '../drawing/entry-points-story-data';
 
 const [X, Y] = [121.0424, 14.741507];
@@ -62,36 +62,26 @@ function outline(
     area: { kind, hotspotId },
     entryPoints: sampleEntryPoints(),
     cancel: fn(),
+    snapping: 0,
+    unresolved: false,
   };
 }
 
 const meta = {
   title: 'Features/Studio/HotspotPanel',
   component: HotspotPanel,
-  // Over a map-sized box, as the sheet covers the map at Done; the `beside` parameter stands it
-  // left of the map instead, as on a computer. Publish asks the review queries, so the panel sits
-  // under a query client of its own.
+  // In its frame over a map-sized box, a phone's a sheet along its foot. Publish asks the review
+  // queries, so the panel sits under a query client of its own.
   decorators: [
-    (Story) => (
+    (Story, { args }) => (
       <QueryClientProvider client={createQueryClient()}>
-        <Story />
+        <div data-draw-host className="relative h-176 bg-neutral-200">
+          <HotspotFormFrame step={args.step} isPhone={args.isPhone}>
+            <Story />
+          </HotspotFormFrame>
+        </div>
       </QueryClientProvider>
     ),
-    (Story, ctx) =>
-      ctx.parameters.beside ? (
-        <div className="flex h-176 bg-neutral-200">
-          <SaveBesideFrame>
-            <Story />
-          </SaveBesideFrame>
-          <div className="flex-1" />
-        </div>
-      ) : (
-        <div className="relative h-176 bg-neutral-200">
-          <SaveSheetFrame>
-            <Story />
-          </SaveSheetFrame>
-        </div>
-      ),
   ],
   parameters: { layout: 'fullscreen' },
   args: {
@@ -100,15 +90,81 @@ const meta = {
     existingLinks: [],
     directions: [],
     hotspots,
-    onCancel: fn(),
+    step: 'details',
+    isPhone: false,
+    onNext: fn(),
+    onBack: fn(),
   },
 } satisfies Meta<typeof HotspotPanel>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A new hintuan. The name is what is on the ground; the informal name is what people say, offered from the ones in use. */
-export const NewHintuan: Story = {};
+/** A new hintuan's details: its two names, none typed yet, so it can't be saved. */
+export const NewHintuan: Story = {
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByRole('heading', { name: 'Hintuan details' })).toBeVisible();
+    await expect(canvas.getByText('4 corners')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Save as draft' })).toBeDisabled();
+    await userEvent.type(canvas.getByRole('textbox', { name: /^Ground name/ }), 'Ilalim');
+    await expect(canvas.getByRole('button', { name: 'Save as draft' })).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to the box' }));
+    await expect(args.onBack).toHaveBeenCalledOnce();
+  },
+};
+
+/** Its box being drawn, the first step: what to do next, and the way on. */
+export const DrawingTheBox: Story = {
+  args: { step: 'drawing' },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByRole('heading', { name: 'New hintuan' })).toBeVisible();
+    await expect(canvas.getByText(/^Go round the box/)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Next: details' }));
+    await expect(args.onNext).toHaveBeenCalledOnce();
+  },
+};
+
+/** Nothing drawn yet: Next waits, and Discard leaves at once, there being nothing to lose. */
+export const NothingDrawn: Story = {
+  args: { step: 'drawing', draw: { ...outline('terminal'), controlPoints: [] } },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByText('Click where the first corner goes.')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Next: details' })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Discard' }));
+    await expect(args.draw.cancel).toHaveBeenCalledOnce();
+  },
+};
+
+/** Two corners are not enough. */
+export const TwoCorners: Story = {
+  args: { step: 'drawing', draw: { ...outline('hintuan'), controlPoints: CORNERS.slice(0, 2) } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Add at least 3 corners.');
+  },
+};
+
+/** Two of its sides cross: said at once, before a save refuses it. */
+export const SidesCross: Story = {
+  args: {
+    step: 'drawing',
+    draw: {
+      ...outline('hintuan'),
+      controlPoints: [CORNERS[0], CORNERS[2], CORNERS[1], CORNERS[3]],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(/^Two sides of this outline cross/);
+  },
+};
+
+/** A stop name other boxes have: this one joins them. */
+export const SharesAName: Story = {
+  args: { draw: outline('terminal') },
+  play: async ({ canvas }) => {
+    await userEvent.type(canvas.getByRole('textbox', { name: /^Stop name/ }), 'sm fairview');
+    await expect(canvas.getByText('SM Fairview has 1 terminal. This box joins it.')).toBeVisible();
+  },
+};
 
 /** A saved hintuan with a bound: its choice as saved, and None again leaves nothing said of it. */
 export const EditBoundHintuan: Story = {
@@ -152,6 +208,7 @@ export const TrainStation: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('radio')).toBeNull();
     await expect(canvas.getByRole('heading', { name: 'Entry points' })).toBeVisible();
+    await expect(canvas.getByText('MRT-3 station')).toBeVisible();
   },
 };
 
@@ -168,6 +225,7 @@ export const PlannedStation: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('radio')).toBeNull();
     await expect(canvas.queryByRole('heading', { name: 'Entry points' })).toBeNull();
+    await expect(canvas.getByText(/^Entry points are for LRT, MRT-3 and ferry/)).toBeVisible();
   },
 };
 
@@ -184,98 +242,70 @@ export const EditTerminal: Story = {
   },
 };
 
-/**
- * A new hintuan beside the map on a computer: its Information, what passes it, its Line detail
- * (corners, no distance) and the sidebar's footer.
- */
-export const BesideTheMap: Story = {
-  parameters: { beside: true },
-  args: { onCancel: undefined, saveBlocked: null },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { name: 'Hintuan Information' })).toBeVisible();
-    await expect(canvas.getByTestId('line-detail')).toHaveTextContent('Corners4');
-    await expect(canvas.getByRole('button', { name: 'Exit' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Save as draft' })).toBeVisible();
-  },
-};
-
-/** A published terminal opened unchanged beside the map: Published, Exit and Unpublish. */
-export const BesideTheMapPublished: Story = {
-  parameters: { beside: true },
-  args: {
-    ...EditTerminal.args,
-    onCancel: undefined,
-    saveBlocked: null,
-    isPublished: true,
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('line-detail')).toHaveTextContent('StatusPublished');
+/** A published terminal opened unchanged: Public, and Unpublish in the saves' place. */
+export const Published: Story = {
+  args: { ...EditTerminal.args, isPublished: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('heading', { name: 'Tala Jeepney Terminal' })).toBeVisible();
+    await expect(canvas.getByTestId('route-status')).toHaveTextContent('Public');
     await expect(canvas.getByRole('button', { name: 'Unpublish' })).toBeVisible();
   },
 };
 
 /** The same terminal opened with a corner already moved, as after a reload: no longer as published. */
-export const BesideTheMapPublishedThenReshaped: Story = {
-  ...BesideTheMapPublished,
+export const PublishedThenReshaped: Story = {
   args: {
-    ...BesideTheMapPublished.args,
+    ...Published.args,
     draw: {
       ...outline('terminal', 's-tala'),
       controlPoints: [[X - HALF, Y - 2 * HALF], ...CORNERS.slice(1)],
     },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByTestId('line-detail')).not.toHaveTextContent('Published');
+    await expect(canvas.getByTestId('route-status')).toHaveTextContent('Not saved');
     await expect(canvas.queryByRole('button', { name: 'Unpublish' })).toBeNull();
-  },
-};
-
-/** At a phone's width: the sheet fills the screen, Back to map in Exit's place. */
-export const Phone: Story = {
-  globals: { viewport: { value: 'mobile1', isRotated: false } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Back to map' })).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: 'Exit' })).toBeNull();
-  },
-};
-
-/** Beside the map before the outline can be saved: the saves wait, and the sidebar says why. */
-export const BesideTheMapBlocked: Story = {
-  parameters: { beside: true },
-  args: { onCancel: undefined, saveBlocked: 'Add at least 3 corners' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText('Add at least 3 corners')).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Save as draft' })).toBeDisabled();
-  },
-};
-
-/** A new terminal beside the map: its checklist of the routes it may hold, and the saves. */
-export const BesideTheMapTerminal: Story = {
-  parameters: { beside: true },
-  args: { draw: outline('terminal'), onCancel: undefined, saveBlocked: null },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { name: 'Terminal Information' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Publish' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Save as draft' })).toBeEnabled();
   },
 };
 
 /**
- * Unpublish refused (here, with no database to reach): the sidebar stays, and says why in an
- * alert the screen reader announces.
+ * Unpublish refused (here, with no database to reach): the form stays, and says why in an alert
+ * the screen reader announces.
  */
-export const BesideTheMapPublishedUnpublishRefused: Story = {
-  parameters: { beside: true },
-  args: { ...EditTerminal.args, onCancel: undefined, saveBlocked: null, isPublished: true },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+export const UnpublishRefused: Story = {
+  args: Published.args,
+  play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Unpublish' }));
     const question = within(await canvas.findByTestId('confirm-dialog'));
     await userEvent.click(question.getByRole('button', { name: 'Unpublish' }));
     await expect(await canvas.findByRole('alert')).toBeVisible();
+  },
+};
+
+/** On a phone: a card over the top says what is drawn, and the sheet leaves the box in sight. */
+export const Phone: Story = {
+  args: { isPhone: true },
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Show more of the form' }));
+    await expect(canvas.getByRole('button', { name: 'Show more of the map' })).toBeVisible();
+  },
+};
+
+/** On a phone, waiting for an entry point's spot: the form steps aside but for that. */
+export const PhonePlacing: Story = {
+  args: {
+    ...TrainStation.args,
+    isPhone: true,
+    draw: {
+      ...outline('hintuan', 's-boni'),
+      entryPoints: sampleEntryPoints({ station: sampleStation('MRT-3', []), isPlacing: true }),
+    },
+  },
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Publish' })).toBeNull();
+    await expect(canvas.queryByRole('textbox')).toBeNull();
   },
 };

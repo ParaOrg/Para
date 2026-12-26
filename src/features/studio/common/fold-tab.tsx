@@ -26,7 +26,7 @@ export function FoldTab({ ref, isFolded, topPx, onPress }: FoldTabProps) {
       onClick={onPress}
       style={isFolded ? { top: topPx } : undefined}
       className={cn(
-        'absolute z-10 hidden h-14 w-6 items-center justify-center rounded-r-lg bg-para-surface-default text-para-icon-primary shadow-sm hover:bg-para-surface-hover @wide:flex',
+        'absolute z-10 hidden h-14 w-6 items-center justify-center rounded-r-lg bg-para-surface-default text-para-icon-primary shadow-sm hover:bg-para-surface-hover sm:flex',
         isFolded ? 'left-0' : 'top-1/2 left-full -translate-y-1/2',
       )}
     >

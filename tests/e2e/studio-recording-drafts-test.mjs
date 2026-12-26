@@ -21,6 +21,7 @@
 import { chromium } from 'playwright';
 
 import { answerQuestion } from './lib/answer-question.mjs';
+import { toBoxDetails } from './lib/box-form.mjs';
 import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, bareStyle, harness, waitFor, waitForMapSettled } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
@@ -195,6 +196,7 @@ const KINDS = {
         .getByRole('button', { name: /^Draw a hintuan/ })
         .click();
       await drawing();
+      await toBoxDetails(page);
       await page.getByPlaceholder('SM Fairview Ilalim').fill('Mid-route Hintuan');
     },
     open: (on) => openAt(HINTO, on),

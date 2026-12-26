@@ -15,13 +15,16 @@ interface Fold {
   unfold: () => void;
 }
 
-/** Whether a panel over the map is folded away, its tab keeping its height and the focus. */
-export function useFold(): Fold {
+/**
+ * Whether a panel over the map is folded away, its tab keeping its height and the focus. Folded for
+ * the `step` it is at alone: a panel gone on to another step has something new to show.
+ */
+export function useFold(step = 'only'): Fold {
   const hasRoom = useMedia(HAS_ROOM);
-  const [isAway, setIsAway] = useState(false);
+  const [awayAt, setAwayAt] = useState<string | null>(null);
   const [topPx, setTopPx] = useState(0);
   const tabRef = useRef<HTMLButtonElement>(null);
-  const isFolded = isAway && hasRoom;
+  const isFolded = awayAt === step && hasRoom;
   // The tab pressed goes with the panel, or comes back on it: the one in its place takes the focus.
   const wasFolded = useRef(isFolded);
   useLayoutEffect(() => {
@@ -38,8 +41,8 @@ export function useFold(): Fold {
       const tab = tabRef.current?.getBoundingClientRect();
       const map = tabRef.current?.closest('[data-dock-host]')?.getBoundingClientRect();
       if (tab) setTopPx(tab.top - (map?.top ?? 0));
-      setIsAway(true);
+      setAwayAt(step);
     },
-    unfold: () => setIsAway(false),
+    unfold: () => setAwayAt(null),
   };
 }

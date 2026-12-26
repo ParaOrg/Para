@@ -8,6 +8,10 @@ export const STUDIO_PAINT = {
   'Paint/draw-line-halo': '#8ec5ff', // color/blue/6: round a selected point of the line
   'Paint/draw-by-hand': '#ca3500', // color/orange/10: the stretches drawn by hand, while they are shown on the route
   'Paint/draw-outline': '#4900be', // parabrand/800: a hotspot's outline being drawn, its points' rims and its fill
+  'Paint/draw-hintuan': '#008236', // color/green/10: a hintuan's box being drawn (the studio's Figma, G1)
+  'Paint/draw-hintuan-halo': '#7bf1a8', // color/green/6: round a selected corner of it
+  'Paint/draw-terminal': '#1447e6', // color/blue/10: a terminal's box being drawn
+  'Paint/draw-terminal-halo': '#8ec5ff', // color/blue/6: round a selected corner of it
   'Paint/draw-outline-halo': '#c1bfff', // parabrand/300: round a selected point of the outline
   'Paint/draw-select-box': '#4900be', // parabrand/800: the box points are picked with
   'Paint/draw-handle-arm': '#ff6467', // red/400: a curve's handle line

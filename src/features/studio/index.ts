@@ -24,6 +24,8 @@ export { DrawToolbar } from './drawing/draw-toolbar';
 export { STUDIO_BASEMAP_THUMBNAILS } from './drawing/studio-basemap-thumbnails';
 export { startStudioBasemap } from './drawing/studio-basemap-start';
 export { STUDIO_BASEMAPS } from './drawing/studio-basemaps';
+export { useBoxColours } from './drawing/use-box-colours';
+export { useBoxInSight } from './drawing/use-box-in-sight';
 export { useDrawing } from './drawing/use-drawing';
 export { useWarmTrainEdge } from './drawing/warm-train-edge';
 export { useFollow } from './drawing/use-follow';
