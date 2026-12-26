@@ -4,9 +4,9 @@ import { BlockQuestion } from './block-question';
 import { DeleteQuestion } from './delete-question';
 import { HideQuestion } from './hide-question';
 import { RecordingMenu, type RecordingMenuAction } from './recording-menu';
+import { useShowAgain } from './use-show-again';
 import { NoAnswerError } from '../../data/answer-limit';
 import type { Contribution } from '../../data/contributions-read';
-import { useHideContributionMutation } from '../../data/use-contribution-changes';
 import { useBlockContributorMutation, useContributorQuery } from '../../data/use-contributor-query';
 import type { ContributorsNotice } from '../contributors-notice';
 
@@ -27,7 +27,7 @@ export function RecordingActions({
 }: RecordingActionsProps) {
   const [question, setQuestion] = useState<'hide' | 'block' | 'delete' | null>(null);
   const phone = useContributorQuery(contributorId);
-  const hiding = useHideContributionMutation();
+  const showAgain = useShowAgain(id, onNotice);
   const blocking = useBlockContributorMutation(contributorId ?? '');
   const closeQuestion = () => setQuestion(null);
   const say = (text: string) => onNotice({ kind: 'done', text });
@@ -41,10 +41,7 @@ export function RecordingActions({
 
   // Awaited, not given callbacks: closing the recording first must not lose how it ended.
   const handleChoose = (action: RecordingMenuAction) => {
-    if (action === 'show')
-      hiding
-        .mutateAsync({ id, isHiding: false, note: '' })
-        .then(() => say('Recording shown again.'), handleError);
+    if (action === 'show') showAgain();
     else if (action === 'unblock')
       blocking
         .mutateAsync({ isBlocking: false, note: '' })

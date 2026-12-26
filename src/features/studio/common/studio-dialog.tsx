@@ -30,6 +30,8 @@ interface StudioDialogProps {
   describedBy?: string;
   /** What Escape does; without it, Escape leaves the dialog open (a sign-in the page needs). */
   onDismiss?: () => void;
+  /** Told once it is shut, however it was: a second Escape in a row shuts it unasked. */
+  onClosed?: (dialog: HTMLDialogElement) => void;
   place?: keyof typeof PLACE;
   /** Whether the page behind is dimmed: not at the studio's front door, where the map is shown. */
   isDimmed?: boolean;
@@ -48,6 +50,7 @@ export function StudioDialog({
   labelledBy,
   describedBy,
   onDismiss,
+  onClosed,
   place = 'card',
   isDimmed = true,
   startsAtRef,
@@ -66,6 +69,9 @@ export function StudioDialog({
     event.preventDefault();
     onDismiss?.();
   };
+  const handleClose = (event: SyntheticEvent<HTMLDialogElement>) => {
+    if (!event.currentTarget.open) onClosed?.(event.currentTarget);
+  };
   // The key itself goes no further, so a card behind, which closes on Escape too, stays open.
   const handleKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
     if (event.key === 'Escape') event.stopPropagation();
@@ -79,6 +85,7 @@ export function StudioDialog({
       tabIndex={-1}
       data-testid={testId}
       onCancel={handleCancel}
+      onClose={handleClose}
       onKeyDown={handleKeyDown}
       className={cn(
         'mx-0 mt-auto mb-0 max-h-[calc(100dvh-1.5rem)] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl bg-para-surface-default px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] font-sn-pro text-para-text-primary shadow-large outline-none',

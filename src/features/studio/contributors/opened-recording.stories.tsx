@@ -19,6 +19,8 @@ const meta = {
   args: {
     contribution: STORY_JEEP,
     recording: storyOpened(),
+    isPhone: false,
+    litKey: null,
     showHidden: false,
     isStarting: false,
     onStart: fn(),
@@ -30,7 +32,7 @@ const meta = {
   decorators: [
     (Story) => (
       <WithStoryPhone>
-        <div className="flex h-226 w-96 flex-col bg-bg-surface font-sn-pro">
+        <div className="flex h-226 w-96 flex-col bg-para-surface-raised font-sn-pro">
           <Story />
         </div>
       </WithStoryPhone>
@@ -48,8 +50,8 @@ export const Default: Story = {
     const heading = canvas.getByRole('heading', { name: 'Cubao to SM Fairview' });
     await waitFor(() => expect(heading).toHaveFocus());
     await expect(canvas.getByText('Jeep · ₱35 · Jan 25, 2026')).toBeVisible();
-    const way = within(canvas.getByRole('list', { name: 'Along the way' }));
-    await expect(way.getAllByRole('listitem')).toHaveLength(8);
+    const way = within(canvas.getByRole('list', { name: 'Flags and hintos' }));
+    await expect(way.getAllByRole('listitem')).toHaveLength(6);
     await userEvent.click(way.getByRole('button', { name: /^Draw a hintuan here: Hinto, 4 min/ }));
     await expect(args.onDrawHintuan).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'hinto', seconds: 240 }),
@@ -81,8 +83,8 @@ export const TwoRidesCut: Story = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { name: '2 rides in it' })).toBeVisible();
-    await expect(canvas.getAllByText('Cut at 6 hours')).toHaveLength(2);
+    await expect(canvas.getByRole('heading', { name: 'Walks and rides' })).toBeVisible();
+    await expect(canvas.getByText('Cut at 6 hours')).toBeVisible();
     await expect(canvas.queryByRole('button', { name: /^Use this line/ })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Use Ride 1' }));
     await expect(args.onStart).toHaveBeenLastCalledWith(
@@ -101,7 +103,7 @@ export const Failed: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: /^Use this line/ })).toBeEnabled();
-    // Nothing tells whether it walked, so no part is offered.
+    // Nothing tells whether it walked, so no part may be taken.
     await expect(canvas.queryByRole('button', { name: 'Take a part' })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
     await expect(args.recording.retry).toHaveBeenCalled();
@@ -117,7 +119,9 @@ export const Withdrawn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/This recording is no longer available/)).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: /Use|Take|Draw/ })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: /Draw/ })).toBeNull();
+    await expect(canvas.getByRole('button', { name: /^Use this line/ })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Take a part' })).toBeDisabled();
   },
 };
 

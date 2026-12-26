@@ -8,7 +8,7 @@ interface FitOptions {
   maxZoom?: number;
   /** How long the camera takes, in milliseconds. */
   duration?: number;
-  /** The drawing's sheet opens with it on a phone, as it does on the places to check. */
+  /** The drawing's sheet opens tall on a phone, as it does on what its line came from. */
   isSheetOpen?: boolean;
   /** Room on each side, where what stands over the map is not the drawing's panel. */
   padding?: PaddingOptions;

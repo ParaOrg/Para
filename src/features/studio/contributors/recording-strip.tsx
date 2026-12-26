@@ -12,14 +12,17 @@ interface RecordingStripProps {
   detail: ContributionDetail;
   recording: Pick<OpenedRecordingState, 'stretches' | 'way' | 'placeOf'>;
   place: Pick<ReturnType<typeof usePointedPlace>, 'lit' | 'openPlace' | 'point' | 'open'>;
+  /** In the panel, which is narrow, not along the map's foot. */
+  isInPanel: boolean;
 }
 
-/** An opened recording from its start to its end, by time (5457:8892). */
+/** An opened recording from its start to its end, by time (the studio's Figma, J4). */
 export function RecordingStrip({
   contribution: c,
   detail,
   recording: { stretches, way, placeOf },
   place: { lit, openPlace, point, open },
+  isInPanel,
 }: RecordingStripProps) {
   // Memoized: a long recording has thousands of points, and pointing draws the strip again.
   const line = useMemo(
@@ -30,7 +33,7 @@ export function RecordingStrip({
   return (
     <PlacesStrip
       title="From start to end"
-      summary={stripSummary(c, way)}
+      summary={stripSummary(c, way, isInPanel)}
       stretches={line}
       marks={marks}
       pointedKey={lit?.key ?? null}

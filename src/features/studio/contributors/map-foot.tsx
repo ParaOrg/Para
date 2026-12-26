@@ -1,30 +1,47 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useLayoutEffect, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
-import { STRIP_PX } from './fit-room';
+import { cn } from '@/shared/utils/cn';
+
+import type { StripPlace } from './use-panel-place';
+import { FOOT_ROOM } from '../common/draw-room';
+
+const PLACE: Record<NonNullable<StripPlace>, string> = {
+  // Clear of the tab that folds the panel away.
+  beside: 'right-4 bottom-4 left-[calc(2rem+var(--panel-room,0px))]',
+  under: 'right-3 bottom-3 left-3',
+};
 
 interface MapFootProps {
   map: MapLibreMap | null;
+  place: NonNullable<StripPlace>;
+  /** As tall as an opened recording's strip, or as a taken part's, which names no places. */
+  holds: 'places' | 'part';
   children: ReactNode;
 }
 
-/** What the map's own corner controls stand on (map-frame.css, locator.tsx). */
-const FEET = ['--map-safe-bottom', '--dock-foot'] as const;
-
-/** The strip's place along the map's foot (5457:8892): the map's controls stand above it. */
-export function MapFoot({ map, children }: MapFootProps) {
+/** The strip's card along the map's foot (the studio's Figma, J4): the map's controls stand above it. */
+export function MapFoot({ map, place, holds, children }: MapFootProps) {
+  const cardRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    const card = cardRef.current;
     const box = map?.getContainer().closest<HTMLElement>('[data-map-box]');
-    if (!box) return;
-    for (const foot of FEET) box.style.setProperty(foot, `${STRIP_PX}px`);
+    if (!card || !box) return;
+    const px = card.offsetHeight + parseFloat(getComputedStyle(card).bottom);
+    box.style.setProperty(FOOT_ROOM, `${px}px`);
     return () => {
-      for (const foot of FEET) box.style.removeProperty(foot);
+      box.style.removeProperty(FOOT_ROOM);
     };
-  }, [map]);
+  }, [map, place, holds]);
   return (
     <div
+      ref={cardRef}
       data-testid="map-foot"
-      className="absolute inset-x-0 bottom-0 z-10 h-54 overflow-hidden bg-bg-surface px-6 pt-3.5 shadow-bottom-shadow"
+      className={cn(
+        'absolute z-10 overflow-hidden rounded-2xl bg-para-surface-raised px-4 py-3 font-sn-pro shadow-large',
+        holds === 'places' ? 'h-38' : 'h-32',
+        PLACE[place],
+      )}
     >
       {children}
     </div>

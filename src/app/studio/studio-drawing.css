@@ -51,7 +51,9 @@
   bottom: calc(var(--dock-foot, 0px) + var(--strip-at-foot, 0px));
   left: var(--panel-room, 0px);
 }
-[data-app='studio'] :is([data-route-drawing], [data-hotspot-drawing]) .maplibregl-ctrl-bottom-left {
+[data-app='studio']
+  :is([data-route-drawing], [data-hotspot-drawing], [data-draw-host]:has([data-fold-host]))
+  .maplibregl-ctrl-bottom-left {
   bottom: calc(max(var(--dock-foot, 0px), var(--map-safe-bottom)) + var(--strip-at-foot, 0px));
   left: calc(env(safe-area-inset-left) + var(--panel-room, 0px) + 3rem);
 }

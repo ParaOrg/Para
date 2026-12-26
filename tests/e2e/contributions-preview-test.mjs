@@ -280,7 +280,8 @@ check(
 await shot(studio, '4-studio-list');
 
 await studio.getByRole('button', { name: new RegExp(`^Fairview A ${RUN}`) }).click();
-const way = studio.getByRole('list', { name: 'Along the way' });
+const way = studio.getByRole('list', { name: 'Flags and hintos' });
+const strip = studio.getByRole('region', { name: 'From start to end' });
 await way.waitFor({ timeout: 20000 });
 const details = await studio
   .getByRole('region', { name: new RegExp(`^Fairview A ${RUN}`) })
@@ -296,8 +297,9 @@ check(
 check(
   '  and its hinto, in its place between its start and its end',
   (await way.getByText(/^Hinto, /).count()) === 1 &&
-    (await way.getByRole('listitem').count()) === 3,
-  (await way.innerText()).replaceAll('\n', ' '),
+    (await way.getByRole('listitem').count()) === 1 &&
+    (await strip.getByRole('button').count()) === 3,
+  (await strip.innerText()).replaceAll('\n', ' '),
 );
 const openedOnMap = await studio.evaluate(() => {
   const of = (source) => window.__map.getSource(source).serialize().data.features;
@@ -329,7 +331,7 @@ const fairview = new RegExp(`^Fairview A ${RUN}`);
 const listed = async () =>
   studio.getByRole('list', { name: 'Recordings' }).getByRole('listitem').allInnerTexts();
 await studio.getByRole('button', { name: fairview }).click();
-await menu('Hide');
+await menu('Hide this recording');
 await studio.getByLabel('Why hide it? (optional)').fill('Test ride, not a route');
 await shot(studio, '6a-studio-hide-note');
 await studio.getByRole('button', { name: 'Hide recording' }).click();
@@ -345,7 +347,7 @@ await hiddenSwitch.click();
 await studio.getByRole('button', { name: fairview }).waitFor({ timeout: 15000 });
 check(
   '  Hidden lists it again, and says it is hidden',
-  (await listed()).some((r) => fairview.test(r) && / · hidden/.test(r)),
+  (await listed()).some((r) => fairview.test(r) && /Hidden$/.test(r.trim())),
 );
 await studio.getByRole('button', { name: fairview }).click();
 await studio.getByText(/Hidden .*: Test ride, not a route/).waitFor();

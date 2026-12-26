@@ -6,10 +6,12 @@ const DRAG_PX = 24;
 interface SheetGripProps {
   isTall: boolean;
   onTallChange: (isTall: boolean) => void;
+  /** What the sheet holds, as its handle names it. */
+  holds?: 'form' | 'list' | 'recording';
 }
 
-/** The handle of a phone's form: pressed, or dragged up or down, it gives the form more of the screen or the map. */
-export function SheetGrip({ isTall, onTallChange }: SheetGripProps) {
+/** The handle of a phone's sheet: pressed, or dragged up or down, it gives the sheet more of the screen or the map. */
+export function SheetGrip({ isTall, onTallChange, holds = 'form' }: SheetGripProps) {
   const from = useRef<number | null>(null);
   const wasDragged = useRef(false);
   const handleDown = (event: PointerEvent<HTMLButtonElement>) => {
@@ -32,7 +34,7 @@ export function SheetGrip({ isTall, onTallChange }: SheetGripProps) {
     <button
       type="button"
       aria-expanded={isTall}
-      aria-label={isTall ? 'Show more of the map' : 'Show more of the form'}
+      aria-label={isTall ? 'Show more of the map' : `Show more of the ${holds}`}
       onPointerDown={handleDown}
       onPointerUp={handleUp}
       onClick={handleClick}

@@ -12,15 +12,16 @@ import {
   setUploadsLook,
   showUploads,
 } from './contribution-layers';
-import type { PanelPlace } from './fit-room';
 import { drawOnEachStyle, onceStyled } from './on-style';
 import type { RecordingPin } from './opened-data';
 import { addOpened, removeOpened, setOpened, setRideHighlight } from './opened-layers';
 import { imagesOf } from './pin-images';
 import { addPins, removePins, setPins, setRideNameLit } from './pin-layers';
 import { keyAt } from './place-layers';
+import { gapsOf } from './recording-gaps';
 import { addRecordingImages, FIXED_IMAGES } from './recording-images';
 import { useFitOpened } from './use-fit-opened';
+import type { PanelPlace } from './use-panel-place';
 import type { Contribution, ContributionDetail } from '../data/contributions-read';
 
 interface ContributionLayers {
@@ -36,9 +37,8 @@ interface ContributionLayers {
   pins: readonly RecordingPin[];
   /** The opened recording's ride whose row is pointed at or focused, by its trail part. */
   highlightedPiece: number | null;
-  /** What of the map the panel and the strip leave clear, for an opened recording to be fitted in. */
-  panel: PanelPlace;
-  isStripAtFoot: boolean;
+  /** Where the panel and the strip stand, for an opened recording to be fitted clear of them. */
+  place: PanelPlace;
   onOpen: (id: string) => void;
 }
 
@@ -57,8 +57,7 @@ export function useContributionLayers(
     detail,
     pins,
     highlightedPiece,
-    panel,
-    isStripAtFoot,
+    place,
     onOpen,
   }: ContributionLayers,
 ) {
@@ -101,8 +100,10 @@ export function useContributionLayers(
   }, [map, openedId, pointedId, drawnId]);
 
   useEffect(() => {
-    if (map) return drawOnEachStyle(map, () => setOpened(map, detail));
-  }, [map, detail]);
+    if (!map) return;
+    const gaps = opened && detail ? gapsOf(opened, detail.trail) : [];
+    return drawOnEachStyle(map, () => setOpened(map, detail, gaps));
+  }, [map, opened, detail]);
 
   useEffect(() => {
     if (!map) return;
@@ -120,7 +121,7 @@ export function useContributionLayers(
     });
   }, [map, highlightedPiece]);
 
-  useFitOpened({ map, opened, panel, isStripAtFoot });
+  useFitOpened({ map, opened, place });
 
   useEffect(() => {
     if (!map) return;

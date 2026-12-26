@@ -1,6 +1,6 @@
 import type { ContributionStart } from './contribution-start';
 import { UPLOAD_UNAVAILABLE } from '../../data/upload-available';
-import { useUploadCheckMutation } from '../../data/use-contributions-query';
+import { useUploadCheckMutation } from '../../data/use-upload-check';
 
 interface UseAvailableStartOptions {
   onStart: (start: ContributionStart) => void;

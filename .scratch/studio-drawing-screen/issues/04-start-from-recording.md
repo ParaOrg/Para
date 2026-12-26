@@ -1,6 +1,6 @@
 # 04: A route started from a recording
 
-Status: ready-for-agent
+Status: resolved (2026-12-26, `../../studio-redesign/issues/07-contributors.md`)
 Blocked by: 01, 03
 
 File `MGPQFPjemLbzjNqAI5Ny4D`, page `5438:8077`. Frame: 6e `5459:9207`. Decision 8 of `../spec.md`.

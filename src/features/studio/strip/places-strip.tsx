@@ -1,14 +1,13 @@
 import { cn } from '@/shared/utils/cn';
 
+import { PlaceNames } from './place-names';
 import { Strip } from './strip';
-import { nameSpots, NAME_PX, pillSpots, pxAt, EDGE_PX } from './strip-layout';
+import { pxAt } from './strip-layout';
 import { StripLine } from './strip-line';
-import { StripMarkLook, StripTick } from './strip-mark';
+import { StripMarkLook } from './strip-mark';
 import type { StripMark, StripStretch } from './strip-parts';
 import { labelSpots } from './strip-words';
 import { useWidth } from './use-width';
-
-const NAME_SIDE = { start: 'text-left', middle: 'text-center', end: 'text-right' } as const;
 
 interface PlacesStripProps {
   title: string;
@@ -26,8 +25,9 @@ interface PlacesStripProps {
 }
 
 /**
- * A line from start to end with everything along it (5457:8892), each a button that opens its card.
- * It is given stretches and marks by their share of the whole, and knows nothing else of them.
+ * A line from start to end with everything along it (the studio's Figma, J4), each a button that
+ * opens its card. It is given stretches and marks by their share of the whole, and knows nothing
+ * else of them.
  */
 export function PlacesStrip({
   title,
@@ -40,24 +40,8 @@ export function PlacesStrip({
   onOpen,
 }: PlacesStripProps) {
   const { ref, widthPx } = useWidth<HTMLDivElement>();
-  const wordsOf = ({ key, at, name }: StripMark) => ({ key, at, words: name });
-  const names = nameSpots(
-    marks.filter(({ kind }) => kind === 'pin').map(wordsOf),
-    widthPx,
-    pointedKey,
-  );
-  const pills = pillSpots(
-    marks.filter(({ kind }) => kind === 'pill').map(wordsOf),
-    widthPx,
-    pointedKey,
-  );
   const said = stretches.filter(({ label }) => label !== '');
-  // What is not known comes first where there is not room for every label.
-  const labels = labelSpots(
-    [...said].sort((a, b) => Number(b.look === 'gap') - Number(a.look === 'gap')),
-    pills,
-    widthPx,
-  );
+  const labels = labelSpots(said, widthPx);
   const pointed = marks.find(({ key }) => key === pointedKey);
 
   return (
@@ -67,78 +51,59 @@ export function PlacesStrip({
           <li key={key}>{label}</li>
         ))}
       </ul>
-      <div ref={ref} className="relative h-33">
-        {pointed && (
-          <span
-            aria-hidden
-            data-testid="strip-band"
-            className="absolute top-0 h-30.5 w-26 -translate-x-1/2 rounded-xl bg-para-surface-selected"
-            style={{ left: pxAt(pointed.at, widthPx) }}
-          />
-        )}
-        <StripLine stretches={stretches} linePx={Math.max(0, widthPx - 2 * EDGE_PX)} />
-        {said.map(({ key, label }) => {
-          const middle = labels.get(key);
+      <div ref={ref} className="relative h-27">
+        <StripLine stretches={stretches} />
+        {said.map(({ key, look }) => {
+          const spot = labels.get(key);
           return (
-            middle !== undefined && (
+            spot && (
               <span
                 key={key}
                 aria-hidden
-                className="absolute top-5 -translate-x-1/2 text-xs/4 font-medium whitespace-nowrap text-text-secondary"
-                style={{ left: middle }}
+                className={cn(
+                  'absolute top-2.5 -translate-x-1/2 text-xs/4 font-medium whitespace-nowrap',
+                  look === 'gap' ? 'text-para-text-danger' : 'text-para-text-secondary',
+                )}
+                style={{ left: spot.middle }}
               >
-                {label}
+                {spot.words}
               </span>
             )
           );
         })}
+        {pointed && (
+          <span
+            aria-hidden
+            data-testid="strip-lit"
+            className="absolute top-12.5 z-2 size-10 -translate-1/2 rounded-full border-3 border-parabrand-600 bg-para-surface-selected"
+            style={{ left: pxAt(pointed.at, widthPx) }}
+          />
+        )}
         <ol>
-          {marks.map((mark) => {
-            const { key, at } = mark;
-            const pill = pills.get(key);
-            const name = names.get(key);
-            const isPointed = key === pointedKey;
-            return (
-              <li key={key}>
-                {pill && <StripTick left={pxAt(at, widthPx)} />}
-                <button
-                  type="button"
-                  data-mark={key}
-                  aria-label={mark.label}
-                  aria-expanded={key === openKey}
-                  className={cn(
-                    'absolute rounded-full',
-                    pill ? 'top-4' : 'top-13.5 -translate-1/2',
-                    isPointed ? 'z-2' : !pill && 'z-1',
-                  )}
-                  style={{ left: pill ? pill.left : pxAt(at, widthPx) }}
-                  onPointerEnter={(event) => event.pointerType === 'mouse' && onPoint(key, 'mouse')}
-                  onPointerLeave={(event) =>
-                    event.pointerType === 'mouse' && onPoint(null, 'mouse')
-                  }
-                  onFocus={() => onPoint(key, 'focus')}
-                  onBlur={() => onPoint(null, 'focus')}
-                  onClick={(event) => onOpen(key, event.detail === 0)}
-                >
-                  <StripMarkLook mark={mark} pill={pill} />
-                </button>
-                {name && (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'pointer-events-none absolute top-19 flex max-w-full flex-col text-xs/4',
-                      NAME_SIDE[name.side],
-                    )}
-                    style={{ left: name.left, width: NAME_PX }}
-                  >
-                    <span className="truncate font-semibold text-text-primary">{mark.name}</span>
-                    <span className="text-text-tertiary">{mark.detail}</span>
-                  </span>
+          {marks.map(({ key, at, icon, label }) => (
+            <li key={key}>
+              <button
+                type="button"
+                data-mark={key}
+                aria-label={label}
+                aria-expanded={key === openKey}
+                className={cn(
+                  'absolute top-12.5 -translate-1/2 rounded-full',
+                  key === pointedKey ? 'z-3' : 'z-1',
                 )}
-              </li>
-            );
-          })}
+                style={{ left: pxAt(at, widthPx) }}
+                onPointerEnter={(event) => event.pointerType === 'mouse' && onPoint(key, 'mouse')}
+                onPointerLeave={(event) => event.pointerType === 'mouse' && onPoint(null, 'mouse')}
+                onFocus={() => onPoint(key, 'focus')}
+                onBlur={() => onPoint(null, 'focus')}
+                onClick={(event) => onOpen(key, event.detail === 0)}
+              >
+                <StripMarkLook icon={icon} />
+              </button>
+            </li>
+          ))}
         </ol>
+        <PlaceNames marks={marks} widthPx={widthPx} pointedKey={pointedKey} />
       </div>
     </Strip>
   );
