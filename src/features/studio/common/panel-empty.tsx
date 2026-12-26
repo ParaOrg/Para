@@ -15,7 +15,8 @@ interface PanelEmptyProps {
   tone?: EmptyTone;
   title: string;
   detail: string;
-  action: { label: string; onPress: () => void };
+  /** The way on; none where there is nothing to do yet. */
+  action?: { label: string; onPress: () => void };
 }
 
 /** A panel with nothing to list, or nothing read (Figma 50:1082): why, and the way on. */
@@ -35,7 +36,7 @@ export function PanelEmpty({ icon, tone = 'neutral', title, detail, action }: Pa
         <p className="text-base/6 font-semibold text-para-text-primary">{title}</p>
         <p className="text-sm/5 text-para-text-secondary">{detail}</p>
       </div>
-      <Button variant="secondary" label={action.label} onClick={action.onPress} />
+      {action && <Button variant="secondary" label={action.label} onClick={action.onPress} />}
     </div>
   );
 }

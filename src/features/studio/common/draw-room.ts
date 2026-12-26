@@ -31,6 +31,9 @@ const pxOf = (map: MapLibreMap, name: string): number =>
 /** How much of the map's left the drawing's panel stands over, in pixels. */
 export const panelRoom = (map: MapLibreMap): number => pxOf(map, PANEL_ROOM);
 
+/** How much of the map's foot something stands over, in pixels. */
+export const footRoom = (map: MapLibreMap): number => pxOf(map, FOOT_ROOM);
+
 /** Room for a drawn line whole, `margin` clear of the map's edges and of the drawing's panel. */
 export function drawingPadding(map: MapLibreMap, margin: number): FitPadding {
   const { clientWidth, clientHeight } = map.getContainer();

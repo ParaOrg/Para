@@ -51,6 +51,18 @@ const SIGNS = {
       <path d="m5.5 8.25 1.75 1.75 3.25-3.75" />
     </>
   ),
+  /** A tick alone: chosen, or done. */
+  tick: <path d="m3.25 8.6 3.1 3.15 6.4-7.25" />,
+  /** Scissors: cut short. */
+  scissors: (
+    <>
+      <circle cx="4.25" cy="4.25" r="1.85" />
+      <circle cx="4.25" cy="11.75" r="1.85" />
+      <path d="M5.8 5.3 13.5 11M5.8 10.7 13.5 5" />
+    </>
+  ),
+  /** A line on its own: left behind. */
+  dash: <path d="M3.75 8h8.5" />,
   /** A triangle with its mark: a warning, which stops nothing. */
   warning: (
     <>
