@@ -27,6 +27,7 @@ import { BASE, bareStyle, harness, waitFor, waitForMapSettled } from './lib/harn
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
+import { pickEnd } from './lib/route-ends.mjs';
 
 const { check, tally } = harness();
 
@@ -184,8 +185,8 @@ const KINDS = {
       await page.getByRole('button', { name: /^Use this line/ }).click();
       await drawing();
       await openDetails(page);
-      await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
-      await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
+      await pickEnd(page, 'save-head', 'Fairview Terminal');
+      await pickEnd(page, 'save-tail', 'Cubao Terminal');
     },
     open: (on) => openAt(LINE[1], on),
     published: () => db.tables.route_variant.filter((v) => v.shape).length,

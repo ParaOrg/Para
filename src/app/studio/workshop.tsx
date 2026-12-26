@@ -204,10 +204,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // Where the drawing's form stands, and Done's way to it.
   const panels = useDrawingForm({ map, draw, auth, saveFlow });
 
-  // Nothing behind a save sheet or an account dialog can be reached, the bar's search too: the
-  // toolbar would change the line under it.
-  const isSheetOpen = (isPlayground && panels.isMapCovered) || isAccountDialogOpen;
-
   // Delete on the trip's card and the hotspot's: signed out, it asks for sign-in.
   const deletes = useDeleteActions({
     signedIn: isSignedIn,
@@ -226,6 +222,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
       data-draw-host
       data-route-drawing={isPlayground && !isCovered ? panels.routeOver : undefined}
       data-hotspot-drawing={isPlayground && !isCovered ? panels.boxStep : undefined}
+      data-strip-away={panels.isStripAway || undefined}
       className="relative flex h-full w-full flex-col"
     >
       <div inert={credits.state === 'open'} className="contents">
@@ -236,7 +233,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
           hotspots={hotspots.hotspots}
           studioView={studioView}
           searchSlotRef={setSearchSlot}
-          isSearchInert={isSheetOpen}
+          isSearchInert={isAccountDialogOpen}
         />
         <div inert={isCovered} className={'flex min-h-0 flex-1' + (isCovered ? ' invisible' : '')}>
           {/* On a computer the left panel area, under the bar, read first; outside the map's column, so a phone's full-screen panel covers the bar too. All of it out of sight and reach under the OSM routes page; the bar stays (StudioPages). */}
@@ -258,7 +255,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             ref={root}
             data-map-box
             data-dock-host
-            inert={isSheetOpen}
+            inert={isAccountDialogOpen}
             className="group/map @container relative min-h-0 min-w-0 flex-1 overflow-clip"
           >
             {/* Inert on the other maps, so a keyboard cannot pan the camera that waits there. */}

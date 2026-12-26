@@ -1,12 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
-import { coarsePointer } from '@/features/routes/map/tap';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { RouteRow, DirectionRow } from '@/features/routes/model/routes';
 
 import { isIkotLine } from './line-ends';
 import { otherWayNotes } from './return-trip-notes';
-import { loopSaveRefusal, saveRefusal } from './save-checks';
+import { routeRefusal } from './route-refusal';
 import type { SaveIntent } from './save-intent';
 import { useRouteMode } from './use-route-mode';
 import { useRouteSave } from './use-route-save';
@@ -47,8 +46,9 @@ export interface UseSavePanelOptions {
 
 /**
  * The save panel's state and its submit: the ends (useSaveEnds), the route's
- * facts as typed, what the line is (useSaveFacts), what is locked, and the
- * save itself (useRouteSave), refused first in words when it cannot go.
+ * facts as typed, what the line is (useSaveFacts), what is locked, why it
+ * cannot be saved, and the save itself (useRouteSave), which never goes while
+ * there is a reason.
  */
 export function useSavePanel({
   draw,
@@ -75,7 +75,7 @@ export function useSavePanel({
     directions,
     onPlaceSaved,
   });
-  const { hotspots, headId, tailId, head, tail, headPlace, tailPlace } = ends;
+  const { hotspots, headId, tailId, head, tail } = ends;
 
   const [signboard, setSignboard] = useState(parent?.signboard ?? '');
   const routeMode = useRouteMode(parent);
@@ -102,7 +102,7 @@ export function useSavePanel({
   });
   const lineIs = { hasEnd: ends.isEndReached, isWhole };
   const otherWay = otherWayNotes(directions, existing ? null : route, hotspots, draw.line, lineIs);
-  const { busy, error, setError, save } = useRouteSave({
+  const { busy, error, save } = useRouteSave({
     facts,
     draw,
     hotspots,
@@ -115,27 +115,14 @@ export function useSavePanel({
   // The toggle is locked by more than the route's facts: Edit route keeps it too.
   const loopLocked = !!existing || routeLocked;
 
+  // Said over the saves before one is pressed (SaveFooter), and asked again by the save itself.
+  const refusal = routeRefusal({ isLoop, signboard, ends, facts });
+
+  // What Try again presses: the save that failed.
+  const lastIntent = useRef<SaveIntent>('draft');
   async function submit(intent: SaveIntent) {
-    const refusal = isLoop
-      ? loopSaveRefusal({
-          signboard,
-          gapM: facts.loopGapM,
-          placesCount: facts.loopPlacesCount,
-          signboardTaken: facts.signboardTaken,
-          isFinger: coarsePointer(),
-        })
-      : saveRefusal({
-          headId,
-          tailId,
-          headPlace,
-          tailPlace,
-          endsTaken: facts.endsTaken,
-          turnedRound: facts.turnedRound,
-        });
-    if (refusal) {
-      setError(refusal);
-      return;
-    }
+    lastIntent.current = intent;
+    if (refusal) return;
     await save(
       {
         routeId: parent?.id ?? null,
@@ -167,8 +154,10 @@ export function useSavePanel({
     otherWay,
     busy,
     error,
+    refusal,
     routeLocked,
     loopLocked,
     submit,
+    tryAgain: () => void submit(lastIntent.current),
   };
 }

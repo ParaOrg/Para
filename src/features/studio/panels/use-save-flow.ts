@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { SaveToast } from './save-toast';
-import { DRAFTED } from '../data/draft-save';
+import { DRAFTED } from '../data/draft-words';
 import { reviewMessage } from '../data/review-commands';
 import { subscribePublishUnanswered } from '../data/review-events';
 

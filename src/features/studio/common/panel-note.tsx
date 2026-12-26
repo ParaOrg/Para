@@ -7,7 +7,7 @@ import { cn } from '@/shared/utils/cn';
 import { BusySpinner } from './busy-spinner';
 import { StudioIcon } from './studio-icon';
 
-type NoteTone = 'problem' | 'locked' | 'busy' | 'warning' | 'passed' | 'info' | 'tap';
+type NoteTone = 'problem' | 'locked' | 'busy' | 'warning' | 'passed' | 'info' | 'tap' | 'offline';
 
 const SIGN = {
   problem: AlertCircleIcon,
@@ -17,6 +17,7 @@ const SIGN = {
   locked: () => <StudioIcon sign="lock" />,
   passed: () => <StudioIcon sign="passed" />,
   busy: BusySpinner,
+  offline: () => <StudioIcon sign="offline" />,
 } satisfies Record<NoteTone, ComponentType>;
 
 const COLOUR = {
@@ -27,26 +28,38 @@ const COLOUR = {
   locked: 'text-para-icon-secondary',
   passed: 'text-para-icon-success',
   busy: 'text-para-icon-secondary',
+  offline: 'text-para-icon-warning',
 } satisfies Record<NoteTone, string>;
 
 interface PanelNoteProps {
   tone: NoteTone;
   children: ReactNode;
   /** What can be done about it, under the words. */
-  action?: { label: string; onPress: () => void };
+  action?: { label: string; onPress: () => void; isDisabled?: boolean };
   /** Buttons of its own, where one word is not enough. */
   footer?: ReactNode;
+  /** How it is read out, when not by its tone; `presentation` inside a region that reads it. */
+  role?: 'alert' | 'status' | 'presentation';
+  testId?: string;
 }
 
 /**
  * What a panel has to say about the thing in it (Figma 50:1524): a sign and its words on a grey
  * ground, and under them what can be done. A problem is read out at once, the rest in turn.
  */
-export function PanelNote({ tone, children, action, footer }: PanelNoteProps) {
+export function PanelNote({
+  tone,
+  children,
+  action,
+  footer,
+  role = tone === 'problem' ? 'alert' : 'status',
+  testId,
+}: PanelNoteProps) {
   const Sign = SIGN[tone];
   return (
     <div
-      role={tone === 'problem' ? 'alert' : 'status'}
+      role={role}
+      data-testid={testId}
       className="flex w-full gap-2 rounded-lg bg-para-surface-sunken px-3 py-2.5 font-sn-pro text-sm/5 text-para-text-primary"
     >
       <span aria-hidden className={cn('mt-0.5 size-4 shrink-0 *:size-full', COLOUR[tone])}>
@@ -58,7 +71,8 @@ export function PanelNote({ tone, children, action, footer }: PanelNoteProps) {
           <button
             type="button"
             onClick={action.onPress}
-            className="rounded-sm font-semibold text-para-text-action hover:underline"
+            disabled={action.isDisabled}
+            className="rounded-sm font-semibold text-para-text-action hover:underline disabled:text-para-text-secondary disabled:no-underline"
           >
             {action.label}
           </button>

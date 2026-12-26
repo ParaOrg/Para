@@ -115,7 +115,7 @@ export function PlaygroundTools({
           onDone={panels.isBoxAtDetails ? undefined : panels.onDone}
           isBeside={panels.hasPanel}
           isAway={panels.isStripAway}
-          keys={isPlayground && !isCovered && !panels.isMapCovered && !isAccountDialogOpen}
+          keys={isPlayground && !isCovered && !isAccountDialogOpen}
           ends={extendEnds}
         />
       ) : isChoosing || hotspots.selected ? null : (

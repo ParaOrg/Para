@@ -1,4 +1,4 @@
-import { Fragment, useId } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 
 import { PAST_END_WORDS } from '@/features/routes/model/trip-timeline';
 import { EndIcon, HintuanIcon, StartIcon } from '@/shared/ui/route-icons';
@@ -11,8 +11,14 @@ interface RouteStopsSectionProps {
   stops: readonly RouteStop[];
   /** Goes round: no end, its rail running on from the last stop. */
   isLoop: boolean;
-  /** A stop tapped: the map moves to it. */
-  onStop: (id: string) => void;
+  /** A stop tapped: the map moves to it. Without it the stops are only read. */
+  onStop?: (id: string) => void;
+  title?: string;
+  /** How many of them to list, from the first. */
+  shownCount?: number;
+  /** Said in the list's place when the line passes nothing. */
+  empty?: ReactNode;
+  testId?: string;
 }
 
 const PART = {
@@ -35,7 +41,15 @@ function partOf(stops: readonly RouteStop[], at: number, isLoop: boolean): Part 
  * rail, each a button that moves the map there. Those the line passes before the Start and past
  * the End stand past a divider, each saying which.
  */
-export function RouteStopsSection({ stops, isLoop, onStop }: RouteStopsSectionProps) {
+export function RouteStopsSection({
+  stops,
+  isLoop,
+  onStop,
+  title = 'Stops',
+  shownCount = stops.length,
+  empty = 'No stops yet. Hintuans along the line show here.',
+  testId = 'route-stops',
+}: RouteStopsSectionProps) {
   const heading = useId();
   const divider = (
     <li aria-hidden className="relative">
@@ -45,15 +59,13 @@ export function RouteStopsSection({ stops, isLoop, onStop }: RouteStopsSectionPr
   return (
     <section aria-labelledby={heading} className="flex w-full flex-col gap-2">
       <h3 id={heading} className="text-base/6 font-bold text-para-text-primary">
-        Stops
+        {title}
       </h3>
       {stops.length === 0 ? (
-        <p className="text-sm/5 text-para-text-secondary">
-          No stops yet. Hintuans along the line show here.
-        </p>
+        <p className="text-sm/5 text-para-text-secondary">{empty}</p>
       ) : (
-        <ol data-testid="route-stops" className="flex w-full flex-col">
-          {stops.map((stop, i) => {
+        <ol data-testid={testId} className="flex w-full flex-col">
+          {stops.slice(0, shownCount).map((stop, i) => {
             const { beyond } = stop;
             const isFirstBeyond = !!beyond && stops[i - 1]?.beyond !== beyond;
             const isLastBefore = beyond === 'start' && stops[i + 1]?.beyond !== 'start';
@@ -77,17 +89,39 @@ export function RouteStopsSection({ stops, isLoop, onStop }: RouteStopsSectionPr
   );
 }
 
+const ROW = 'flex w-full items-center gap-3 rounded-lg py-1.5 pr-2 pl-2 text-left';
+
 interface StopRowProps {
   stop: RouteStop;
   part: Part;
   /** The rail starts, or ends, at its disc. */
   isFirst: boolean;
   isLast: boolean;
-  onStop: (id: string) => void;
+  onStop?: (id: string) => void;
 }
 
 function StopRow({ stop, part, isFirst, isLast, onStop }: StopRowProps) {
   const { word, icon, colour } = PART[part];
+  const row = (
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          'relative z-10 -my-0.5 size-7 shrink-0 rounded-full bg-para-surface-default p-0.5 *:size-full',
+          '-mx-0.5',
+          colour,
+        )}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 text-sm/5 font-medium break-words text-para-text-primary">
+        {stop.label}
+      </span>
+      <span className="shrink-0 text-xs/4 font-medium text-para-text-secondary">
+        {stop.beyond ? PAST_END_WORDS[stop.beyond] : word}
+      </span>
+    </>
+  );
   return (
     <li className="relative">
       <span
@@ -98,28 +132,17 @@ function StopRow({ stop, part, isFirst, isLast, onStop }: StopRowProps) {
           isLast ? 'bottom-1/2' : 'bottom-0',
         )}
       />
-      <button
-        type="button"
-        onClick={() => onStop(stop.id)}
-        className="flex min-h-11 w-full items-center gap-3 rounded-lg py-1.5 pr-2 pl-2 text-left -outline-offset-2 hover:bg-para-surface-hover"
-      >
-        <span
-          aria-hidden
-          className={cn(
-            'relative z-10 -my-0.5 size-7 shrink-0 rounded-full bg-para-surface-default p-0.5 *:size-full',
-            '-mx-0.5',
-            colour,
-          )}
+      {onStop ? (
+        <button
+          type="button"
+          onClick={() => onStop(stop.id)}
+          className={cn(ROW, 'min-h-11 -outline-offset-2 hover:bg-para-surface-hover')}
         >
-          {icon}
-        </span>
-        <span className="min-w-0 flex-1 text-sm/5 font-medium break-words text-para-text-primary">
-          {stop.label}
-        </span>
-        <span className="shrink-0 text-xs/4 font-medium text-para-text-secondary">
-          {stop.beyond ? PAST_END_WORDS[stop.beyond] : word}
-        </span>
-      </button>
+          {row}
+        </button>
+      ) : (
+        <div className={ROW}>{row}</div>
+      )}
     </li>
   );
 }

@@ -267,12 +267,15 @@ const SAVES = {
   place: (seen) => seen.place.save({ kind: 'terminal', name: 'Fairview', informal: '' }),
 };
 
+/** What a save says went wrong: a form's note has its words among others, a new place's is the words. */
+const errorOf = ({ error }) => error?.text ?? error;
+
 /** Presses each save: its error, and that a refused one asked about the ride and wrote nothing. */
 async function assertHeldBack(seen, log, error, when) {
   for (const [kind, save] of Object.entries(SAVES)) {
     log.length = 0;
     await act(() => save(seen));
-    assert.equal(seen[kind].error, error, `${kind}, ${when}`);
+    assert.equal(errorOf(seen[kind]), error, `${kind}, ${when}`);
     assert.deepEqual(
       log.map((q) => q.table),
       ['contribution'],
@@ -285,7 +288,7 @@ async function assertLetThrough(seen, log, times, when) {
   for (const [kind, save] of Object.entries(SAVES)) {
     log.length = 0;
     await act(() => save(seen));
-    assert.notEqual(seen[kind].error, NOT_SAVED, `${kind}, ${when}`);
+    assert.notEqual(errorOf(seen[kind]), NOT_SAVED, `${kind}, ${when}`);
     assert.equal(log.filter((q) => q.table === 'contribution').length, times, `${kind}, ${when}`);
   }
 }
@@ -585,7 +588,7 @@ test('a draft that is refused, or never answered, leaves no ride recorded as use
     for (const answer of [{ data: { code: 'busy' } }, lost]) {
       db.refuse.claim_draft = () => answer;
       await press('publish');
-      assert.ok(form().error, kind);
+      assert.ok(form().error?.text, kind);
       assert.deepEqual([db.steps, db.uses.size], [['claim_draft'], 0], kind);
       db.steps.length = 0;
     }
@@ -614,7 +617,7 @@ test('a use that is refused, or never answered, stops the publish and is said; p
       await pressed;
       mock.timers.reset();
       assert.equal(
-        form().error,
+        form().error?.text,
         `Saved as a draft, not published. Para could not record which recording it came from (${why}). Press Publish again.`,
       );
       assert.deepEqual([db.uses.size, db.published], [0, null], kind);
@@ -632,7 +635,7 @@ test('a draft whose publish failed is recorded once, against the same line, howe
     db.refuse.publish_draft = () => ({ data: { code: 'busy' } });
     await press('publish');
     await press('publish');
-    assert.match(form().error, /not published/, kind);
+    assert.match(form().error?.text, /not published/, kind);
     assert.deepEqual([...db.uses], [`${RIDE} ${kind} ${db.subject()}`]);
   });
 });
@@ -664,7 +667,7 @@ test('a ride withdrawn or deleted after the save asked stops the publish, and is
           kind === 'hintuan' && how === 'withdrawn' ? {} : { error };
         await press('publish');
         assert.equal(
-          form().error,
+          form().error?.text,
           'Saved as a draft, not published. The recording it came from is no longer available.',
           `${kind}, ${how}, denied ${isDenied}`,
         );
@@ -679,15 +682,15 @@ test('a publish that is never answered says the draft is saved, and what to pres
     db.refuse.publish_draft = () => ({ error: { message: 'no signal' } });
     await press('publish');
     assert.match(
-      form().error,
-      /^Saved as a draft\. Para could not say whether it was published \(.*no signal.*\)\. Check the map before you press Publish again: it may be there already\.$/,
+      form().error?.text,
+      /^Saved as a draft\. Para could not say whether it was published\. Check the map before you press Publish again: it may be there already\.$/,
       kind,
     );
     db.refuse = { 'read contribution_use': () => ({ error: { message: 'no signal' } }) };
     await press('publish');
     assert.equal(
-      form().error,
-      'Saved as a draft. Para could not check the recordings this was drawn from (no signal), so it was not published. Try again.',
+      form().error?.text,
+      'Saved as a draft. Para could not check the recordings this was drawn from, so it was not published.',
       kind,
     );
     assert.equal(db.published, null, kind);
@@ -708,11 +711,11 @@ test('a new route or hintuan that was published, its answer lost, is not stored 
     const table = kind === 'hintuan' ? 'stop' : 'route';
     db.refuse = { [table]: () => NO_SIGNAL };
     await press('publish');
-    assert.match(form().error, /could not check whether it is on the map: no signal/, kind);
+    assert.match(form().error?.text, /could not check whether it is on the map: no signal/, kind);
     db.refuse = {};
     await press('publish');
     assert.match(
-      form().error,
+      form().error?.text,
       /^This is on the map already.* open it from the map to change it\.$/,
       kind,
     );
@@ -727,7 +730,7 @@ test('a ride withdrawn once its use is recorded stops the publish at its last st
     });
     await press('publish');
     assert.match(
-      form().error,
+      form().error?.text,
       /^Saved as a draft, not published\. .* withdrew their consent/,
       kind,
     );
@@ -740,7 +743,7 @@ test('a draft whose use could not be recorded is on the map all the same, and it
     client.setQueryData(reviewKeys.drafts(), []);
     db.refuse.contribution_use = () => ({ error: { message: 'no signal' } });
     await press('draft');
-    assert.match(form().error, /^Saved as a draft\. Para could not record/, kind);
+    assert.match(form().error?.text, /^Saved as a draft\. Para could not record/, kind);
     assert.equal(client.getQueryState(reviewKeys.drafts()).isInvalidated, true, kind);
     // The hotspot's form alone keeps what it stored, to tell a change since.
     if (kind === 'hintuan') assert.deepEqual(stored, ['claim_draft']);
@@ -761,7 +764,7 @@ test('a publish that failed, then said not to be from the ride: its use is taken
     db.refuse = { 'forget contribution_use': () => ({ error: { message: 'no signal' } }) };
     await press('publish');
     assert.equal(
-      form().error,
+      form().error?.text,
       'Saved as a draft, not published. Para could not take back that a recording was used for it (no signal). Press Publish again.',
       kind,
     );
@@ -841,7 +844,7 @@ async function rideForm() {
   /** What the form says of the press; null once it went through. */
   const press = async (intent = 'publish') => {
     await act(() => seen.route.save({ ...ROUTE_FORM, via: form.via }, intent));
-    return seen.route.error;
+    return seen.route.error?.text ?? null;
   };
   return { db, seen, form, press, unmount: () => leave(seen, unmount) };
 }

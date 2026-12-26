@@ -22,6 +22,8 @@ interface NewPlaceFormProps {
   directions: DirectionRow[];
   onSaved: (place: HotspotRow) => void;
   onCancel: () => void;
+  /** Under a heading that says what it is already: no card and no title of its own. */
+  isBare?: boolean;
 }
 
 /**
@@ -39,6 +41,7 @@ export function NewPlaceForm({
   directions,
   onSaved,
   onCancel,
+  isBare = false,
 }: NewPlaceFormProps) {
   const ids = useId();
   const nameRef = useRef<HTMLInputElement>(null);
@@ -67,12 +70,19 @@ export function NewPlaceForm({
       role="group"
       aria-labelledby={`${ids}-title`}
       onKeyDown={handleKeyDown}
-      className="mt-3 rounded-xl bg-para-surface-raised px-3 py-3 ring-1 ring-para-border-default"
+      className={
+        isBare
+          ? undefined
+          : 'mt-3 rounded-xl bg-para-surface-raised px-3 py-3 ring-1 ring-para-border-default'
+      }
     >
-      <h3 id={`${ids}-title`} className="text-sm font-medium text-para-text-primary">
-        New place for the {end.toLowerCase()}
+      <h3
+        id={`${ids}-title`}
+        className={isBare ? 'sr-only' : 'text-sm font-medium text-para-text-primary'}
+      >
+        New place for the {end === 'Head' ? 'origin' : 'destination'}
       </h3>
-      <p className="mt-1 text-xs text-para-text-secondary">
+      <p className="mt-1 text-sm/5 text-para-text-secondary">
         A small square box ({NEW_PLACE_SIDE_M} m a side) at the line&rsquo;s{' '}
         {end === 'Head' ? 'first' : 'last'} point. Reshape it later like any hotspot.
       </p>

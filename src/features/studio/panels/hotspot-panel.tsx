@@ -4,12 +4,12 @@ import { BoxDetailsStep } from './box-details-step';
 import { BoxDrawingStep } from './box-drawing-step';
 import { cornersWords, stationWords } from './box-note';
 import type { BoxStep } from './box-step';
-import { DraftAlert } from './draft-alert';
-import { HotspotFormHeader } from './hotspot-form-header';
+import { FormFacts } from './form-facts';
+import { FormHeader } from './form-header';
+import { FormMessages } from './form-messages';
 import type { HotspotFormOptions } from './hotspot-form-options';
 import { HotspotSaves } from './hotspot-saves';
 import { RouteStatusPill } from './route-status-pill';
-import { SaveError } from './save-error';
 import { useHotspotForm } from './use-hotspot-form';
 import { useUnpublish } from './use-unpublish';
 import { PanelNote } from '../common/panel-note';
@@ -44,8 +44,8 @@ export function HotspotPanel({
   onUnpublished,
   ...options
 }: HotspotPanelProps) {
-  const { draw, existing, isPublished = false } = options;
   const headingId = useId();
+  const { draw, existing, isPublished = false } = options;
   const form = useHotspotForm(options);
   const { kind, status, stored } = form;
   const unpublishing = useUnpublish({
@@ -72,14 +72,8 @@ export function HotspotPanel({
   const blocked = tooFew ?? (isReading ? 'Reading the lines near it…' : null);
   const unnamed = form.names.name.trim() ? null : 'Fill in the ground name first';
   const isPlacingOnPhone = isPhone && draw.entryPoints.isPlacing;
-  const facts = (
-    <div className="flex items-center gap-2">
-      <RouteStatusPill status={status} />
-      <p className="text-sm/5 text-para-text-secondary">
-        {stationWords(form.station) ?? cornersWords(form.corners)}
-      </p>
-    </div>
-  );
+  const size = stationWords(form.station) ?? cornersWords(form.corners);
+  const pill = <RouteStatusPill status={status} />;
 
   return (
     <form
@@ -103,20 +97,25 @@ export function HotspotPanel({
         />
       ) : (
         <>
-          <HotspotFormHeader
+          <FormHeader
             id={headingId}
             title={existing?.name ?? (kind === 'terminal' ? 'Terminal details' : 'Hintuan details')}
             backLabel="Back to the box"
             onBack={onBack}
             isDisabled={form.busy !== null}
             isPhone={isPhone}
-            pill={<RouteStatusPill status={status} />}
+            pill={pill}
           />
           <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-4 pt-3 pb-1 lg:px-5 lg:pt-5">
-            {!isPhone && facts}
+            {!isPhone && <FormFacts pill={pill}>{size}</FormFacts>}
             <BoxDetailsStep draw={draw} existing={existing} form={form} isPhone={isPhone} />
-            {form.error && <SaveError message={form.error} hasDraft={stored.footer.hasDraft} />}
-            <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
+            <FormMessages
+              failure={form.error}
+              onTryAgain={form.tryAgain}
+              stored={stored}
+              unpublishError={unpublishing.error}
+              onKeep={stored.keeping.onKeep}
+            />
             {isReading && <PanelNote tone="busy">Reading the lines near it…</PanelNote>}
           </div>
           {!isPlacingOnPhone && (

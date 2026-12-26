@@ -37,6 +37,7 @@ import { BASE, bareStyle, harness, waitFor } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
+import { pickEnd } from './lib/route-ends.mjs';
 
 const { check, tally } = harness();
 
@@ -539,8 +540,8 @@ check(
 );
 await openDetails(page);
 await page.getByTestId('save-head').waitFor({ timeout: 10000 });
-await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
-await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
+await pickEnd(page, 'save-head', 'Fairview Terminal');
+await pickEnd(page, 'save-tail', 'Cubao Terminal');
 await shot('3-save-panel');
 await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
 // The save is a draft: the direction it holds is the one the use is recorded against.
@@ -1619,8 +1620,8 @@ await open('Bahay to Opisina');
 await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 await openDetails(page);
-await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
-await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
+await pickEnd(page, 'save-head', 'Fairview Terminal');
+await pickEnd(page, 'save-tail', 'Cubao Terminal');
 const form = page.getByTestId('sidebar');
 /** Presses Publish with the database refusing `step` once; whether the form then says `words`. */
 const publishRefused = async (step, words) => {

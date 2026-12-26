@@ -173,7 +173,7 @@ test('a draft discarded takes back what was recorded since it was begun, of ever
         ],
       ],
     );
-    assert.equal(said, 'Draft discarded. Published data is unchanged.');
+    assert.equal(said, 'Draft discarded. What is published is unchanged.');
   }
 });
 
@@ -193,7 +193,7 @@ test('a draft discarded, its uses not taken back, is said to be gone, and what m
   assert.equal(code, 'discarded');
   assert.equal(
     said,
-    'Draft discarded. Published data is unchanged. A recording it was drawn from may still be listed as used (no signal).',
+    'Draft discarded. What is published is unchanged. A recording it was drawn from may still be listed as used (no signal).',
   );
 });
 

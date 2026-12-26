@@ -58,8 +58,8 @@ export function reviewMessage(result: ReviewResult): string {
       return 'Published. The Studio map shows it now; the public map changes at the next publish.';
     case 'discarded':
       return result.usesLeft === undefined
-        ? 'Draft discarded. Published data is unchanged.'
-        : `Draft discarded. Published data is unchanged. A recording it was drawn from may still be listed as used (${result.usesLeft}).`;
+        ? 'Draft discarded. What is published is unchanged.'
+        : `Draft discarded. What is published is unchanged. A recording it was drawn from may still be listed as used (${result.usesLeft}).`;
     case 'conflict':
       return 'Published data changed since this draft began. Refresh and compare before making a new draft.';
     case 'revision_mismatch':

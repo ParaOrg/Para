@@ -24,7 +24,7 @@
 
 /*
  * A phone has no room for the studio's bar while a line or a box is drawn (D1, G1): the map takes
- * the whole screen, and a card over its top says what is drawn (DrawHeader, HotspotFormHeader).
+ * the whole screen, and a card over its top says what is drawn (DrawHeader, FormHeader).
  * What stands along the map's top starts under that card.
  */
 @media (width < 40rem) {
@@ -56,7 +56,8 @@
   left: calc(env(safe-area-inset-left) + var(--panel-room, 0px) + 3rem);
 }
 @media (width < 48rem) {
-  [data-app='studio'] :is([data-route-drawing], [data-hotspot-drawing='drawing']) {
+  [data-app='studio']
+    :is([data-route-drawing], [data-hotspot-drawing='drawing']):not([data-strip-away]) {
     --strip-at-foot: 7.25rem;
   }
 }

@@ -3,20 +3,21 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import type { DrawStep } from './draw-step';
 import { DrawingStep } from './drawing-step';
 import type { DrawnLine } from './drawn-line-sections';
-import { areFactsAsStored, isLineAsStored } from './is-as-stored';
 import { RouteDetailsStep } from './route-details-step';
 import type { SaveToast } from './save-toast';
 import type { OtherStart } from './start-choices';
 import { useLineStamps } from './use-line-stamps';
 import { useNextStepFocus } from './use-next-step-focus';
+import { useRouteChanged } from './use-route-changed';
 import { useSavePanel, type UseSavePanelOptions } from './use-save-panel';
 import { useStoredDraft } from './use-stored-draft';
 import { useUnpublish } from './use-unpublish';
-import { useStoredDrawing } from '../data/use-stored-drawing';
 import { LeaveDialog } from '../drawing/leave-dialog';
 import { leaveWords } from '../drawing/leave-words';
 import { whyCannotSave } from '../drawing/toolbar-text';
 import type { Drawing } from '../drawing/use-drawing';
+
+const linkedToNone = (): readonly string[] => [];
 
 interface SavePanelProps extends UseSavePanelOptions {
   draw: UseSavePanelOptions['draw'] &
@@ -26,7 +27,7 @@ interface SavePanelProps extends UseSavePanelOptions {
   onStartFrom?: (start: OtherStart) => void;
   /** The line, or its details, which a save is made from. */
   step?: DrawStep;
-  /** On a phone the line's step is a sheet along the map's foot, and the details cover the map. */
+  /** On a phone the form is a sheet along the map's foot. */
   isPhone?: boolean;
   /** Why a save can't go yet, said under the form; null when it can. */
   saveBlocked?: string | null;
@@ -34,6 +35,8 @@ interface SavePanelProps extends UseSavePanelOptions {
   onNext?: () => void;
   /** Back from the details to the line, which is kept. */
   onBack?: () => void;
+  /** The directions linked to a box, by its id: how many routes a place an end can be has. */
+  linkedTo?: (boxId: string) => readonly string[];
   /** The route is published and has no draft: Published until its line or a field changes. */
   isPublished?: boolean;
   /** The published route came off the map (Unpublish). */
@@ -48,7 +51,7 @@ interface SavePanelProps extends UseSavePanelOptions {
  * One form for both steps, so that nothing picked or typed is lost between them; RouteFormFrame
  * holds it, over the map's side or along a phone's foot.
  *
- * It asks for a route's two ends, on its points list, not its name: the name is generated from
+ * It asks for a route's two ends, not its name: the name is generated from
  * them and cannot be typed over, so a hotspot renamed once fixes every route through it. An ikot
  * has no ends: it is named by its Ikot name (ADR 0005).
  *
@@ -65,6 +68,7 @@ export function SavePanel({
   onUnpublished,
   onDiscarded,
   onStartFrom,
+  linkedTo = linkedToNone,
   ...options
 }: SavePanelProps) {
   const headingId = useId();
@@ -73,16 +77,9 @@ export function SavePanel({
   const { draw, existing, directions = [] } = options;
   const panel = useSavePanel(options);
   const { ends, isLoop } = panel;
-  const { headId, tailId } = ends;
   const isDrawingStep = step === 'drawing';
 
-  // What Exit would lose, and Approve would leave out: anything that is not in the stored draft, or
-  // in the approved route. Until that is read, the line counts as changed.
-  const storedDrawing = useStoredDrawing(existing);
-  const isChanged =
-    !storedDrawing ||
-    !isLineAsStored(draw, storedDrawing) ||
-    !areFactsAsStored({ ...panel, headId, tailId }, panel.parent, panel.newRouteMode);
+  const isChanged = useRouteChanged(draw, existing, panel);
   const stored = useStoredDraft({
     kind: 'route',
     subjectId: panel.parent?.id ?? null,
@@ -108,12 +105,12 @@ export function SavePanel({
     e.preventDefault();
     void panel.submit('draft');
   };
-  const handleExit = () => (isChanged ? setIsLeaving(true) : draw.cancel());
-  // From the line, the details open on what the save says; a phone's are read before it goes.
+  const handleLeave = () => (isChanged ? setIsLeaving(true) : draw.cancel());
+  // The details open on what the save says; a phone's are read before it goes.
   const handleSaveInstead = () => {
     setIsLeaving(false);
-    if (isDrawingStep) onNext?.();
-    if (!isDrawingStep || !isPhone) void panel.submit('draft');
+    onNext?.();
+    if (!isPhone) void panel.submit('draft');
   };
   useNextStepFocus(draw.finishedCount, {
     formRef,
@@ -132,7 +129,7 @@ export function SavePanel({
       onSubmit={handleSubmit}
       aria-labelledby={headingId}
       data-testid="route-panel"
-      className={isPhone && !isDrawingStep ? undefined : 'flex min-h-0 flex-1 flex-col'}
+      className="flex min-h-0 flex-1 flex-col"
     >
       {isDrawingStep ? (
         <DrawingStep
@@ -145,7 +142,7 @@ export function SavePanel({
           isPhone={isPhone}
           nextBlocked={whyCannotSave(draw)}
           onStartFrom={onStartFrom}
-          onLeave={handleExit}
+          onLeave={handleLeave}
           onNext={() => onNext?.()}
         />
       ) : (
@@ -155,15 +152,15 @@ export function SavePanel({
           panel={panel}
           existing={existing}
           directions={directions}
-          isReturnTrip={!!options.route}
+          linkedTo={linkedTo}
           isPhone={isPhone}
           status={status}
+          isChanged={isChanged}
           stamps={stamps}
           stored={stored}
           unpublishing={unpublishing}
           saveBlocked={saveBlocked}
-          onBack={onBack}
-          onExit={handleExit}
+          onBack={() => onBack?.()}
         />
       )}
 

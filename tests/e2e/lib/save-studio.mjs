@@ -782,9 +782,9 @@ export const done = async () => {
   await page.waitForTimeout(600);
 };
 export const routePanel = () => page.getByTestId('route-panel');
-/** Back to the line from a route's details, or to the map from a form that covers it. */
+/** Back to the line from a route's details. */
 export const backToMap = async () => {
-  const back = page.getByRole('button', { name: /^Back to (map|the line)$/ });
+  const back = page.getByRole('button', { name: 'Back to the line' });
   if (await back.isVisible()) await back.click();
 };
 // The sidebar's save: Save as draft, the footer's last button.
@@ -796,8 +796,12 @@ export const dismissToasts = async () => {
 };
 export const directionsOf = (routeId) => tables.route_variant.filter((v) => v.route_id === routeId);
 
+/** The heading of a route's details: Route details, or the name of the one it changes. */
+export const detailsTitle = async () =>
+  (await routePanel().getByRole('heading').first().innerText()).replace(/\s+/g, ' ');
+
 /** What a save says once its draft is stored. */
-export const DRAFTED = 'Saved as a draft. The map changes once it is approved.';
+export const DRAFTED = 'Saved as a draft. Commuters see it after you approve it.';
 /** Waits for a save's draft to be stored, as the page says. */
 export const drafted = () => waitFor(async () => (await body()).includes(DRAFTED));
 /**

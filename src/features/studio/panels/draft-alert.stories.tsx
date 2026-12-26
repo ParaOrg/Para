@@ -11,10 +11,9 @@ const CONFLICT = reviewMessage({ code: 'conflict' });
 const meta = {
   title: 'Features/Studio/DraftAlert',
   component: DraftAlert,
-  // Under the sidebar's form, 348 across inside its 16 each side (Figma 4300:20893).
   decorators: [
     (Story) => (
-      <div className="w-95 bg-surface p-4 font-sn-pro">
+      <div className="flex w-96 flex-col gap-3 bg-para-surface-raised p-5 font-sn-pro">
         <Story />
       </div>
     ),
@@ -82,7 +81,7 @@ export const Keeping: Story = {
 
 /** Kept: the conflict is gone, and the sidebar says what to do next. */
 export const Kept: Story = {
-  args: { keepNotice: KEPT },
+  args: { keepNotice: KEPT, isKept: true },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('status')).toHaveTextContent(KEPT);
   },

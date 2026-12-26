@@ -1,4 +1,4 @@
-import { memo, type Ref } from 'react';
+import { memo, type RefObject } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
@@ -23,8 +23,8 @@ export interface ListedEnds {
   /** The jeeps leave from the route's tail, its Destination. */
   isFromTail: boolean;
   places: Place[];
-  startSelect: Ref<HTMLSelectElement>;
-  endSelect: Ref<HTMLSelectElement>;
+  startSelect: RefObject<HTMLElement | null>;
+  endSelect: RefObject<HTMLElement | null>;
   pickChoice: (kind: 'start' | 'end', choice: string) => void;
 }
 
@@ -38,8 +38,8 @@ interface PointsListProps {
   isLocked: boolean;
   lit: LitPoint;
   onPick: (index: number, isAdding: boolean) => void;
-  /** Takes a point off the line; absent among the route's details, which list the ends alone. */
-  onRemove?: (index: number) => void;
+  /** Takes a point off the line. */
+  onRemove: (index: number) => void;
 }
 
 /** A line of more points than this stands closer together (D6). */
@@ -48,8 +48,7 @@ const LONG_LINE = 20;
 /**
  * The line's points, A to B (the studio's Figma, D2): each with its street and how far along it is,
  * and the two ends with the places the route runs between. While the line has not reached its end,
- * B follows the last point and says where it is headed. A long line scrolls inside the list. With
- * nothing to remove them, only the ends are listed, for their places to be picked.
+ * B follows the last point and says where it is headed. A long line scrolls inside the list.
  */
 export function PointsList({
   points,
@@ -63,7 +62,7 @@ export function PointsList({
   const listRef = useListScroll(points.length, selected.length === 1 ? selected[0] : null);
   const [first] = points;
   const last = ends?.isEndReached ? points.at(-1) : undefined;
-  const between = onRemove ? points.filter((p) => (!ends || p !== first) && p !== last) : [];
+  const between = points.filter((p) => (!ends || p !== first) && p !== last);
 
   const endRow = (letter: 'A' | 'B', at: PointFacts | undefined, listed: ListedEnds) => (
     <li {...{ [ROW_POINT]: at?.index }} className="shrink-0">
@@ -75,7 +74,7 @@ export function PointsList({
         distance={at?.distance ?? null}
         isNext={letter === 'A' && points.length === 0}
         placeholder={placeholderOf(letter, points.length)}
-        street={onRemove && at ? at.name : null}
+        street={at?.name ?? null}
         isSelected={!!at && selected.includes(at.index)}
         isLocked={isLocked}
         places={listed.places}
@@ -99,25 +98,24 @@ export function PointsList({
       )}
     >
       {ends && endRow('A', first, ends)}
-      {onRemove &&
-        between.map((point) => (
-          <li
-            key={point.index}
-            {...{ [ROW_POINT]: point.index }}
-            className={`shrink-0 [contain-intrinsic-height:3.25rem] [content-visibility:auto] ${ROW_ROOM}`}
-          >
-            <MemoizedPointRow
-              index={point.index}
-              label={point.label}
-              name={point.name}
-              distance={point.distance}
-              isSelected={selected.includes(point.index)}
-              lit={lit}
-              onPick={onPick}
-              onRemove={onRemove}
-            />
-          </li>
-        ))}
+      {between.map((point) => (
+        <li
+          key={point.index}
+          {...{ [ROW_POINT]: point.index }}
+          className={`shrink-0 [contain-intrinsic-height:3.25rem] [content-visibility:auto] ${ROW_ROOM}`}
+        >
+          <MemoizedPointRow
+            index={point.index}
+            label={point.label}
+            name={point.name}
+            distance={point.distance}
+            isSelected={selected.includes(point.index)}
+            lit={lit}
+            onPick={onPick}
+            onRemove={onRemove}
+          />
+        </li>
+      ))}
       {ends && endRow('B', last, ends)}
     </ol>
   );

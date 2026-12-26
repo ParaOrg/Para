@@ -118,6 +118,7 @@ export function useStoredDraft({
             ? KEPT
             : reviewMessage(keptAnswer)
           : null,
+      isKept: !keeping.error && keptAnswer?.code === 'ok',
     },
     /** Approve, the stored draft as it is: what a card offers on another editor's draft. */
     approve,

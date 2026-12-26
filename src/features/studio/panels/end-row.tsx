@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { RefObject } from 'react';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
@@ -35,11 +35,11 @@ interface EndRowProps {
   isSelected: boolean;
   isLocked: boolean;
   places: Place[];
-  selectRef: Ref<HTMLSelectElement>;
+  selectRef: RefObject<HTMLElement | null>;
   lit: LitPoint;
   onPick: (index: number, isAdding: boolean) => void;
-  /** Takes the end's point off the line; absent among the route's details, where only its place is asked. */
-  onRemove?: (index: number) => void;
+  /** Takes the end's point off the line. */
+  onRemove: (index: number) => void;
   onChange: (choice: string) => void;
 }
 
@@ -90,7 +90,9 @@ export function EndRow({
         <PointMark label={letter} />
       </span>
       <PlacePicker
-        ref={selectRef}
+        ref={(node) => {
+          selectRef.current = node;
+        }}
         label={label}
         placeholder={street ?? placeholder}
         places={places}
@@ -101,9 +103,9 @@ export function EndRow({
         testId={isHead ? 'save-head' : 'save-tail'}
       />
       {distance !== null && letter === 'B' && (
-        <span className={pointDistanceClasses(isInHand && !!onRemove)}>{distance}</span>
+        <span className={pointDistanceClasses(isInHand)}>{distance}</span>
       )}
-      {index !== null && onRemove && (
+      {index !== null && (
         <RemovePointButton point={letter} isInHand={isInHand} onRemove={() => onRemove(index)} />
       )}
     </div>

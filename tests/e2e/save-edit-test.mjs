@@ -64,6 +64,7 @@ import {
   publishedRoutes,
   remove,
 } from './lib/save-studio.mjs';
+import { endName, endValue, newPlaceAt, pickEnd } from './lib/route-ends.mjs';
 
 // The ground: the two hintuans, the route between them drawn both ways, and a
 // second route between them by Stand-in Road, as save-ikot-test's retry
@@ -89,16 +90,15 @@ check(
   'Edit route unlocks the ends and the facts',
   (await page.getByTestId('save-head').isEnabled()) &&
     (await page.getByLabel('Via (if applicable)').isEnabled()) &&
-    (await page.getByLabel('Transportation mode').isEnabled()),
+    (await page.getByLabel('Vehicle').isEnabled()),
 );
-const lineStatus = async () =>
-  (await page.getByTestId('line-detail').innerText()).match(/Status\s+(Not saved|\w+)/)?.[1];
+const lineStatus = async () => (await page.getByTestId('route-status').innerText()).trim();
 check(
-  '  Line detail says the published route is Published while it is as it was',
+  '  its pill says the published route is Published while it is as it was',
   (await lineStatus()) === 'Published',
   await lineStatus(),
 );
-await page.getByTestId('save-head').selectOption({ label: 'Stand-in Phase' });
+await pickEnd(page, 'save-head', 'Stand-in Phase');
 check(
   '  and Not saved once it changes, until a draft is stored',
   (await lineStatus()) === 'Not saved',
@@ -144,7 +144,7 @@ await waitFor(async () => (await startMark.getAttribute('data-name')) === 'Stand
 check(
   '  opened again, A on the map is named by the draft, not by the approved route',
   (await startMark.getAttribute('data-name')) === 'Stand-in Phase' &&
-    (await page.getByTestId('save-head').inputValue()) !== '',
+    (await endValue(page, 'save-head')) !== '',
   await startMark.getAttribute('data-name'),
 );
 await discardDrawing(page);
@@ -197,25 +197,26 @@ await openCard(OUT[1]);
 await page.getByRole('button', { name: 'Edit route' }).click();
 await waitFor(async () => (await pointsShown()) > 0);
 await done();
-await page.getByTestId('save-head').selectOption({ label: 'Stand-in Head' });
+await pickEnd(page, 'save-head', 'Stand-in Head');
 await page.getByLabel('Via (if applicable)').fill('Stand-in Road');
 n = log.length;
-await saveButton().click();
-await page.waitForTimeout(600);
+/** The route can't be saved: both saves are off, and the reason stands over them. */
+const isHeldOff = async () =>
+  (await saveButton().isDisabled()) &&
+  (await page.getByRole('button', { name: 'Publish', exact: true }).isDisabled()) &&
+  (await page.getByTestId('save-reason').isVisible());
 check(
   'ends that another route already has are refused in a plain sentence',
-  /Another route already runs between these two places/.test(await body()),
+  /Another route already runs between these two places/.test(await body()) && (await isHeldOff()),
   (await body()).slice(-200),
 );
 check('  and nothing is written', writesSince(n).length === 0, said(writesSince(n)));
-await page.getByTestId('save-head').selectOption({ label: 'Stand-in Tail' });
-await page.getByTestId('save-tail').selectOption({ label: 'Stand-in Phase' });
+await pickEnd(page, 'save-head', 'Stand-in Tail');
+await pickEnd(page, 'save-tail', 'Stand-in Phase');
 n = log.length;
-await saveButton().click();
-await page.waitForTimeout(600);
 check(
   'head and tail swapped are refused: the route would turn round',
-  /Head and tail swapped would turn the route round/.test(await body()),
+  /The ends are the other way round/.test(await body()) && (await isHeldOff()),
   (await body()).slice(-200),
 );
 check('  and nothing is written', writesSince(n).length === 0, said(writesSince(n)));
@@ -296,7 +297,6 @@ await page.waitForTimeout(300);
 // ---- 10c. A new head and tail made from the save panel, the line left alone
 {
   const draftOf = () => page.evaluate(() => localStorage.getItem('para.draft.v1'));
-  const NEW = '+new-place';
   const L = [at(-0.003, 0.02), at(0, 0.0212), at(0.003, 0.02)];
   await go(at(0, 0.02), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
@@ -307,7 +307,10 @@ await page.waitForTimeout(300);
   const draftBefore = await draftOf();
   // Where the clicks landed, a pixel's worth off the points asked for.
   const line = JSON.parse(draftBefore).controlPoints;
-  const form = (end) => page.getByRole('group', { name: `New place for the ${end}` });
+  const form = (end) =>
+    page.getByRole('group', {
+      name: `New place for the ${end === 'head' ? 'origin' : 'destination'}`,
+    });
   const isFocused = (locator) => locator.evaluate((e) => e === document.activeElement);
   /** The hotspot drafts made here, by the name written on the ground. */
   const placeDrafts = () => tables.draft.filter((d) => d.kind === 'hotspot');
@@ -315,15 +318,19 @@ await page.waitForTimeout(300);
   const placesBefore = placeDrafts().length;
   const routeDraftsBefore = tables.draft.filter((d) => d.kind === 'route').length;
 
+  const offersNewPlace = async (field) => {
+    await page.getByTestId(field).click();
+    const list = page.getByTestId('end-chooser');
+    const isOffered = await list.getByRole('button', { name: 'New place here' }).isVisible();
+    await page.keyboard.press('Escape');
+    return isOffered && (await list.count()) === 0;
+  };
   check(
-    'each end picker ends with "+ New place here…"',
-    (await page.getByTestId('save-head').locator('option').last().innerText()) ===
-      '+ New place here…' &&
-      (await page.getByTestId('save-tail').locator('option').last().innerText()) ===
-        '+ New place here…',
+    "each end's places end with New place here, and Escape leaves them",
+    (await offersNewPlace('save-head')) && (await offersNewPlace('save-tail')),
   );
 
-  await page.getByTestId('save-head').selectOption(NEW);
+  await newPlaceAt(page, 'save-head');
   await page.waitForTimeout(300);
   check(
     'the head option opens a form inside the panel: Terminal chosen, focus on the ground name',
@@ -334,13 +341,17 @@ await page.waitForTimeout(300);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   check(
-    '  Escape closes only the form: the panel stays, focus returns to the picker',
+    '  Escape closes only the form: the places are there again, their search focused',
     !(await form('head').isVisible()) &&
-      (await saveButton().isVisible()) &&
-      (await isFocused(page.getByTestId('save-head'))),
+      (await isFocused(page.getByTestId('end-chooser').getByRole('textbox', { name: 'Place' }))),
+  );
+  await page.keyboard.press('Escape');
+  check(
+    '  and Escape again goes back to the details, focus on the end asked about',
+    (await saveButton().isVisible()) && (await isFocused(page.getByTestId('save-head'))),
   );
 
-  await page.getByTestId('save-head').selectOption(NEW);
+  await newPlaceAt(page, 'save-head');
   // A hintuan at a place that stands, in the name people say it by. A terminal there would be
   // taken (a place may have many; tests/unit/hotspot-checks-test.mjs holds that).
   const taken = tables.stop.find((r) => r.kind === 'terminal');
@@ -398,13 +409,12 @@ await page.waitForTimeout(300);
   );
   check(
     '  the picker shows it, the form is gone, focus is back on the picker',
-    (await page.getByTestId('save-head').evaluate((e) => e.selectedOptions[0]?.text)) ===
-      'Newhead' &&
+    (await endName(page, 'save-head')) === 'Newhead' &&
       !(await form('head').isVisible()) &&
       (await isFocused(page.getByTestId('save-head'))),
   );
 
-  await page.getByTestId('save-tail').selectOption(NEW);
+  await newPlaceAt(page, 'save-tail');
   await page.waitForTimeout(300);
   check(
     'the tail option opens the same form, Hintuan chosen',
@@ -453,7 +463,6 @@ await page.waitForTimeout(300);
 
 // ---- 10d. The new-place form: what Enter does, one write, a retry, a name already taken
 {
-  const NEW = '+new-place';
   const draftOf = () => page.evaluate(() => localStorage.getItem('para.draft.v1'));
   // A short line out of P1's corner, among the saved lines, so the lines near its ends are read.
   const L = [at(-0.004, 0.0004), at(-0.0035, 0.002)];
@@ -466,7 +475,10 @@ await page.waitForTimeout(300);
   const draftBefore = await draftOf();
   const routeDrafts = () => tables.draft.filter((d) => d.kind === 'route').length;
   const routesBefore = routeDrafts();
-  const form = (end) => page.getByRole('group', { name: `New place for the ${end}` });
+  const form = (end) =>
+    page.getByRole('group', {
+      name: `New place for the ${end === 'Head' ? 'origin' : 'destination'}`,
+    });
   /** The drafts of new places with this ground name. */
   const stopsNamed = (name) =>
     tables.draft.filter((d) => d.kind === 'hotspot' && d.payload.stop.name === name);
@@ -474,7 +486,7 @@ await page.waitForTimeout(300);
   const stopWrites = (n) =>
     writesSince(n).filter((w) => w.table === 'rpc/claim_draft' && w.body?.p_kind === 'hotspot');
   const open = async (end) => {
-    await page.getByTestId(`save-${end.toLowerCase()}`).selectOption(NEW);
+    await newPlaceAt(page, `save-${end.toLowerCase()}`);
     await form(end)
       .getByLabel(/Ground name/)
       .waitFor();
@@ -684,9 +696,8 @@ check(
 await drawLine([P1, at(0, 0.0012), at(-0.00344, -0.0004)]);
 check(
   'a line back to its start guesses one place at both ends',
-  (await page.getByTestId('save-head').inputValue()) !== '' &&
-    (await page.getByTestId('save-head').inputValue()) ===
-      (await page.getByTestId('save-tail').inputValue()),
+  (await endValue(page, 'save-head')) !== '' &&
+    (await endValue(page, 'save-head')) === (await endValue(page, 'save-tail')),
 );
 await backToMap();
 await discardDrawing(page);
@@ -703,7 +714,7 @@ await page.waitForTimeout(300);
   // The sidebar reads the route's draft first: until it knows there is none, it is a draft's.
   await waitFor(async () => await panel.getByRole('button', { name: 'Unpublish' }).isVisible());
   check(
-    "a published route, unchanged, has Exit and Unpublish at the sidebar's foot, no saves",
+    "a published route, unchanged, has Unpublish at the sidebar's foot, no saves",
     (await panel.getByRole('button', { name: 'Unpublish' }).isVisible()) &&
       (await panel.getByRole('button', { name: 'Publish', exact: true }).count()) === 0 &&
       (await panel.getByRole('button', { name: 'Save as draft' }).count()) === 0,
@@ -794,7 +805,7 @@ await phone
   .catch(() => {});
 await phone.getByRole('button', { name: /Done/ }).tap();
 await phone.waitForTimeout(600);
-// The sheet is the frame round the form (SaveSheetFrame).
+// The sheet is the frame round the form (RouteFormFrame).
 const sheet = await rect(
   phone
     .locator('form')
@@ -802,8 +813,12 @@ const sheet = await rect(
     .locator('..'),
 );
 check(
-  'phone: the save panel fills the screen',
-  !!sheet && sheet.x === 0 && sheet.width === 390 && sheet.height === 844,
+  'phone: the save panel is a sheet along the foot, the line in sight over it',
+  !!sheet &&
+    sheet.x === 0 &&
+    sheet.width === 390 &&
+    sheet.y > 300 &&
+    sheet.y + sheet.height === 844,
   JSON.stringify(sheet),
 );
 const heading = await rect(phone.getByRole('heading').first());
@@ -812,8 +827,8 @@ check(
   '  no field is focused, so no keyboard springs up',
   await phone.evaluate(() => !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName ?? '')),
 );
-/** The phone sheet's fields for a new route: the two ends, and the two facts below them. */
-const PHONE_SHEET_FIELDS = 4;
+/** The phone sheet's fields for a new route: its via and its vehicle, under the buttons that choose its ends. */
+const PHONE_SHEET_FIELDS = 2;
 // Every field the sheet shows, measured: a list that found nothing would pass
 // with nothing checked, so the fields are counted too.
 const fieldSizes = await phone.evaluate(() =>
@@ -927,7 +942,7 @@ async function openToEdit(p, lat) {
 }
 /** On a phone, from the route's details back to its line, its list of points open. */
 async function openPoints(p) {
-  await p.getByRole('button', { name: 'Back to map' }).tap();
+  await p.getByRole('button', { name: 'Back to the line' }).tap();
   await p.getByRole('button', { name: 'Show the points' }).first().tap();
   await p.getByRole('button', { name: /^Point 2:/ }).waitFor({ timeout: 5000 });
 }
@@ -1000,10 +1015,12 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   await openToEdit(handset, farLat);
   await handset.getByRole('button', { name: /Done/ }).tap();
   const arrivesAt = handset.getByTestId('save-tail');
-  const other = (await arrivesAt.locator('option').allTextContents()).find((o) =>
-    o.includes('Stand-in Phase'),
-  );
-  await arrivesAt.selectOption({ label: other });
+  await arrivesAt.tap();
+  await handset
+    .getByTestId('end-chooser')
+    .getByRole('button', { name: /Stand-in Phase/ })
+    .first()
+    .tap();
   await openPoints(handset);
   await handset.getByRole('button', { name: /^Point 2:/ }).tap();
   await handset.getByTestId('point-bar').waitFor({ timeout: 5000 });
@@ -1039,13 +1056,13 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   await handset.getByTestId('save-loop-toggle').check();
   await handset.getByLabel('Ikot name').fill('Typed Ikot');
   await handset.getByLabel('Via (if applicable)').fill('Typed Road');
-  await handset.getByLabel('Transportation mode').selectOption({ index: 1 });
+  await handset.getByLabel('Vehicle').selectOption({ index: 1 });
   const typed = async () =>
     JSON.stringify([
       await handset.getByTestId('save-loop-toggle').isChecked(),
       await handset.getByLabel('Ikot name').inputValue(),
       await handset.getByLabel('Via (if applicable)').inputValue(),
-      await handset.getByLabel('Transportation mode').inputValue(),
+      await handset.getByLabel('Vehicle').inputValue(),
     ]);
   const before = await typed();
   const row = form.getByRole('button', { name: /^Point 2:/ });
@@ -1074,7 +1091,7 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   );
   await showForm();
   // The next line's form is a new one.
-  await form.getByRole('button', { name: 'Back to map' }).tap();
+  await form.getByRole('button', { name: 'Back to the line' }).tap();
   await discardDrawing(handset);
   await handset.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
   await handset.getByRole('menuitem', { name: /^Route(?! from)/ }).tap();

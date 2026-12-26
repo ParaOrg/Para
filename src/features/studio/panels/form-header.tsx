@@ -4,7 +4,7 @@ import { IconButton } from '@/design-system/primitives/icon-button';
 
 import { BackArrow } from '../common/back-arrow';
 
-interface HotspotFormHeaderProps {
+interface FormHeaderProps {
   /** The heading's id: the form is named by it. */
   id: string;
   title: string;
@@ -18,10 +18,11 @@ interface HotspotFormHeaderProps {
 }
 
 /**
- * What the form is at, and the way back (the studio's Figma, G1): the panel's heading, or on a
- * phone a card over the top of the page, which has no room for the studio's bar while a box is drawn.
+ * What a drawing's form is at, and the way back (the studio's Figma, E1 and G1): the panel's
+ * heading, or on a phone a card over the top of the page, which has no room for the studio's bar
+ * while a line or a box is drawn.
  */
-export function HotspotFormHeader({
+export function FormHeader({
   id,
   title,
   backLabel,
@@ -29,7 +30,7 @@ export function HotspotFormHeader({
   isDisabled = false,
   isPhone,
   pill,
-}: HotspotFormHeaderProps) {
+}: FormHeaderProps) {
   return (
     <div
       className={

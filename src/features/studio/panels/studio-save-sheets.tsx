@@ -44,7 +44,7 @@ interface StudioSaveSheetsProps {
   onPublished?: (routeId?: string) => void;
   /** A published route or hotspot unpublished: the map has changed. */
   onUnpublished?: () => void;
-  /** The editor's own draft was dropped (Discard draft): the drawing ends. */
+  /** The editor's own draft was dropped: the drawing ends. */
   onDiscarded?: (said: SaveToast) => void;
 }
 
@@ -173,14 +173,14 @@ export function StudioSaveSheets({
       {hasRoutePanel && (
         <RouteFormFrame step={step} isPhone={isPhone}>
           <SavePanel
-            // A new line is a new form: what was typed for the last one doesn't carry over. The
-            // form takes the route's facts once, so it starts again when the draft is read (Edit
-            // route reads it fresh into the cache, and a draft save drops the cached ones).
+            // A new line is a new form. It takes the route's facts once, so it starts again when the
+            // draft is read (Edit route reads it fresh, and a draft save drops the cached ones).
             key={`${draw.target.routeId}:${draw.target.directionId}:${isRouteRead ? 'read' : 'reading'}`}
             {...routeForm}
             step={step}
             isPhone={isPhone}
-            isPublished={isPublished && !isPhone}
+            isPublished={isPublished}
+            linkedTo={hotspots.linkedDirectionIds}
             saveBlocked={draftNotRead ?? whyCannotSave(draw)}
             onNext={onDone}
             onBack={onBack}

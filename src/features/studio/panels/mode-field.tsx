@@ -14,7 +14,7 @@ interface ModeFieldProps {
   onChange: (mode: TransportMode) => void;
 }
 
-/** The route's Transportation mode, the last of Route Information's fields. */
+/** What rides the route: its mode, in the studio's words. */
 export function ModeField({ mode, isLocked, onChange }: ModeFieldProps) {
   // A line stays one: its mode decides which hintuans both directions stop at, and a save re-links
   // only the direction saved (servedBy). A train or the ferry is imported a line; the Carousel,
@@ -26,7 +26,7 @@ export function ModeField({ mode, isLocked, onChange }: ModeFieldProps) {
   };
   return (
     <SelectField
-      label="Transportation mode"
+      label="Vehicle"
       disabled={isLocked || (isLineMode(mode) && lineOfMode(mode) === null)}
       value={mode}
       onChange={(e) => handleChange(e.target.value)}
