@@ -19,6 +19,7 @@ import {
 import { PlaygroundDraftTrip } from './playground-draft-trip';
 import { StudioTrip } from './studio-trip';
 import { useIsInView } from './use-is-in-view';
+import { withoutItsOverview } from './without-its-overview';
 
 interface PlaygroundCardsProps {
   map: MapLibreMap | null;
@@ -133,20 +134,4 @@ export function PlaygroundCards({
       {deletes.confirmDialog}
     </>
   );
-}
-
-/**
- * The cards' state for the layer both maps draw them with, less the two controls the studio has
- * places of its own for: its way back is BackToRoute, and the list's filter stands beside Vice
- * Versa at every width, the right edge being the map tools'.
- */
-function withoutItsOverview(
-  routeCards: RouteCardsState<DirectionRow, HotspotRow>,
-): RouteCardsState<DirectionRow, HotspotRow> {
-  const { camera } = routeCards;
-  return {
-    ...routeCards,
-    floats: true,
-    camera: { ...camera, overviewButton: { ...camera.overviewButton, isShown: false } },
-  };
 }

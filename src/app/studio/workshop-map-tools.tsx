@@ -10,15 +10,18 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
   boxesLeftMessage,
+  type DraftTrip,
   LocateTool,
   type LocateState,
   MapTools,
   useBoxesLeft,
+  type useDrawing,
   useMessage,
 } from '@/features/studio';
 import type { Turn } from '@/shared/hooks/commit-turn';
 
 import { HAS_POSSIBLE_TERMINALS } from './studio-map-marks';
+import { useWorkshopOverview } from './use-workshop-overview';
 
 interface WorkshopMapToolsProps {
   map: MapLibreMap | null;
@@ -30,8 +33,9 @@ interface WorkshopMapToolsProps {
   /** The page's turn for the locator's camera, taken where the workshop's hooks stand. */
   cameraTurn: Turn;
   hushedAt: ComponentProps<typeof EditorLocation>['hushedAt'];
-  /** The camera onto what is open, or onto everything (useWorkshopOverview). */
-  onOverview: () => void;
+  draw: ReturnType<typeof useDrawing>;
+  /** A route that is a draft only, open from its draft (useDraftTrip). */
+  draftTrip: DraftTrip | null;
 }
 
 /** What the locator last said, and how many times: each says it again. */
@@ -60,10 +64,19 @@ export function WorkshopMapTools({
   routeCards,
   cameraTurn,
   hushedAt,
-  onOverview,
+  draw,
+  draftTrip,
 }: WorkshopMapToolsProps) {
   const { cards, camera } = routeCards;
   const { ride, clearOfOpen } = camera;
+  const showOverview = useWorkshopOverview({
+    map,
+    draw,
+    directions: saved.directions,
+    routeCards,
+    isRouteOpen: !!saved.selected || cards.choosing,
+    draftTrip,
+  });
   // OpenStreetMap's terminals as faint dots, for an editor placing Para's own (.scratch/terminals),
   // when HAS_POSSIBLE_TERMINALS is on.
   useTerminalDots(HAS_POSSIBLE_TERMINALS ? map : null);
@@ -84,7 +97,7 @@ export function WorkshopMapTools({
       map={map}
       isMapLoaded={isMapLoaded}
       isDocked={cards.open}
-      onOverview={onOverview}
+      onOverview={showOverview}
       locate={
         <EditorLocation
           map={map}

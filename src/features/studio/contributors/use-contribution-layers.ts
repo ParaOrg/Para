@@ -2,7 +2,6 @@ import type { MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { firstLayerOfType } from '@/features/routes/map/layers';
-import type { LngLat } from '@/shared/utils/geo';
 
 import {
   UPLOADS_DOT,
@@ -13,7 +12,7 @@ import {
   setUploadsLook,
   showUploads,
 } from './contribution-layers';
-import { fitRoom, type PanelPlace } from './fit-room';
+import type { PanelPlace } from './fit-room';
 import { drawOnEachStyle, onceStyled } from './on-style';
 import type { RecordingPin } from './opened-data';
 import { addOpened, removeOpened, setOpened, setRideHighlight } from './opened-layers';
@@ -21,7 +20,7 @@ import { imagesOf } from './pin-images';
 import { addPins, removePins, setPins, setRideNameLit } from './pin-layers';
 import { keyAt } from './place-layers';
 import { addRecordingImages, FIXED_IMAGES } from './recording-images';
-import { setOwnOverview } from '../common/own-overview';
+import { useFitOpened } from './use-fit-opened';
 import type { Contribution, ContributionDetail } from '../data/contributions-read';
 
 interface ContributionLayers {
@@ -121,23 +120,7 @@ export function useContributionLayers(
     });
   }, [map, highlightedPiece]);
 
-  // By its numbers: the list read again can give the same box as another array, and the map would
-  // go back to the recording from wherever the editor had moved it.
-  const [west, south, east, north] = opened?.box ?? [];
-  useEffect(() => {
-    if (!map || openedId === null) return;
-    if (west === undefined || south === undefined || east === undefined || north === undefined)
-      return;
-    const sw: LngLat = [west, south];
-    const ne: LngLat = [east, north];
-    const fit = (duration: number) => {
-      const padding = fitRoom(panel, map.getContainer().clientHeight, isStripAtFoot);
-      map.fitBounds([sw, ne], { padding, maxZoom: 16, duration });
-    };
-    fit(0);
-    // The map's Overview tool takes the camera back to it.
-    return setOwnOverview(() => fit(700));
-  }, [map, openedId, west, south, east, north, panel, isStripAtFoot]);
+  useFitOpened({ map, opened, panel, isStripAtFoot });
 
   useEffect(() => {
     if (!map) return;

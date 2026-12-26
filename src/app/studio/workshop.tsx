@@ -9,7 +9,6 @@ import { useMapCredits } from '@/features/routes/map/use-map-credits';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
-import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import {
   CONTRIBUTIONS,
   DRAFT_LINES_HIT,
@@ -22,7 +21,6 @@ import {
   STUDIO_BASEMAP_THUMBNAILS,
   SavedRoutesStatus,
   StudioMessages,
-  StudioSearch,
   type ContributionStart,
   type usePasswordRecovery,
   useAuthFlow,
@@ -53,9 +51,9 @@ import { PlaygroundCards } from './playground-cards';
 import { PlaygroundSaveSheets } from './playground-save-sheets';
 import { PlaygroundTools } from './playground-tools';
 import { HOTSPOT_MARKS, STUDIO_MAP_VIEW } from './studio-map-marks';
-import { useWorkshopOverview } from './use-workshop-overview';
 import { WorkshopBar } from './workshop-bar';
 import { WorkshopMapTools } from './workshop-map-tools';
+import { WorkshopSearch } from './workshop-search';
 
 /** A draft's dashed line is DraftLines' to open: a tap on it is not an empty one. */
 const DRAFT_TAP_LAYERS = [DRAFT_LINES_HIT];
@@ -69,7 +67,7 @@ interface WorkshopProps {
  * The map and every editing tool, for a signed-in editor or a test session. The composition root:
  * the state and the hooks' results passed down. What it decides lives in the studio's panels: the
  * return-trip offer (return-trip.ts), a route's end refusing a delete (hotspot-in-use.ts), the
- * deletes themselves (use-delete-actions.ts), the saved toasts (save-toasts.tsx) and what the trip
+ * deletes themselves (use-delete-actions.ts), the saved toasts (save-toast.ts) and what the trip
  * card adds for an editor (trip-card-extras.tsx).
  */
 export function Workshop({ session, recovery }: WorkshopProps) {
@@ -164,10 +162,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // Its 'load' in and not failed: the map-style button waits for it.
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
-  // Every editor edits every route and hotspot (migration 0015). There is no sign-up, so a session
-  // is an editor's; the database refuses anyone else's writes whatever this shows.
-  const canEdit = isSignedIn;
-
   // What the save panel saves into, and where the drawing is headed.
   const target = useSaveTarget(
     draw,
@@ -236,14 +230,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
 
   // The map's credits, opened by its ⓘ: the page is out of reach under them.
   const credits = useMapCredits(root);
-  const showOverview = useWorkshopOverview({
-    map,
-    draw,
-    directions: saved.directions,
-    routeCards,
-    isRouteOpen: !!saved.selected || cards.choosing,
-    draftTrip: draftTrip.trip,
-  });
   const reloadMap = () => void Promise.all([saved.reload(), hotspots.reload()]);
 
   return (
@@ -308,7 +294,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 routeCards={routeCards}
                 cameraTurn={locatorTurn}
                 hushedAt={hushedAt}
-                onOverview={showOverview}
+                draw={draw}
+                draftTrip={draftTrip.trip}
               />
             </div>
 
@@ -333,15 +320,13 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               onContributionStart={handleContributionStart}
             />
 
-            {/* Place search, its field in the bar; the Public map has its own. Cards: workshop only. */}
             {(isPlayground || isContributors) && (
-              <StudioSearch
+              <WorkshopSearch
                 map={map}
                 barSlot={searchSlot}
-                hotspots={hotspots.hotspots}
-                isSignedIn={isSignedIn}
-                editorId={session?.user.id}
-                directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
+                saved={saved}
+                hotspots={hotspots}
+                session={session}
                 isDrawing={draw.drawing}
                 onOpenHotspot={isPlayground ? camera.openPlace : undefined}
                 onSubjectChanged={isPlayground ? reloadMap : undefined}
@@ -358,7 +343,9 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 saved={saved}
                 hotspots={hotspots}
                 routeCards={routeCards}
-                canEdit={canEdit}
+                // Every editor edits every route and hotspot (migration 0015), and there is no
+                // sign-up: the database refuses anyone else's writes whatever this shows.
+                canEdit={isSignedIn}
                 isWideScreen={isWideScreen}
                 leftPanel={leftPanel}
                 isPlayground={isPlayground}
