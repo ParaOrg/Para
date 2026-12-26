@@ -7,11 +7,9 @@ self.addEventListener('install', () => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
-      ),
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
   );
   self.clients.claim();
 });
@@ -20,11 +18,11 @@ self.addEventListener('activate', (event) => {
 function offlineResponse() {
   return new Response(
     '<!doctype html><meta charset="utf-8"><title>Offline — Para PH</title>' +
-      '<style>body{font-family:sans-serif;text-align:center;padding:40px;color:#381D65}</style>' +
-      '<h1>You are offline</h1>' +
-      '<p>Please check your connection and try again.</p>' +
-      '<button onclick="location.reload()" style="padding:10px 20px;border-radius:10px;background:#7A4BC8;color:white;border:none;cursor:pointer">Retry</button>',
-    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    '<style>body{font-family:sans-serif;text-align:center;padding:40px;color:#381D65}</style>' +
+    '<h1>You are offline</h1>' +
+    '<p>Please check your connection and try again.</p>' +
+    '<button onclick="location.reload()" style="padding:10px 20px;border-radius:10px;background:#7A4BC8;color:white;border:none;cursor:pointer">Retry</button>',
+    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
   );
 }
 
@@ -69,7 +67,7 @@ self.addEventListener('fetch', (event) => {
           const cached = await caches.match('/index.html');
           return cached || offlineResponse();
         }
-      })(),
+      })()
     );
     return;
   }
@@ -92,7 +90,7 @@ self.addEventListener('fetch', (event) => {
           // No cached version and no network — return empty response
           return new Response('', { status: 504 });
         }
-      })(),
+      })()
     );
     return;
   }
@@ -106,6 +104,6 @@ self.addEventListener('fetch', (event) => {
         const cached = await caches.match(request);
         return cached || new Response('', { status: 504 });
       }
-    })(),
+    })()
   );
 });

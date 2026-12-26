@@ -23,7 +23,8 @@ const metresAlong = (line) =>
   line
     .slice(1)
     .reduce(
-      (sum, p, i) => sum + Math.hypot((p[0] - line[i][0]) * M_LNG, (p[1] - line[i][1]) * M_LAT),
+      (sum, p, i) =>
+        sum + Math.hypot((p[0] - line[i][0]) * M_LNG, (p[1] - line[i][1]) * M_LAT),
       0,
     );
 
