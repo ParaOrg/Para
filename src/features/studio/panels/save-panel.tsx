@@ -15,6 +15,7 @@ import { SaveError } from './save-error';
 import { SaveFooter } from './save-footer';
 import { SaveNotices } from './save-notices';
 import { SaveTimeline } from './save-timeline';
+import type { SaveToast } from './save-toasts';
 import { BESIDE_BODY } from './sheet';
 import type { OtherStart } from './start-choices';
 import { useLineStamps } from './use-line-stamps';
@@ -45,7 +46,7 @@ interface SavePanelProps extends UseSavePanelOptions {
   /** The published route came off the map (Unpublish). */
   onUnpublished?: () => void;
   /** The editor's own draft of the route was dropped (Discard draft). */
-  onDiscarded?: (said: string) => void;
+  onDiscarded?: (said: SaveToast) => void;
 }
 
 /**

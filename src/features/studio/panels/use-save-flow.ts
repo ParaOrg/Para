@@ -41,10 +41,9 @@ export function useSaveFlow({
   // notice, since the user is plainly signed out and can ask for another. The
   // link is read once, on arrival, so its error is known before this mounts
   // and never comes later.
-  const [toast, setToast] = useState<SaveToast | null>(() =>
-    recoveryError ? { text: `Reset link problem: ${recoveryError}` } : null,
+  const [toast, setNotice] = useState<SaveToast | null>(() =>
+    recoveryError ? { kind: 'problem', text: `Reset link problem: ${recoveryError}` } : null,
   );
-  const setNotice = (text: string | null) => setToast(text === null ? null : { text });
 
   // A publish with no answer, from a form or a card, leaves it open and may have changed the map.
   useEffect(
@@ -60,7 +59,7 @@ export function useSaveFlow({
   const onDrafted = () => {
     setIsSaving(false);
     cancelDrawing();
-    setNotice(DRAFTED);
+    setNotice({ kind: 'success', text: DRAFTED });
   };
 
   // A draft published: the map's own rows changed, so both are read again.
@@ -69,7 +68,7 @@ export function useSaveFlow({
     cancelDrawing();
     void reloadRoutes();
     void reloadHotspots();
-    setNotice(reviewMessage({ code: 'approved' }));
+    setNotice({ kind: 'success', text: reviewMessage({ code: 'approved' }) });
   };
 
   // A route unpublished: it leaves the map, so both are read again.
@@ -78,11 +77,11 @@ export function useSaveFlow({
     cancelDrawing();
     void reloadRoutes();
     void reloadHotspots();
-    setNotice(UNPUBLISHED);
+    setNotice({ kind: 'success', text: UNPUBLISHED });
   };
 
   // A draft discarded: what is published is unchanged, so nothing on the map is read again.
-  const onDiscarded = (said: string) => {
+  const onDiscarded = (said: SaveToast) => {
     setIsSaving(false);
     cancelDrawing();
     setNotice(said);
@@ -92,7 +91,6 @@ export function useSaveFlow({
     isSaving,
     setIsSaving,
     toast,
-    setToast,
     setNotice,
     onDrafted,
     onPublished,

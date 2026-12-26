@@ -3,7 +3,9 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots';
 import { isLoop, LOOP_WORD, type DirectionRow } from '@/features/routes/model/routes';
 
+import { discardedToast } from './discarded-toast';
 import { endsRefusal } from './hotspot-in-use';
+import type { SaveToast } from './save-toasts';
 import { assertNotAnothersDraft } from '../data/draft-guard';
 import { deleteDirectionDraft, draftRefusal, DRAFTED } from '../data/draft-save';
 import { draftOf, takeDown } from '../data/drafts';
@@ -16,7 +18,7 @@ interface DeleteActionsOptions {
   onSignInNeeded: () => void;
   saved: Pick<ReturnType<typeof useSavedRoutes<DirectionRow>>, 'directions' | 'select' | 'reload'>;
   hotspots: Pick<ReturnType<typeof useSavedHotspots<HotspotRow>>, 'select' | 'reload'>;
-  setNotice: (text: string | null) => void;
+  setNotice: (toast: SaveToast | null) => void;
 }
 
 /**
@@ -48,7 +50,7 @@ export function useDeleteActions({
     // A route's end cannot go while the route names it (endsRefusal).
     const refusal = endsRefusal(s, saved.directions);
     if (refusal) {
-      setNotice(refusal);
+      setNotice({ kind: 'problem', text: refusal });
       return;
     }
     if (!window.confirm(`Take down ${s.kind} "${hotspotLabel(s)}"?`)) return;
@@ -59,7 +61,7 @@ export function useDeleteActions({
       hotspots.select(null);
       await hotspots.reload();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : String(e));
+      setNotice({ kind: 'problem', text: e instanceof Error ? e.message : String(e) });
     }
   };
 
@@ -86,7 +88,7 @@ export function useDeleteActions({
         const discarded = await runReviewCommand({ action: 'discard', draft: ownDraft });
         if (discarded.code !== 'discarded') throw new Error(reviewMessage(discarded));
         hasDiscarded = true;
-        if (discarded.usesLeft !== undefined) setNotice(reviewMessage(discarded));
+        if (discarded.usesLeft !== undefined) setNotice(discardedToast(discarded));
       }
       const stored = await deleteDirectionDraft(v);
       const refusal = draftRefusal(stored);
@@ -100,14 +102,19 @@ export function useDeleteActions({
         await saved.reload();
         return;
       }
-      setNotice(approved ? reviewMessage(approved) : DRAFTED);
+      setNotice(
+        approved
+          ? { kind: 'problem', text: reviewMessage(approved) }
+          : { kind: 'success', text: DRAFTED },
+      );
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e);
-      setNotice(
-        hasDiscarded
+      setNotice({
+        kind: 'problem',
+        text: hasDiscarded
           ? `Your draft was discarded, but the delete did not go through: ${reason}`
           : reason,
-      );
+      });
     }
   };
 

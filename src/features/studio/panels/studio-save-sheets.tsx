@@ -9,6 +9,7 @@ import { HotspotPanel } from './hotspot-panel';
 import { KeptSaveSheet } from './kept-save-sheet';
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
+import type { SaveToast } from './save-toasts';
 import type { OtherStart } from './start-choices';
 import type { SaveTarget } from './use-save-target';
 import { useStudioSession } from '../auth/use-studio-session';
@@ -48,7 +49,7 @@ interface StudioSaveSheetsProps {
   /** A published route or hotspot unpublished: the map has changed. */
   onUnpublished?: () => void;
   /** The editor's own draft was dropped (Discard draft): the drawing ends. */
-  onDiscarded?: (said: string) => void;
+  onDiscarded?: (said: SaveToast) => void;
   onCancel: () => void;
 }
 
@@ -117,7 +118,7 @@ export function StudioSaveSheets({
     client.removeQueries({ queryKey: reviewKeys.draftsOf() });
     onPublished?.(routeId);
   };
-  const handleDiscarded = (said: string) => {
+  const handleDiscarded = (said: SaveToast) => {
     client.removeQueries({ queryKey: reviewKeys.draftsOf() });
     onDiscarded?.(said);
   };

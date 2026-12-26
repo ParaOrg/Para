@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { discardedToast } from './discarded-toast';
+import type { SaveToast } from './save-toasts';
 import { useStudioSession } from '../auth/use-studio-session';
 import { otherDiscardOf } from '../data/draft-discard';
 import { RecordingsUnreadError } from '../data/draft-recordings';
@@ -20,7 +22,7 @@ interface UseStoredDraftOptions {
   /** It was approved as stored: the map has changed, and the drawing ends. */
   onApproved?: () => void;
   /** It was discarded: what is published stands as it was, and the drawing ends. Hears what to say of it. */
-  onDiscarded?: (said: string) => void;
+  onDiscarded?: (said: SaveToast) => void;
 }
 
 const DISCARD_QUESTION = 'Discard this draft? What is published stays as it is.';
@@ -79,7 +81,7 @@ export function useStoredDraft({
     mutation.mutateAsync({ action, draft }).then(
       (result) => {
         if (result.code === 'approved') onApproved?.();
-        if (result.code === 'discarded') onDiscarded?.(reviewMessage(result));
+        if (result.code === 'discarded') onDiscarded?.(discardedToast(result));
       },
       // A failure is the mutation's error, which the sidebar shows (DraftAlert).
       () => undefined,

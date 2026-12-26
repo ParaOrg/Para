@@ -247,7 +247,7 @@ async function playground() {
     seen.source = useContributionStart({
       map: null,
       draw: seen.draw,
-      setNotice: (text) => seen.notices.push(text),
+      setNotice: (toast) => seen.notices.push(toast),
     });
     return h(SaveSourceContext, { value: seen.source.saveSource }, h(Saves));
   }, client);

@@ -71,7 +71,7 @@ export function PlaygroundTools({
   onOpenDraft,
 }: PlaygroundToolsProps) {
   const { isSignedIn, isAccountDialogOpen } = auth;
-  const { isSaving, toast, setToast } = saveFlow;
+  const { isSaving, toast, setNotice } = saveFlow;
   const { osm: osmStart, oldPara: oldParaStart } = starts;
   // A page over the map (the OSM routes page) takes the keys: the drawing under it must not.
   const isCovered = useStudioView() !== 'map';
@@ -100,11 +100,11 @@ export function PlaygroundTools({
         map={map}
         osmStart={osmStart}
         isDrawing={draw.drawing}
-        setNotice={saveFlow.setNotice}
+        setNotice={setNotice}
       />
       <OldParaRouteStartTools map={map} oldParaStart={oldParaStart} isDrawing={draw.drawing} />
 
-      <SaveToasts toast={toast} onDismiss={() => setToast(null)} />
+      <SaveToasts toast={toast} onDismiss={() => setNotice(null)} />
 
       {draw.drawing ? (
         <DrawToolbar

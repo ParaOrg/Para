@@ -13,7 +13,7 @@ interface OsmRouteStartToolsProps {
   osmStart: OsmRouteStart;
   isDrawing: boolean;
   /** Says something in the Playground's toast. */
-  setNotice: (text: string | null) => void;
+  setNotice: (notice: { kind: 'problem'; text: string } | null) => void;
 }
 
 /** Said when the OSM routes page asked for a start whose route file could not be read. */
@@ -31,7 +31,7 @@ export function OsmRouteStartTools({
   isDrawing,
   setNotice,
 }: OsmRouteStartToolsProps) {
-  useOsmStartFromAddress(map, osmStart, () => setNotice(START_FAILED));
+  useOsmStartFromAddress(map, osmStart, () => setNotice({ kind: 'problem', text: START_FAILED }));
   if (!isDrawing && osmStart.isPickerOpen)
     return (
       <OsmRoutePicker

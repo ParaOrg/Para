@@ -19,7 +19,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** What a save or a problem says: announced as an alert. */
-export const Alert: Story = {
-  args: { children: 'Could not load the saved routes.' },
+/** A problem: the error red, announced as an alert. */
+export const Problem: Story = {
+  args: { kind: 'problem', children: 'Could not load the saved routes.' },
+};
+
+/** Something done: a neutral surface. SaveToasts announces it. */
+export const Success: Story = {
+  args: { kind: 'success', children: 'Draft discarded. Published data is unchanged.' },
 };

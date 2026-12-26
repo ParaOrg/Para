@@ -24,7 +24,7 @@ interface UseOsmRouteStartOptions {
   map: MapLibreMap | null;
   draw: StartableDrawing;
   /** Says something in the Playground's toast. */
-  setNotice: (text: string | null) => void;
+  setNotice: (notice: { kind: 'problem'; text: string } | null) => void;
   /** Hears a drawing begun into a slot, with the line it was seeded from. */
   onSlotStart?: (routeId: string, line: readonly LngLat[]) => void;
   /** The route's own ends, once the drawing fills a route's slot (useSaveTarget): no guess then. */
@@ -67,7 +67,10 @@ export function useOsmRouteStart({
   /** Begins the drawing from a route, or one half of one that goes out and back. */
   const begin = (route: OsmRoute, part: RouteLine = route) => {
     if (draw.drawing) {
-      setNotice('Finish or cancel the drawing in progress first, then start again.');
+      setNotice({
+        kind: 'problem',
+        text: 'Finish or cancel the drawing in progress first, then start again.',
+      });
       return;
     }
     fitToLine(map, part.line);
@@ -89,9 +92,10 @@ export function useOsmRouteStart({
     } catch (err) {
       const why = err instanceof Error ? ` (${err.message})` : '';
       // The drawing is saved: only where it came from is missing.
-      setNotice(
-        `Saved, but its link to OSM route ${id} was not recorded${why}, so the OSM routes page won’t show it as in Para.`,
-      );
+      setNotice({
+        kind: 'problem',
+        text: `Saved, but its link to OSM route ${id} was not recorded${why}, so the OSM routes page won’t show it as in Para.`,
+      });
     }
   };
 
