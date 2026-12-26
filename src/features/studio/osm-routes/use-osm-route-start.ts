@@ -4,10 +4,10 @@ import { useState } from 'react';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { checkSpots } from './check-spots';
-import { fitToLine } from './fit-to-line';
 import { osmLikelyEnds } from './osm-likely-ends';
 import type { OsmRoute } from './osm-route-schema';
 import { seedPoints, type RouteLine } from './seed-points';
+import { fitToLine } from '../common/fit-to-line';
 import { useLinkOsmRouteMutation } from '../data/use-link-osm-route-mutation';
 import { endNames, type TravelEnds } from '../drawing/end-names';
 import type { Drawing } from '../drawing/use-drawing';

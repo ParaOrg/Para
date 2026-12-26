@@ -4,8 +4,8 @@ import { useState } from 'react';
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { OldParaRoute, OldParaRouteSummary } from './old-para-route-schema';
+import { fitToLine } from '../common/fit-to-line';
 import { checkSpots } from '../osm-routes/check-spots';
-import { fitToLine } from '../osm-routes/fit-to-line';
 import { seedPoints, type RouteLine } from '../osm-routes/seed-points';
 import type { StartableDrawing, StartSlot } from '../osm-routes/use-osm-route-start';
 

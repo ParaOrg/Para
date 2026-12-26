@@ -6,6 +6,7 @@ import type { LngLat } from '@/shared/utils/geo';
 import { bringIntoRoom } from './bring-into-room';
 import type { CardPlace, CardSide } from './card-placement';
 import { useCardPlace } from './use-card-place';
+import { panelRoom } from '../common/draw-room';
 
 /**
  * Where on the map a card may stand: a drawing's between its strip and the map's edges, and a
@@ -13,7 +14,7 @@ import { useCardPlace } from './use-card-place';
  */
 const ROOM = {
   drawing:
-    'inset-x-4 top-[calc(1rem+var(--map-safe-top))] bottom-[calc(5.5rem+env(safe-area-inset-bottom))] @wide:top-[calc(4.75rem+var(--map-safe-top))] @wide:bottom-4',
+    'right-4 left-[calc(1rem+var(--panel-room,0px))] top-[calc(1rem+var(--map-safe-top)+var(--draw-head-room,0px))] bottom-[calc(5.5rem+max(var(--dock-foot,0px),env(safe-area-inset-bottom)))] md:top-[calc(4.75rem+var(--map-safe-top))] md:bottom-4',
   recording:
     'inset-x-4 top-4 bottom-[calc(55%+1rem)] sm:bottom-[calc(1rem+var(--map-safe-bottom,0px))] sm:left-104 lg:left-4',
 } as const;
@@ -43,16 +44,17 @@ const POINTER_EDGE = {
 /**
  * A card that stands on a point of the map and follows it, in the room between the drawing's strip
  * and the map's edges (Figma 5448:3365). A point out of sight, as one picked on the points list
- * can be, is brought to the middle first: the map's, or for a recording, whose room is far smaller, the
- * room's.
+ * can be, is brought to the room's middle first; a recording's room is far smaller, and its point
+ * is kept inside it.
  */
 export function AnchoredCard({ map, at, room = 'drawing', children }: AnchoredCardProps) {
   const { roomRef, cardRef, place } = useCardPlace(map, at, SIDES[room]);
   const [lng, lat] = at;
 
   useEffect(() => {
-    if (room === 'recording' && roomRef.current) bringIntoRoom(map, [lng, lat], roomRef.current);
-    else if (!map.getBounds().contains([lng, lat])) map.easeTo({ center: [lng, lat] });
+    if (!roomRef.current) return;
+    if (room === 'recording' || isOutOfSight(map, [lng, lat]))
+      bringIntoRoom(map, [lng, lat], roomRef.current);
   }, [map, lng, lat, room, roomRef]);
 
   return (
@@ -68,6 +70,11 @@ export function AnchoredCard({ map, at, room = 'drawing', children }: AnchoredCa
       </div>
     </div>
   );
+}
+
+/** Off the map, or under the drawing's panel over its left. */
+function isOutOfSight(map: MapLibreMap, at: LngLat): boolean {
+  return !map.getBounds().contains(at) || map.project(at).x < panelRoom(map);
 }
 
 /** The corner that points at the point: a square turned on its corner, half under the card. */

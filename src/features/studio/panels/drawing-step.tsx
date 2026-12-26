@@ -1,0 +1,120 @@
+import { useState, type ReactNode } from 'react';
+
+import { Button } from '@/design-system/primitives/button';
+import type { DirectionRow } from '@/features/routes/model/routes';
+import { cn } from '@/shared/utils/cn';
+
+import { DrawHeader } from './draw-header';
+import { DrawSummary } from './draw-summary';
+import { drawingTitle, lineBetween } from './drawing-title';
+import { DrawnLineSections, type DrawnLine } from './drawn-line-sections';
+import { SheetToggle } from './sheet-toggle';
+import type { OtherStart } from './start-choices';
+import { useLinePoints } from './use-line-points';
+import type { useSavePanel } from './use-save-panel';
+import { distanceAlong } from '../drawing/point-places';
+
+interface DrawingStepProps {
+  /** The heading's id: the form is named by it. */
+  headingId: string;
+  draw: DrawnLine;
+  panel: ReturnType<typeof useSavePanel>;
+  directions: DirectionRow[];
+  isEdit: boolean;
+  isReturnTrip: boolean;
+  isPhone: boolean;
+  /** Why the line can't go on to its details yet; null when it can. */
+  nextBlocked: string | null;
+  onStartFrom?: (start: OtherStart) => void;
+  /** Leaves the drawing: the ✕ and Discard. */
+  onLeave: () => void;
+  onNext: () => void;
+  /** What went wrong with the draft, said over the buttons. */
+  children?: ReactNode;
+}
+
+/**
+ * The first step of a route's form (the studio's Figma, D1 and D2): its points and what the line
+ * is, with the way on to its details. On a phone a low sheet says it in two rows and opens on the
+ * points; with nothing drawn there is only the list to show.
+ */
+export function DrawingStep({
+  headingId,
+  draw,
+  panel,
+  directions,
+  isEdit,
+  isReturnTrip,
+  isPhone,
+  nextBlocked,
+  onStartFrom,
+  onLeave,
+  onNext,
+  children,
+}: DrawingStepProps) {
+  const [openChoice, setIsOpen] = useState<boolean | null>(null);
+  const { isLoop, ends, signboard } = panel;
+  const points = draw.controlPoints.length;
+  // With nothing drawn the points are the other ways to start: the sheet opens on them.
+  const isOpen = openChoice ?? points === 0;
+  const isListShown = !isPhone || isOpen;
+  const facts = useLinePoints(draw, ends);
+  const start = ends.start.place?.label ?? facts.at(0)?.name ?? null;
+  const end = ends.end.place?.label ?? null;
+
+  return (
+    <div
+      className={cn(
+        'flex min-h-0 flex-col overflow-y-auto',
+        isPhone
+          ? 'gap-4 px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+          : 'gap-6 p-4 lg:p-5',
+      )}
+    >
+      {isPhone && <SheetToggle isOpen={isOpen} onOpenChange={setIsOpen} />}
+      <DrawHeader
+        id={headingId}
+        title={drawingTitle({ isEdit, isReturnTrip, isLoop, ikotName: signboard, isPhone })}
+        length={points > 1 ? distanceAlong(draw.metres) : null}
+        isPhone={isPhone}
+        onClose={onLeave}
+      />
+      {isListShown ? (
+        <DrawnLineSections
+          draw={draw}
+          panel={panel}
+          points={facts}
+          directions={directions}
+          isEdit={isEdit}
+          onStartFrom={onStartFrom}
+          isPhone={isPhone}
+          onShowMap={isPhone ? () => setIsOpen(false) : undefined}
+        />
+      ) : (
+        <DrawSummary
+          title={countedPoints(points)}
+          detail={isLoop ? null : lineBetween(start, end)}
+          onOpen={() => setIsOpen(true)}
+        />
+      )}
+      {children}
+      {points > 0 && (
+        <div className="flex shrink-0 gap-2 *:flex-1 [&>*]:w-full">
+          {!isPhone && <Button variant="secondary" label="Discard" onClick={onLeave} />}
+          <Button
+            variant="primary"
+            label="Next: details"
+            onClick={onNext}
+            disabled={nextBlocked !== null}
+            title={nextBlocked ?? undefined}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function countedPoints(points: number): string {
+  if (points === 0) return 'Nothing drawn yet';
+  return `${points} ${points === 1 ? 'point' : 'points'}`;
+}

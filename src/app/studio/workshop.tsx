@@ -23,6 +23,7 @@ import {
   type ContributionStart,
   type usePasswordRecovery,
   useAuthFlow,
+  useDrawPanels,
   useDrawing,
   useFollow,
   useOpenDraft,
@@ -203,20 +204,12 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // The New +'s and "+ Add route"'s pickers: from an OSM route, or an old Para route.
   const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip, target });
 
-  const onDone = () => {
-    draw.entryPoints.stopPlacing();
-    if (!isSignedIn) openSignIn();
-    else setIsSaving(true);
-  };
-
-  // On a computer, a signed-in editor's sidebar stands beside the map the whole time a route or a
-  // hotspot is drawn. Not while Extend is still choosing where to leave a line: there is none yet.
-  const isBeside = isWideScreen && isPlayground && isSignedIn && draw.drawing && !draw.picking;
+  // Where the drawing's form stands, and Done's way to it.
+  const panels = useDrawPanels({ draw, isSignedIn, isSaving, setIsSaving, openSignIn });
 
   // Nothing behind a save sheet or an account dialog can be reached, the bar's search too: the
-  // toolbar would change the line under it. A sheet steps aside for an entry point's tap.
-  const isFormOpen = isSaving && !isBeside && !draw.entryPoints.isPlacing;
-  const isSheetOpen = (isPlayground && isFormOpen && draw.drawing) || isAccountDialogOpen;
+  // toolbar would change the line under it.
+  const isSheetOpen = (isPlayground && panels.isMapCovered) || isAccountDialogOpen;
 
   // Delete on the trip's card and the hotspot's: signed out, it asks for sign-in.
   const deletes = useDeleteActions({
@@ -232,7 +225,11 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const reloadMap = () => void Promise.all([saved.reload(), hotspots.reload()]);
 
   return (
-    <div className="relative flex h-full w-full flex-col">
+    <div
+      data-draw-host
+      data-route-drawing={isPlayground && !isCovered ? panels.routeOver : undefined}
+      className="relative flex h-full w-full flex-col"
+    >
       <div inert={credits.state === 'open'} className="contents">
         <WorkshopBar
           session={session}
@@ -247,7 +244,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
           {/* On a computer the left panel area, under the bar, read first; outside the map's column, so a phone's full-screen panel covers the bar too. All of it out of sight and reach under the OSM routes page; the bar stays (StudioPages). */}
           <PlaygroundSaveSheets
             isPlayground={isPlayground}
-            isBeside={isBeside}
+            panels={panels}
             draw={draw}
             saved={saved}
             hotspots={hotspots}
@@ -279,11 +276,13 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               />
               {/* The credits' ⓘ, at the map's bottom left; MapLibre's corner credits step aside. */}
               {!credits.isSheetMissing && (
-                <MemoizedMapCreditsDock
-                  isDocked={cards.open}
-                  onOpen={credits.open}
-                  buttonRef={credits.buttonRef}
-                />
+                <div data-clear-of-drawing className="pointer-events-none absolute inset-0">
+                  <MemoizedMapCreditsDock
+                    isDocked={cards.open}
+                    onOpen={credits.open}
+                    buttonRef={credits.buttonRef}
+                  />
+                </div>
               )}
               <WorkshopMapTools
                 map={map}
@@ -369,8 +368,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 isChoosing={cards.choosing}
                 isNewMenuOpen={isNewMenuOpen}
                 onNewMenuOpenChange={setIsNewMenuOpen}
-                isBeside={isBeside}
-                onDone={onDone}
+                panels={panels}
               />
               <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target }} />
             </div>

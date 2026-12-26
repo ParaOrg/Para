@@ -1,11 +1,11 @@
 import type { Ref } from 'react';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
-import { cn } from '@/shared/utils/cn';
 
 import { PlacePicker } from './place-picker';
 import type { Place } from './places';
-import { pointDistanceClasses, pointRowClasses } from './point-row-look';
+import { pointDistanceClasses, pointRowClasses, ROW_BUTTON } from './point-row-look';
+import { RemovePointButton } from './remove-point-button';
 import { useIsLit } from './use-is-lit';
 import type { LitPoint } from '../drawing/lit-point';
 import { PointMark } from '../drawing/point-mark';
@@ -30,19 +30,23 @@ interface EndRowProps {
   /** Nothing is drawn yet, and the first click on the map goes here. */
   isNext: boolean;
   placeholder: string;
+  /** The street its point stands on, which it reads while no place is picked; null to ask for one. */
+  street: string | null;
   isSelected: boolean;
   isLocked: boolean;
   places: Place[];
   selectRef: Ref<HTMLSelectElement>;
   lit: LitPoint;
   onPick: (index: number, isAdding: boolean) => void;
+  /** Takes the end's point off the line; absent among the route's details, where only its place is asked. */
+  onRemove?: (index: number) => void;
   onChange: (choice: string) => void;
 }
 
 /**
  * Where the line starts, A, or ends, B, on the points list: its row is a point's, and its name is
  * the picker of the route's place there. The picker stands over the row's own button, which
- * covers the rest of it.
+ * covers the rest of it. A's distance is always none, so only a screen reader is told it.
  */
 export function EndRow({
   letter,
@@ -52,16 +56,19 @@ export function EndRow({
   distance,
   isNext,
   placeholder,
+  street,
   isSelected,
   isLocked,
   places,
   selectRef,
   lit,
   onPick,
+  onRemove,
   onChange,
 }: EndRowProps) {
   const isLit = useIsLit(lit, index);
   const label = isHead ? 'Origin' : 'Destination';
+  const isInHand = isSelected || isLit;
   return (
     <div
       onPointerEnter={() => lit.set(index)}
@@ -76,7 +83,7 @@ export function EndRow({
           onClick={(event) => onPick(index, event.shiftKey || event.ctrlKey || event.metaKey)}
           onFocus={() => lit.set(index)}
           onBlur={() => lit.set(null)}
-          className="absolute inset-0 rounded-full -outline-offset-2"
+          className={ROW_BUTTON}
         />
       )}
       <span className="pointer-events-none relative flex">
@@ -85,18 +92,19 @@ export function EndRow({
       <PlacePicker
         ref={selectRef}
         label={label}
-        placeholder={placeholder}
+        placeholder={street ?? placeholder}
         places={places}
         value={end.choice}
-        isSettled={end.isSettled}
+        isSettled={end.isSettled || isNext || (street !== null && !end.choice)}
         isDisabled={isLocked}
         onChange={onChange}
         testId={isHead ? 'save-head' : 'save-tail'}
       />
-      {distance !== null && (
-        <span className={cn('pointer-events-none relative', pointDistanceClasses(isSelected))}>
-          {distance}
-        </span>
+      {distance !== null && letter === 'B' && (
+        <span className={pointDistanceClasses(isInHand && !!onRemove)}>{distance}</span>
+      )}
+      {index !== null && onRemove && (
+        <RemovePointButton point={letter} isInHand={isInHand} onRemove={() => onRemove(index)} />
       )}
     </div>
   );

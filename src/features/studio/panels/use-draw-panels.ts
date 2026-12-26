@@ -1,0 +1,75 @@
+import type { DrawStep } from './draw-step';
+import { useIsPhoneScreen } from './use-is-phone-screen';
+import { useIsWideScreen } from './use-is-wide-screen';
+import type { Drawing } from '../drawing/use-drawing';
+
+interface UseDrawPanelsOptions {
+  draw: Pick<
+    Drawing,
+    'drawing' | 'picking' | 'area' | 'entryPoints' | 'moving' | 'select' | 'finish' | 'focusMap'
+  >;
+  isSignedIn: boolean;
+  /** Done or Next has opened what is saved: a route's details, or a hotspot's form over the map. */
+  isSaving: boolean;
+  setIsSaving: (isSaving: boolean) => void;
+  openSignIn: () => void;
+}
+
+/**
+ * Where a drawing's form stands. A signed-in editor's route has its panel the whole time it is
+ * drawn, over the map's side or along a phone's foot, and Done goes on to its details; a hotspot's
+ * stands beside the map on a computer and covers it at Done elsewhere. None while Extend is still
+ * choosing where to leave a line: there is none yet.
+ */
+export function useDrawPanels({
+  draw,
+  isSignedIn,
+  isSaving,
+  setIsSaving,
+  openSignIn,
+}: UseDrawPanelsOptions) {
+  const isPhone = useIsPhoneScreen();
+  const isWideScreen = useIsWideScreen();
+  const isDrawn = isSignedIn && draw.drawing && !draw.picking;
+  const hasRoutePanel = isDrawn && !draw.area;
+  const hasHotspotPanel = isDrawn && !!draw.area && isWideScreen;
+  const hasPanel = hasRoutePanel || hasHotspotPanel;
+  const step: DrawStep = isSaving ? 'details' : 'drawing';
+  const isOverMap = hasRoutePanel ? isPhone : !hasPanel;
+
+  const handleDone = () => {
+    if (hasRoutePanel && !isPhone) draw.finish();
+    else {
+      // Nothing stays selected under the form, as nothing does beside it (useFinish).
+      draw.select(null);
+      draw.entryPoints.stopPlacing();
+    }
+    if (isSignedIn) setIsSaving(true);
+    else openSignIn();
+  };
+  // What was pressed had the focus and goes out of sight with the form: the map has it then, not
+  // the page. Once the form is away, as the map is out of reach under it.
+  const handleBack = () => {
+    setIsSaving(false);
+    queueMicrotask(draw.focusMap);
+  };
+
+  return {
+    step,
+    isPhone,
+    hasRoutePanel,
+    hasHotspotPanel,
+    /** What of the map a route's form stands over: a phone, which takes the whole screen for it, gives it the foot. */
+    routeOver: hasRoutePanel ? (isPhone ? ('foot' as const) : ('side' as const)) : undefined,
+    /** The form is up while the line is drawn, and its ✕ is the way out: the strip has none. */
+    hasPanel,
+    /** The form covers the map, which is out of reach; aside for an entry point's tap. */
+    isMapCovered: isSaving && draw.drawing && isOverMap && !draw.entryPoints.isPlacing,
+    /** The details stand over the map's side: the strip is away until a tool that adds is picked. */
+    isStripAway: hasRoutePanel && !isPhone && isSaving && draw.moving,
+    onDone: handleDone,
+    onBack: handleBack,
+  };
+}
+
+export type DrawPanels = ReturnType<typeof useDrawPanels>;

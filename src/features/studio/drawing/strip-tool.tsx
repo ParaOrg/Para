@@ -12,20 +12,20 @@ interface StripToolProps {
 }
 
 /**
- * One button of the drawing's strip with its tooltip (Figma 5448:3118): what it does and its key,
+ * One button of the drawing's strip with its tooltip (the studio's Figma, D5): what it does and its key,
  * under the strip, or over it where the strip stands at the foot of a narrow map. On hover after
  * delay/tooltip, never on a touch screen, and at once on a keyboard's focus.
  */
 export function StripTool({ what, keys = [], children }: StripToolProps) {
   const id = useId();
   return (
-    <span data-strip-tool className="group/tool relative inline-flex">
+    <span data-strip-tool className="group/tool relative inline-flex min-w-0">
       {children(id)}
       <span
         id={id}
         role="tooltip"
         className={
-          'pointer-events-none absolute bottom-full left-1/2 z-20 mb-3 flex w-max -translate-x-1/2 items-center gap-2 rounded-lg bg-bg-fill-inverse px-2.5 py-1.5 font-sn-pro text-xs/4 font-medium text-text-on-fill opacity-0 transition-opacity duration-quick ease-exit @wide:top-full @wide:bottom-auto @wide:mt-3 @wide:mb-0 ' +
+          'pointer-events-none absolute bottom-full left-1/2 z-20 mb-3 flex w-max -translate-x-1/2 items-center gap-2 rounded-md bg-para-surface-inverse px-2 py-1.5 font-sn-pro text-sm/5 font-medium text-para-text-inverse opacity-0 transition-opacity duration-quick ease-exit md:top-full md:bottom-auto md:mt-3 md:mb-0 ' +
           'group-hover/tool:opacity-100 group-hover/tool:delay-tooltip group-hover/tool:duration-base group-hover/tool:ease-enter ' +
           'group-has-focus-visible/tool:opacity-100'
         }

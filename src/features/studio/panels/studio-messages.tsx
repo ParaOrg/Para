@@ -80,7 +80,7 @@ export function StudioMessages({ isDocked }: StudioMessagesProps) {
         onFocus={() => setIsHeld(true)}
         onBlur={() => setIsHeld(false)}
         // Over Back to the route too, where that stands on the same foot.
-        className="absolute inset-x-3 top-3 flex justify-center [--message-lift:1.5rem] group-has-[[data-back-to-route]:not([hidden])]/map:[--message-lift:4.25rem] sm:inset-x-20 sm:top-auto sm:bottom-full sm:mb-[calc(max(var(--dock-foot,0px),var(--map-safe-bottom,0px))+var(--message-lift))] sm:@float:bottom-0 sm:@float:[--message-lift:1.5rem]!"
+        className="absolute inset-x-3 top-[calc(0.75rem+var(--draw-head-room,0px))] flex justify-center [--message-lift:1.5rem] group-has-[[data-back-to-route]:not([hidden])]/map:[--message-lift:4.25rem] max-md:group-has-data-draw-strip/map:[--message-lift:5rem] sm:top-auto sm:right-20 sm:bottom-full sm:left-[calc(5rem+var(--panel-room,0px))] sm:mb-[calc(max(var(--dock-foot,0px),var(--map-safe-bottom,0px))+var(--message-lift))] sm:@float:bottom-0 sm:@float:[--message-lift:1.5rem]!"
       >
         {/* Always there, so a screen reader hears what comes into it. */}
         <div role="status" className={cn('flex justify-center', !isProblem && 'max-sm:w-full')}>

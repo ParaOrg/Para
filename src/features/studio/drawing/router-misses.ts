@@ -29,6 +29,11 @@ export function missedSegment(from: LngLat, to: LngLat, err: unknown): Segment {
   return segment;
 }
 
+/** Whether any stretch was drawn straight on purpose, not for want of a road from the router. */
+export function hasHandDrawn(segments: readonly (Segment | undefined)[]): boolean {
+  return segments.some((s) => s?.snap === 'freehand' && !misses.has(s));
+}
+
 const WORDS: Record<RouterMiss, string> = {
   unanswered: 'Drawn straight: no answer from the router.',
   'off-road': 'Drawn straight: too far from a road.',

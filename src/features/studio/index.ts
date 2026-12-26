@@ -55,6 +55,7 @@ export { saveMessage } from './panels/save-toast';
 export { StudioMessages } from './panels/studio-messages';
 export { StudioHotspotCard } from './panels/studio-hotspot-card';
 export { StudioSaveSheets } from './panels/studio-save-sheets';
+export { useDrawPanels, type DrawPanels } from './panels/use-draw-panels';
 export { StudioRouteLineDetail } from './panels/studio-route-line-detail';
 export { isPanelReachable } from './panels/is-panel-reachable';
 export { StudioTripCard } from './panels/studio-trip-card';
@@ -85,3 +86,4 @@ export { OsmRoutesPage, preloadOsmRoutesPage } from './osm-routes/lazy-osm-route
 export { goToStudioAddress, mapAddress } from './maps/studio-view';
 export { OldParaRouteStartTools } from './old-para-routes/old-para-route-start-tools';
 export { useOldParaRouteStart } from './old-para-routes/use-old-para-route-start';
+export { fitToLine } from './common/fit-to-line';

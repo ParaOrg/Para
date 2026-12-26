@@ -727,7 +727,13 @@ export const said = (ws) =>
 export const go = async (c, zoom) => {
   await page.evaluate(
     ([c, z]) => {
-      window.__map.jumpTo({ center: c, zoom: z });
+      const map = window.__map;
+      map.jumpTo({ center: c, zoom: z });
+      // In the middle of what a drawing's panel leaves of the map.
+      const room = parseFloat(
+        getComputedStyle(map.getContainer()).getPropertyValue('--panel-room'),
+      );
+      if (room) map.panBy([-room / 2, 0], { animate: false });
     },
     [c, zoom],
   );
@@ -743,7 +749,7 @@ export const px = async (ll) => {
   await page
     .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 })
     .catch(() => {});
-  // Measured each time: on a computer the route's form opens left of the map and moves it.
+  // Measured each time: on a computer a hotspot's form opens left of the map and moves it.
   const live = await page.locator('canvas.maplibregl-canvas').boundingBox();
   const p = await page.evaluate((ll) => {
     const q = window.__map.project(ll);
@@ -769,23 +775,22 @@ const countIn = (text) => {
 };
 export const pointsShown = async () => countIn(await body());
 /**
- * Done: on a computer the sidebar already stands beside the map, a route's or a
- * hotspot's, whose saves are Done, so the toolbar has none; a phone or a
- * signed-out editor still press it.
+ * On to what is saved: a route's panel stands over the map from the first point, and its Next goes
+ * to the route's details; a hotspot's sidebar already stands beside a computer's map, whose saves
+ * are Done; elsewhere the toolbar's Done opens the form.
  */
 export const done = async () => {
   await idle();
-  if (await page.getByTestId('sidebar').isVisible()) {
-    await page.waitForTimeout(600);
-    return;
-  }
-  await page.getByRole('button', { name: /Done/ }).click();
+  const next = page.getByRole('button', { name: 'Next: details' });
+  if (await next.isVisible()) await next.click();
+  else if (!(await page.getByTestId('sidebar').isVisible()))
+    await page.getByRole('button', { name: /Done/ }).click();
   await page.waitForTimeout(600);
 };
 export const routePanel = () => page.getByTestId('route-panel');
-/** Back to the map from a form that covers it; beside the map there is nothing to go back from. */
+/** Back to the line from a route's details, or to the map from a form that covers it. */
 export const backToMap = async () => {
-  const back = page.getByRole('button', { name: 'Back to map' });
+  const back = page.getByRole('button', { name: /^Back to (map|the line)$/ });
   if (await back.isVisible()) await back.click();
 };
 // The sidebar's save: Save as draft, the footer's last button.

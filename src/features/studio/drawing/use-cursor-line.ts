@@ -5,6 +5,7 @@ import { featuresUnder } from '@/features/routes/map/hover-query';
 import { useLayerReady } from '@/features/routes/map/layers';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
+import { cursorLength } from './cursor-length';
 import { penStretch } from './curves';
 import {
   EMPTY,
@@ -50,6 +51,11 @@ export interface CursorLineRefs {
   pendingOut: RefObject<PendingOut | null>;
 }
 
+/** Whether the line ends in a stretch borrowed from another, which clicks go in before. */
+function hasJoinedEnd({ points, join }: Pick<CursorLineRefs, 'points' | 'join'>): boolean {
+  return !!join.current && points.current.includes(join.current);
+}
+
 /**
  * The line to `to`: the stretch a click there would add; before a borrowed
  * end, straight from the point a click goes in after. Null when Draw would
@@ -59,10 +65,8 @@ export function cursorLine(refs: CursorLineRefs, to: LngLat): LngLat[] | null {
   if (!refs.freehand.current || refs.moving.current || refs.area.current || refs.picking.current)
     return null;
   const points = refs.points.current;
-  const join = refs.join.current;
-  const hasJoin = !!join && points.includes(join);
-  if (hasJoin) {
-    const from = previewFrom(points, join, true);
+  if (hasJoinedEnd(refs)) {
+    const from = previewFrom(points, refs.join.current, true);
     return from ? [from, to] : null;
   }
   const stretch = penStretch(
@@ -110,7 +114,12 @@ export function useCursorLine(
     const src = map?.getSource(SRC);
     if (!map || !isDrawing || !isPointReady || !isGeoJSON(src)) return;
 
-    const { show, clear } = hoverSource(src);
+    const { show, clear: clearLine } = hoverSource(src);
+    const length = cursorLength(map, refs.segments.current);
+    const clear = () => {
+      clearLine();
+      length.clear();
+    };
     const handleMove = (e: MapMouseEvent) => {
       if (e.originalEvent.buttons !== 0) return clear();
       const over = featuresUnder(map, e, [POINT_LAYER, HIT_LAYER, HANDLE_DOT_LAYER]);
@@ -121,6 +130,8 @@ export function useCursorLine(
       const line = cursorLine(refs, to);
       if (!line) return clear();
       show({ type: 'LineString', coordinates: line });
+      // Before a borrowed end a click goes into the line, whose length it does not only add to.
+      if (!hasJoinedEnd(refs)) length.show(isClosing ? map.project(to) : e.point, line);
     };
 
     map.on('mousemove', handleMove);
@@ -131,6 +142,7 @@ export function useCursorLine(
       map.off('mousedown', clear);
       map.off('mouseout', clear);
       clear();
+      length.remove();
     };
   }, [map, isDrawing, isPointReady, controlPoints, isLineOffered, refs]);
 }

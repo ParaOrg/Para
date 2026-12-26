@@ -6,11 +6,12 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { HotspotPanel } from './hotspot-panel';
-import { KeptSaveSheet } from './kept-save-sheet';
+import { RouteFormFrame } from './route-form-frame';
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
 import type { SaveToast } from './save-toast';
 import type { OtherStart } from './start-choices';
+import type { DrawPanels } from './use-draw-panels';
 import type { SaveTarget } from './use-save-target';
 import { useStudioSession } from '../auth/use-studio-session';
 import { isAnothersDraft } from '../data/draft-lock';
@@ -25,13 +26,8 @@ type Saved = ReturnType<typeof useSavedRoutes<DirectionRow>>;
 type Hotspots = ReturnType<typeof useSavedHotspots<HotspotRow>>;
 
 interface StudioSaveSheetsProps {
-  /** Whether Done has opened the save form. */
-  isSaving: boolean;
-  /**
-   * The sidebar stands beside the map the whole time its line or outline is
-   * drawn, rather than covering the map at Done (a computer's screen, signed in).
-   */
-  isBeside?: boolean;
+  /** Where the drawing's form stands, and the way to a route's details and back. */
+  panels: DrawPanels;
   draw: Drawing;
   saved: Pick<Saved, 'directions'>;
   hotspots: Pick<Hotspots, 'hotspots' | 'linkedDirectionIds' | 'reload'>;
@@ -50,17 +46,15 @@ interface StudioSaveSheetsProps {
   onUnpublished?: () => void;
   /** The editor's own draft was dropped (Discard draft): the drawing ends. */
   onDiscarded?: (said: SaveToast) => void;
-  onCancel: () => void;
 }
 
 /**
- * The sidebar: a hotspot's for an area trace, a route's for a line; beside the
- * map the whole time it is drawn on a computer, over the map once Done is
- * pressed on a phone.
+ * The drawing's form: a route's for a line, up the whole time it is drawn (RouteFormFrame); a
+ * hotspot's for an area trace, beside the map on a computer and over it once Done is pressed
+ * elsewhere.
  */
 export function StudioSaveSheets({
-  isSaving,
-  isBeside = false,
+  panels,
   draw,
   saved,
   hotspots,
@@ -71,9 +65,9 @@ export function StudioSaveSheets({
   onPublished,
   onUnpublished,
   onDiscarded,
-  onCancel,
   draftHotspots = [],
 }: StudioSaveSheetsProps) {
+  const { step, isPhone, hasRoutePanel, hasHotspotPanel, onDone, onBack } = panels;
   // The hotspot being edited, when the area trace came from a saved one, or from a draft only.
   const approvedHotspot = draw.area?.hotspotId
     ? ([...hotspots.hotspots, ...draftHotspots].find((s) => s.id === draw.area?.hotspotId) ?? null)
@@ -161,7 +155,7 @@ export function StudioSaveSheets({
 
   return (
     <>
-      {isBeside && draw.drawing && draw.area && (
+      {hasHotspotPanel && draw.area && (
         <SaveBesideFrame>
           <HotspotPanel
             // A new outline is a new form; the form takes its fields once, so it starts again
@@ -174,40 +168,33 @@ export function StudioSaveSheets({
         </SaveBesideFrame>
       )}
 
-      {!isBeside && isSaving && draw.drawing && draw.area && (
+      {!hasHotspotPanel && step === 'details' && draw.drawing && draw.area && (
         <SaveSheetFrame isAside={draw.entryPoints.isPlacing}>
           <HotspotPanel
             // The form takes its fields once: started again if the read lands after it opened.
             key={isHotspotRead ? 'read' : 'reading'}
             {...hotspotForm}
-            onCancel={onCancel}
+            onCancel={onBack}
           />
         </SaveSheetFrame>
       )}
 
-      {isBeside && draw.drawing && !draw.area && (
-        <SaveBesideFrame>
+      {hasRoutePanel && (
+        <RouteFormFrame step={step} isPhone={isPhone}>
           <SavePanel
             // A new line is a new form: what was typed for the last one doesn't carry over. The
             // form takes the route's facts once, so it starts again when the draft is read (Edit
             // route reads it fresh into the cache, and a draft save drops the cached ones).
             key={`${draw.target.routeId}:${draw.target.directionId}:${isRouteRead ? 'read' : 'reading'}`}
             {...routeForm}
-            isPublished={isPublished}
+            step={step}
+            isPhone={isPhone}
+            isPublished={isPublished && !isPhone}
             saveBlocked={draftNotRead ?? whyCannotSave(draw)}
+            onNext={onDone}
+            onBack={onBack}
           />
-        </SaveBesideFrame>
-      )}
-
-      {!isBeside && draw.drawing && !draw.area && (
-        <KeptSaveSheet isOpen={isSaving}>
-          <SavePanel
-            key={isRouteRead ? 'read' : 'reading'}
-            {...routeForm}
-            saveBlocked={draftNotRead}
-            onCancel={onCancel}
-          />
-        </KeptSaveSheet>
+        </RouteFormFrame>
       )}
     </>
   );

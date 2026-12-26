@@ -1,4 +1,6 @@
+import { IconButton } from '@/design-system/primitives/icon-button';
 import { LOOP_WORD } from '@/features/routes/model/routes';
+import { ChevronLeftIcon } from '@/shared/ui/route-icons';
 
 import type { LineStatus } from './line-detail';
 import { StatusPill } from './status-pill';
@@ -13,6 +15,8 @@ interface RouteInfoHeadingProps {
   isLoop: boolean;
   /** The route's ends are set by the route it belongs to, a return trip's. */
   isRouteLocked: boolean;
+  /** Back to the line; absent where the form's foot says it. */
+  onBack?: () => void;
 }
 
 /**
@@ -26,12 +30,23 @@ export function RouteInfoHeading({
   isReturnTrip,
   isLoop,
   isRouteLocked,
+  onBack,
 }: RouteInfoHeadingProps) {
   const title = panelTitle({ isEdit, isReturnTrip, isLoop });
   return (
     <div>
-      <div className="flex items-center justify-between gap-2">
-        <h2 id={id} className="text-xl/7 font-bold text-content-primary">
+      <div className="flex items-center gap-2">
+        {onBack && (
+          <IconButton
+            variant="plain"
+            size="small"
+            icon={<ChevronLeftIcon />}
+            label="Back to the line"
+            tooltip="bottom"
+            onClick={onBack}
+          />
+        )}
+        <h2 id={id} className="min-w-0 flex-1 text-xl/7 font-bold text-content-primary">
           Route Information
         </h2>
         <StatusPill status={status} />

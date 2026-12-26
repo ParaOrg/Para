@@ -14,6 +14,7 @@ import {
   ContributionHint,
   OsmRouteStartTools,
   OldParaRouteStartTools,
+  type DrawPanels,
   type RouteStarts,
   type useAuthFlow,
   type useContributionStart,
@@ -44,10 +45,8 @@ interface PlaygroundToolsProps {
   isChoosing: boolean;
   isNewMenuOpen: boolean;
   onNewMenuOpenChange: (isOpen: boolean) => void;
-  /** The drawing's form stands beside the map. */
-  isBeside: boolean;
-  /** Done on the strip, where there is no form beside the map yet: it opens the form. */
-  onDone: () => void;
+  /** Where the drawing's form stands, and Done's way to it. */
+  panels: DrawPanels;
 }
 
 /**
@@ -69,8 +68,7 @@ export function PlaygroundTools({
   isChoosing,
   isNewMenuOpen,
   onNewMenuOpenChange,
-  isBeside,
-  onDone,
+  panels,
   onOpenDraft,
 }: PlaygroundToolsProps) {
   const { isSignedIn, isAccountDialogOpen } = auth;
@@ -83,11 +81,6 @@ export function PlaygroundTools({
     saveMessage(toast, () => setNotice(null)),
     toast,
   );
-  // Nothing stays selected under the form, as nothing does beside it (useFinish).
-  const handleDoneOverMap = () => {
-    draw.select(null);
-    onDone();
-  };
 
   return (
     <>
@@ -119,15 +112,10 @@ export function PlaygroundTools({
       {draw.drawing ? (
         <DrawToolbar
           draw={draw}
-          onDone={isBeside ? (draw.area ? undefined : draw.finish) : handleDoneOverMap}
-          isBeside={isBeside}
-          keys={
-            isPlayground &&
-            !isCovered &&
-            // A form out of the way for an entry point's tap leaves the map its keys.
-            (!isSaving || draw.entryPoints.isPlacing) &&
-            !isAccountDialogOpen
-          }
+          onDone={panels.hasHotspotPanel ? undefined : panels.onDone}
+          isBeside={panels.hasPanel}
+          isAway={panels.isStripAway}
+          keys={isPlayground && !isCovered && !panels.isMapCovered && !isAccountDialogOpen}
           ends={extendEnds}
         />
       ) : isChoosing || hotspots.selected ? null : (

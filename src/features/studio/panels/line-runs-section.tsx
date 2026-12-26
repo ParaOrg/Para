@@ -1,5 +1,7 @@
 import { useId } from 'react';
 
+import { EyeClosedIcon, EyeOpenIcon } from '@/design-system/primitives/field-icons';
+
 import { lineRuns } from '../drawing/line-runs';
 import { distanceAlong } from '../drawing/point-places';
 import type { Drawing } from '../drawing/use-drawing';
@@ -11,12 +13,11 @@ interface LineRunsSectionProps {
   onShownChange: (isShown: boolean) => void;
 }
 
-/** Drawn by hand, in the bar and its key: orange stripes, so colour is not the only sign. */
-const BY_HAND =
-  'bg-[repeating-linear-gradient(-45deg,var(--color-orange-10)_0_3px,var(--color-orange-3)_3px_6px)]';
+/** Drawn by hand, in the bar and its key, as the map marks it. */
+const BY_HAND = 'bg-orange-9';
 
 /**
- * How much of the line follows the streets and how much is drawn by hand (Figma 5448:3118): a bar,
+ * How much of the line follows the streets and how much is drawn by hand (the studio's Figma, D5): a bar,
  * and the kilometres and share of each. Show on route marks the stretches drawn by hand on the
  * map, while there are any.
  */
@@ -28,10 +29,10 @@ export function LineRunsSection({ segments, isShown, onShownChange }: LineRunsSe
     <section
       aria-labelledby={headingId}
       data-testid="line-runs"
-      className="flex flex-col gap-2.5 font-sn-pro"
+      className="flex shrink-0 flex-col gap-3 font-sn-pro"
     >
       <div className="flex items-center justify-between">
-        <h3 id={headingId} className="text-base-lower font-bold text-text-primary">
+        <h3 id={headingId} className="text-sm/5 font-semibold text-para-text-primary">
           How the line runs
         </h3>
         {runs.byHandM > 0 && (
@@ -39,13 +40,16 @@ export function LineRunsSection({ segments, isShown, onShownChange }: LineRunsSe
             type="button"
             aria-pressed={isShown}
             onClick={() => onShownChange(!isShown)}
-            className="rounded-sm text-sm/5 font-semibold text-para-text-action"
+            className="-my-2 flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm/5 font-medium text-para-text-primary hover:bg-para-surface-hover"
           >
+            <span aria-hidden className="size-4 text-para-icon-action *:size-full">
+              {isShown ? <EyeClosedIcon /> : <EyeOpenIcon />}
+            </span>
             {isShown ? 'Hide on route' : 'Show on route'}
           </button>
         )}
       </div>
-      <div aria-hidden className="flex h-3 gap-0.5 overflow-hidden rounded-md">
+      <div aria-hidden className="flex h-2 gap-0.5 *:rounded-full">
         {runs.streetsM > 0 && <span className="bg-blue-9" style={{ flexGrow: runs.streetsM }} />}
         {runs.byHandM > 0 && <span className={BY_HAND} style={{ flexGrow: runs.byHandM }} />}
       </div>
@@ -77,9 +81,9 @@ interface RunProps {
 function Run({ swatch, label, metres, percent }: RunProps) {
   return (
     <div className="flex items-center gap-2 text-sm/5">
-      <span aria-hidden className={`h-3 w-4 shrink-0 rounded-[3px] ${swatch}`} />
-      <dt className="flex-1 text-text-secondary">{label}</dt>
-      <dd className="font-medium text-text-primary">
+      <span aria-hidden className={`size-3 shrink-0 rounded-sm ${swatch}`} />
+      <dt className="flex-1 text-para-text-primary">{label}</dt>
+      <dd className="text-para-text-primary">
         {metres > 0 ? `${distanceAlong(metres)} · ${percent}%` : 'None'}
       </dd>
     </div>

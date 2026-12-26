@@ -1,3 +1,5 @@
+import { DeleteIcon } from './draw-toolbar-icons';
+import { NOTE_ACTION, STRIP_NOTE } from './draw-toolbar-look';
 import type { Drawing } from './use-drawing';
 
 /** What the last Delete took: "Point", or "3 points". */
@@ -9,13 +11,12 @@ const deletedWhat = ({ area, deletedCount }: Drawing): string => {
 /** For a few seconds after the point card's Delete, in the hint's place: the points back where they were. */
 export function PutBack({ draw }: { draw: Drawing }) {
   return (
-    <div className="pointer-events-auto flex h-10 items-center gap-2.5 rounded-full bg-bg-fill-inverse pr-1.5 pl-4.5 font-sn-pro text-sm/5 font-medium whitespace-nowrap text-text-on-fill">
+    <div className={STRIP_NOTE}>
+      <span aria-hidden className="size-4.5 shrink-0 *:size-full">
+        <DeleteIcon />
+      </span>
       {deletedWhat(draw)} deleted
-      <button
-        type="button"
-        onClick={draw.putBack}
-        className="rounded-full px-3 py-1 font-semibold underline underline-offset-2 hover:bg-white/10"
-      >
+      <button type="button" onClick={draw.putBack} className={NOTE_ACTION}>
         Put back
       </button>
     </div>
