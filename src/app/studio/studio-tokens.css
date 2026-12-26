@@ -66,16 +66,17 @@
   --text-base: 1rem;
   --text-base--line-height: 1.5;
 
-  /* The sizes the "Studio layout" collection gives a control, on a phone and a tablet and, below,
-     on a computer. */
-  --studio-control-height: 2.75rem;
-  --studio-control-small-height: 2.25rem;
+  /* What makes a control as tall as the "Studio layout" collection has it, on a phone and a tablet
+     and, below, on a computer: a button by its padding (44 and 36, 40 and 32), so it has no floor
+     and grows with its words. */
+  --studio-control-block: 0.625rem;
+  --studio-control-small-block: 0.5rem;
   --studio-field-height: 3rem;
 }
 @media (width >= 64rem) {
   :root[data-app='studio'] {
-    --studio-control-height: 2.5rem;
-    --studio-control-small-height: 2rem;
+    --studio-control-block: 0.5rem;
+    --studio-control-small-block: 0.375rem;
     --studio-field-height: 2.75rem;
   }
 }
