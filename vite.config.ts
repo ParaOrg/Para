@@ -35,11 +35,11 @@ const { MAP_FILE_URL, EARLY_MAP_FILE } = mapFileConstants(
   readFileSync(new URL('./src/features/routes/published/map-file.ts', import.meta.url), 'utf8'),
 );
 
-// The route cards both maps draw (useRouteCards, RouteCardLayer, and what only they import, as
+// What both maps keep of the route cards (useRouteCards, RideMarks, and what only they import, as
 // the open trip's stop labels, where their dots sit, and the early fetch of a trip's body): a chunk of
 // their own, `route-cards`, out of `shared` (see the groups below).
 const ROUTE_CARDS =
-  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-trip-detail-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-trip-detail-prefetch)\.ts|map[\\/](ride-marks|station-labels|station-label)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts)$/;
 
 // What the public page fetches to show what changed: the update card (once a version waits), the
 // changelog page's versions (once it is opened), and the notes' reader, list and schema both read.
@@ -312,8 +312,8 @@ export default defineConfig({
                   id,
                 ),
             },
-            //  - route-cards: the route cards the public map and the studio's Playground
-            //    both draw (ROUTE_CARDS). In `shared` they would count against the public
+            //  - route-cards: what the public map and the studio's Playground both keep of
+            //    the route cards (ROUTE_CARDS). In `shared` they would count against the public
             //    page's opening budget for code it already carried in its own chunk, as
             //    place search would; apart, one small chunk both pages load, held to its
             //    own cap (scripts/checks/build/route-cards-weight.mjs). Below `shared`, so

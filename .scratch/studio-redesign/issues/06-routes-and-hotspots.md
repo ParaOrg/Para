@@ -49,4 +49,4 @@ What is written, and in which order, when a route or a hotspot is saved, approve
 
 ## Weight
 
-Nothing of this reaches the public page or the contributor page.
+The public page draws what it did. The studio no longer draws the public map's list, so those files leave the chunk both pages load (`route-cards`, now 2.7 of 4 kB) and `shared` (75.1 of 80 kB); MapLibre, React and the shared code are 414.9 of 420 kB. The files that are the public page's alone move to its own chunk.
