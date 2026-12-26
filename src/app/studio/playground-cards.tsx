@@ -102,9 +102,8 @@ export function PlaygroundCards({
           height={place.height}
           canEdit={canEdit}
           clearOfOpen={camera.clearOfOpen}
-          onPickOnPlaceCard={camera.pickOnPlaceCard}
           onOpenTrip={place.openTrip}
-          onDeleteHotspot={deletes.onDeleteHotspot}
+          deletes={deletes}
           onCloseAll={cards.closeAll}
           onClose={place.close}
         />

@@ -71,7 +71,7 @@ function withEditor(Story: () => React.JSX.Element) {
   return (
     <QueryClientProvider client={client}>
       <StudioSessionContext value={SESSION}>
-        <div className="relative h-72 w-96 bg-surface-quaternary">
+        <div data-map-box className="@container relative h-96 bg-para-surface-page">
           <Story />
         </div>
       </StudioSessionContext>
@@ -83,7 +83,7 @@ const meta = {
   title: 'Features/Studio/DraftPlaceCard',
   component: DraftPlaceCard,
   decorators: [withEditor],
-  parameters: { layout: 'padded' },
+  parameters: { layout: 'fullscreen' },
   args: { draft: OWN, hotspot: HINTUAN, onEdit: fn(), onApproved: fn(), onClose: fn() },
 } satisfies Meta<typeof DraftPlaceCard>;
 
@@ -91,15 +91,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * The editor's own draft of a hintuan: its name, Kind and Status Draft, and Edit hintuan, which
- * opens the editor. Focus starts on its name; Escape closes it.
+ * The editor's own draft of a hintuan: its name, that it is a draft and when it was changed, and
+ * Edit hintuan, which opens the editor. No Take down. Escape closes it.
  */
 export const OwnHintuan: Story = {
   play: async ({ args, canvasElement }) => {
     const card = within(canvasElement);
-    await waitFor(() => expect(card.getByRole('heading', { name: 'Lagro Kanto' })).toHaveFocus());
-    await expect(card.getByText('Hintuan')).toBeVisible();
-    await expect(card.getByText('Draft')).toHaveClass('text-para-text-warning');
+    await waitFor(() => expect(card.getByRole('dialog', { name: 'Lagro Kanto' })).toHaveFocus());
+    await expect(card.getByText('Draft')).toBeVisible();
+    await expect(card.getByText(/^Changed .+ ago, by you$/)).toBeVisible();
+    await expect(card.queryByRole('button', { name: 'Take down' })).toBeNull();
     await userEvent.click(card.getByRole('button', { name: 'Edit hintuan' }));
     await expect(args.onEdit).toHaveBeenCalled();
     await userEvent.keyboard('{Escape}');
@@ -107,12 +108,11 @@ export const OwnHintuan: Story = {
   },
 };
 
-/** A terminal: its Kind and Edit say so. */
+/** A terminal: its Edit says so. */
 export const OwnTerminal: Story = {
   args: { hotspot: { ...HINTUAN, name: 'Lagro Terminal', kind: 'terminal' } },
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
-    await expect(card.getByText('Terminal')).toBeVisible();
     await expect(card.getByRole('button', { name: 'Edit terminal' })).toBeVisible();
   },
 };
@@ -128,7 +128,7 @@ export const AnotherEditors: Story = {
   },
 };
 
-/** A long name wraps beside Close. */
+/** A long name wraps beside the arrow. */
 export const LongName: Story = {
   args: {
     hotspot: { ...HINTUAN, name: 'Bagong Silang Phase 5 Kanan Barangay Hall Loading Bay' },

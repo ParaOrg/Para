@@ -3,6 +3,7 @@ import type { ReactNode, Ref } from 'react';
 import { IconButton } from '@/design-system/primitives/icon-button';
 import { useEscape } from '@/shared/hooks/use-escape';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
+import { cn } from '@/shared/utils/cn';
 
 import { BackArrow } from './back-arrow';
 import { FoldTab } from './fold-tab';
@@ -26,6 +27,8 @@ interface ReadingSheetProps {
   hidden?: boolean;
   height?: SheetHeight;
   ref?: Ref<HTMLDivElement>;
+  /** Buttons that stay in sight at the foot, whatever the height and however far it is scrolled. */
+  foot?: ReactNode;
   children: ReactNode;
 }
 
@@ -45,6 +48,7 @@ export function ReadingSheet({
   hidden = false,
   height,
   ref,
+  foot,
   children,
 }: ReadingSheetProps) {
   const { isFolded, topPx, tabRef, fold, unfold } = useFold();
@@ -84,9 +88,25 @@ export function ReadingSheet({
           </div>
         }
       >
-        <div className="flex flex-col gap-4 px-4 pt-3 pb-4 font-sn-pro text-para-text-primary @float:gap-6 @float:px-5 @float:pt-5 @float:pb-5">
+        <div
+          className={cn(
+            'flex flex-col gap-4 px-4 pt-3 font-sn-pro text-para-text-primary @wide:pb-4 @float:gap-6 @float:px-5 @float:pt-5 @float:pb-5',
+            // Its last row scrolls clear of the foot, which stands over it on a phone.
+            foot ? 'pb-20' : 'pb-4',
+          )}
+        >
           {children}
         </div>
+        {foot && (
+          // A phone's sheet runs on below the screen by as much as it is lowered, which it writes
+          // here as `--dock-y`: the foot stands that much higher, on the screen's own edge.
+          <div
+            data-dock-follower
+            className="absolute inset-x-0 bottom-[max(var(--dock-y,0px),0px)] bg-para-surface-default px-4 pt-3 pb-[calc(1rem+var(--map-safe-bottom,env(safe-area-inset-bottom)))] font-sn-pro transition-[bottom] duration-sheet ease-enter group-data-dock-dragging/map:transition-none motion-reduce:transition-none @wide:sticky @wide:bottom-0 @wide:rounded-b-2xl @wide:pb-4 @wide:transition-none @float:px-5 @float:pb-5"
+          >
+            {foot}
+          </div>
+        )}
       </BottomSheet>
       {isWaiting && <FoldTab ref={tabRef} isFolded topPx={topPx} onPress={unfold} />}
     </>

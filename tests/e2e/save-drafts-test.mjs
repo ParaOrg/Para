@@ -335,9 +335,9 @@ await clickAt(P1, 700);
 const placeCard = page.getByTestId('draft-place-card');
 await placeCard.waitFor({ timeout: 10000 });
 check(
-  "a tap on a new hintuan's draft opens its card, named, Status Draft, not the editor",
+  "a tap on a new hintuan's draft opens its card, named, marked Draft, not the editor",
   /Stand-in Head/.test(await placeCard.innerText()) &&
-    /Status\s+Draft/.test(await placeCard.innerText()) &&
+    /\bDraft\s+Changed .+, by you/.test(await placeCard.innerText()) &&
     (await page.getByTestId('hotspot-panel').count()) === 0,
 );
 await page.keyboard.press('Escape');
@@ -1045,7 +1045,7 @@ check(
 );
 
 // ---- 8. Take a hintuan down
-// Delete is on the hintuan's card, which a computer's tap goes past: a narrow window keeps it.
+// In a tablet's window: its card floats over the map there too.
 await page.setViewportSize({ width: 900, height: 800 });
 await go(P1, 17);
 await clickAt([P1[0] + R * 0.7, P1[1] - R * 0.7], 700);
@@ -1058,13 +1058,13 @@ await clickAt([P1[0] + R * 0.7, P1[1] - R * 0.7], 700);
   }
 }
 n = log.length;
-await page.getByRole('button', { name: 'Delete' }).click();
+await page.getByRole('button', { name: 'Take down' }).click();
 await answerQuestion(page, 'Take down');
 await waitFor(() => tables.stop.find((x) => x.id === head?.id)?.status === 'taken_down');
 await page.setViewportSize({ width: 1280, height: 800 });
 w = writesSince(n);
 check(
-  'Delete on a hintuan no route ends at takes it down: one take_down, no row deleted',
+  'Take down on a hintuan no route ends at: one take_down, no row deleted',
   rpcs(w, 'take_down').length === 1 &&
     tables.stop.find((x) => x.id === head?.id)?.status === 'taken_down' &&
     !w.some((x) => x.method === 'DELETE') &&

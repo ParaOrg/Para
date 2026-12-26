@@ -210,9 +210,8 @@ async function openRouteFromPlace(page) {
   // Inside the place's box, clear of the line's end and the draft's marker.
   // The draft's marker may sit over the place: leave it out of the tap's way.
   await page.addStyleTag({ content: '.maplibregl-marker { pointer-events: none !important; }' });
-  // The place's card lists its routes; a computer's tap goes past it into editing the place,
-  // so the card is opened in a narrow window and the trip seen in a wide one.
-  // Any card open is closed first: in a narrow window its sheet would cover the place.
+  // The place's card lists its routes: opened in a tablet's window, and the trip seen in a wide one.
+  // Any card open is closed first: it would cover the place.
   const viewport = page.viewportSize();
   const close = page.getByTestId('card').getByRole('button', { name: 'Close' });
   if (await close.count()) await close.first().click();
@@ -589,9 +588,10 @@ await load(b.page);
 await tapAt(b.page, [LINE.at(-1)[0] + 0.0003, LINE.at(-1)[1] - 0.0002], 17);
 await b.page.getByText('Being changed by Marisol').waitFor({ timeout: 10000 });
 check(
-  "B is told a hotspot is being changed by A's name, with no Edit terminal or Delete",
-  (await b.page.getByRole('button', { name: /^(Edit terminal|Edit hintuan|Delete)/ }).count()) ===
-    0 && (await b.page.getByRole('button', { name: /^Discard/ }).count()) === 0,
+  "B is told a hotspot is being changed by A's name, and neither Edit nor Take down can be pressed",
+  (await b.page.getByRole('button', { name: /^Edit (terminal|hintuan)$/ }).isDisabled()) &&
+    (await b.page.getByRole('button', { name: 'Take down' }).isDisabled()) &&
+    (await b.page.getByRole('button', { name: /^Discard/ }).count()) === 0,
 );
 
 // ---- A form open before A's draft, its tab left and come back to: A's draft is read, and is never

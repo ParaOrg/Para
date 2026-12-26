@@ -1,16 +1,28 @@
-import type { Hotspot } from '@/features/routes/model/hotspots';
+import type { Hotspot, HotspotKind } from '@/features/routes/model/hotspots';
+import { haversine } from '@/shared/utils/geo';
 
-/**
- * "terminal + hintuan · 2 mini stops", "hintuan · 2 mini stops" (the owner's
- * wording, kept as is): what a place is made of. A place's hintuan boxes are
- * one hintuan to a rider; each box is a mini hotspot, there for information.
- * The owner's model.
- */
+import { kmWords } from '../common/direction-words';
+
+/** What a kind of hotspot is called. */
+export const KIND_WORD = { terminal: 'Terminal', hintuan: 'Hintuan' } satisfies Record<
+  HotspotKind,
+  string
+>;
+
+const counted = (count: number, thing: string): string | false =>
+  count > 0 && `${count} ${thing}${count === 1 ? '' : 's'}`;
+
+/** What a place is made of: "2 hintuans", "1 terminal, 2 hintuans". */
 export function placeSummary(boxes: readonly Hotspot[]): string {
   const terminals = boxes.filter((s) => s.kind === 'terminal').length;
-  const minis = boxes.length - terminals;
-  const parts: string[] = [];
-  if (terminals > 0) parts.push(terminals === 1 ? 'terminal' : `${terminals} terminals`);
-  if (minis > 0) parts.push(minis === 1 ? 'hintuan' : `hintuan · ${minis} mini stops`);
-  return parts.join(' + ');
+  return [counted(terminals, 'terminal'), counted(boxes.length - terminals, 'hintuan')]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** Another box of a place, from the one open: "Hintuan · 90 m away". */
+export function awayLine(sibling: Hotspot, open: Hotspot): string {
+  const metres = haversine(sibling.point.coordinates, open.point.coordinates);
+  const tens = Math.max(10, Math.round(metres / 10) * 10);
+  return `${KIND_WORD[sibling.kind]} · ${tens < 1000 ? `${tens} m` : kmWords(metres)} away`;
 }
