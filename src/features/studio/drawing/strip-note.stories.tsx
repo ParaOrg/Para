@@ -94,13 +94,41 @@ export const RouterUnansweredPhone: Story = {
   ],
 };
 
-/** The router refused the last point: asking again would change nothing. */
+/** The router refused the last point: it can be asked again, once a road is there. */
 export const RouterTooFar: Story = {
   args: { draw: sampleDrawing(missed(new RouterRefusal('NoSegment', 'coordinate 1'))) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Drawn straight: too far from a road.')).toBeVisible();
-    await expect(canvas.queryByRole('button')).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Try again' })).toBeVisible();
+  },
+};
+
+/** The router has kept a stretch waiting for over a second (D11). */
+export const RouterSlow: Story = {
+  args: { draw: sampleDrawing({ ...drawn, snapping: 1 }) },
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByText('Finding the streets…', {}, { timeout: 3000 }),
+    ).toBeVisible();
+  },
+};
+
+/** No internet with Snap picked: what the next stretches will be (D11). */
+export const Offline: Story = {
+  beforeEach: () => {
+    const setOnline = (isOnline: boolean) => {
+      Object.defineProperty(navigator, 'onLine', { value: isOnline, configurable: true });
+    };
+    setOnline(false);
+    return () => {
+      setOnline(true);
+    };
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText('No internet. New stretches are straight for now.'),
+    ).toBeVisible();
   },
 };
 

@@ -36,6 +36,13 @@ export interface FeatureCollection<TFeature> {
   features: TFeature[];
 }
 
+interface LineProperties {
+  index: number;
+  snap: SnapMode;
+  /** The router has not answered for it yet: it is straight for now. */
+  isWaiting?: true;
+}
+
 /**
  * The line source: every drawn segment, by its own index, and a hotspot's
  * closing edge once it has three corners.
@@ -44,15 +51,16 @@ export function lineFeatures(
   segments: readonly Segment[],
   controlPoints: readonly LngLat[],
   area: AreaTarget | null,
-): FeatureCollection<Feature<LineString, { index: number; snap: SnapMode }>> {
+  isStandIn: (s: Segment) => boolean = () => false,
+): FeatureCollection<Feature<LineString, LineProperties>> {
   // Index before filtering: the feature's `index` must stay the segment's
   // real position, or editing one segment would edit another.
   const features = segments
     .map((s, i) => ({ s, i }))
     .filter(({ s }) => (s?.coordinates?.length ?? 0) > 1)
-    .map(({ s, i }) => ({
+    .map(({ s, i }): Feature<LineString, LineProperties> => ({
       type: 'Feature' as const,
-      properties: { index: i, snap: s.snap },
+      properties: { index: i, snap: s.snap, ...(isStandIn(s) ? { isWaiting: true } : {}) },
       geometry: { type: 'LineString' as const, coordinates: s.coordinates },
     }));
 

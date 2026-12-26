@@ -18,6 +18,10 @@ export function useLineReads(
   { segments, area, isStandIn }: DrawnLine,
 ) {
   const line = useMemo(() => joinSegments(segments), [segments]);
+  const waiting = useMemo(
+    () => segments.filter((s) => !!s && isStandIn(s)).length,
+    [segments, isStandIn],
+  );
   return {
     line,
     metres: useMemo(() => lineLength(line), [line]),
@@ -26,8 +30,10 @@ export function useLineReads(
       () => (area ? [] : findUTurns(segments, isStandIn)),
       [segments, area, isStandIn],
     ),
+    /** The stretches still a stand-in, waiting for the router. */
+    waiting,
     /** A stand-in is still on the line: not road geometry yet, so not ready to save. */
-    unresolved: useMemo(() => segments.some((s) => !!s && isStandIn(s)), [segments, isStandIn]),
+    unresolved: waiting > 0,
     /** The line as it is now, between renders, without its last point when that is `drop`. */
     lineNow: useCallback(
       (drop?: LngLat) => {

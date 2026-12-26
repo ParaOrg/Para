@@ -43,6 +43,8 @@ export function sampleDrawing(state: Partial<Drawing> = {}): Drawing {
     line: [],
     snapping: 0,
     unresolved: false,
+    waiting: 0,
+    broughtBack: null,
     freehand: false,
     setFreehand: fn(),
     moving: false,

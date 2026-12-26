@@ -32,6 +32,18 @@ test('a segment keeps its own index when one before it has no line yet', () => {
   assert.deepEqual(features[0].geometry, { type: 'LineString', coordinates: [B, C] });
 });
 
+test('a stretch the router has not answered for yet is marked, for its dots', () => {
+  const [first, second] = [seg('snapped', A, B), seg('snapped', B, C)];
+  const { features } = lineFeatures([first, second], [A, B, C], null, (s) => s === second);
+  assert.deepEqual(
+    features.map((f) => f.properties),
+    [
+      { index: 0, snap: 'snapped' },
+      { index: 1, snap: 'snapped', isWaiting: true },
+    ],
+  );
+});
+
 test('a hotspot gets its closing edge, last corner to first, from three corners only', () => {
   const two = lineFeatures([seg('freehand', A, B)], [A, B], AREA);
   assert.equal(two.features.length, 1);

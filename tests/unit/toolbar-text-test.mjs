@@ -158,17 +158,18 @@ test('Extend says what a click does: picks a spot, then moves it', () => {
 test('leaving says what would go: all of a new drawing, only the changes of a saved one', () => {
   const drawing = {
     controlPoints: Array.from({ length: 7 }),
-    metres: 4600,
     area: null,
     target: { routeId: null, directionId: null },
   };
   assert.deepEqual(leaveWords(drawing), {
     title: 'Discard this route?',
-    detail: '7 points and 4.6 km, not saved yet.',
+    detail: 'What you drew is not saved yet. It can’t be brought back.',
   });
-  assert.equal(leaveWords({ ...drawing, controlPoints: [1] }).detail, '1 point, not saved yet.');
+  assert.equal(
+    leaveWords({ ...drawing, controlPoints: [] }).detail,
+    'What you filled in is not saved yet. It can’t be brought back.',
+  );
   const corners = { ...drawing, controlPoints: [1, 2, 3], area: { hotspotId: null } };
-  assert.equal(leaveWords(corners).detail, '3 corners, not saved yet.');
   assert.equal(leaveWords(corners).title, 'Discard this hotspot?');
   // A return trip's slot belongs to a saved route, and its own line is new all the same.
   const slot = { ...drawing, target: { routeId: 'a', directionId: null } };

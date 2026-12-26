@@ -14,6 +14,8 @@ import { MAP_LABEL } from './map-label';
 import { formatDistance } from './toolbar-text';
 
 const GAP_SRC = 'draw-gaps';
+/** Between the gap and its label, in pixels. */
+const LABEL_ROOM = 12;
 
 function addGapLayers(map: MapLibreMap): void {
   map.addSource(GAP_SRC, { type: 'geojson', data: gapLines([]) });
@@ -82,13 +84,26 @@ export function ReturnGaps({ map, outbound, line, hasEnd }: ReturnGapsProps) {
     return () => setLines(gapLines([]));
   }, [map, isReady, gaps]);
 
-  return gaps.map((gap) => <GapLabel key={gap.end} map={map} gap={gap} />);
+  return gaps.map((gap) => {
+    // Beside the gap, on the side the return trip's own point is not.
+    const isRight = gap.to[0] <= gap.from[0];
+    return <GapLabel key={`${gap.end}-${isRight}`} map={map} gap={gap} isRight={isRight} />;
+  });
 }
 
-function GapLabel({ map, gap: { from, to, metres } }: { map: MapLibreMap; gap: LoopGap }) {
+interface GapLabelProps {
+  map: MapLibreMap;
+  gap: LoopGap;
+  isRight: boolean;
+}
+
+function GapLabel({ map, gap: { from, to, metres }, isRight }: GapLabelProps) {
   const el = useMarkerElement('draw-gap', 'pointer-events-none');
   const at = useMemo((): LngLat => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], [from, to]);
-  useMapMarker(map, el, at, { anchor: 'top', offset: [0, 14] });
+  useMapMarker(map, el, at, {
+    anchor: isRight ? 'left' : 'right',
+    offset: [isRight ? LABEL_ROOM : -LABEL_ROOM, 0],
+  });
   // The panel says it in words, for a screen reader too.
   return createPortal(
     <span aria-hidden className={MAP_LABEL}>

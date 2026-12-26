@@ -30,6 +30,9 @@ export type DrawnLine = Pick<
   | 'freehand'
   | 'setMoving'
   | 'focusMap'
+  | 'broughtBack'
+  | 'waiting'
+  | 'setStretches'
 >;
 
 interface DrawnLineSectionsProps {

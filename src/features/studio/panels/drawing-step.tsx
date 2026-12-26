@@ -4,6 +4,7 @@ import { Button } from '@/design-system/primitives/button';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import { cn } from '@/shared/utils/cn';
 
+import { BroughtBackNotice } from './brought-back-notice';
 import { DrawHeader } from './draw-header';
 import { DrawSummary } from './draw-summary';
 import { drawingTitle, lineBetween } from './drawing-title';
@@ -12,8 +13,10 @@ import { IkotFields } from './ikot-fields';
 import { LineNotices } from './line-notices';
 import { SheetToggle } from './sheet-toggle';
 import type { OtherStart } from './start-choices';
+import { StraightNotice } from './straight-notice';
 import { useLinePoints } from './use-line-points';
 import type { useSavePanel } from './use-save-panel';
+import { lineRuns } from '../drawing/line-runs';
 import { distanceAlong } from '../drawing/point-places';
 
 interface DrawingStepProps {
@@ -83,6 +86,7 @@ export function DrawingStep({
         isReturnTrip={isReturnTrip}
         onClose={onLeave}
       />
+      <BroughtBackNotice draw={draw} />
       {isListShown ? (
         <DrawnLineSections
           draw={draw}
@@ -95,13 +99,14 @@ export function DrawingStep({
           onShowMap={isPhone ? () => setIsOpen(false) : undefined}
         >
           {isLoop && <IkotFields panel={panel} />}
+          <StraightNotice draw={draw} />
           <LineNotices panel={panel} />
         </DrawnLineSections>
       ) : isLoop ? (
         <IkotFields panel={panel} />
       ) : (
         <DrawSummary
-          title={countedPoints(points)}
+          title={countedPoints(points, lineRuns(draw.segments).byHandM)}
           detail={isLoop ? null : lineBetween(start, end)}
           onOpen={() => setIsOpen(true)}
         />
@@ -124,7 +129,8 @@ export function DrawingStep({
   );
 }
 
-function countedPoints(points: number): string {
+function countedPoints(points: number, straightM: number): string {
   if (points === 0) return 'Nothing drawn yet';
-  return `${points} ${points === 1 ? 'point' : 'points'}`;
+  const counted = `${points} ${points === 1 ? 'point' : 'points'}`;
+  return straightM > 0 ? `${counted} · ${distanceAlong(straightM)} straight` : counted;
 }
