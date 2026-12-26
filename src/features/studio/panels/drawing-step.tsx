@@ -8,7 +8,7 @@ import { BroughtBackNotice } from './brought-back-notice';
 import { DrawHeader } from './draw-header';
 import { DrawSummary } from './draw-summary';
 import { DrawingOriginContext } from './drawing-origin';
-import { drawingTitle, lineBetween } from './drawing-title';
+import { countedPoints, drawingTitle, lineBetween } from './drawing-title';
 import { DrawnLineSections, type DrawnLine } from './drawn-line-sections';
 import { IkotFields } from './ikot-fields';
 import { LineNotices } from './line-notices';
@@ -144,10 +144,4 @@ export function DrawingStep({
       </div>
     </div>
   );
-}
-
-function countedPoints(points: number, straightM: number): string {
-  if (points === 0) return 'Nothing drawn yet';
-  const counted = `${points} ${points === 1 ? 'point' : 'points'}`;
-  return straightM > 0 ? `${counted} · ${distanceAlong(straightM)} straight` : counted;
 }
