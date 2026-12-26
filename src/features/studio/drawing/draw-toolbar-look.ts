@@ -25,7 +25,7 @@ export const STRIP_RULE = '-my-1.5 mx-0.5 hidden w-px self-stretch bg-stroke-def
  * 68 rem, and on a phone, whose strip is at the foot, back up.
  */
 export const LINE_SOURCE_HINT =
-  'absolute left-[calc(1rem+var(--panel-room,0px))] z-10 flex w-72 max-w-[calc(100%-5.75rem-var(--panel-room,0px))] flex-col gap-2 overflow-y-auto ' +
+  'absolute left-[calc(var(--hint-gap,1rem)+var(--panel-room,0px))] z-10 flex w-72 max-w-[calc(100%-5.75rem-var(--panel-room,0px))] flex-col gap-2 overflow-y-auto ' +
   'top-[calc(1rem+var(--map-safe-top))] max-h-[calc(100%-2rem)] ' +
   '@wide:top-[calc(8.25rem+var(--map-safe-top))] @wide:max-h-[calc(100%-9.25rem)] ' +
   '@min-[68rem]:top-[calc(1rem+var(--map-safe-top)+var(--hint-drop,0px))] @min-[68rem]:max-h-[calc(100%-2rem)] ' +
