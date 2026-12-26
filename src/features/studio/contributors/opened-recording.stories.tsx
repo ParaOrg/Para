@@ -84,7 +84,7 @@ export const TwoRidesCut: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'Walks and rides' })).toBeVisible();
-    await expect(canvas.getAllByText('Cut at 6 hours')).toHaveLength(2);
+    await expect(canvas.getByText('Cut at 6 hours')).toBeVisible();
     await expect(canvas.queryByRole('button', { name: /^Use this line/ })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Use Ride 1' }));
     await expect(args.onStart).toHaveBeenLastCalledWith(
@@ -104,7 +104,7 @@ export const Failed: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: /^Use this line/ })).toBeEnabled();
     // Nothing tells whether it walked, so no part may be taken.
-    await expect(canvas.getByRole('button', { name: 'Take a part' })).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: 'Take a part' })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
     await expect(args.recording.retry).toHaveBeenCalled();
   },

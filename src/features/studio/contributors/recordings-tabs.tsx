@@ -24,10 +24,9 @@ export function RecordingsTabs({ tab, counts, onChange }: RecordingsTabsProps) {
           onClick={() => onChange(option)}
           className={cn('-mb-px', TAB_WORDS, TAB[option === tab ? 'selected' : 'rest'])}
         >
-          {LABEL[option]}
+          {LABEL[option]}{' '}
           {counts && (
-            <span className="ml-1.5 text-sm/5 font-medium text-para-text-secondary">
-              {' '}
+            <span className="ml-0.5 text-sm/5 font-medium text-para-text-secondary">
               {counts[option]}
             </span>
           )}
