@@ -31,6 +31,7 @@ export function BackToRoute({ isShown, isList, isBesideList, onBack, map }: Back
       ref={ref}
       hidden={!isShown}
       data-testid="back-to-route"
+      data-back-to-route
       data-dock-follower
       className="pointer-events-none absolute inset-0 z-[5] transition-[translate] duration-sheet ease-enter in-data-dock-dragging:transition-none motion-reduce:transition-none @float:translate-none!"
       style={{ translate: `0 max(var(--dock-y, 100%), ${slide(FRAMED_SHARE)})` }}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { FRAMED_SHARE, slide } from '@/shared/ui/sheet-gesture';
+import { cn } from '@/shared/utils/cn';
 
 import { Toast } from './toast';
 import { takeBack, useNewestMessage } from '../common/messages';
@@ -78,10 +79,11 @@ export function StudioMessages({ isDocked }: StudioMessagesProps) {
         onPointerLeave={() => setIsHeld(false)}
         onFocus={() => setIsHeld(true)}
         onBlur={() => setIsHeld(false)}
-        className="absolute inset-x-3 top-3 flex justify-center sm:inset-x-20 sm:top-auto sm:bottom-full sm:mb-[calc(max(var(--dock-foot,0px),var(--map-safe-bottom,0px))+1.5rem)] sm:@float:bottom-0"
+        // Over Back to the route too, where that stands on the same foot.
+        className="absolute inset-x-3 top-3 flex justify-center [--message-lift:1.5rem] group-has-[[data-back-to-route]:not([hidden])]/map:[--message-lift:4.25rem] sm:inset-x-20 sm:top-auto sm:bottom-full sm:mb-[calc(max(var(--dock-foot,0px),var(--map-safe-bottom,0px))+var(--message-lift))] sm:@float:bottom-0 sm:@float:[--message-lift:1.5rem]!"
       >
         {/* Always there, so a screen reader hears what comes into it. */}
-        <div role="status" className="flex justify-center max-sm:w-full">
+        <div role="status" className={cn('flex justify-center', !isProblem && 'max-sm:w-full')}>
           {!isProblem && shown}
         </div>
         {isProblem && shown}

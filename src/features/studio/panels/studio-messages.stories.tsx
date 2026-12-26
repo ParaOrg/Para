@@ -143,6 +143,11 @@ export const Offline: Story = {
 export const Phone: Story = {
   args: Problem.args,
   globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    if (window.matchMedia('(width >= 40rem)').matches) return;
+    const { width } = within(canvasElement).getByTestId('toast').getBoundingClientRect();
+    await expect(width).toBe(window.innerWidth - 24);
+  },
 };
 
 /** Nothing to say: nothing shown. */
