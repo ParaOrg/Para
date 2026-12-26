@@ -85,7 +85,7 @@ export function Toast({ message, onDismiss }: ToastProps) {
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss"
-          className="-my-0.5 grid size-7 shrink-0 place-items-center rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-current"
+          className="-my-0.5 grid size-7 shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-current"
         >
           <span aria-hidden className="size-4 *:size-full">
             <CloseIcon />

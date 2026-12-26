@@ -28,9 +28,9 @@ export const Three: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Skipped, going the other way · 3')).toBeVisible();
     await expect(canvas.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-      'Jeepney · Lagro to Philcoa',
+      'Jeep · Lagro to Philcoa',
       'Bus · SM Fairview to Cubao',
-      'Jeepney · Novaliches to Quiapo',
+      'Jeep · Novaliches to Quiapo',
     ]);
   },
 };
@@ -49,10 +49,10 @@ export const LongNames: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      canvas.getByText('Jeepney · SM Fairview to Bagong Silang Kanan 5 via Quirino Highway'),
+      canvas.getByText('Jeep · SM Fairview to Bagong Silang Kanan 5 via Quirino Highway'),
     ).toBeVisible();
     await expect(
-      canvas.getByText('Jeepney · SM Fairview to Bagong Silang Kanan 5 via Zabarte Road'),
+      canvas.getByText('Jeep · SM Fairview to Bagong Silang Kanan 5 via Zabarte Road'),
     ).toBeVisible();
     await expect(fitsItsWidth(canvas.getByTestId('skipped-directions'))).toBe(true);
   },

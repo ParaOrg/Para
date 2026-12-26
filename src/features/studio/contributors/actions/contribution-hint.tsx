@@ -1,4 +1,5 @@
 import { Button } from '@/design-system/primitives/button';
+import { cn } from '@/shared/utils/cn';
 
 import type { ContributionSource } from './contribution-start';
 import { LINE_SOURCE_HINT } from '../../drawing/draw-toolbar-look';
@@ -8,13 +9,16 @@ interface ContributionHintProps {
   onForget: () => void;
 }
 
+/** A phone's sheet of names leaves the map just room for the box. */
+const DETAILS_ON_A_PHONE = 'in-[[data-hotspot-drawing=details]]:max-sm:hidden';
+
 /**
  * Over the Playground while a drawing came from a recording: what it is, and the
  * names its phone gave the ends as hints for choosing the route and direction.
  */
 export function ContributionHint({ source, onForget }: ContributionHintProps) {
   return (
-    <section aria-label="From a recording" className={LINE_SOURCE_HINT}>
+    <section aria-label="From a recording" className={cn(LINE_SOURCE_HINT, DETAILS_ON_A_PHONE)}>
       {source.kind === 'direction' ? (
         <>
           <h2 className="text-base font-bold text-content-primary">A recording&apos;s line</h2>

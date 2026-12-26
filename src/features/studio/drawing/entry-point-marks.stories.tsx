@@ -104,7 +104,7 @@ export const Dragged: Story = {
     const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1 };
     await fireEvent.pointerDown(mark, { ...mouse, clientX: x, clientY: y });
     await fireEvent.pointerMove(mark, { ...mouse, clientX: x + 60, clientY: y });
-    await expect(await canvas.findByText(/^44 m → \d+ m$/)).toBeVisible();
+    await expect(await canvas.findByText(/^44 m to \d+ m$/)).toBeVisible();
     await expect(await canvas.findByTestId('entry-point-dragged-from')).toBeVisible();
     await expect(args.entryPoints.hold).toHaveBeenLastCalledWith(true);
     // Not let go: the story shows the drag itself.

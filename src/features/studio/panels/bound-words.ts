@@ -2,7 +2,7 @@ import type { Bound } from '@/features/routes/geo/box-bound';
 import { directionEnds, isLoop, type DirectionRow } from '@/features/routes/model/routes';
 import { directionRowName } from '@/features/routes/model/row-name';
 
-import { MODES } from './mode-labels';
+import { modeWord } from '../common/direction-words';
 import type { BoundPreview } from '../data/bound-preview';
 
 /** What the control of a box's bound says of the bound chosen (Figma 5422:3363), pure. */
@@ -11,13 +11,12 @@ export const BOUND_HEADING = 'Which way it serves';
 export const BOUND_HINT = 'Lines going the other way skip this box.';
 
 /**
- * A direction as its lists say it: "Jeepney · Lagro to Philcoa", with its route's via where it has
+ * A direction as its lists say it: "Jeep · Lagro to Philcoa", with its route's via where it has
  * one, so two between the same places read apart; an ikot, which has no ends, by its name.
  */
 export function directionWords(v: DirectionRow): string {
-  const mode = MODES.find((m) => m.value === v.route.mode)?.label ?? v.route.mode;
   const { from } = directionEnds(v);
-  return `${mode} · ${isLoop(v) ? from : `${from} to ${directionRowName(v)}`}`;
+  return `${modeWord(v) ?? v.route.mode} · ${isLoop(v) ? from : `${from} to ${directionRowName(v)}`}`;
 }
 
 export const skippedWords = (count: number): string => `Skipped, going the other way · ${count}`;

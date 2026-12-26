@@ -51,6 +51,17 @@ const SIGNS = {
       <path d="m5.5 8.25 1.75 1.75 3.25-3.75" />
     </>
   ),
+  /** A triangle with its mark: a warning, which stops nothing. */
+  warning: (
+    <>
+      <path d="M7.1 2.6 1.9 11.7A1.05 1.05 0 0 0 2.8 13.25h10.4a1.05 1.05 0 0 0 .9-1.55L8.9 2.6a1.05 1.05 0 0 0-1.8 0Z" />
+      <path d="M8 6v3M8 11.1h.01" />
+    </>
+  ),
+  /** A finger pressing: the next tap on the map is waited for. */
+  tap: (
+    <path d="M6 9.25V3.4a1.15 1.15 0 0 1 2.3 0v3.7l3.1.55a1.6 1.6 0 0 1 1.3 1.75l-.25 2.2a2.5 2.5 0 0 1-2.5 2.2H8.6a2.5 2.5 0 0 1-2-1L4.2 9.7a1.1 1.1 0 0 1 1.7-1.4Z" />
+  ),
   /** Keys on a board: the keyboard shortcuts. */
   keyboard: (
     <>

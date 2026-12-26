@@ -26,7 +26,7 @@ export function NewMenuList({ id, ref, isOffered, onChoose, onKeyDown }: NewMenu
         role="menuitem"
         tabIndex={-1}
         onClick={() => onChoose(choice)}
-        className="flex w-full items-center gap-3 rounded-xl p-2 text-left outline-none hover:bg-para-surface-hover focus-visible:bg-para-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-para-border-focus active:bg-para-surface-pressed"
+        className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-para-surface-hover focus-visible:bg-para-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-para-border-focus active:bg-para-surface-pressed"
       >
         <span
           aria-hidden

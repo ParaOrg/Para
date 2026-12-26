@@ -5,6 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { previewToken } from '../../scripts/preview/review-fixture.mjs';
 import { answerQuestion } from './lib/answer-question.mjs';
+import { toBoxDetails } from './lib/box-form.mjs';
 import { bareStyle } from './lib/harness.mjs';
 const BASE = process.env.PARA_REVIEW_BASE ?? 'http://127.0.0.1:4180';
 if (new URL(BASE).hostname !== '127.0.0.1')
@@ -39,7 +40,7 @@ const toast = (text) => page.getByText(text).first().waitFor();
 const beforeStops = (await api('stop?select=id')).length;
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
 await page.getByRole('menuitem', { name: /Hintuan/ }).click();
-// On the map, right of the sidebar, whose hintuan form is open from the first corner.
+// On the map, right of the form, whose first step is the box.
 for (const [x, y] of [
   [700, 300],
   [730, 300],
@@ -47,6 +48,7 @@ for (const [x, y] of [
   [700, 330],
 ])
   await page.mouse.click(x, y);
+await toBoxDetails(page);
 await page.getByPlaceholder('SM Fairview Ilalim').fill('Browser-drawn draft place');
 await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
 await page
@@ -72,8 +74,7 @@ await page
   .getByTestId('draft-place-card')
   .getByRole('button', { name: /^Edit / })
   .click();
-const hotspotPanel = page.getByTestId('hotspot-panel');
-await hotspotPanel.waitFor();
+const hotspotPanel = await toBoxDetails(page);
 assert.equal(await page.getByPlaceholder('SM Fairview Ilalim').inputValue(), 'Preview new place');
 assert.ok(await hotspotPanel.getByText('Draft', { exact: true }).first().isVisible());
 await shot('02-draft-sidebar');
@@ -182,8 +183,8 @@ await page
   .getByTestId('draft-place-card')
   .getByRole('button', { name: /^Edit / })
   .click();
-const placePanel = page.getByTestId('hotspot-panel');
-await placePanel.getByRole('button', { name: 'Discard', exact: true }).click();
+const placePanel = await toBoxDetails(page);
+await placePanel.getByRole('button', { name: 'Discard draft', exact: true }).click();
 await answerQuestion(page, 'Discard');
 await toast('Draft discarded');
 assert.ok(

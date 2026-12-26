@@ -21,12 +21,14 @@ interface DrawToolbarProps {
   draw: Drawing;
   /**
    * Done. Over the map it opens the save form; beside the form it finishes the line, and the form
-   * takes the focus. Absent for a hotspot beside its form, which has nothing to finish: every
-   * click on its map adds a corner, and only the form saves.
+   * takes the focus. Absent once a hotspot is at its details,
+   * where only the form saves.
    */
   onDone?: () => void;
   /** The form stands beside the map, and its Exit is the way out: the strip has no ✕. */
   isBeside?: boolean;
+  /** Out of sight while the details stand over the map: only the note under it is left. */
+  isAway?: boolean;
   /** Whether the keyboard shortcuts may act. False while a panel is open. */
   keys?: boolean;
   /**
@@ -55,7 +57,13 @@ export function DrawToolbar({ ends = null, ...strip }: DrawToolbarProps) {
   return <Strip {...strip} />;
 }
 
-function Strip({ draw, onDone, isBeside = false, keys = true }: Omit<DrawToolbarProps, 'ends'>) {
+function Strip({
+  draw,
+  onDone,
+  isBeside = false,
+  isAway = false,
+  keys = true,
+}: Omit<DrawToolbarProps, 'ends'>) {
   const points = draw.controlPoints.length;
   const [isLeaving, setIsLeaving] = useState(false);
   const doneReason = whyCannotSave(draw);
@@ -80,10 +88,10 @@ function Strip({ draw, onDone, isBeside = false, keys = true }: Omit<DrawToolbar
     <div
       data-testid="draw-toolbar"
       data-draw-strip
-      className="group/strip pointer-events-none absolute right-4 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 z-10 flex flex-col-reverse items-center gap-2 @wide:top-[calc(1rem+var(--map-safe-top))] @wide:bottom-auto @wide:flex-col @wide:gap-4"
+      className="group/strip pointer-events-none absolute right-4 bottom-[calc(1rem+max(0.5rem+env(safe-area-inset-bottom),var(--dock-foot,0px)))] left-[calc(1rem+var(--panel-room,0px))] z-10 flex flex-col-reverse items-center gap-2 @wide:top-[calc(1rem+var(--map-safe-top))] @wide:bottom-auto @wide:flex-col @wide:gap-4"
     >
       <DrawCount draw={draw} />
-      <div className={STRIP}>
+      <div className={cn(STRIP, isAway && 'hidden')}>
         <div className={STRIP_GROUP}>
           <UndoRedo draw={draw} />
         </div>
@@ -127,7 +135,7 @@ function Strip({ draw, onDone, isBeside = false, keys = true }: Omit<DrawToolbar
           </div>
         )}
       </div>
-      <StripNote draw={draw} isBeside={isBeside} />
+      <StripNote draw={draw} />
 
       {isLeaving && (
         <LeaveDialog

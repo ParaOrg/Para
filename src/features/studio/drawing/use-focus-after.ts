@@ -5,10 +5,8 @@ import { useCallback, useEffect, useRef } from 'react';
 export const markId = (id: string): string => `entry-point-mark-${id}`;
 /** Its row in the sidebar. */
 export const rowId = (id: string): string => `entry-point-row-${id}`;
-/** The sidebar's Add entry point. */
+/** The sidebar's Add entry point, and the Cancel in its place while one is being placed. */
 export const ADD_ID = 'entry-point-add';
-/** The Cancel over the map while one is being placed on a phone. */
-export const CANCEL_ID = 'entry-point-cancel';
 
 /** The entry point whose sign or row holds the focus, by its id: each carries `data-entry-point`. */
 export function focusedEntryPoint(): string | null {

@@ -14,7 +14,7 @@
 // an ikot (0021) closed on its own first point, saved with no ends and one
 // direction, its signboard asked for and kept unique, its card, its edit and
 // its delete, and a terminal on it linked by itself; a route's end refused a
-// delete in words (15); undo to no points leaving no drawing (12); a save
+// take-down in words (15); undo to no points leaving no drawing (12); a save
 // whose draft is refused, said in words, and Save again storing one draft
 // under the same new route (13); no React warnings.
 import { discardDrawing } from './lib/discard-drawing.mjs';
@@ -344,7 +344,7 @@ let drawn;
   );
   check(
     'Delete on an ikot asks about the ikot, and takes the route down with its only direction emptied',
-    asked === 'Delete the ikot "UP – Ikot"?' &&
+    asked === 'Delete “UP – Ikot”? It leaves the public map at the next publish.' &&
       isTakenDown() &&
       directionsOf(ikot?.id).every((v) => v.shape === null) &&
       !tables.route_stop.some((l) => l.route_variant_id === ikotV?.[0]?.id) &&
@@ -358,8 +358,8 @@ let drawn;
   for (const r of drawnIkots()) remove('route', [r]);
 }
 
-// ---- 7. A route's end is refused a delete, in words
-// Delete is on the hintuan's card, which a computer's tap goes past: a narrow window keeps it.
+// ---- 7. A route's end is refused a take-down, in words
+// In a tablet's window: its card floats over the map there too.
 await page.setViewportSize({ width: 900, height: 800 });
 await go(P1, 17);
 await clickAt([P1[0] - R * 0.7, P1[1] + R * 0.7], 700);
@@ -374,11 +374,11 @@ if ((await card.count()) === 0) {
 check('a tap inside the hintuan opens its card', (await card.count()) === 1);
 n = log.length;
 if (await card.count()) {
-  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Take down' }).click();
   await page.waitForTimeout(500);
 }
 check(
-  "  deleting a route's end is refused, naming the route (15)",
+  "  taking down a route's end is refused, naming the route (15)",
   /Stand-in Head.*is where .* ends?\. Delete .* first/.test(await body()),
   (await body()).slice(-200),
 );

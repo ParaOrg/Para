@@ -161,7 +161,7 @@ check(
 // rows of their own, and "origin → destination" is its sheet's name.
 const cardName = async () =>
   (await page
-    .locator('[data-testid="card"], [data-testid="route-line-detail"]')
+    .getByTestId('card')
     .first()
     .getAttribute('aria-label')
     .catch(() => null)) ?? '';

@@ -14,8 +14,10 @@ import {
 
 interface PlaygroundSaveSheetsProps {
   isPlayground: boolean;
-  /** A route's form beside the map while it is drawn (StudioSaveSheets). */
+  /** The form is up while its line or box is drawn (StudioSaveSheets). */
   isBeside: boolean;
+  /** On to a hotspot's details, as the strip's Done goes. */
+  onNext: () => void;
   draw: ReturnType<typeof useDrawing>;
   saved: ReturnType<typeof useSavedRoutes<DirectionRow>>;
   hotspots: ReturnType<typeof useSavedHotspots<HotspotRow>>;
@@ -36,6 +38,7 @@ interface PlaygroundSaveSheetsProps {
 export function PlaygroundSaveSheets({
   isPlayground,
   isBeside,
+  onNext,
   draw,
   saved,
   hotspots,
@@ -51,6 +54,8 @@ export function PlaygroundSaveSheets({
   // the page. Once the form is away, as the map is out of reach under it.
   const handleBackToMap = () => {
     setIsSaving(false);
+    // A click adds a corner again.
+    if (draw.area) draw.setMoving(false);
     queueMicrotask(draw.focusMap);
   };
 
@@ -77,6 +82,7 @@ export function PlaygroundSaveSheets({
             if (routeId) void starts.osm.recordSaved(routeId);
             onPublished();
           }}
+          onNext={onNext}
           onCancel={handleBackToMap}
         />
       </SaveSourceContext>

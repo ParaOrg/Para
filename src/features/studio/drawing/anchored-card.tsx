@@ -13,7 +13,7 @@ import { useCardPlace } from './use-card-place';
  */
 const ROOM = {
   drawing:
-    'inset-x-4 top-[calc(1rem+var(--map-safe-top))] bottom-[calc(5.5rem+env(safe-area-inset-bottom))] @wide:top-[calc(4.75rem+var(--map-safe-top))] @wide:bottom-4',
+    'right-4 left-[calc(1rem+var(--panel-room,0px))] top-[calc(1rem+var(--map-safe-top)+var(--draw-head-room,0px))] bottom-[calc(5.5rem+max(var(--dock-foot,0px),env(safe-area-inset-bottom)))] @wide:top-[calc(4.75rem+var(--map-safe-top))] @wide:bottom-4',
   recording:
     'inset-x-4 top-4 bottom-[calc(55%+1rem)] sm:bottom-[calc(1rem+var(--map-safe-bottom,0px))] sm:left-104 lg:left-4',
 } as const;

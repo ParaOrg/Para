@@ -16,6 +16,7 @@ import { basename } from 'node:path';
 import { chromium } from 'playwright';
 import { answerQuestion } from './answer-question.mjs';
 import { readPublished } from './big-map.mjs';
+import { toBoxDetails } from './box-form.mjs';
 import { BASE, bareStyle, harness, waitFor } from './harness.mjs';
 import { fakeTurnstile } from './fake-turnstile.mjs';
 import { draftWorkflow } from './fake-studio-db.mjs';
@@ -769,12 +770,17 @@ const countIn = (text) => {
 };
 export const pointsShown = async () => countIn(await body());
 /**
- * Done: on a computer the sidebar already stands beside the map, a route's or a
- * hotspot's, whose saves are Done, so the toolbar has none; a phone or a
- * signed-out editor still press it.
+ * On to what is saved: a hotspot's box by its form's Next, to its details; a route's sidebar
+ * already stands beside a computer's map, whose saves are Done, so the toolbar has none; a phone
+ * or a signed-out editor still press it.
  */
 export const done = async () => {
   await idle();
+  if (await page.getByTestId('hotspot-panel').isVisible()) {
+    await toBoxDetails(page);
+    await page.waitForTimeout(600);
+    return;
+  }
   if (await page.getByTestId('sidebar').isVisible()) {
     await page.waitForTimeout(600);
     return;
@@ -783,7 +789,7 @@ export const done = async () => {
   await page.waitForTimeout(600);
 };
 export const routePanel = () => page.getByTestId('route-panel');
-/** Back to the map from a form that covers it; beside the map there is nothing to go back from. */
+/** Back to the map from a route's form that covers it; beside the map there is nothing to go back from. */
 export const backToMap = async () => {
   const back = page.getByRole('button', { name: 'Back to map' });
   if (await back.isVisible()) await back.click();
@@ -926,28 +932,22 @@ export async function openCard(ll) {
 }
 
 /**
- * The open trip's way back, an undrawn slot, begun: "+ Add route" on a computer's route line
- * detail, the trip card's SWITCH on a phone.
+ * The tab of the open route's way back while it is not drawn: named by where it goes, where a
+ * drawn way's is named by its bound.
  */
+export const undrawnTab = () =>
+  page.getByTestId('route-line-detail').getByRole('tab', { name: /^To / });
+
+/** The open route's way back, an undrawn slot, begun by hand from its tab. */
 export async function addReturnTrip() {
-  const add = page.getByTestId('route-line-detail').getByRole('button', { name: '+ Add route' });
-  if (await add.count()) {
-    // A menu of how to add it: drawn by hand here.
-    await add.click();
-    await page.getByRole('menuitem', { name: 'Draw it' }).click();
-  } else await page.getByTestId('trip-ends-switch').click();
+  await undrawnTab().click();
+  await page.getByRole('button', { name: 'Draw the return trip' }).click();
 }
 
-/**
- * The open trip's Delete, and its question's yes: in the ⋮ menu on a computer's route line detail,
- * on a phone's card. Gives back what it asked.
- */
+/** The open route's Delete, in its panel's ⋮ menu, and its question's yes. Gives back what it asked. */
 export async function pressDelete() {
-  const more = page.getByTestId('route-line-detail').getByRole('button', { name: 'More' });
-  if (await more.count()) {
-    await more.click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-  } else await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByTestId('route-line-detail').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   return answerQuestion(page, 'Delete');
 }
 

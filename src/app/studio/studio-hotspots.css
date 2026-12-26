@@ -1,0 +1,72 @@
+/*
+ * A hotspot's floating form (the studio's Figma, G1): 384 across on a computer and 320 on a tablet,
+ * narrower where the strip needs the room beside it; none on a phone, where it is a sheet. Read by
+ * the panel itself and, before it is on the page, by the camera (draw-room.ts).
+ */
+:root[data-app='studio'] {
+  --draw-panel-width: 0px;
+}
+@media (width >= 40rem) {
+  :root[data-app='studio'] {
+    --draw-panel-width: 288px;
+  }
+}
+@media (width >= 48rem) {
+  :root[data-app='studio'] {
+    --draw-panel-width: 320px;
+  }
+}
+@media (width >= 64rem) {
+  :root[data-app='studio'] {
+    --draw-panel-width: 384px;
+  }
+}
+
+/*
+ * A phone has no room for the studio's bar while a box is drawn: the map takes the whole screen,
+ * and a card over its top says what is drawn (HotspotFormHeader).
+ */
+@media (width < 40rem) {
+  [data-app='studio'] [data-hotspot-drawing] header {
+    display: none;
+  }
+}
+
+/*
+ * A recording's hint stands clear of the tab that folds the panel, and under the strip on a laptop,
+ * where the panel leaves no room for both side by side. On a phone it is under the form's header.
+ */
+@media (width < 40rem) {
+  [data-app='studio'] [data-hotspot-drawing] {
+    --draw-head-room: 3.75rem;
+    --hint-drop: var(--draw-head-room);
+  }
+}
+@media (width >= 40rem) {
+  [data-app='studio'] [data-hotspot-drawing] {
+    --hint-gap: 2.5rem;
+  }
+}
+@media (64rem <= width < 88rem) {
+  [data-app='studio'] [data-hotspot-drawing] {
+    --hint-drop: 7.25rem;
+  }
+}
+
+/*
+ * The credits' ⓘ and the scale beside it stay in sight: right of the panel, over a phone's sheet,
+ * and over the strip and its hint where they stand along the foot.
+ */
+@media (width < 40rem) {
+  [data-app='studio'] [data-hotspot-drawing='drawing'] {
+    --strip-at-foot: 7.25rem;
+  }
+}
+[data-app='studio'] [data-hotspot-drawing] [data-clear-of-drawing] {
+  bottom: calc(var(--dock-foot, 0px) + var(--strip-at-foot, 0px));
+  left: var(--panel-room, 0px);
+}
+[data-app='studio'] [data-hotspot-drawing] .maplibregl-ctrl-bottom-left {
+  bottom: calc(max(var(--dock-foot, 0px), var(--map-safe-bottom)) + var(--strip-at-foot, 0px));
+  left: calc(env(safe-area-inset-left) + var(--panel-room, 0px) + 3rem);
+}

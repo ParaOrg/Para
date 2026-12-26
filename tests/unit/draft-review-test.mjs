@@ -206,7 +206,8 @@ const { loadHotspotsFromSupabase } =
   await import('../../src/features/studio/data/hotspots-read.ts');
 const { hotspotToEdit } = await import('../../src/features/studio/data/hotspot-to-edit.ts');
 const { subscribePlaceChecked } = await import('../../src/features/studio/data/review-events.ts');
-const { boxesLeftWords, stillLeft } = await import('../../src/features/studio/data/boxes-left.ts');
+const { boxesLeftWords, checkingBoxesWords, stillLeft } =
+  await import('../../src/features/studio/data/boxes-left.ts');
 const { retryBoxesLeft } = await import('../../src/features/studio/data/place-publish.ts');
 const { storedBoxOf, unchangedPayload } =
   await import('../../src/features/studio/data/stored-box.ts');
@@ -649,6 +650,10 @@ test('several boxes left are a line each, and one looked at again is no longer s
   const left = [box('A', 'failed'), box('B', 'others-draft')];
   assert.equal(boxesLeftWords(left).body.split('\n').length, 2);
   assert.equal(boxesLeftWords([]), null);
+  const unread = { name: 'Philcoa', why: 'unchecked' };
+  assert.equal(checkingBoxesWords([unread]), 'Checking the boxes of Philcoa…');
+  assert.equal(checkingBoxesWords([{ ...unread, why: 'draft' }]), 'Checking Philcoa…');
+  assert.equal(checkingBoxesWords([unread, unread]), 'Checking 2 boxes…');
   const told = { checked: ['A'], left: [box('C', 'draft')], isRetry: false };
   assert.deepEqual(
     stillLeft(left, told).map((b) => b.id),

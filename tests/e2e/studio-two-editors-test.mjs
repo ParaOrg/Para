@@ -24,6 +24,7 @@
 import { chromium } from 'playwright';
 
 import { answerQuestion } from './lib/answer-question.mjs';
+import { toBoxDetails } from './lib/box-form.mjs';
 import { BASE, bareStyle, comeBackTo, harness, waitForSource } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
@@ -210,9 +211,8 @@ async function openRouteFromPlace(page) {
   // Inside the place's box, clear of the line's end and the draft's marker.
   // The draft's marker may sit over the place: leave it out of the tap's way.
   await page.addStyleTag({ content: '.maplibregl-marker { pointer-events: none !important; }' });
-  // The place's card lists its routes; a computer's tap goes past it into editing the place,
-  // so the card is opened in a narrow window and the trip seen in a wide one.
-  // Any card open is closed first: in a narrow window its sheet would cover the place.
+  // The place's card lists its routes: opened in a tablet's window, and the trip seen in a wide one.
+  // Any card open is closed first: it would cover the place.
   const viewport = page.viewportSize();
   const close = page.getByTestId('card').getByRole('button', { name: 'Close' });
   if (await close.count()) await close.first().click();
@@ -262,24 +262,20 @@ check(
   'A, with no draft on the route, is offered Edit route',
   (await a.page.getByRole('button', { name: 'Edit route' }).count()) === 1,
 );
-// ---- The route line detail, on a computer, in the left panel area (Figma 4905:28656).
+// ---- The route line detail, over the map's left on a computer (Figma 50:223).
 {
   const page = a.page;
   const detail = page.getByTestId('route-line-detail');
   const tabs = await detail.getByRole('tab').allInnerTexts();
   check(
-    'the trip opens as the route line detail: one tab, named by its bound, and "+ Add route" for the way back',
-    (await detail.isVisible()) &&
-      tabs.join() === 'Northbound' &&
-      (await detail.getByRole('button', { name: '+ Add route' }).count()) === 1,
+    'the trip opens as the route line detail: a tab named by its bound, and one for the way back to draw',
+    (await detail.getByRole('dialog').isVisible()) && /^Northbound,To [^,]+$/.test(tabs.join()),
     tabs.join(),
   );
   const text = await detail.innerText();
   check(
-    '  the summary card says Published, and Transit line information the mode as a trip names it',
-    /Status\s+Published/.test(text) &&
-      /Transport mode\s+Jeep\b/.test(text) &&
-      !/\bEAT\b/.test(text),
+    '  it says it is public, and what rides it as a trip names it',
+    /\bPublic\b/.test(text) && /\bJeep\b/.test(text) && !/\bEAT\b/.test(text),
   );
   await detail.getByRole('button', { name: 'Export' }).click();
   const formats = await page.getByRole('menuitem').allInnerTexts();
@@ -288,7 +284,7 @@ check(
     '  Export is a menu of CSV, GeoJSON and JSON; Escape closes it, not the detail, and focus is back on Export',
     formats.join() === 'CSV,GeoJSON,JSON' &&
       (await page.getByRole('menu').count()) === 0 &&
-      (await detail.isVisible()) &&
+      (await detail.getByRole('dialog').isVisible()) &&
       (await detail
         .getByRole('button', { name: 'Export' })
         .evaluate((e) => e === document.activeElement)),
@@ -299,11 +295,11 @@ check(
   await page.keyboard.press('Escape');
   check('  ⋮ holds Delete alone', more.join() === 'Delete', more.join());
   await page.getByRole('radio', { name: 'Public' }).check({ force: true });
-  const onPublic = await detail.isVisible();
+  const onPublic = await detail.getByRole('dialog').isVisible();
   await page.getByRole('radio', { name: 'Playground' }).check({ force: true });
   check(
     "  it leaves the screen on the studio's other maps, and is back on the Playground",
-    !onPublic && (await detail.isVisible()),
+    !onPublic && (await detail.getByRole('dialog').isVisible()),
   );
   await page.keyboard.press('Escape');
   check('  Escape leaves it', (await detail.count()) === 0);
@@ -336,17 +332,17 @@ check(
   "B's tap on A's draft line opens the route's card to read, with no sidebar",
   (await b.page.locator('dialog[open]').count()) === 0 &&
     (await b.page.getByTestId('sidebar').count()) === 0 &&
-    (await b.page.getByRole('button', { name: 'Edit route' }).count()) === 0,
+    (await b.page.getByRole('button', { name: 'Edit route' }).isDisabled()),
 );
 {
-  // On a computer that card is the route line detail, the lock's notice above its tabs.
+  // On a computer that card is the route line detail, the lock's notice above what it can do.
   const detail = b.page.getByTestId('route-line-detail');
   const notice = await detail.getByText('Being changed by Marisol').boundingBox();
-  const tabs = await detail.getByRole('tablist').boundingBox();
+  const edit = await detail.getByRole('button', { name: 'Edit route' }).boundingBox();
   check(
-    '  on a computer, the route line detail, with the lock notice above its tabs',
-    !!notice && !!tabs && notice.y + notice.height <= tabs.y,
-    JSON.stringify({ notice, tabs }),
+    '  on a computer, the route line detail, with the lock notice above its buttons',
+    !!notice && !!edit && notice.y + notice.height <= edit.y,
+    JSON.stringify({ notice, edit }),
   );
 }
 await openRouteFromPlace(b.page);
@@ -356,8 +352,9 @@ check(
   (await body(b.page)).includes('Being changed by Marisol. You can look at it, but not change it.'),
 );
 check(
-  '  and is offered no Edit, Extend, Delete (⋮) or signboard control',
-  (await b.page.getByRole('button', { name: /^(Edit route|Extend|Delete|More)/i }).count()) === 0 &&
+  '  Edit route cannot be pressed, and there is no Extend, Delete (⋮) or signboard control',
+  (await b.page.getByRole('button', { name: 'Edit route' }).isDisabled()) &&
+    (await b.page.getByRole('button', { name: /^(Extend|Delete|More)/i }).count()) === 0 &&
     (await b.page.getByTestId('signboard-editor').count()) === 0,
 );
 check(
@@ -592,9 +589,10 @@ await load(b.page);
 await tapAt(b.page, [LINE.at(-1)[0] + 0.0003, LINE.at(-1)[1] - 0.0002], 17);
 await b.page.getByText('Being changed by Marisol').waitFor({ timeout: 10000 });
 check(
-  "B is told a hotspot is being changed by A's name, with no Edit terminal or Delete",
-  (await b.page.getByRole('button', { name: /^(Edit terminal|Edit hintuan|Delete)/ }).count()) ===
-    0 && (await b.page.getByRole('button', { name: /^Discard/ }).count()) === 0,
+  "B is told a hotspot is being changed by A's name, and neither Edit nor Take down can be pressed",
+  (await b.page.getByRole('button', { name: /^Edit (terminal|hintuan)$/ }).isDisabled()) &&
+    (await b.page.getByRole('button', { name: 'Take down' }).isDisabled()) &&
+    (await b.page.getByRole('button', { name: /^Discard/ }).count()) === 0,
 );
 
 // ---- A form open before A's draft, its tab left and come back to: A's draft is read, and is never
@@ -622,6 +620,7 @@ for (const { kind, id, open, field, published, payload } of [
     open: async () => {
       await tapAt(b.page, T2_BOX, 17);
       await b.page.getByRole('button', { name: 'Edit terminal' }).click();
+      await toBoxDetails(b.page);
     },
     field: () => b.page.getByPlaceholder('SM Fairview Terminal A'),
     published: () => rowOf('hotspot', T2).name,

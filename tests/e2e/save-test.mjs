@@ -872,7 +872,7 @@ await addReturnTrip();
 await page.waitForTimeout(400);
 let drawn = await drawnPoints();
 check(
-  '"+ Add route" on the detail\'s undrawn tab begins the return trip with no point placed',
+  '"Draw the return trip" on the detail\'s undrawn tab begins the return trip with no point placed',
   drawn.length === 0,
   `${drawn.length} point(s)`,
 );
@@ -1010,7 +1010,7 @@ check(
 );
 if (isOverviewOffered) await overview.click();
 // On a computer the detail stands in the left panel, beside the map: the whole map is the room.
-const openFit = await routeFitted(page, outLine, '[data-testid="route-line-detail"]');
+const openFit = await routeFitted(page, outLine);
 check(
   '  the Overview takes in the whole route, in the map beside the detail',
   openFit.ok,

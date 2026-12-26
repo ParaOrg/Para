@@ -3,16 +3,13 @@
 //   npm run dev                          (in another terminal)
 //   node tests/e2e/group-test.mjs
 //
-// The owner's layout of 2026-09-25: the routes under the tap one way round at
-// a time, grouped by the place they leave from ("Tala", then → SM Fairview
-// and → Novaliches), with a switch to show them all the way back — his route
-// list here too since 2026-09-29 ("Studio too"): a RouteCard per place, only
-// what is drawn, and SWITCH. The list lights every direction it shows, its
-// lines alone; since the studio took the public map's route cards
-// (2026-11-27, the owner: the commuter's way is the reference), a tap on a
-// card off its rows opens its first row's trip, as there, its line alone lit
-// with flowing chevrons and a circle at either end, and the empty map tapped
-// goes back to the list. Nothing fades: the other way round and every route
+// The studio's own list (Figma 50:8): the routes under the tap one way round
+// at a time, a row each ("Tala to SM Fairview", what rides it and how far),
+// only what is drawn, ⇄ to list them the other way round, and a chip for each
+// vehicle. The list lights every direction it shows, its lines alone, and a
+// row pointed at its own; pressed, it opens that direction's trip, its line
+// alone lit with flowing chevrons and a circle at either end, and the empty
+// map tapped goes back to the list. Nothing fades: the other way round and every route
 // the list does not show stay drawn as they rest. A click on the light-blue
 // way back switches the list to it, and a click on a shown line where its
 // outbound runs too keeps the shown one.
@@ -27,12 +24,7 @@ import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { BASE, emptyMapPoint, harness, waitForSource } from './lib/harness.mjs';
 import { lookReaders } from './lib/looks.mjs';
 
-// A computer's route line detail picks no ride (its stops move the map), so the trip's pick skips.
-const { check, skip, tally } = harness({
-  knownSkips: [
-    'a hintuan row picks it: the route left whole, a circle at it, the rest past it paled over the lit line',
-  ],
-});
+const { check, skip, tally } = harness();
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -87,16 +79,10 @@ const MAP = await page.evaluate(async () => {
     return null;
   }
 });
-/**
- * The open trip's name, "origin → destination": a computer's route line detail's, or a trip card's;
- * '' with none open.
- */
+/** The open trip's name, "origin → destination"; '' with none open. */
 const tripTitle = async () => {
-  const detail = page.getByTestId('route-line-detail');
-  if (await detail.count()) return (await detail.getAttribute('aria-label')) ?? '';
-  return (await page.locator('[data-testid="card"] [data-testid="trip"]').count())
-    ? ((await page.locator('[data-testid="card"]').first().getAttribute('aria-label')) ?? '')
-    : '';
+  const detail = page.getByTestId('route-line-detail').getByRole('dialog');
+  return (await detail.count()) ? ((await detail.getAttribute('aria-label')) ?? '') : '';
 };
 {
   const p = await page.evaluate(() => window.__paint());
@@ -186,35 +172,29 @@ const tap = async (x, y) => {
       .getAttribute('data-back', { timeout: 2000 })
       .catch(() => null)) === 'true';
 
-  // What the list shows — each card's place, its rows and the directions
+  // What the list shows — each place left from, its rows and the directions
   // they open — what is lit, and what is drawn over it.
   const read = async () => {
     const origins = [];
     // Behind a trip opened from it the list is kept, hidden: nothing of it is read.
     const isListShown = (await chooser.count()) > 0 && (await chooser.isVisible());
-    for (const o of isListShown
-      ? await chooser.locator('[data-testid="chooser-origin"]').all()
+    for (const row of isListShown
+      ? await chooser.locator('button[data-testid="chooser-item"]').all()
       : []) {
-      // A RouteCard's place is its name, the button that picks the card.
-      const from = (await o.locator('[data-testid="chooser-select"]').innerText()).trim();
-      const rows = [];
-      for (const r of await o.locator('button[data-testid="chooser-item"]').all()) {
-        const text = await r.innerText();
-        rows.push({
-          id: await r.getAttribute('data-direction'),
-          to: text
-            .replace('→', '')
-            .split('\n')
-            .map((s) => s.trim())
-            .filter(Boolean)[0],
-          drawn: await r.isEnabled(),
+      // "Tala to SM Fairview" over "Jeep · 6.8 km".
+      const text = await row.innerText();
+      const [from, to] = text.split('\n')[0].trim().split(' to ');
+      if (!origins.some((o) => o.from === from)) origins.push({ from, rows: [] });
+      origins
+        .find((o) => o.from === from)
+        .rows.push({
+          id: await row.getAttribute('data-direction'),
+          to,
+          drawn: await row.isEnabled(),
           text,
         });
-      }
-      origins.push({ from, rows });
     }
     const listed = origins.flatMap((o) => o.rows.map((r) => r.id));
-    const selected = await chooser.locator('[data-state="selected"]').count();
     await page.waitForTimeout(300);
     const map = await page.evaluate(async () => {
       const m = window.__map;
@@ -237,22 +217,28 @@ const tap = async (x, y) => {
             doubled++;
       return { lit, ends, endList, names, chevrons: centres.length, doubled };
     });
-    return { origins, listed, selected, ...map };
+    return { origins, listed, ...map };
   };
+  /** The row that opens a direction. */
+  const rowOf = (id) => chooser.locator(`button[data-direction="${id}"]`);
   /**
-   * Taps the card with the most ways out off its rows, as the public map's
-   * list answers it: its first row's trip opens (the owner, 2026-11-22). Reads
-   * what is lit then, and the trip's name.
+   * Presses the first row out of the place with the most ways out: its trip
+   * opens. Reads what is lit with the row pointed at, then with the trip open,
+   * and the trip's name.
    */
   const pick = async (r) => {
     const i = r.origins.reduce(
       (best, o, j) => (o.rows.length > r.origins[best].rows.length ? j : best),
       0,
     );
-    await chooser.locator('[data-testid="chooser-select"]').nth(i).click();
-    await page.waitForTimeout(600);
     const first = r.origins[i].rows[0];
-    return { card: r.origins[i], first, title: await tripTitle(), ...(await read()) };
+    const row = rowOf(first.id);
+    await row.hover();
+    await page.waitForTimeout(400);
+    const pointed = [...new Set((await read()).lit)];
+    await row.click();
+    await page.waitForTimeout(600);
+    return { card: r.origins[i], first, pointed, title: await tripTitle(), ...(await read()) };
   };
   /** The empty map tapped: the studio's trip's way back; the list back at rest. */
   const tapEmpty = async () => {
@@ -338,15 +324,13 @@ const tap = async (x, y) => {
 
   // `out` is the way round the list opens on, `back` the other: which is
   // outbound depends on the lines under the tap. Everything it shows is lit
-  // till a card is picked; then that card's directions, with their arrows,
-  // circles and names.
+  // till a row is pressed; then that direction, with its arrows, circles and
+  // names.
   const opened = { ...(await read()), firstBack: await showsBack() };
   check(
-    'the list lights every direction it shows, no card picked',
-    opened.selected === 0 &&
-      opened.listed.length > 0 &&
-      same([...new Set(opened.lit)], opened.listed),
-    `${new Set(opened.lit).size} lit, ${opened.listed.length} listed, ${opened.selected} Selected`,
+    'the list lights every direction it shows',
+    opened.listed.length > 0 && same([...new Set(opened.lit)], opened.listed),
+    `${new Set(opened.lit).size} lit, ${opened.listed.length} listed`,
   );
   // Lit with no trip open: the lines alone, no chevrons and no ends, as on the public map.
   check(
@@ -367,19 +351,22 @@ const tap = async (x, y) => {
     `      first (${firstBack ? 'the way back' : 'outbound'}): ${opened.origins.map((o) => `${o.from} → ${o.rows.map((r) => r.to + (r.drawn ? '' : ' (not mapped)')).join(', ')}`).join(' | ')}`,
   );
   check(
-    'the routes are listed under the place they leave from',
-    opened.origins.length >= 1 && outRows.length >= 2,
+    'the routes are listed, each named by where it runs from and to',
+    outRows.length >= 2 && outRows.every((r) => !!r.to),
     `${opened.origins.length} place(s), ${outRows.length} row(s)`,
   );
   check(
-    '  one place per name, no place listed twice',
-    new Set(opened.origins.map((o) => o.from.toLowerCase())).size === opened.origins.length,
+    '  one row per direction, none listed twice',
+    new Set(opened.listed).size === opened.listed.length,
   );
   check(
-    `  a tap on ${out.card.from}'s card off its rows opens its first row's trip, its line alone lit, nothing Selected`,
-    out.title === `${out.card.from} → ${out.first.to}` &&
-      same(litOut, [out.first.id]) &&
-      (await chooser.locator('[data-state="selected"]').count()) === 0,
+    '  a row pointed at lights its line alone',
+    same(out.pointed, [out.first.id]),
+    `${out.pointed.length} lit`,
+  );
+  check(
+    `  ${out.card.from} to ${out.first.to} pressed opens that trip, its line alone lit`,
+    out.title === `${out.card.from} → ${out.first.to}` && same(litOut, [out.first.id]),
     `${out.title || 'no trip'}; ${litOut.length} lit`,
   );
   if (opened.listed.length > 1) {
@@ -418,12 +405,11 @@ const tap = async (x, y) => {
   await tapEmpty();
   const letGo = await read();
   check(
-    '  the empty map tapped goes back to the list: nothing Selected, every direction listed lit again',
+    '  the empty map tapped goes back to the list, every direction listed lit again',
     !(await tripTitle()) &&
-      letGo.selected === 0 &&
       same(letGo.listed, opened.listed) &&
       same([...new Set(letGo.lit)], letGo.listed),
-    `${new Set(letGo.lit).size} lit, ${letGo.listed.length} listed, ${letGo.selected} Selected`,
+    `${new Set(letGo.lit).size} lit, ${letGo.listed.length} listed`,
   );
 
   const flip = page.locator('[data-testid="chooser-flip"]');
@@ -432,12 +418,11 @@ const tap = async (x, y) => {
   await page.waitForTimeout(500);
   const switched = await read();
   check(
-    '  SWITCH: the other way round, all of it lit, nothing Selected',
-    switched.selected === 0 &&
-      switched.listed.length > 0 &&
+    '  SWITCH: the other way round, all of it lit',
+    switched.listed.length > 0 &&
       !same(switched.listed, opened.listed) &&
       same([...new Set(switched.lit)], switched.listed),
-    `${new Set(switched.lit).size} lit, ${switched.listed.length} listed, ${switched.selected} Selected`,
+    `${new Set(switched.lit).size} lit, ${switched.listed.length} listed`,
   );
   const back = await pick(switched);
   const backRows = switched.origins.flatMap((o) => o.rows);
@@ -466,7 +451,7 @@ const tap = async (x, y) => {
     );
   }
   check(
-    `  a tap on ${back.card.from}'s card then opens its first row's trip, none of the first lit`,
+    `  ${back.card.from} to ${back.first.to} pressed then opens that trip, none of the first lit`,
     back.title === `${back.card.from} → ${back.first.to}` &&
       same(litBack, [back.first.id]) &&
       litBack.every((id) => !litOut.includes(id)),
@@ -531,14 +516,8 @@ const tap = async (x, y) => {
   if (!place || !row) {
     skip('a row opens that direction', 'nothing drawn the way back');
   } else {
-    // Straight away, whether its card is picked or not (the owner, 2026-09-29).
-    const placeCard = chooser
-      .locator('[data-testid="chooser-origin"]')
-      .nth(switched.origins.indexOf(place));
-    await placeCard.locator('button[data-testid="chooser-item"]:enabled').first().click();
+    await rowOf(row.id).click();
     await page.waitForTimeout(600);
-    // The trip card the public map opens, the studio's too since 2026-09-30:
-    // its sheet is named "origin → destination".
     const title = await tripTitle();
     check("a row opens that direction's card", title === `${place.from} → ${row.to}`, title);
     const litOne = ((await page.evaluate(() => window.__lit('saved-routes'))) ?? []).length;
@@ -559,107 +538,6 @@ const tap = async (x, y) => {
       opaque(one, [...twins, ...others]),
       `${twins.length} way back, ${others.length} other line(s)`,
     );
-    // A hintuan picked on the trip, as on the public map since 2026-09-30 (the
-    // owner: "most of the interaction of public map should be in studio"):
-    // the route left whole and no get-off circles, a circle popping up at the
-    // hintuan, and since 2026-10-12 the rest of the line past it drawn over
-    // the lit line in the card's surface-pale (the owner's ask); a second tap
-    // lets it go, circle, rest and all. The middle hintuan is the one checked.
-    const cardEl = page.locator('[data-testid="card"]').first();
-    const hintuanRows = cardEl.locator('[data-testid="trip-hintuan"]');
-    const isDetail = (await page.getByTestId('route-line-detail').count()) > 0;
-    if (isDetail || (await hintuanRows.count()) === 0) {
-      skip(
-        '  a hintuan row picks it: the route left whole, a circle at it, the rest past it paled over the lit line',
-        isDetail
-          ? "a computer's route line detail picks no ride: its stops move the map"
-          : 'no hintuan on this direction',
-      );
-    } else {
-      const pickedIndex = Math.floor(((await hintuanRows.count()) - 1) / 2);
-      const hintuanRow = hintuanRows.nth(pickedIndex);
-      const pick = hintuanRow.locator('button[data-testid="trip-hintuan-pick"]');
-      await pick.scrollIntoViewIfNeeded();
-      await pick.click();
-      await page.waitForTimeout(900);
-      const onMap = async () =>
-        page.evaluate(async () => {
-          const trip = document.querySelector('[data-testid="trip"]');
-          // A road ride's rest: a line at rest, Map/RouteLine/surface-default (its own variable; the
-          // @theme inline alias is never emitted), as the DOM computes it, oklch as the
-          // rings come: what the dots along the rest wear.
-          const probe = document.createElement('span');
-          // A train's is its line's, Map/Rail/<line>/surface-pale (2026-10-13).
-          const livery = trip?.dataset.livery ?? '';
-          // The ferry's is Map/Ferry/surface-pale.
-          probe.style.backgroundColor = /rail-way/.test(livery)
-            ? `var(--map-rail-${livery}-surface-pale)`
-            : livery === 'ferry'
-              ? 'var(--map-ferry-surface-pale)'
-              : 'var(--map-route-line-surface-default)';
-          document.body.append(probe);
-          const cardPale = getComputedStyle(probe).backgroundColor;
-          // The line's colour is a card's surface in the trip's livery (livery-line.ts): read off
-          // CARD_SURFACE's classes, the colour the map draws the trip's line in.
-          const { CARD_SURFACE } = await import('/src/features/routes/cards/livery-card.ts');
-          probe.style.backgroundColor = '';
-          probe.className = CARD_SURFACE[livery] ?? '';
-          const lineColour = getComputedStyle(probe).backgroundColor;
-          probe.remove();
-          return {
-            lit: ((await window.__lit('saved-routes')) ?? []).length,
-            rest: ((await window.__src('ride-rest'))?.features ?? []).length,
-            dots: document.querySelectorAll('[data-testid="ride-dot"]').length,
-            pins: document.querySelectorAll('[data-testid="hintuan-pin"]').length,
-            // The dots along the line (StationLabels): along the rest past the pick, or before it, and their rings.
-            stations: [...document.querySelectorAll('[data-testid="station-label"]')].map((e) => ({
-              paled: e.hasAttribute('data-paled'),
-              ring: getComputedStyle(e.querySelector('.station-label-tap > span:first-child'))
-                .backgroundColor,
-            })),
-            line: lineColour,
-            pale: cardPale,
-          };
-        });
-      const seen = await onMap();
-      check(
-        '  a hintuan row picks it: the route left whole, a circle at it, the rest past it paled over the lit line',
-        (await hintuanRow.getAttribute('data-state')) === 'selected' &&
-          seen.lit === 1 &&
-          seen.rest === 1 &&
-          seen.dots === 0 &&
-          seen.pins === 1,
-        `${seen.lit} lit; ${seen.rest} stretch(es) at rest; ${seen.pins} circle(s); ${seen.dots} get-off circle(s)`,
-      );
-      // The dots along the rest ring in its pale, the ones before the pick in
-      // the line's colour (the owner's ask, 2026-10-12): the rows after the
-      // picked one, as on the public map.
-      const paled = seen.stations.filter((s) => s.paled);
-      const before = seen.stations.filter((s) => !s.paled);
-      const rowsAfter = (await hintuanRows.count()) - 1 - pickedIndex;
-      const rings = (dots) => [...new Set(dots.map((s) => s.ring))].join(', ') || 'none';
-      check(
-        "  the dots along the rest ringed in the card's pale, the ones before the hintuan in the line's colour",
-        paled.length === rowsAfter &&
-          before.length === pickedIndex &&
-          seen.pale !== 'rgba(0, 0, 0, 0)' &&
-          seen.pale !== seen.line &&
-          paled.every((s) => s.ring === seen.pale) &&
-          before.every((s) => s.ring === seen.line),
-        `${paled.length} dot(s) along the rest for ${rowsAfter} row(s) past the pick, ringed ${rings(paled)} (the pale ${seen.pale}); ${before.length} before it for ${pickedIndex} row(s), ringed ${rings(before)} (the line ${seen.line})`,
-      );
-      await pick.click();
-      await page.waitForTimeout(400);
-      const after = await onMap();
-      check(
-        '  and a second tap lets it go, its circle and the pale rest too, no dot along it',
-        after.pins === 0 &&
-          after.rest === 0 &&
-          after.stations.every((s) => !s.paled) &&
-          after.lit === 1,
-        `${after.pins} circle(s), ${after.rest} stretch(es) at rest, ${after.stations.filter((s) => s.paled).length} dot(s) along it, ${after.lit} lit`,
-      );
-    }
     // A trip a list's row opened closes in two Escapes, as on the public map: back to the list,
     // then the list.
     await page.keyboard.press('Escape');
@@ -679,7 +557,7 @@ const tap = async (x, y) => {
 
   /**
    * Tap the spot again and set the list the way round asked for; what it
-   * shows, no card picked: the directions it lists that way round, all lit,
+   * shows: the directions it lists that way round, all lit,
    * and what a tap where directions overlap keeps to (useSavedRoutes'
    * `shown`).
    */
@@ -733,8 +611,7 @@ const tap = async (x, y) => {
   /**
    * Click there; what is shown afterwards — the list's directions, or the
    * card's lit one — and what the list or card says. The camera goes back
-   * to where the spot was measured first: a card picked since takes in its
-   * routes, as on the public map (2026-10-01), and leaves the spot elsewhere.
+   * to where the spot was measured first: what was pressed since may have moved it.
    */
   const clickAt = async (p) => {
     await page.evaluate((c) => {
@@ -867,37 +744,30 @@ const tap = async (x, y) => {
   // camera.
   {
     const all = await reopen(false);
-    const filterButton = page.locator('[data-testid="chooser-filter"]');
-    // The menu's switches apply as they are tapped: Clear all, then the one kind on, then ✕.
-    const filterTo = async (label) => {
-      const menu = page.getByTestId('mode-filter');
-      await filterButton.click();
-      await menu.getByRole('button', { name: 'Clear all' }).click();
-      if (label !== 'All') await menu.getByRole('switch', { name: label, exact: true }).click();
-      await menu.getByRole('button', { name: 'Close' }).click();
+    // A chip per vehicle in the list, and All: each says how many rows it leaves.
+    const chips = page.getByTestId('vehicle-chips').getByRole('button');
+    const chip = (word) => chips.filter({ hasText: new RegExp(`^${word}\\s*\\d+$`) });
+    const filterTo = async (word) => {
+      await chip('All').click();
+      if (word !== 'All') await chip(word).click();
       await page.waitForTimeout(500);
     };
+    const words = (await chips.allInnerTexts()).map((t) => t.replace(/\s*\d+$/, ''));
     const agree = [];
-    for (const label of [
-      'Jeepney',
-      'E-Jeep',
-      'UV Express',
-      'Bus',
-      'Premium Bus / P2P',
-      'Train',
-      'Ferry',
-    ]) {
+    for (const label of words.filter((w) => w !== 'All')) {
       await filterTo(label);
       const under = await read();
       agree.push({
         label,
         listed: under.listed.length,
-        ok: same([...new Set(under.lit)], under.listed),
+        ok:
+          same([...new Set(under.lit)], under.listed) &&
+          under.listed.length === Number((await chip(label).innerText()).match(/\d+/)[0]),
       });
     }
     check(
-      "the studio list's filter lights just what the list shows under each kind of ride",
-      all.length > 0 && agree.every((a) => a.ok) && agree.some((a) => a.listed < all.length),
+      'each vehicle’s chip lights just what the list shows under it, as many as the chip says',
+      agree.length > 1 && agree.every((a) => a.ok) && agree.some((a) => a.listed < all.length),
       agree.map((a) => `${a.label} ${a.ok ? 'ok' : 'off'} ${a.listed}`).join(', ') +
         ` of ${all.length}`,
     );
@@ -908,10 +778,12 @@ const tap = async (x, y) => {
       same([...new Set(whole.lit)], all) && same(whole.listed, all),
       `${new Set(whole.lit).size} lit, ${whole.listed.length} listed of ${all.length}`,
     );
-    await filterTo('Ferry');
+    await filterTo(words.at(-1));
     await reopen(false);
-    const label = await filterButton.getAttribute('aria-label');
-    check('  a new list starts at All', label === 'Filter', String(label));
+    check(
+      '  a new list starts at All',
+      (await chip('All').getAttribute('aria-pressed')) === 'true',
+    );
   }
 }
 
