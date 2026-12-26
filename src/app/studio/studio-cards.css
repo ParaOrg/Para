@@ -28,6 +28,8 @@
   }
   [data-app='studio'] [data-floats='card'] > :last-child {
     border-radius: 0 0 var(--radius-2xl) var(--radius-2xl);
+    /* The sheet's own room for what a phone's full height leaves under the screen: none is here. */
+    padding-bottom: 0 !important;
   }
   /* The card is beside the map's tools and messages here, not under them, so none rides its top. */
   [data-app='studio'] [data-map-box]:has([data-floats='card']:not([hidden])) [data-dock-follower] {

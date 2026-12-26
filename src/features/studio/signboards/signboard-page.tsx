@@ -1,38 +1,32 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
-import { Switch } from '@/design-system/primitives/switch';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
-import { LibraryTitle } from './library-title';
+import { LibraryMarks } from './library-marks';
 import { PictureBox } from './picture-box';
-import { SignboardForm } from './signboard-form';
+import { SignboardFields } from './signboard-fields';
+import { SignboardFormFoot } from './signboard-form-foot';
 import type { SignboardRoute } from './signboard-routes';
 import { SignboardRoutesList } from './signboard-routes-list';
+import { SignboardWaySwitch, type WaySwitch } from './signboard-way-switch';
 import { TakeOutDialog } from './take-out-dialog';
+import { useSignboardForm } from './use-signboard-form';
+import { ReadingSheet } from '../common/reading-sheet';
 import type { Signboard } from '../data/signboard-library-read';
 import { useSaveSignboardMutation } from '../data/use-save-signboard-mutation';
 import { useSignboardTakenOutMutation } from '../data/use-signboard-taken-out-mutation';
+import { DeleteIcon } from '../drawing/draw-toolbar-icons';
 import { MenuButton } from '../panels/menu-button';
 import { MoreIcon } from '../panels/route-line-icons';
-
-/** Whether the way on the route card shows the signboard, and switching it. */
-export interface WaySwitch {
-  /** "Shown to commuters going northbound". */
-  label: string;
-  isOn: boolean;
-  /** Why the last switch was refused. */
-  problem: string | null;
-  /** Why it can't be switched: another editor holds the route's draft. Null when it can. */
-  lockedReason: string | null;
-  onSwitch: () => void;
-}
 
 interface SignboardPageProps {
   signboard: Signboard;
   hotspots: HotspotRow[];
-  /** The map beside it, to pick a hotspot on; null where it covers the map. */
+  /** Where its board stands over its places; null while the map is another of the studio's. */
   map: MapLibreMap | null;
+  /** The map is beside the panel, to pick a hotspot on; not on a phone, where the panel covers it. */
+  canPickOnMap: boolean;
   routes: readonly SignboardRoute[];
   /** Null while the way's list can't be changed: the draft is being read, or can't be. */
   way: WaySwitch | null;
@@ -40,81 +34,78 @@ interface SignboardPageProps {
   onDone: () => void;
 }
 
-const MENU = [{ id: 'take-out', label: 'Take out of the library', isDestructive: true }] as const;
+const MENU = [
+  {
+    id: 'take-out',
+    label: 'Take out of the library',
+    icon: <DeleteIcon />,
+    isDestructive: true,
+  },
+];
 
-/** One signboard (Figma 5485:10417): its picture, name and hotspots, and the routes that show it. */
+/** One signboard (Figma 69:1690): its picture, name and hotspots, and the routes that show it. */
 export function SignboardPage({
   signboard,
   hotspots,
   map,
+  canPickOnMap,
   routes,
   way,
   onDone,
 }: SignboardPageProps) {
-  const titleId = useId();
-  const wayId = useId();
-  const lockedId = useId();
   const [isAsking, setIsAsking] = useState(false);
   const save = useSaveSignboardMutation();
   const takeOut = useSignboardTakenOutMutation();
+  const form = useSignboardForm({
+    initial: signboard,
+    hotspots,
+    map: canPickOnMap ? map : null,
+    isSaving: save.isPending,
+    onSave: (facts) =>
+      save.mutate({ id: signboard.id, picture: null, ...facts }, { onSuccess: onDone }),
+  });
   return (
-    <section aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 p-4">
-        <LibraryTitle
-          id={titleId}
-          title={signboard.name}
-          onBack={onDone}
-          action={
-            <MenuButton
-              label="More"
-              icon={<MoreIcon />}
-              look="small-icon"
-              choices={MENU}
-              onChoose={() => setIsAsking(true)}
-            />
-          }
-        />
-      </div>
-      <SignboardForm
-        initial={signboard}
-        hotspots={hotspots}
-        map={map}
-        picture={<PictureBox src={signboard.src} />}
-        problem={save.error?.message ?? null}
-        isSaving={save.isPending}
-        onSave={(facts) =>
-          save.mutate({ id: signboard.id, picture: null, ...facts }, { onSuccess: onDone })
+    <>
+      <ReadingSheet
+        testId="card"
+        label={signboard.name}
+        title={signboard.name}
+        backLabel="Back"
+        onBack={onDone}
+        opensAt="full"
+        closesOnPull={false}
+        menu={
+          <MenuButton
+            label="More"
+            icon={<MoreIcon />}
+            look="small-icon"
+            choices={MENU}
+            onChoose={() => setIsAsking(true)}
+          />
         }
-        onCancel={onDone}
+        foot={
+          <SignboardFormFoot
+            formId={form.id}
+            isSaving={save.isPending}
+            problem={save.error?.message ?? null}
+            onCancel={onDone}
+          />
+        }
       >
-        {way && (
-          <div className="flex w-full flex-col gap-1">
-            <div className="flex w-full items-center gap-3">
-              <span id={wayId} className="min-w-0 flex-1 text-sm/5 font-semibold text-text-primary">
-                {way.label}
-              </span>
-              <Switch
-                state={way.isOn ? 'on' : 'rest'}
-                labelledBy={wayId}
-                disabled={way.lockedReason !== null}
-                aria-describedby={way.lockedReason === null ? undefined : lockedId}
-                onClick={way.onSwitch}
-              />
-            </div>
-            {way.lockedReason && (
-              <p id={lockedId} role="status" className="text-xs/4 text-text-tertiary">
-                {way.lockedReason}
-              </p>
-            )}
-            {way.problem && (
-              <p role="alert" className="text-sm/5 text-content-error">
-                {way.problem}
-              </p>
-            )}
-          </div>
-        )}
-        <SignboardRoutesList routes={routes} />
-      </SignboardForm>
+        <PictureBox src={signboard.src} />
+        <SignboardFields form={form} hotspots={hotspots} hasMap={canPickOnMap}>
+          <hr className="border-para-border-subtle" />
+          {way && <SignboardWaySwitch way={way} />}
+          <SignboardRoutesList routes={routes} />
+        </SignboardFields>
+      </ReadingSheet>
+      {map && (
+        <LibraryMarks
+          map={map}
+          signboards={[{ src: signboard.src, hotspotIds: form.hotspotIds }]}
+          hotspots={hotspots}
+        />
+      )}
       {isAsking && (
         <TakeOutDialog
           name={signboard.name}
@@ -130,6 +121,6 @@ export function SignboardPage({
           }
         />
       )}
-    </section>
+    </>
   );
 }

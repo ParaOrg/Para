@@ -502,13 +502,16 @@ async function editBox(editor, [lng, lat]) {
   const edit = editor.getByRole('button', { name: 'Edit hintuan' });
   await edit.waitFor({ timeout: 10000 });
   // A phone's card opens part-way up with Edit under the fold: its handle raises it a third a tap.
+  // A computer's shows no handle, and a press that a slow machine is late with has only to wait.
+  const handle = editor.getByTestId('dock-handle').first();
   const isPressed = () =>
     edit.click({ timeout: 1500 }).then(
       () => true,
       () => false,
     );
-  for (let i = 0; i < 4 && !(await isPressed()); i++)
-    await editor.getByTestId('dock-handle').first().click();
+  if (await handle.isVisible())
+    for (let i = 0; i < 4 && !(await isPressed()); i++) await handle.click();
+  else await edit.click();
   // Its box first, then its names and what it links.
   const panel = await toBoxDetails(editor);
   await editor.getByText('Reading the lines near it…').waitFor({ state: 'detached' });

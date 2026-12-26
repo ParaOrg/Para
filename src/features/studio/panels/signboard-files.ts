@@ -17,6 +17,6 @@ export function pickSvgs(files: readonly File[]): PickedSvgs {
   const more = skipped.length > 1 ? ` +${skipped.length - 1} more` : '';
   return {
     svgs,
-    notice: `Only SVG files can be signboards — skipped ${skipped[0].name}${more}. Export it as SVG and try again.`,
+    notice: `Only SVG files can be signboards. Skipped ${skipped[0].name}${more}. Export it as SVG and try again.`,
   };
 }

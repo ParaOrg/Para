@@ -19,6 +19,7 @@ const boards = {
   shown: shown(FAIRVIEW, BAYAN),
   offered: [LITEX, BUENDIA],
   problem: null,
+  lockedReason: null,
   switchOn: fn(),
   switchOff: fn(),
   moveBy: fn(() => 0),
@@ -79,6 +80,23 @@ export const OnlyOffered: Story = { args: { boards: { ...boards, shown: [] } } }
 
 export const NothingFromItsPlaces: Story = {
   args: { boards: { ...boards, shown: [], offered: [] } },
+};
+
+/** Another editor holds the route: what is on is there to read, and why it can't be switched. */
+export const RouteHeldByAnother: Story = {
+  args: {
+    boards: {
+      ...boards,
+      lockedReason: 'This route is being changed by Ana, so its signboards can’t be switched.',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('switch')).toHaveLength(2);
+    for (const toggle of canvas.getAllByRole('switch')) await expect(toggle).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: 'Add a signboard' })).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'All signboards' })).toBeEnabled();
+  },
 };
 
 /** A listed file the library does not know is there to be switched off. */

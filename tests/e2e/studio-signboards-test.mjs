@@ -23,7 +23,7 @@
 // library, but not while another map covers it, when its boards leave the map
 // too. With another editor at work:
 // their change to a signboard is kept, and their draft of the route switches
-// nothing and is not shown as the route's. With Edit route: Approve there
+// nothing, on the card or in the library, and is not shown as the route's. With Edit route: Approve there
 // publishes the boards switched. A read that fails later keeps what was typed.
 import { createHash } from 'node:crypto';
 
@@ -330,7 +330,9 @@ async function openRoute(page) {
 }
 
 const card = (page) => page.getByTestId('route-signboards');
-const panel = (page) => page.getByTestId('signboard-library');
+/** The library's panel on show: its list is kept, hidden, behind a signboard opened from it. */
+const panel = (page) =>
+  page.getByTestId('signboard-library').getByTestId('card').filter({ visible: true });
 const rowsIn = (scope) => scope.getByTestId('signboard-row');
 /** The card's rows as text: "SM Fairview on", in the order they stand. */
 const boardsOf = (page) =>
@@ -361,7 +363,7 @@ const approvedWrites = (db) =>
 // ---- The card.
 const { page, db, bucket, uploads } = await studio({ ...map, ...library });
 await openRoute(page);
-const FIRST = ['SM Fairview on', 'Unnamed signboard on', 'Tala Malaria off', 'Bayan Simbahan off'];
+const FIRST = ['SM Fairview on', 'Old board on', 'Tala Malaria off', 'Bayan Simbahan off'];
 let rows = await settled(() => boardsOf(page), FIRST);
 check(
   'the boards on come first, one of them unknown to the library, then those of the places passed',
@@ -370,7 +372,7 @@ check(
 );
 check(
   'the card says whom they are shown to',
-  await card(page).getByText('Shown to commuters going northbound · 2').isVisible(),
+  await card(page).getByText('Shown to commuters going northbound').isVisible(),
 );
 
 await rowsIn(card(page)).first().hover();
@@ -384,8 +386,8 @@ const fairviewAt = await page.evaluate((c) => {
 check(
   'pointed at, a board stands over its hotspot',
   Math.abs(markAt.x + markAt.width / 2 - fairviewAt[0]) < 3 &&
-    markAt.y + markAt.height > fairviewAt[1] &&
-    markAt.y < fairviewAt[1] - 40,
+    markAt.y + markAt.height < fairviewAt[1] - 10 &&
+    markAt.y + markAt.height > fairviewAt[1] - 40,
 );
 await page.mouse.move(900, 780);
 await toggleOf(page, 'Tala Malaria').focus();
@@ -403,7 +405,7 @@ await toggleOf(page, 'Bayan Simbahan').click();
 rows = await boardsOf(page);
 check(
   'two quick switches both show at once',
-  isList(rows, ['SM Fairview on', 'Unnamed signboard on', 'Tala Malaria on', 'Bayan Simbahan on']),
+  isList(rows, ['SM Fairview on', 'Old board on', 'Tala Malaria on', 'Bayan Simbahan on']),
   rows.join(', '),
 );
 const BOTH = ['fairview-old.svg', 'unknown.svg', 'tala.svg', 'bayan.svg'];
@@ -414,7 +416,7 @@ check(
   await toggleOf(page, 'Bayan Simbahan').evaluate((el) => el === document.activeElement),
 );
 
-await toggleOf(page, 'Unnamed signboard').click();
+await toggleOf(page, 'Old board').click();
 const WITHOUT = ['fairview-old.svg', 'tala.svg', 'bayan.svg'];
 list = await settled(() => drafted(db), WITHOUT);
 check('a file the library does not know is switched off', isList(list, WITHOUT), String(list));
@@ -529,11 +531,15 @@ await tapAt(page, AWAY);
 await panel(page).getByTestId('chosen-place').waitFor({ timeout: 5000 });
 check(
   'a hotspot tapped on the map is added, and no card opens',
-  (await panel(page).getByTestId('chosen-place').innerText()).trim() === 'Quiapo' &&
-    (await page.getByTestId('chosen-hotspot').count()) === 1 &&
+  (await panel(page).getByTestId('chosen-place').innerText()).startsWith('Quiapo\nHintuan') &&
+    (await page.getByTestId('signboard-mark').count()) === 1 &&
     (await panel(page).isVisible()),
 );
 await panel(page).getByRole('textbox', { name: 'Name' }).fill('Centris EDSA');
+check(
+  'the name says how many of its letters are used',
+  await panel(page).getByText('12 of 80 letters').isVisible(),
+);
 await panel(page).getByRole('button', { name: 'Save signboard' }).click();
 await panel(page).getByRole('searchbox').waitFor({ timeout: 5000 });
 const centris = db.tables.signboard.find((s) => s.id === BOARDS[4].id);
@@ -670,7 +676,7 @@ await page.close();
   await page.close();
 }
 
-// ---- On a phone: the library over the whole screen, and Back a step at a time.
+// ---- On a phone: the library as a sheet, and Back a step at a time.
 {
   const { page } = await studio({ ...map, ...library }, { width: 390, height: 844 });
   await tapRoute(page);
@@ -684,15 +690,40 @@ await page.close();
   }
   await card(page).getByRole('button', { name: 'All signboards' }).click();
   await panel(page).getByTestId('library-row').first().waitFor({ timeout: 5000 });
-  const covers = await panel(page).boundingBox();
+  /** Where the sheet stands, and whether anything in it is cut off at its side. */
+  const sheetNow = async () => ({
+    ...(await panel(page).boundingBox()),
+    isWhole: await panel(page).evaluate((el) => el.scrollWidth <= el.clientWidth),
+  });
+  await waitFor(async () => (await sheetNow()).y < 300, 3000);
+  const list = await sheetNow();
+  const inSight = await page.getByTestId('signboard-mark').evaluateAll(
+    (marks, sheetTop) =>
+      marks.filter((mark) => {
+        const { top, bottom } = mark.getBoundingClientRect();
+        return top > 0 && bottom < sheetTop;
+      }).length,
+    list.y,
+  );
   check(
-    'on a phone the library covers the screen, with nothing cut off at its side',
-    covers.width === 390 &&
-      covers.height === 844 &&
-      (await panel(page).evaluate((el) => el.scrollWidth <= el.clientWidth)),
+    'on a phone the library is a sheet over three quarters of the map, a board in sight over it',
+    list.width === 390 && list.isWhole && list.y > 200 && inSight >= 1,
+    `at ${Math.round(list.y)}, ${inSight} in sight`,
   );
   await panel(page).getByTestId('library-row').first().click();
   await panel(page).getByRole('textbox', { name: 'Name' }).waitFor();
+  await waitFor(async () => (await sheetNow()).y < 100, 3000);
+  const form = await sheetNow();
+  const save = await panel(page).getByRole('button', { name: 'Save signboard' }).boundingBox();
+  check(
+    'and a signboard one over all of it, its Save at the foot of the screen, with no map to pick on',
+    form.y < 100 &&
+      form.isWhole &&
+      save.y + save.height <= 844 &&
+      save.y > 750 &&
+      (await panel(page).getByText('Or click one on the map.').count()) === 0,
+    `at ${Math.round(form.y)}, Save to ${Math.round(save.y + save.height)}`,
+  );
   await page.evaluate(() => window.history.back());
   await panel(page).getByRole('searchbox').waitFor({ timeout: 5000 });
   check(
@@ -874,16 +905,17 @@ await page.close();
     window.__map.jumpTo({ center: c, zoom: 16 });
   }, AWAY);
   await page.waitForFunction(() => window.__map.loaded());
+  const chosen = await count('signboard-mark');
   await show('Contributors');
-  const chosenBehind = await count('chosen-hotspot');
+  const chosenBehind = await count('signboard-mark');
   await tapAt(page, AWAY);
   await page.waitForTimeout(500);
   await show('Playground');
   const typed = await panel(page).getByRole('textbox', { name: 'Name' }).inputValue();
   check(
     'so do a signboard’s hotspots, and a hotspot tapped on the Contributors map is not added to it',
-    chosenBehind === 0 && (await count('chosen-hotspot')) === 1 && typed === 'Typed name',
-    `${chosenBehind}, then ${await count('chosen-hotspot')}, "${typed}"`,
+    chosenBehind === 0 && (await count('signboard-mark')) === chosen && typed === 'Typed name',
+    `${chosenBehind}, then ${await count('signboard-mark')}, "${typed}"`,
   );
   await page.close();
 }
@@ -943,6 +975,34 @@ await page.close();
     'and a board only their draft shows reads as it is published: off',
     (await toggle.isDisabled()) && (await toggle.getAttribute('aria-checked')) === 'false',
   );
+  await page.close();
+}
+
+// ---- Another editor's draft of the route, there before this one opened it.
+{
+  const { page } = await studio({
+    ...map,
+    ...library,
+    draft: [draftRow({ editor_id: ANOTHER_EDITOR })],
+  });
+  await openRoute(page);
+  const published = ['SM Fairview on', 'Old board on'];
+  rows = await settled(() => boardsOf(page), published);
+  const toggles = card(page).getByRole('switch');
+  check(
+    'a route another editor holds lists the boards it is published with, not to be switched, and why',
+    isList(rows, published) &&
+      (await toggles.nth(0).isDisabled()) &&
+      (await toggles.nth(1).isDisabled()) &&
+      (await card(page).getByRole('button', { name: 'Add a signboard' }).count()) === 0 &&
+      (await card(page)
+        .getByText(/^This route is being changed by another editor/)
+        .isVisible()),
+    rows.join(', '),
+  );
+  await card(page).getByRole('button', { name: 'All signboards' }).click();
+  await panel(page).getByTestId('library-row').first().waitFor({ timeout: 5000 });
+  check('and the library still opens from it', (await panel(page).count()) === 1);
   await page.close();
 }
 
@@ -1040,7 +1100,7 @@ await page.close();
   await tapRoute(page, [DRAFTED_LINE[0][0], 14.705]);
   const words = (scope) => scope.getByText(/^Shown to commuters/).innerText();
   await card(page).getByRole('switch').first().waitFor({ timeout: 10000 });
-  const onCard = (await words(card(page))).split(' · ')[0];
+  const onCard = await words(card(page));
   await card(page).getByRole('button', { name: 'All signboards' }).click();
   const bayan = panel(page).getByRole('button', { name: /^Bayan Simbahan/ });
   await bayan.waitFor();
