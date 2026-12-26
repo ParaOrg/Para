@@ -166,6 +166,7 @@ export const Phone: Story = {
     const tool = await toolOf(canvasElement, 'Map design');
     await waitFor(() => expect(tool).toBeEnabled());
     await userEvent.click(tool);
-    await expect(within(canvasElement).getByRole('dialog')).toBeVisible();
+    // It fades in, so it is not to be seen on its first frame.
+    await waitFor(() => expect(within(canvasElement).getByRole('dialog')).toBeVisible());
   },
 };
