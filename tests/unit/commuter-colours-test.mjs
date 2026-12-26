@@ -81,6 +81,7 @@ const WORDS_ON = [
   ),
   ['text-tertiary', 'surface-default'],
   ['text-primary', 'surface-selected'],
+  ['text-secondary', 'surface-selected'],
   ['text-action', 'surface-selected'],
   ['text-primary', 'action-secondary'],
   ['text-inverse', 'surface-inverse'],
@@ -88,6 +89,7 @@ const WORDS_ON = [
   ['text-on-action', 'action-primary-hover'],
   ['text-on-action', 'action-primary-pressed'],
   ...['success', 'warning', 'danger', 'info'].map((s) => ['text-' + s, 'status-' + s]),
+  ['text-primary', 'status-danger'],
   ['end-on', 'end-start'],
   ['end-on', 'end-end'],
   ['point-on-disc', 'point-disc'],
@@ -113,3 +115,17 @@ for (const [appearance, colours] of [
     assert.deepEqual(faint, []);
   });
 }
+
+test("the studio's own colours resolve, and its red buttons' words can be read", () => {
+  const css = read('../../src/design-system/foundation/studio-colours.css');
+  const own = new Map(declaredIn(['studio', css], ':root'));
+  assert.ok(own.size > 0);
+  for (const value of own.values()) hexOf(value);
+  const words = hexOf(LIGHT.get('text-on-action'));
+  const fills = [...own].filter(([name]) => name.startsWith('action-'));
+  assert.ok(fills.length > 0);
+  assert.deepEqual(
+    fills.filter(([, value]) => contrast(words, hexOf(value)) < 4.5),
+    [],
+  );
+});
