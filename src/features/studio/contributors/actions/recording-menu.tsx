@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { EyeClosedIcon, EyeOpenIcon } from '@/design-system/primitives/field-icons';
 import { IconButton } from '@/design-system/primitives/icon-button';
 import { DeleteIcon } from '@/shared/ui/delete-icon';
-import { CloseIcon } from '@/shared/ui/route-icons';
+import { CloseIcon, ReloadIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
 import { MENU, MENU_ITEM, MENU_WORDS } from '../../common/menu-look';
@@ -20,7 +20,7 @@ interface RecordingMenuProps {
   onChoose: (action: RecordingMenuAction) => void;
 }
 
-/** The opened recording's ⋮ (6g, 5460:9372): hide it, block its phone, delete it. */
+/** The opened recording's ⋮ (the studio's Figma, J8): hide it, block its phone, delete it. */
 export function RecordingMenu({ isHidden, phone, onChoose }: RecordingMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const menuId = useId();
@@ -57,23 +57,23 @@ export function RecordingMenu({ isHidden, phone, onChoose }: RecordingMenuProps)
           tabIndex={-1}
           aria-label="More"
           onKeyDown={handleMenuKeyDown}
-          className={cn(MENU, 'absolute top-full right-0 z-30 mt-1 flex w-69 flex-col')}
+          className={cn(MENU, 'absolute top-full right-0 z-30 mt-1 flex w-60 flex-col p-1')}
         >
           <MenuItem
             icon={isHidden ? <EyeOpenIcon /> : <EyeClosedIcon />}
-            label={isHidden ? 'Show again' : 'Hide'}
+            label={isHidden ? 'Show again' : 'Hide this recording'}
             onChoose={() => choose(isHidden ? 'show' : 'hide')}
           />
           {phoneChoice && (
             <MenuItem
-              icon={<CloseIcon />}
+              icon={phoneChoice.action === 'retry' ? <ReloadIcon /> : <CloseIcon />}
               label={phoneChoice.label}
               detail={phoneChoice.detail}
               isDisabled={phoneChoice.action === null}
               onChoose={() => choose(phoneChoice.action)}
             />
           )}
-          <div role="separator" className="my-2 border-t border-para-border-subtle" />
+          <div role="separator" className="-mx-1 my-1 border-t border-para-border-subtle" />
           <MenuItem
             icon={<DeleteIcon />}
             label="Delete from Para"
@@ -118,13 +118,13 @@ function MenuItem({
           : MENU_WORDS[isDestructive ? 'destructive' : 'default'],
       )}
     >
-      <span aria-hidden className="size-4 shrink-0 *:size-full">
+      <span aria-hidden className="mt-0.5 size-4 shrink-0 self-start *:size-full">
         {icon}
       </span>
       <span className="flex min-w-0 flex-col">
         <span>{label}</span>
         {detail && (
-          <span className="text-xs/4 font-normal wrap-break-word text-para-text-secondary">
+          <span className="text-xs/4 font-medium wrap-break-word text-para-text-secondary">
             {detail}
           </span>
         )}

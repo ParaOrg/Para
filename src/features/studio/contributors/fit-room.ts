@@ -1,21 +1,29 @@
 /** The room round an opened recording, for its pins and their names. */
 const ROOM_PX = 64;
-/** The share of a phone's map under the panel, which stands over its foot. */
-const SHEET_SHARE = 0.55;
-/** The panel's own width as a card over the map's left, with the gap before it. */
-const CARD_PX = 16 + 384;
+/** The least of the map a recording is fitted in, whatever stands over the rest. */
+const LEAST_PX = 80;
 
-/** How tall an opened recording's strip is along the map's foot (map-foot.tsx). */
-export const STRIP_PX = 216;
+/** The card On the map with the gap beside it, over a computer's map (map-card.tsx). */
+const MAP_CARD_PX = 248 + 16;
+/** Narrower than this the line is not made smaller still to clear that card, which is short. */
+const WIDE_ENOUGH_PX = 480;
 
-/** Where the panel stands: beside the map, a card over its left, or a sheet over its foot. */
-export type PanelPlace = 'beside' | 'card' | 'sheet';
+interface Taken {
+  /** How far the panel reaches over the map from its left. */
+  left: number;
+  /** How tall the phone's sheet, or the strip, stands over its foot. */
+  foot: number;
+  hasMapCard: boolean;
+}
 
 /** The padding that fits an opened recording in the part of the map the panel and strip leave clear. */
-export const fitRoom = (place: PanelPlace, mapHeight: number, isStripAtFoot: boolean) => ({
-  top: ROOM_PX,
-  right: ROOM_PX,
-  bottom:
-    ROOM_PX + (place === 'sheet' ? mapHeight * SHEET_SHARE : 0) + (isStripAtFoot ? STRIP_PX : 0),
-  left: ROOM_PX + (place === 'card' ? CARD_PX : 0),
-});
+export function fitRoom(map: { width: number; height: number }, { left, foot, hasMapCard }: Taken) {
+  const across = map.width - left - 2 * ROOM_PX;
+  const clearsCard = hasMapCard && across - MAP_CARD_PX >= WIDE_ENOUGH_PX;
+  return {
+    top: ROOM_PX,
+    right: ROOM_PX + (clearsCard ? MAP_CARD_PX : 0),
+    bottom: Math.min(ROOM_PX + foot, Math.max(ROOM_PX, map.height - ROOM_PX - LEAST_PX)),
+    left: Math.min(ROOM_PX + left, Math.max(ROOM_PX, map.width - ROOM_PX - LEAST_PX)),
+  };
+}

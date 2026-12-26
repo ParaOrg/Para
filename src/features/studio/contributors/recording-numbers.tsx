@@ -15,7 +15,7 @@ interface RecordingNumbersProps {
   times: Record<ContributionMode, number> | null;
 }
 
-/** A recording's three numbers over its Lakad and Sakay bar (5455:8547). */
+/** A recording's three numbers over its Lakad and Sakay bar (the studio's Figma, J3). */
 export function RecordingNumbers({ contribution: c, flagged, times }: RecordingNumbersProps) {
   const numbers = [
     { label: 'Time', value: duration(c.endedAt - c.startedAt) },
@@ -46,18 +46,18 @@ function ModeBar({ times, vehicle }: ModeBarProps) {
   const used = MODES.filter(({ mode }) => times[mode] > 0);
   return (
     <div className="flex flex-col gap-2">
-      <div aria-hidden className="flex h-3 gap-0.75 overflow-hidden rounded-full">
+      <div aria-hidden className="flex h-2.5 gap-0.75 *:rounded-full">
         {used.map(({ mode, bar }) => (
           <span key={mode} className={bar} style={{ flexGrow: times[mode], flexBasis: 0 }} />
         ))}
       </div>
       <ul className="flex justify-between gap-2">
         {used.map(({ mode, label, words }) => (
-          <li key={mode} className="flex items-center gap-1.5 text-sm/5 font-medium">
+          <li key={mode} className="flex items-center gap-1.5 text-sm/5">
             <span className={cn('size-4 *:size-full', words)}>
               {mode === 'walk' ? <WalkIcon /> : <VehicleIcon vehicle={vehicle} />}
             </span>
-            <span className="text-text-primary">
+            <span className="text-para-text-primary">
               {label} {duration(times[mode])}
             </span>
           </li>

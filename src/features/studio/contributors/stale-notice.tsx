@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 
-import { Button } from '@/design-system/primitives/button';
+import { PanelNote } from '../common/panel-note';
 
 interface StaleNoticeProps {
   /** What failed, and what this stands over instead. */
@@ -15,31 +15,31 @@ export function StaleNotice({ words, isReading, onRetry }: StaleNoticeProps) {
   // Read again, it goes with its button: the focus moves to the heading of what it stood over.
   useLayoutEffect(() => {
     const notice = noticeRef.current;
+    const panel = notice?.closest('[role="region"]');
     return () => {
-      if (notice?.contains(document.activeElement))
-        notice.parentElement?.querySelector('h2')?.focus();
+      if (notice?.contains(document.activeElement)) panel?.querySelector('h2')?.focus();
     };
   }, []);
   return (
-    <div
-      ref={noticeRef}
-      className="flex shrink-0 items-center justify-between gap-3 border-b border-border-primary px-4 py-2"
-    >
-      <p role="status" className="text-xs/4 text-text-secondary">
+    <div ref={noticeRef} className="shrink-0">
+      <PanelNote
+        tone={isReading ? 'busy' : 'offline'}
+        footer={
+          <button
+            type="button"
+            // Not disabled, which would drop the focus from it.
+            aria-disabled={isReading}
+            onClick={() => {
+              if (!isReading) onRetry();
+            }}
+            className="rounded-sm font-semibold text-para-text-action hover:underline aria-disabled:text-para-text-disabled aria-disabled:no-underline"
+          >
+            Try again
+          </button>
+        }
+      >
         {isReading ? 'Reading again…' : words}
-      </p>
-      <div className="shrink-0">
-        <Button
-          variant="secondary"
-          size="small"
-          label="Try again"
-          // Not disabled, which would drop the focus from it.
-          aria-disabled={isReading}
-          onClick={() => {
-            if (!isReading) onRetry();
-          }}
-        />
-      </div>
+      </PanelNote>
     </div>
   );
 }

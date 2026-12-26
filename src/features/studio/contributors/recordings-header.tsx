@@ -1,59 +1,41 @@
-import { useId } from 'react';
+import type { ReactNode } from 'react';
 
-import { Switch } from '@/design-system/primitives/switch';
-
-import { CONTRIBUTION_VEHICLES, vehicleName } from './contribution-format';
-import type { ContributionTab, RideFilter } from './contribution-tabs';
-import { FilterPill, type FilterOption } from './filter-pill';
+import type { ContributionTab } from './contribution-tabs';
+import { RecordingsFiltersRow } from './recordings-filters-row';
 import { RecordingsTabs } from './recordings-tabs';
 import type { RecordingsFilters } from './use-recordings-filters';
-import { CONTRIBUTION_PERIODS } from '../data/contributions-read';
-
-const PERIODS = CONTRIBUTION_PERIODS.map((days) => ({ value: days, label: `Last ${days} days` }));
-const RIDES: readonly FilterOption<RideFilter>[] = [
-  { value: 'any', label: 'Any ride' },
-  ...CONTRIBUTION_VEHICLES.map((vehicle) => ({ value: vehicle, label: vehicleName(vehicle) })),
-  { value: 'not-said', label: vehicleName(null) },
-];
 
 interface RecordingsHeaderProps {
   headingId: string;
   filters: RecordingsFilters;
   counts: Record<ContributionTab, number> | null;
+  countListed: number | null;
+  isPhone: boolean;
+  /** Under the name, when the list could not be read again. */
+  notice: ReactNode;
 }
 
-/** The list's top (5455:8343): its name, its three views, and what they are narrowed to. */
-export function RecordingsHeader({ headingId, filters, counts }: RecordingsHeaderProps) {
-  const hiddenId = useId();
+/** The list's top (the studio's Figma, J1): its name, its three views, and what they are narrowed to. */
+export function RecordingsHeader({
+  headingId,
+  filters,
+  counts,
+  countListed,
+  isPhone,
+  notice,
+}: RecordingsHeaderProps) {
   return (
-    <header className="flex shrink-0 flex-col gap-3 border-b border-border-primary px-4 pt-4 pb-3">
+    <header className="flex shrink-0 flex-col gap-4 px-4 pb-3 sm:pt-4 lg:gap-6 lg:px-5 lg:pt-5">
       <h2
         id={headingId}
         tabIndex={-1}
-        className="text-xl/7 font-bold text-text-primary outline-none"
+        className="text-xl/7 font-bold text-para-text-primary outline-none max-sm:-mt-0.5"
       >
         Recordings
       </h2>
+      {notice}
       <RecordingsTabs tab={filters.tab} counts={counts} onChange={filters.setTab} />
-      <div className="flex flex-wrap items-center gap-2">
-        <FilterPill
-          label="Received in"
-          value={filters.days}
-          options={PERIODS}
-          onChange={filters.setDays}
-        />
-        <FilterPill label="Ride" value={filters.ride} options={RIDES} onChange={filters.setRide} />
-        <div className="ml-auto flex items-center gap-2">
-          <span id={hiddenId} className="text-sm/5 text-text-secondary">
-            Hidden
-          </span>
-          <Switch
-            state={filters.showHidden ? 'on' : 'rest'}
-            labelledBy={hiddenId}
-            onClick={() => filters.setShowHidden(!filters.showHidden)}
-          />
-        </div>
-      </div>
+      <RecordingsFiltersRow filters={filters} countListed={countListed} isPhone={isPhone} />
     </header>
   );
 }

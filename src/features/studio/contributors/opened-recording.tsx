@@ -1,60 +1,33 @@
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { controlPointsOf } from './actions/contribution-start';
-import type { ContributionStart } from './actions/contribution-start';
+import { lineStart, marksOnRide } from './actions/line-start';
 import { RecordingActions } from './actions/recording-actions';
 import { UseLineFooter } from './actions/use-line-footer';
-import { isCutAtLimit, type WayPoint } from './along-the-way';
+import { isCutAtLimit } from './along-the-way';
 import { minutes } from './contribution-format';
-import type { ContributorsNotice } from './contributors-notice';
 import { CutNotice } from './cut-notice';
+import { HiddenNotice } from './hidden-notice';
 import { lineOffer } from './line-offer';
+import type { OpenedRecordingProps } from './opened-recording-props';
+import { PANEL_BODY } from './panel-look';
 import { RecordingHeading } from './recording-heading';
 import { RecordingNumbers } from './recording-numbers';
 import { RecordingReading } from './recording-reading';
-import { timeByMode } from './recording-stretches';
+import { timeByMode, type Stretch } from './recording-stretches';
 import { RideRows } from './ride-rows';
-import type { OpenedRecordingState } from './use-opened-recording';
 import { partOffer } from './use-taken-part';
 import { WayList } from './way-list';
-import type { Contribution } from '../data/contributions-read';
 
-interface OpenedRecordingProps {
-  contribution: Contribution;
-  recording: Pick<
-    OpenedRecordingState,
-    | 'detail'
-    | 'isAvailable'
-    | 'isReading'
-    | 'hasFailed'
-    | 'retry'
-    | 'stretches'
-    | 'way'
-    | 'placeOf'
-    | 'highlightedPiece'
-    | 'highlight'
-  >;
-  /** The strip, on a screen with no room for it along the map's foot. */
-  strip?: ReactNode;
-  /** Whether hidden recordings are listed: hiding one then leaves it open. */
-  showHidden: boolean;
-  /** The database is being asked whether the recording may still be drawn from. */
-  isStarting: boolean;
-  onStart: (start: ContributionStart) => void;
-  /** From a row along the way, where there is no strip to open its card from. */
-  onDrawHintuan?: (place: WayPoint) => void;
-  onTakePart: () => void;
-  onClose: () => void;
-  onNotice: (notice: ContributorsNotice) => void;
-}
-
-/** One recording opened from the list (6b, 5455:8547): what it holds, and what may be done with it. */
+/** One recording opened from the list (the studio's Figma, J3): what it holds, and what may be done with it. */
 export function OpenedRecording({
   contribution: c,
   recording,
   strip,
+  isPhone,
+  notice,
+  litKey,
   showHidden,
   isStarting,
   onStart,
@@ -65,16 +38,14 @@ export function OpenedRecording({
 }: OpenedRecordingProps) {
   const headingId = useId();
   const { detail, isAvailable, stretches, way } = recording;
-  const isSettled = detail !== null || recording.hasFailed;
+  // Read, or it failed: until then, and once it may not be used, its two buttons are off.
+  const isSettled = isAvailable && (detail !== null || recording.hasFailed);
   const offer = lineOffer(c, stretches);
-  const start = (line: readonly LngLat[]) =>
-    onStart({
-      kind: 'direction',
-      contributionId: c.id,
-      points: controlPointsOf(line),
-      startName: c.startName,
-      endName: c.endName,
-    });
+  const hasWalk = stretches.some(({ mode }) => mode === 'walk');
+  const line = isSettled && offer.kind === 'line' ? offer : null;
+  /** The whole line, or one ride of it: null for a line all ridden, or whose trail was not read. */
+  const start = (line: readonly LngLat[], ride: Stretch | null) =>
+    onStart(lineStart(c, { line, stretches, marks: marksOnRide(way, ride) }));
   const phone = c.phoneCode === null ? [] : [`Phone ${c.phoneCode}`];
   const foot = [
     ...phone,
@@ -84,7 +55,7 @@ export function OpenedRecording({
 
   return (
     <div role="region" aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <div className={PANEL_BODY}>
         <RecordingHeading
           headingId={headingId}
           contribution={c}
@@ -98,19 +69,30 @@ export function OpenedRecording({
             />
           }
         />
+        {notice}
+        {c.hiddenAt !== null && (
+          <HiddenNotice
+            id={c.id}
+            hiddenAt={c.hiddenAt}
+            hiddenNote={c.hiddenNote}
+            onNotice={onNotice}
+          />
+        )}
         {isCutAtLimit(c) && <CutNotice />}
         <RecordingNumbers
           contribution={c}
           flagged={detail ? detail.marks.length : null}
           times={detail && timeByMode(detail, stretches)}
         />
-        {c.description && <p className="text-sm/5 text-text-primary">“{c.description}”</p>}
+        {strip}
+        {c.description && (
+          <p className="text-sm/5 wrap-break-word text-para-text-primary">“{c.description}”</p>
+        )}
         <RecordingReading
           recording={recording}
           withdrawnAt={c.consentWithdrawnAt}
           noLine={offer.kind === 'none' ? offer.why : null}
         />
-        {strip}
         <RideRows
           stretches={stretches}
           offer={offer}
@@ -120,23 +102,23 @@ export function OpenedRecording({
           highlightedPiece={recording.highlightedPiece}
           onHighlight={recording.highlight}
         />
-        {way.length > 0 && (
-          <WayList
-            contribution={c}
-            way={way}
-            placeOf={recording.placeOf}
-            isStarting={isStarting}
-            onDrawHintuan={onDrawHintuan}
-          />
-        )}
-        <p className="text-xs/4 text-text-tertiary">{foot}</p>
-      </div>
-      {isAvailable && isSettled && offer.kind === 'line' && (
-        <UseLineFooter
-          metres={offer.metres}
+        <WayList
+          contribution={c}
+          way={way}
+          placeOf={recording.placeOf}
+          litKey={litKey}
           isStarting={isStarting}
-          onUse={() => start(offer.line)}
-          onTakePart={partOffer(offer) ? onTakePart : undefined}
+          onDrawHintuan={onDrawHintuan}
+        />
+        <p className="text-xs/4 font-medium text-para-text-secondary">{foot}</p>
+      </div>
+      {(line !== null || !isSettled) && (
+        <UseLineFooter
+          metres={line && line.metres}
+          isStarting={isStarting}
+          isPhone={isPhone}
+          onUse={() => line && start(line.line, hasWalk ? line.ride : null)}
+          onTakePart={line && partOffer(line) ? onTakePart : undefined}
         />
       )}
     </div>

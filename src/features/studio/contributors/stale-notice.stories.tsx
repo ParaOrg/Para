@@ -14,9 +14,13 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="flex w-96 flex-col bg-bg-surface font-sn-pro">
+      <div
+        role="region"
+        aria-label="Recordings"
+        className="flex w-96 flex-col gap-4 p-4 font-sn-pro"
+      >
         <Story />
-        <h2 tabIndex={-1} className="p-4 text-xl/7 font-bold text-text-primary">
+        <h2 tabIndex={-1} className="text-xl/7 font-bold text-para-text-primary">
           Recordings
         </h2>
       </div>
