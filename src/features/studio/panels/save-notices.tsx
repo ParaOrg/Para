@@ -1,5 +1,7 @@
 import type { DirectionRow } from '@/features/routes/model/routes';
+import { cn } from '@/shared/utils/cn';
 
+import { noticeClasses } from './status-look';
 import { routeStreets } from '../drawing/streets';
 import type { Drawing } from '../drawing/use-drawing';
 
@@ -40,10 +42,10 @@ export function SaveNotices({
     <>
       {/* For a jeepney the street list says more than the two terminals do. */}
       {streets.names.length > 0 && (
-        <p data-testid="save-streets" className="mt-2 text-xs text-neutral-700">
+        <p data-testid="save-streets" className="mt-2 text-xs text-para-text-primary">
           via {streets.names.join(' → ')}
           {streets.straight > 0 && (
-            <span className="text-neutral-400">
+            <span className="text-para-text-secondary">
               {' '}
               · and {streets.straight} straight {streets.straight === 1 ? 'stretch' : 'stretches'}
             </span>
@@ -51,35 +53,25 @@ export function SaveNotices({
         </p>
       )}
       {streets.missing > 0 && (
-        <p className="mt-1 text-[11px] text-neutral-400">
+        <p className="mt-1 text-xs/4 text-para-text-secondary">
           No street names yet for{' '}
           {streets.missing === 1 ? 'one stretch' : `${streets.missing} stretches`} routed before
           they were recorded. Moving a point re-routes its stretches and fills them in.
         </p>
       )}
       {loop.map((text) => (
-        <p
-          key={text}
-          data-testid="save-loop"
-          className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900"
-        >
+        <p key={text} data-testid="save-loop" className={cn('mt-3 text-xs', noticeClasses('info'))}>
           {text}
         </p>
       ))}
       {passedTwice.length > 0 && (
-        <p
-          data-testid="save-passed-twice"
-          className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"
-        >
+        <p data-testid="save-passed-twice" className={cn('mt-3 text-xs', noticeClasses('warning'))}>
           This ikot passes {passedTwice.join(', ')} more than once. Only the first pass is listed,
           so a rider cannot pick the second.
         </p>
       )}
       {wrongWay && (
-        <p
-          data-testid="save-wrong-way"
-          className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"
-        >
+        <p data-testid="save-wrong-way" className={cn('mt-3 text-xs', noticeClasses('warning'))}>
           This is the slot for <strong>{wrongWay.direction}</strong>, but the line starts nearer{' '}
           {wrongWay.startsAt}. If you drew it from the wrong end, go back and redraw it starting at{' '}
           {wrongWay.from}; if the jeep really leaves from there, save anyway.
@@ -87,10 +79,7 @@ export function SaveNotices({
       )}
 
       {borrowed && (
-        <p
-          data-testid="save-borrowed"
-          className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900"
-        >
+        <p data-testid="save-borrowed" className={cn('mt-3 text-xs', noticeClasses('info'))}>
           Shares {(borrowed.metres / 1000).toFixed(2)} km with{' '}
           <strong>{borrowed.parent.name}</strong> ({borrowed.parent.route.name}), copied from it. If
           that line is changed later, this one can follow.
@@ -100,10 +89,7 @@ export function SaveNotices({
       {sameEnds && (
         <p
           data-testid="save-same-ends"
-          className={
-            'mt-3 rounded-lg px-3 py-2 text-xs ' +
-            (sameEnds.drawn ? 'bg-red-50 text-red-800' : 'bg-blue-50 text-blue-900')
-          }
+          className={cn('mt-3 text-xs', noticeClasses(sameEnds.drawn ? 'danger' : 'info'))}
         >
           {sameEnds.drawn ? (
             <>
@@ -121,7 +107,7 @@ export function SaveNotices({
       )}
 
       {!isLoop && hotspotsCount === 0 && (
-        <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <p className={cn('mt-4 text-xs', noticeClasses('warning'))}>
           No hotspots yet. A route is named after the hotspots at its two ends, so draw a terminal
           at each end of this line first — then come back and save.
         </p>

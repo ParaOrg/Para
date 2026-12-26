@@ -37,7 +37,7 @@ export function PointRow({ index, label, name, distance, isSelected, lit, onPick
       <span
         className={cn(
           'min-w-0 flex-1 truncate text-sm/5 font-medium',
-          isSelected ? 'text-parabrand-11' : 'text-text-primary',
+          isSelected ? 'text-para-text-action' : 'text-text-primary',
         )}
       >
         {name}

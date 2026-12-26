@@ -83,7 +83,7 @@ export function DraftPlaceCard({
         </div>
         <div className="flex">
           <dt className="w-35 shrink-0 font-medium">Status</dt>
-          <dd className="min-w-0 flex-1 text-text-error">Draft</dd>
+          <dd className="min-w-0 flex-1 text-para-text-warning">Draft</dd>
         </div>
       </dl>
       {lock ? (

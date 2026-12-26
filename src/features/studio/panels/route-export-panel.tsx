@@ -1,10 +1,10 @@
 import { useId } from 'react';
 
-import { Button } from '@/design-system/primitives/button';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Direction } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { BusyButton } from './busy-button';
 import { useRouteExport, type RouteExportCalls } from './use-route-export';
 import { EXPORT_FORMATS } from '../data/route-export';
 
@@ -50,7 +50,8 @@ export function RouteExportPanel({
       </h3>
       <div className="flex flex-wrap gap-2">
         {EXPORT_FORMATS.map(({ format, label }) => (
-          <Button
+          <BusyButton
+            isBusy={busyFormat === format}
             key={format}
             variant="secondary"
             label={busyFormat === format ? 'Exporting…' : label}

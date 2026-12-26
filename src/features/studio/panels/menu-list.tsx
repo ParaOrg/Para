@@ -2,6 +2,8 @@ import type { KeyboardEvent, Ref } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
+import { MENU, MENU_ITEM, MENU_WORDS } from './menu-look';
+
 /** One choice in a menu. */
 export interface MenuChoice {
   id: string;
@@ -24,11 +26,6 @@ interface MenuListProps {
 
 const ALIGN = { left: 'left-0', right: 'right-0' } satisfies Record<'left' | 'right', string>;
 
-const WORDS = {
-  default: 'text-content-primary',
-  destructive: 'text-content-error',
-} satisfies Record<'default' | 'destructive', string>;
-
 /**
  * The menu a studio menu button opens under it, in the New menu's look (new-menu.tsx), a
  * placeholder until the owner draws one. Its keyboard is its button's hook's (useNewMenu).
@@ -42,10 +39,7 @@ export function MenuList({ ref, id, label, choices, align, onChoose, onKeyDown }
       tabIndex={-1}
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cn(
-        'absolute top-full z-30 mt-1 flex w-48 flex-col gap-1 rounded-2xl bg-surface p-1.5 shadow-sm',
-        ALIGN[align],
-      )}
+      className={cn(MENU, 'absolute top-full z-30 mt-1 flex w-52 flex-col', ALIGN[align])}
     >
       {choices.map((choice) => (
         <button
@@ -53,10 +47,7 @@ export function MenuList({ ref, id, label, choices, align, onChoose, onKeyDown }
           type="button"
           role="menuitem"
           onClick={() => onChoose(choice.id)}
-          className={cn(
-            'flex w-full rounded-xl p-2 text-left font-sn-pro text-sm/5 font-semibold hover:bg-surface-secondary focus-visible:bg-surface-secondary',
-            WORDS[choice.isDestructive ? 'destructive' : 'default'],
-          )}
+          className={cn(MENU_ITEM, MENU_WORDS[choice.isDestructive ? 'destructive' : 'default'])}
         >
           {choice.label}
         </button>

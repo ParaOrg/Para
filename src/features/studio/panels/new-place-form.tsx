@@ -1,11 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
+import { Button } from '@/design-system/primitives/button';
 import { TextField } from '@/design-system/primitives/text-field';
 import type { HotspotKind, HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { BusyButton } from './busy-button';
 import { NEW_PLACE_SIDE_M, squareBox } from './new-place';
+import { NewPlaceKindField } from './new-place-kind-field';
 import { useNewPlaceSave } from './use-new-place-save';
 
 interface NewPlaceFormProps {
@@ -20,16 +23,6 @@ interface NewPlaceFormProps {
   onSaved: (place: HotspotRow) => void;
   onCancel: () => void;
 }
-
-interface KindOption {
-  kind: HotspotKind;
-  label: string;
-}
-
-const KINDS: KindOption[] = [
-  { kind: 'terminal', label: 'Terminal' },
-  { kind: 'hintuan', label: 'Hintuan' },
-];
 
 /**
  * A new place for one end of the route, made inside the save panel so the
@@ -74,12 +67,12 @@ export function NewPlaceForm({
       role="group"
       aria-labelledby={`${ids}-title`}
       onKeyDown={handleKeyDown}
-      className="mt-3 rounded-lg bg-neutral-50 px-3 py-3 ring-1 ring-neutral-200"
+      className="mt-3 rounded-xl bg-para-surface-raised px-3 py-3 ring-1 ring-para-border-default"
     >
-      <h3 id={`${ids}-title`} className="text-sm font-medium text-neutral-900">
+      <h3 id={`${ids}-title`} className="text-sm font-medium text-para-text-primary">
         New place for the {end.toLowerCase()}
       </h3>
-      <p className="mt-1 text-xs text-neutral-500">
+      <p className="mt-1 text-xs text-para-text-secondary">
         A small square box ({NEW_PLACE_SIDE_M} m a side) at the line&rsquo;s{' '}
         {end === 'Head' ? 'first' : 'last'} point. Reshape it later like any hotspot.
       </p>
@@ -114,46 +107,30 @@ export function NewPlaceForm({
         />
       </div>
 
-      <fieldset className="mt-3">
-        <legend className="text-xs font-medium text-neutral-700">Kind</legend>
-        <div className="mt-1 flex gap-4">
-          {KINDS.map((option) => (
-            <label key={option.kind} className="flex items-center gap-1.5 text-sm text-neutral-700">
-              <input
-                type="radio"
-                name={`${ids}-kind`}
-                checked={kind === option.kind}
-                onChange={() => setKind(option.kind)}
-              />
-              {option.label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <NewPlaceKindField value={kind} onChange={setKind} />
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="mt-3 text-sm text-para-text-danger">
           {error}
         </p>
       )}
 
-      <div className="mt-3 flex gap-2">
-        <button
-          type="button"
+      <div className="mt-3 flex gap-2 *:flex-1">
+        <Button
+          variant="secondary"
+          size="small"
+          label="Cancel"
           onClick={onCancel}
           disabled={isBusy}
-          className="flex-1 rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 ring-1 ring-neutral-300"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
+        />
+        <BusyButton
+          isBusy={isBusy}
+          variant="primary"
+          size="small"
+          label={isBusy ? 'Saving…' : 'Save place'}
           onClick={handleSave}
           disabled={isBusy || !isReady}
-          className="flex-1 rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
-        >
-          {isBusy ? 'Saving…' : 'Save place'}
-        </button>
+        />
       </div>
     </div>
   );

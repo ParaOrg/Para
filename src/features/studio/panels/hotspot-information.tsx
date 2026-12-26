@@ -41,7 +41,7 @@ export function HotspotInformation({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <h2 id={headingId} className="text-xl/7 font-semibold text-content-primary">
+        <h2 id={headingId} className="text-xl/7 font-bold text-content-primary">
           {label} Information
         </h2>
         {hasDraft && <StatusPill status="draft" />}
@@ -85,7 +85,7 @@ export function HotspotInformation({
             <option key={n} value={n} />
           ))}
         </datalist>
-        <p id={stopNameHintId} className="mt-1 text-[11px] text-content-disabled">
+        <p id={stopNameHintId} className="mt-1 text-xs/4 text-content-disabled">
           Boxes that share a hotspot name are one hotspot, whatever is written on each. Route names
           read it.
         </p>
