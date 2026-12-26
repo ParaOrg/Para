@@ -71,7 +71,7 @@ const withRoute =
     if (route) client.setQueryData(osmRouteKeys.route(route.id), route);
     return (
       <QueryClientProvider client={client}>
-        <div className="relative h-240 bg-bg-fill-secondary font-sn-pro">
+        <div className="relative h-240 bg-para-surface-sunken font-sn-pro">
           <Story />
         </div>
       </QueryClientProvider>
@@ -94,7 +94,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Its sketch, needs-work pill, actions and facts; Escape closes it. */
+/** Its sketch, needs-work words, actions and facts; Escape closes it. */
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -102,7 +102,7 @@ export const Default: Story = {
     // The focus moves in from an effect, which can run just after the play begins.
     await waitFor(() => expect(drawer).toHaveFocus());
     await expect(canvas.getByText('Needs work · 2 gaps')).toBeVisible();
-    await expect(canvas.getByText('2 — 82 m and 140 m')).toBeVisible();
+    await expect(canvas.getByText('2, of 82 m and 140 m')).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'Open in OSM' })).toHaveAttribute(
       'href',
       'https://www.openstreetmap.org/relation/14820931',
@@ -151,7 +151,7 @@ export const LongContent: Story = {
   },
 };
 
-/** A route that needs no work, has no ref and no name: no pill, no badge, "Relation …". */
+/** A route that needs no work, has no ref and no name: no needs-work words, "Relation …". */
 export const Plain: Story = {
   args: {
     summary: { ...SUMMARY, ref: '', name: '', gapCount: 0, stopCount: 6, isClipped: false },
@@ -183,9 +183,7 @@ export const CopyFailed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Copy link' }));
-    await expect(
-      await canvas.findByRole('button', { name: 'Couldn’t copy the link' }),
-    ).toBeVisible();
+    await expect(await canvas.findByText('Couldn’t copy the link.')).toBeVisible();
   },
 };
 
@@ -226,7 +224,7 @@ export const NotInPara: Story = {
 export const InParaChecking: Story = {
   args: { drawnState: { status: 'loading' } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('Checking…')).toBeVisible();
+    await expect(within(canvasElement).getByText('Checking')).toBeVisible();
   },
 };
 

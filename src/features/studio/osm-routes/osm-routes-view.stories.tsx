@@ -131,8 +131,10 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('No routes match these filters')).toBeVisible();
-    const table = within(canvas.getByRole('table'));
-    await userEvent.click(table.getByRole('button', { name: 'Clear filters' }));
+    // One beside the chips, and one in the table's place.
+    const [, inPlace] = canvas.getAllByRole('button', { name: 'Clear filters' });
+    if (!inPlace) throw new Error('No Clear filters in the table’s place');
+    await userEvent.click(inPlace);
     await expect(canvas.queryByText('No routes match these filters')).toBeNull();
   },
 };
@@ -171,7 +173,10 @@ export const LongContent: Story = {
   },
 };
 
-/** Sorted by name, A to Z: the arrow points up beside Name. */
+/** A phone: cards in the table's place, and the data's date in the credit. */
+export const Phone: Story = { globals: { viewport: { value: 'mobile1', isRotated: false } } };
+
+/** Sorted by name, A to Z: the arrow points up beside Route. */
 export const SortedAscending: Story = {
   args: { query: { ...DEFAULT_QUERY, sort: { key: 'name', direction: 'asc' } } },
 };

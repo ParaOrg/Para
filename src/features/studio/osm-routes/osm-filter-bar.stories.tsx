@@ -20,7 +20,7 @@ const meta = {
   parameters: { layout: 'padded' },
   decorators: [
     (Story) => (
-      <div className="h-120 bg-bg-surface">
+      <div className="h-120 bg-para-surface-default">
         <Story />
       </div>
     ),
@@ -38,7 +38,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Nothing filtered: each facet a dashed "+" chip, no Clear filters. */
+/** Filter's card opened, and one of its facets in it. */
+async function openFacet(canvas: ReturnType<typeof within>, facet: string): Promise<void> {
+  await userEvent.click(canvas.getByRole('button', { name: 'Filter' }));
+  await userEvent.click(canvas.getByRole('button', { name: facet }));
+}
+
+/** Nothing filtered: no chips and no Clear filters; Filter opens its card on the facets. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -48,7 +54,7 @@ export const Default: Story = {
   },
 };
 
-/** Facets in use come first, with ✕; a network is chosen from the chip's list. */
+/** Each facet in use has its chip, with ✕; a network is chosen from Filter's card. */
 export const Applied: Story = {
   args: {
     query: {
@@ -59,8 +65,8 @@ export const Applied: Story = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Last edited: Last 90 days')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Network' }));
+    await expect(canvas.getByText('Last 90 days')).toBeVisible();
+    await openFacet(canvas, 'Network');
     await userEvent.click(canvas.getByRole('checkbox', { name: /PH:PUJ:Laguna/ }));
     await expect(args.onChange).toHaveBeenCalledWith(
       expect.objectContaining({ networks: ['PH:PUJ:Laguna'], page: 1 }),
@@ -86,7 +92,7 @@ export const NetworksLoading: Story = {
   args: { counts: null },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Network' }));
+    await openFacet(canvas, 'Network');
     await expect(canvas.getByRole('status')).toHaveTextContent('Loading…');
   },
 };
@@ -106,7 +112,7 @@ export const InParaLoading: Story = {
   args: { inParaCounts: { status: 'loading' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: /In Para/ }));
+    await openFacet(canvas, 'In Para');
     await expect(canvas.getByText('Loading…')).toBeVisible();
   },
 };
@@ -116,7 +122,7 @@ export const InParaFailed: Story = {
   args: { inParaCounts: { status: 'error', onRetry: fn() } },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: /In Para/ }));
+    await openFacet(canvas, 'In Para');
     await expect(canvas.getByRole('alert')).toHaveTextContent(
       'Couldn’t read which routes are in Para.',
     );

@@ -518,7 +518,7 @@ check(
   'a row opens its drawer, focused, its route in the address, its gap measured from its file',
   (await drawer.evaluate((el) => el === document.activeElement)) &&
     new URL(page.url()).searchParams.get('route') === String(ID) &&
-    (await drawer.getByText('1 — 82 m').isVisible()),
+    (await drawer.getByText('1, of 82 m').isVisible()),
 );
 check(
   '  its In Para row names the Para route it was drawn as',
@@ -605,7 +605,15 @@ check(
 );
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goBack();
-await table.waitFor();
+// A phone lists the routes as cards, under the drawer the page reopens over the whole of it.
+const cards = page.locator('ul[aria-label="OSM routes"]');
+await cards.waitFor();
+check(
+  'on a phone the page lists its routes as cards, with no table',
+  (await cards.getByText('Philcoa → UP Ikot (test)').count()) === 1 &&
+    (await cards.getByText('Needs work · 1 gap').count()) === 1 &&
+    (await page.locator('main table').count()) === 0,
+);
 // Back is the page again, the bar's views menu on OSM routes (a phone's width); the page reopens
 // the route's drawer and the focus goes there (or, with no drawer, to the views menu), never to
 // the map waiting under the page, out of reach.
@@ -632,7 +640,7 @@ for (const key of ['Control+z', 'Delete', 'd']) {
 }
 await page.waitForTimeout(300);
 await page.goForward();
-await table.waitFor({ state: 'detached' });
+await cards.waitFor({ state: 'detached' });
 await page.waitForTimeout(800);
 check(
   'back on the page, the focus off the map (the drawer or the bar), Ctrl+Z, Delete and D leave the map as it was',

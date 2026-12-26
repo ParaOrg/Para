@@ -21,7 +21,7 @@ export const Yes: Story = {
   },
 };
 
-/** Not drawn yet: grey, words only. */
+/** Not drawn yet: grey, with a short line. */
 export const No: Story = {
   args: { inPara: 'no' },
   play: async ({ canvasElement }) => {
