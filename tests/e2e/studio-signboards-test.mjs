@@ -419,11 +419,24 @@ const WITHOUT = ['fairview-old.svg', 'tala.svg', 'bayan.svg'];
 list = await settled(() => drafted(db), WITHOUT);
 check('a file the library does not know is switched off', isList(list, WITHOUT), String(list));
 
-// The order, by the keyboard.
-await card(page).getByRole('button', { name: 'Move Bayan Simbahan' }).focus();
-await page.keyboard.press('ArrowUp');
-await page.keyboard.press('ArrowUp');
+// The order, by the keyboard: both presses in one go, so the second comes before the first is drawn.
 const MOVED = ['bayan.svg', 'fairview-old.svg', 'tala.svg'];
+await card(page)
+  .getByRole('button', { name: 'Move Bayan Simbahan' })
+  .evaluate((handle) => {
+    for (let press = 0; press < 2; press += 1)
+      handle.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  });
+list = await settled(() => drafted(db), MOVED);
+check('two presses too quick to be drawn both count', isList(list, MOVED), String(list));
+
+// Then as a person presses them, down and back up.
+await card(page).getByRole('button', { name: 'Move Bayan Simbahan' }).focus();
+await page.keyboard.press('ArrowDown');
+await page.keyboard.press('ArrowDown');
+await settled(() => drafted(db), WITHOUT);
+await page.keyboard.press('ArrowUp');
+await page.keyboard.press('ArrowUp');
 list = await settled(() => drafted(db), MOVED);
 check('the arrow keys move a board earlier, twice', isList(list, MOVED), String(list));
 

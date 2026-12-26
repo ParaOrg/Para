@@ -21,7 +21,7 @@ const boards = {
   problem: null,
   switchOn: fn(),
   switchOff: fn(),
-  moveTo: fn(),
+  moveBy: fn(() => 0),
 };
 
 const meta = {
@@ -67,7 +67,7 @@ export const MovedByKeyboard: Story = {
     const canvas = within(canvasElement);
     canvas.getByRole('button', { name: 'Move Bayan Simbahan' }).focus();
     await userEvent.keyboard('{ArrowUp}');
-    await expect(args.boards.moveTo).toHaveBeenCalledWith(args.boards.shown[1], 0);
+    await expect(args.boards.moveBy).toHaveBeenCalledWith(args.boards.shown[1], -1);
     await expect(canvas.getByRole('status')).toHaveTextContent('Bayan Simbahan, 1 of 2');
   },
 };

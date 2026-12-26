@@ -19,7 +19,8 @@ const isDirectionChange = (value: unknown): value is DirectionChange =>
  * Changes to a direction's boards, saved to its route's draft one after another: each save sends
  * the whole route, so two at once would each drop the other's. `pending` are those not in the
  * draft as last read, oldest first: what is on show is that draft with them made. One that fails
- * leaves `pending`, and `onRefused` hears why.
+ * leaves `pending`, and `onRefused` hears why. `pendingNow` reads them at the moment it is called:
+ * a change is drawn a moment after it is made, and another may be made in between.
  */
 export function useSignboardChanges(
   direction: Pick<DirectionRow, 'id' | 'routeId'>,
@@ -41,15 +42,27 @@ export function useSignboardChanges(
       return client.invalidateQueries({ queryKey: reviewKeys.draftOf('route', routeId) });
     },
   });
-  const pending = useMutationState({
-    filters: { mutationKey: signboardLibraryKeys.changesOf(routeId), status: 'pending' },
-    select: (mutation) => mutation.state.variables,
-  })
-    .filter(isDirectionChange)
-    .filter((asked) => asked.direction.id === direction.id)
-    .map((asked) => asked.change);
+  const filters = {
+    mutationKey: signboardLibraryKeys.changesOf(routeId),
+    status: 'pending',
+  } as const;
+  const changesHere = (asked: readonly unknown[]) =>
+    asked
+      .filter(isDirectionChange)
+      .filter((one) => one.direction.id === direction.id)
+      .map((one) => one.change);
+  const pending = changesHere(
+    useMutationState({ filters, select: (mutation) => mutation.state.variables }),
+  );
   return {
     pending,
+    pendingNow: () =>
+      changesHere(
+        client
+          .getMutationCache()
+          .findAll(filters)
+          .map((mutation) => mutation.state.variables),
+      ),
     change: (change: SignboardListChange) =>
       mutate({ direction: { id: direction.id, routeId }, change }),
   };

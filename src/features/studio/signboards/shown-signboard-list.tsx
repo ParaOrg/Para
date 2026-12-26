@@ -13,7 +13,8 @@ interface ShownSignboardListProps {
   /** A signboard's places, as its row says them. */
   placesOf: (signboard: Signboard) => string;
   onSwitchOff: (row: ShownSignboard) => void;
-  onMove: (row: ShownSignboard, index: number) => void;
+  /** Moves a row by so many places; where it stands then, or null where it cannot go so far. */
+  onMove: (row: ShownSignboard, places: number) => number | null;
   onPoint: (signboard: Signboard | null) => void;
 }
 
@@ -37,10 +38,10 @@ export function ShownSignboardList({
   const order = useRowOrder({
     keys: rows.map((row) => row.key),
     isDisabled: !hasOrder,
-    onMove: (key, index) => {
+    onMove: (key, places) => {
       const row = rows.find((r) => r.key === key);
-      if (!row) return;
-      onMove(row, index);
+      const index = row ? onMove(row, places) : null;
+      if (!row || index === null) return;
       setMoved(`${nameOf(row)}, ${index + 1} of ${rows.length}`);
     },
   });
