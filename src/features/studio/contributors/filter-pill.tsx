@@ -35,7 +35,7 @@ export function FilterPill<TValue extends string | number>({
           const chosen = options.find((option) => String(option.value) === event.target.value);
           if (chosen) onChange(chosen.value);
         }}
-        className="field-sizing-content h-8 cursor-pointer appearance-none rounded-full bg-bg-surface-secondary pr-7 pl-3 text-sm/5 font-medium text-text-primary"
+        className="field-sizing-content h-8 cursor-pointer appearance-none rounded-full border border-para-border-default bg-para-surface-default pr-7 pl-3 text-sm/5 font-medium text-para-text-primary hover:bg-para-surface-hover"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

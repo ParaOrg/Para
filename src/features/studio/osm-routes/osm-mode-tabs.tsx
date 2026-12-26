@@ -31,10 +31,10 @@ export function OsmModeTabs({ value, counts, onChange }: OsmModeTabsProps) {
             key={mode}
             className={cn(
               'flex h-8 cursor-pointer items-center gap-1.5 border-b-2 px-2 text-sm/5 font-medium',
-              'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-stroke-dark',
+              'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-para-border-focus',
               isCurrent
-                ? 'border-parabrand-11 text-parabrand-11'
-                : 'border-transparent text-text-primary hover:text-text-secondary',
+                ? 'border-para-border-selected text-para-text-primary'
+                : 'border-transparent text-para-text-secondary hover:border-para-border-strong hover:text-para-text-primary',
             )}
           >
             <input

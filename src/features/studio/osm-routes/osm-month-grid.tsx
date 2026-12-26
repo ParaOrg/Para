@@ -78,9 +78,9 @@ function DayButton({ day, from, to, onPick }: DayButtonProps) {
       aria-pressed={isEnd}
       onClick={() => onPick(day)}
       className={cn(
-        'h-7 w-9 rounded-md text-xs/4 font-medium focus-visible:outline-2 focus-visible:outline-stroke-dark',
-        isEnd && 'bg-parabrand-11 text-text-on-fill',
-        isInRange && 'bg-parabrand-2 text-parabrand-11',
+        'h-7 w-9 rounded-lg text-xs/4 font-medium focus-visible:outline-2 focus-visible:outline-para-border-focus',
+        isEnd && 'bg-para-action-primary text-text-on-fill',
+        isInRange && 'bg-para-surface-selected text-para-text-action',
         !isEnd && !isInRange && 'text-text-primary hover:bg-bg-fill-secondary',
       )}
     >

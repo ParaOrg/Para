@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import type { LibraryFilter } from './signboard-places';
+import { SEGMENTS, segmentClasses } from '../panels/segment-look';
 
 interface LibraryFilterTabsProps {
   value: LibraryFilter;
@@ -23,24 +24,11 @@ const FILTERS: readonly { filter: LibraryFilter; label: string }[] = [
 export function LibraryFilterTabs({ value, counts, onChange }: LibraryFilterTabsProps) {
   const name = useId();
   return (
-    <div
-      role="radiogroup"
-      aria-label="Which signboards"
-      className="flex h-9 w-full rounded-full border border-stroke-default p-0.5"
-    >
+    <div role="radiogroup" aria-label="Which signboards" className={cn(SEGMENTS, 'w-full')}>
       {FILTERS.map(({ filter, label }) => {
         const isCurrent = filter === value;
         return (
-          <label
-            key={filter}
-            className={cn(
-              'flex flex-1 cursor-pointer items-center justify-center rounded-full text-sm/5',
-              'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-stroke-dark',
-              isCurrent
-                ? 'bg-parabrand-3 font-semibold text-parabrand-11'
-                : 'font-medium text-text-primary hover:bg-bg-surface-secondary',
-            )}
-          >
+          <label key={filter} className={cn('flex-1', segmentClasses(isCurrent))}>
             <input
               type="radio"
               name={name}

@@ -49,7 +49,7 @@ export function TakeOutDialog({
       aria-labelledby={titleId}
       aria-describedby={detailId}
       onCancel={handleCancel}
-      className="m-auto w-[calc(100%-2rem)] max-w-105 rounded-2xl bg-bg-surface p-6 font-sn-pro shadow-large backdrop:bg-black/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-112 rounded-2xl bg-bg-surface p-6 font-sn-pro shadow-large backdrop:bg-para-surface-scrim/45"
     >
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">

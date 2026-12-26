@@ -10,6 +10,7 @@ import { SignboardNameField } from './signboard-name-field';
 import { hotspotsOf, withPlaceToggled } from './signboard-places';
 import { useHotspotPicking } from './use-hotspot-picking';
 import type { SignboardFacts, SignboardToSave } from '../data/signboard-library-write';
+import { BusyButton } from '../panels/busy-button';
 import { groupPlaces, placeOfBox } from '../panels/places';
 
 interface SignboardFormProps {
@@ -94,7 +95,8 @@ export function SignboardForm({
           </p>
         )}
         <div className="flex gap-2 *:first:flex-1">
-          <Button
+          <BusyButton
+            isBusy={isSaving}
             type="submit"
             form={formId}
             variant="primary"

@@ -31,7 +31,7 @@ export function SamePictureBox({
   onChooseAnother,
 }: SamePictureBoxProps) {
   return (
-    <div className="flex w-full flex-col gap-3 rounded-xl bg-amber-3 p-4">
+    <div className="flex w-full flex-col gap-3 rounded-xl bg-para-status-warning p-4">
       <div role="status" className="flex flex-col gap-1">
         <p className="text-sm/5 font-semibold text-text-primary">
           This picture is already in the library

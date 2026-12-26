@@ -34,7 +34,7 @@ export function OsmRouteRow({ route, inPara, isSelected, onOpen }: OsmRouteRowPr
     <tr
       className={cn(
         'relative h-15 border-b border-stroke-default last:border-b-0',
-        isSelected ? 'bg-parabrand-2' : 'hover:bg-bg-fill-secondary',
+        isSelected ? 'bg-para-surface-selected' : 'hover:bg-bg-fill-secondary',
       )}
     >
       <td className={CELL}>
@@ -45,7 +45,7 @@ export function OsmRouteRow({ route, inPara, isSelected, onOpen }: OsmRouteRowPr
       </td>
       <td className={CELL}>
         {route.ref && (
-          <span className="rounded-md bg-neutral-2 px-1.5 font-semibold text-text-primary">
+          <span className="rounded-md bg-para-surface-sunken px-1.5 font-semibold text-text-primary">
             {route.ref}
           </span>
         )}
@@ -55,7 +55,7 @@ export function OsmRouteRow({ route, inPara, isSelected, onOpen }: OsmRouteRowPr
           type="button"
           aria-current={isSelected ? 'true' : undefined}
           onClick={() => onOpen(route.id)}
-          className="block max-w-full truncate text-left font-semibold text-text-primary after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-stroke-dark"
+          className="block max-w-full truncate text-left font-semibold text-text-primary after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-para-border-focus"
         >
           {route.name || `Relation ${route.id}`}
         </button>

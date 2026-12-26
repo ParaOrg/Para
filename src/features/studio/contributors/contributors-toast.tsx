@@ -31,7 +31,7 @@ export function ContributorsToast({ notice, onDismiss }: ContributorsToastProps)
         className="pointer-events-none absolute inset-x-4 bottom-8 z-20 flex justify-center max-lg:top-[calc(4rem+var(--map-safe-top))] max-lg:bottom-auto"
       >
         {notice?.kind === 'done' && (
-          <p className="flex items-center gap-2.5 rounded-full bg-bg-fill-inverse py-2.5 pr-4.5 pl-3.5 text-sm/5 font-medium text-text-on-fill shadow-large">
+          <p className="flex items-center gap-2.5 rounded-xl bg-bg-fill-inverse py-2.5 pr-4.5 pl-3.5 text-base/6 font-medium text-text-on-fill shadow-large">
             <span aria-hidden className="size-5 shrink-0 *:size-full">
               <InformationIcon />
             </span>

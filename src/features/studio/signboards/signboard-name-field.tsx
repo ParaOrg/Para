@@ -32,8 +32,11 @@ export function SignboardNameField({ value, error, onChange }: SignboardNameFiel
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          'w-full rounded-lg border bg-bg-surface px-3 py-2.5 text-base/5 text-text-primary lg:text-sm/5',
-          error ? 'border-error-surface' : 'border-stroke-default',
+          'w-full rounded-xl border bg-para-surface-default px-3 py-2.5 text-base/5 text-para-text-primary outline-none focus:inset-ring lg:text-sm/5',
+          'focus:border-para-border-focus focus:inset-ring-para-border-focus',
+          error
+            ? 'border-studio-border-danger inset-ring inset-ring-studio-border-danger'
+            : 'border-para-border-control',
         )}
       />
       {error && <FieldError id={errorId} message={error} />}

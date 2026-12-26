@@ -4,6 +4,8 @@ import { Button } from '@/design-system/primitives/button';
 import { TextAreaField } from '@/design-system/primitives/text-area-field';
 import { useModalDialog } from '@/shared/hooks/use-modal-dialog';
 
+import { BusyButton } from '../../panels/busy-button';
+
 /** The longest note the database keeps. */
 const NOTE_LENGTH = 500;
 
@@ -87,10 +89,10 @@ export function QuestionDialog({
       aria-describedby={detailId}
       onCancel={handleEscape}
       onClose={handleClosed}
-      className="pointer-events-auto m-auto w-[calc(100%-2rem)] max-w-108 rounded-2xl bg-bg-surface p-5 font-sn-pro shadow-large backdrop:bg-black/40"
+      className="pointer-events-auto m-auto w-[calc(100%-2rem)] max-w-112 rounded-2xl bg-bg-surface p-6 font-sn-pro shadow-large backdrop:bg-para-surface-scrim/45"
     >
       <div className="flex flex-col gap-3.5">
-        <h2 id={titleId} className="text-lg/7 font-bold text-text-primary">
+        <h2 id={titleId} className="text-xl/7 font-bold text-text-primary">
           {title}
         </h2>
         <p id={detailId} className="text-sm/5 text-text-secondary">
@@ -119,7 +121,8 @@ export function QuestionDialog({
             aria-disabled={isRunning}
             onClick={cancel}
           />
-          <Button
+          <BusyButton
+            isBusy={isRunning}
             {...CONFIRM_LOOK[confirmVariant]}
             label={isRunning ? runningLabel : confirmLabel}
             aria-disabled={isRunning}

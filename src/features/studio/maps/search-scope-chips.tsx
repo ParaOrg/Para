@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import { SEARCH_SCOPES, type SearchScope } from './search-groups';
+import { chipClasses } from '../panels/chip-look';
 
 interface SearchScopeChipsProps {
   scope: SearchScope;
@@ -32,10 +33,8 @@ export function SearchScopeChips({ scope, onScopeChange }: SearchScopeChipsProps
             onScopeChange(chip.scope);
           }}
           className={cn(
-            'cursor-pointer rounded-full px-3 py-1 text-sm/5 font-medium has-focus-visible:ring-2 has-focus-visible:ring-brand-surface',
-            chip.scope === scope
-              ? 'bg-bg-fill-inverse text-text-on-fill'
-              : 'bg-bg-fill-secondary text-text-primary',
+            'cursor-pointer px-3 py-0.75 has-focus-visible:ring-2 has-focus-visible:ring-para-border-focus',
+            chipClasses(chip.scope === scope),
           )}
         >
           <input

@@ -14,7 +14,7 @@ export function OsmCredit({ extractAt }: OsmCreditProps) {
         href="https://www.openstreetmap.org/copyright"
         target="_blank"
         rel="noreferrer"
-        className="text-parabrand-11 underline"
+        className="text-para-text-action underline"
       >
         © OpenStreetMap contributors, ODbL
       </a>

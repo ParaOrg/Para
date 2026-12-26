@@ -2,16 +2,14 @@ import { cn } from '@/shared/utils/cn';
 
 import { InParaCheckIcon } from './osm-table-icons';
 import type { InPara } from './osm-table-query';
+import { statusClasses, type StatusTone } from '../panels/status-look';
 
 interface OsmInParaBadgeProps {
   /** Figma's "In Para" property: Yes or No. */
   inPara: InPara;
 }
 
-const SURFACE = {
-  yes: 'gap-1 bg-special-green-surface text-special-green-fill',
-  no: 'bg-bg-fill-secondary text-text-tertiary',
-} satisfies Record<InPara, string>;
+const TONE = { yes: 'success', no: 'neutral' } satisfies Record<InPara, StatusTone>;
 
 const LABEL = {
   yes: 'In Para',
@@ -24,14 +22,9 @@ const LABEL = {
  */
 export function OsmInParaBadge({ inPara }: OsmInParaBadgeProps) {
   return (
-    <span
-      className={cn(
-        'inline-flex shrink-0 items-center rounded-full px-2 py-0.75 text-xs/4 font-semibold whitespace-nowrap',
-        SURFACE[inPara],
-      )}
-    >
+    <span className={cn('inline-flex shrink-0 items-center gap-1', statusClasses(TONE[inPara]))}>
       {inPara === 'yes' && (
-        <span aria-hidden className="size-3 *:size-full">
+        <span aria-hidden className="size-3.5 *:size-full">
           <InParaCheckIcon />
         </span>
       )}
