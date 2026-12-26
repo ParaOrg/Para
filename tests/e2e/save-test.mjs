@@ -566,6 +566,25 @@ check(
   await openSettings();
   await settings.getByText('Follow streets').click();
   await vehicle.selectOption({ label: 'Jeepney' });
+  const labels = (within) => within.getByRole('switch', { name: 'Location Labels' });
+  const stateOf = (within) => labels(within).getAttribute('aria-checked');
+  const labelsAtFirst = await stateOf(settings);
+  await labels(settings).click();
+  await page.keyboard.press('Escape');
+  await settings.waitFor({ state: 'detached' });
+  const card = page.getByTestId('basemap-menu');
+  await page.getByRole('button', { name: 'Map design' }).click();
+  await card.waitFor();
+  const labelsOnCard = await stateOf(card);
+  await labels(card).click();
+  await page.getByRole('button', { name: 'Map design' }).click();
+  await card.waitFor({ state: 'detached' });
+  await openSettings();
+  check(
+    "Location Labels switched in Settings is switched on the Map design card, and the card's in Settings",
+    labelsOnCard !== labelsAtFirst && (await stateOf(settings)) === labelsAtFirst,
+    `${labelsAtFirst}, then ${labelsOnCard}, then ${await stateOf(settings)}`,
+  );
   await page.keyboard.press('Escape');
   await settings.waitFor({ state: 'detached' });
 }
