@@ -4,10 +4,8 @@ import { mapLoaderMarkup } from './map-loader-markup';
 import './map-loader.css';
 
 /**
- * The map's loader for a page whose HTML draws none: the studio's, whose map is made only after
- * its sign-in. MapView's `loader`, called as its map is made; MapView puts it over the map. Only
- * the studio imports this, so the drawing and its words stay out of the public page's script (its
- * own index.html draws them).
+ * The public map's loader as an element, for its stories: the page itself has it from its own
+ * index.html, so the drawing and its words stay out of the page's script.
  */
 export function makeMapLoader(): HTMLElement {
   const template = document.createElement('template');

@@ -63,6 +63,7 @@ export function DraftPlaceCard({
     <section
       aria-labelledby={headingId}
       data-testid="draft-place-card"
+      data-map-foot-card
       className="absolute bottom-4 left-1/2 z-20 flex w-80 max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col gap-3 rounded-xl bg-surface p-4 font-sn-pro shadow-large"
     >
       <div className="flex items-start justify-between gap-3">

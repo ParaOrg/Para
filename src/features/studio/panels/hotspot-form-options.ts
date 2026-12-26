@@ -1,7 +1,7 @@
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
-import type { SaveToast } from './save-toasts';
+import type { SaveToast } from './save-toast';
 import type { Drawing } from '../drawing/use-drawing';
 
 /** What a hotspot's sidebar (HotspotPanel) and its form (useHotspotForm) are given. */

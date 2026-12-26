@@ -198,7 +198,7 @@ check(
   };
   await go(first.tap, 18);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   await tapIn(first.tap, first.name);
   let placed = await drawnPoints();
@@ -288,7 +288,7 @@ check(
   await go(beside, 17);
   await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 });
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   await clickAt(beside, 300);
   const only = (await drawnPoints())[0];
@@ -318,7 +318,7 @@ check(
     a.c[0] === b.c[0] && a.c[1] === b.c[1] && a.z === b.z && a.b === b.b && a.p === b.p;
   const mapOf = () => new URL(page.url()).searchParams.get('map');
 
-  // The Map Style sheet's Close, clicked: nothing may stand over it.
+  // The Map design card's Close, clicked: nothing may stand over it.
   const closeMapStyle = (sheet) => sheet.getByRole('button', { name: 'Close' }).click();
   const basemapPicked = async () => {
     await page.getByRole('button', { name: 'Map design' }).click();
@@ -337,7 +337,7 @@ check(
   const basemapBefore = await basemapPicked();
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   await clickAt(OUT[0], 300);
   await clickAt(OUT[1], 300);
@@ -366,7 +366,7 @@ check(
         labels.filter(filled).length === 1 &&
         getComputedStyle(current[0]).fontWeight === '600' &&
         labels.filter((l) => getComputedStyle(l).fontWeight === '600').length === 1 &&
-        labels.every((l) => l.querySelectorAll('svg').length === 1)
+        labels.every((l) => l.querySelectorAll('svg').length === 0)
       );
     }),
   );
@@ -466,8 +466,15 @@ check(
 // ---- 2c. The map's ⓘ: at the map's bottom left, opening Map Data Source
 {
   check(
-    'the top bar has no Drafts button: drafts open from the map',
-    (await page.getByRole('button', { name: /^Drafts/ }).count()) === 0,
+    'the top bar has no Drafts button: Drafts stands on the map, beside New',
+    (await page
+      .getByTestId('studio-top-bar')
+      .getByRole('button', { name: /^Drafts/ })
+      .count()) === 0 &&
+      (await page
+        .locator('[data-map-box]')
+        .getByRole('button', { name: /^Drafts/ })
+        .count()) === 1,
   );
 
   const info = page.getByRole('button', { name: 'Map data sources' });
@@ -514,7 +521,7 @@ check(
 {
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(300);
   const panel = page.getByTestId('sidebar');
   const save = panel.getByRole('button', { name: /^(Publish|Save as draft)$/ }).last();
@@ -618,7 +625,7 @@ check(
 
   // Exit, at the sidebar's foot: it asks before it loses a line, and ends the drawing.
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(300);
   const exit = panel.getByRole('button', { name: 'Exit' });
   await clickAt(OUT[0], 300);
@@ -679,7 +686,7 @@ check(
     await focused(),
   );
 
-  // The Map Style card open over the map, which stays drawn on: its keys are its own.
+  // The Map design card open over the map, which stays drawn on: its keys are its own.
   await row.press('Enter');
   await card.waitFor({ timeout: 5000 });
   await page.getByRole('button', { name: 'Map design' }).click();
@@ -693,7 +700,7 @@ check(
     countsAfter.push(await pointsShown());
   }
   check(
-    '  no key edits the line behind the Map Style card',
+    '  no key edits the line behind the Map design card',
     countsAfter.every((count) => count === 2),
     countsAfter.join(', '),
   );

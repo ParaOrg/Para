@@ -80,7 +80,7 @@ function Strip({ draw, onDone, isBeside = false, keys = true }: Omit<DrawToolbar
     <div
       data-testid="draw-toolbar"
       data-draw-strip
-      className="group/strip pointer-events-none absolute right-18 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 z-10 flex flex-col-reverse items-center gap-2 @wide:top-[calc(1rem+var(--map-safe-top))] @wide:right-4 @wide:bottom-auto @wide:flex-col @wide:gap-4"
+      className="group/strip pointer-events-none absolute right-4 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 z-10 flex flex-col-reverse items-center gap-2 @wide:top-[calc(1rem+var(--map-safe-top))] @wide:bottom-auto @wide:flex-col @wide:gap-4"
     >
       <DrawCount draw={draw} />
       <div className={STRIP}>

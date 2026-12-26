@@ -203,7 +203,7 @@ interface InTheStudioProps {
 function InTheStudio({ children, mapWidth }: InTheStudioProps) {
   const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
   return (
-    <div className="flex w-275 flex-col">
+    <div className="flex w-300 flex-col">
       <div className="group/bar @container/bar relative z-30 flex h-14 items-center gap-6 bg-surface px-4">
         <span className="font-semibold text-content-primary">Studio</span>
         <div ref={setBarSlot} className="flex min-w-0 flex-1 self-stretch pr-6" />

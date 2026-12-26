@@ -9,7 +9,6 @@ import { useMapCredits } from '@/features/routes/map/use-map-credits';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
-import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import {
   CONTRIBUTIONS,
   DRAFT_LINES_HIT,
@@ -18,10 +17,10 @@ import {
   listDirections,
   loadHotspotsFromSupabase,
   supabaseConfigError,
-  NEW_MENU_DOCK_FOOT,
   STUDIO_BASEMAPS,
   STUDIO_BASEMAP_THUMBNAILS,
-  StudioSearch,
+  SavedRoutesStatus,
+  StudioMessages,
   type ContributionStart,
   type usePasswordRecovery,
   useAuthFlow,
@@ -46,7 +45,6 @@ import { isRidePickingOn } from '@/shared/config/env';
 import { useTurn } from '@/shared/hooks/commit-turn';
 
 import { AccountDialogs } from './account-dialogs';
-import { MapProblemBanner } from './map-problem-banner';
 import { MemoizedMapCreditsDock, MemoizedMapView } from './memoized-parts';
 import { OtherMaps } from './other-maps';
 import { PlaygroundCards } from './playground-cards';
@@ -54,7 +52,8 @@ import { PlaygroundSaveSheets } from './playground-save-sheets';
 import { PlaygroundTools } from './playground-tools';
 import { HOTSPOT_MARKS, STUDIO_MAP_VIEW } from './studio-map-marks';
 import { WorkshopBar } from './workshop-bar';
-import { WorkshopLocation } from './workshop-location';
+import { WorkshopMapTools } from './workshop-map-tools';
+import { WorkshopSearch } from './workshop-search';
 
 /** A draft's dashed line is DraftLines' to open: a tap on it is not an empty one. */
 const DRAFT_TAP_LAYERS = [DRAFT_LINES_HIT];
@@ -68,7 +67,7 @@ interface WorkshopProps {
  * The map and every editing tool, for a signed-in editor or a test session. The composition root:
  * the state and the hooks' results passed down. What it decides lives in the studio's panels: the
  * return-trip offer (return-trip.ts), a route's end refusing a delete (hotspot-in-use.ts), the
- * deletes themselves (use-delete-actions.ts), the saved toasts (save-toasts.tsx) and what the trip
+ * deletes themselves (use-delete-actions.ts), the saved toasts (save-toast.ts) and what the trip
  * card adds for an editor (trip-card-extras.tsx).
  */
 export function Workshop({ session, recovery }: WorkshopProps) {
@@ -162,10 +161,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const locatorTurn = useTurn();
   // Its 'load' in and not failed: the map-style button waits for it.
   const [isMapLoaded, setIsMapLoaded] = useState(false);
-
-  // Every editor edits every route and hotspot (migration 0015). There is no sign-up, so a session
-  // is an editor's; the database refuses anyone else's writes whatever this shows.
-  const canEdit = isSignedIn;
 
   // What the save panel saves into, and where the drawing is headed.
   const target = useSaveTarget(
@@ -265,16 +260,13 @@ export function Workshop({ session, recovery }: WorkshopProps) {
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
           <div ref={setContributorsPanel} className="contents" />
-          {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet); the New + says what it stands in the corner. */}
+          {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet). */}
           <div
             ref={root}
             data-map-box
             data-dock-host
             inert={isSheetOpen}
-            className={
-              'group/map @container relative min-h-0 min-w-0 flex-1 overflow-clip' +
-              (!draw.drawing && !cards.choosing ? ' ' + NEW_MENU_DOCK_FOOT : '')
-            }
+            className="group/map @container relative min-h-0 min-w-0 flex-1 overflow-clip"
           >
             {/* Inert on the other maps, so a keyboard cannot pan the camera that waits there. */}
             <div inert={!isPlayground && !isContributors} className="contents">
@@ -294,19 +286,25 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                   buttonRef={credits.buttonRef}
                 />
               )}
-              <WorkshopLocation
+              <WorkshopMapTools
                 map={map}
                 isMapLoaded={isMapLoaded}
                 saved={saved}
                 hotspots={hotspots}
                 routeCards={routeCards}
-                isPlayground={isPlayground}
                 cameraTurn={locatorTurn}
                 hushedAt={hushedAt}
+                draw={draw}
+                draftTrip={draftTrip.trip}
               />
             </div>
 
-            <MapProblemBanner config={supabaseConfigError} load={saved.error ?? hotspots.error} />
+            <SavedRoutesStatus
+              config={supabaseConfigError}
+              hasFailed={!!(saved.error ?? hotspots.error)}
+              isReading={isMapLoaded && saved.loading && saved.directions.length === 0}
+              onRetry={reloadMap}
+            />
 
             <OtherMaps
               studioMap={studioMap}
@@ -322,20 +320,20 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               onContributionStart={handleContributionStart}
             />
 
-            {/* Place search, its field in the bar; the Public map has its own. Cards: workshop only. */}
             {(isPlayground || isContributors) && (
-              <StudioSearch
+              <WorkshopSearch
                 map={map}
                 barSlot={searchSlot}
-                hotspots={hotspots.hotspots}
-                isSignedIn={isSignedIn}
-                editorId={session?.user.id}
-                directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
+                saved={saved}
+                hotspots={hotspots}
+                session={session}
                 isDrawing={draw.drawing}
                 onOpenHotspot={isPlayground ? camera.openPlace : undefined}
                 onSubjectChanged={isPlayground ? reloadMap : undefined}
               />
             )}
+
+            <StudioMessages isDocked={cards.open} />
 
             {/* Out of the page's reach, not unmounted, on the other maps. */}
             <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
@@ -345,7 +343,9 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 saved={saved}
                 hotspots={hotspots}
                 routeCards={routeCards}
-                canEdit={canEdit}
+                // Every editor edits every route and hotspot (migration 0015), and there is no
+                // sign-up: the database refuses anyone else's writes whatever this shows.
+                canEdit={isSignedIn}
                 isWideScreen={isWideScreen}
                 leftPanel={leftPanel}
                 isPlayground={isPlayground}

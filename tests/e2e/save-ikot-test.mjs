@@ -85,7 +85,7 @@ let drawn;
 
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   await clickAt(IKOT[0], 300);
   for (const p of IKOT.slice(1)) await clickAt(p, 300);
@@ -196,7 +196,7 @@ let drawn;
   ];
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   for (const p of WIDER) await clickAt(p, 300);
   await closeByBadge();
@@ -390,7 +390,7 @@ await page.setViewportSize({ width: 1280, height: 800 });
 // ---- 8. Undo to no points leaves no draft
 await go(at(0, 0), 15);
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await clickAt(OUT[0], 300);
 await clickAt(OUT[1], 300);
 await idle();

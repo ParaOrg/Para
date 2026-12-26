@@ -263,7 +263,7 @@ const followedLine = subjectLine(
 const toFollow = followedLine.geometry.coordinates;
 assertNoOverview(overviews, followedLine.properties.id, "extend's point-for-point follow check");
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.waitForTimeout(300);
 const iB = aloneIndex(followedLine);
 if (iB < 0)

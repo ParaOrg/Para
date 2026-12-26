@@ -1,51 +1,97 @@
 import type { ReactNode } from 'react';
 
 import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
+import { LocationIcon } from '@/design-system/primitives/location-icon';
+import { CloseIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
-/** Something done, or something that went wrong. */
-export type ToastKind = 'success' | 'problem';
+import { BusySpinner } from '../common/busy-spinner';
+import { DoneSign, OfflineSign } from '../common/map-signs';
+import type { MessageTone, StudioMessage } from '../common/messages';
 
-const KIND_LOOK: Record<ToastKind, string> = {
-  success: 'bg-para-surface-inverse text-para-text-inverse',
+const DARK = 'bg-para-surface-inverse text-para-text-inverse';
+
+const TONE_LOOK = {
+  done: DARK,
+  busy: DARK,
+  offline: DARK,
   problem: 'bg-para-status-danger text-para-text-primary',
-};
+  note: 'bg-para-surface-raised text-para-text-primary',
+} satisfies Record<MessageTone, string>;
+
+const TONE_ICON = {
+  done: <DoneSign />,
+  busy: <BusySpinner />,
+  offline: <OfflineSign />,
+  problem: <AlertCircleIcon />,
+  note: <LocationIcon />,
+} satisfies Record<MessageTone, ReactNode>;
 
 interface ToastProps {
-  kind: ToastKind;
-  children: ReactNode;
+  message: StudioMessage;
+  /** ✕; one under way has none, as it goes when the work is done. */
   onDismiss: () => void;
 }
 
 /**
- * The studio's one toast, over the bottom of the map — at the top on a
- * phone, where the New buttons and the drawing's bars fill the foot of the
- * screen, as wide as the screen and wrapping. One slot — the workshop shows
- * one toast at a time, the newest (Workshop, through SaveToasts), so toasts
- * never stack in one place without clearing each other. Only a
- * problem wears the pale red and the alert icon and is announced as an alert; a success is
- * announced by the status region SaveToasts keeps on the page.
+ * One message of the studio (Figma B6, 66:6456): a dark pill, or a pale red one for a problem,
+ * which is the one that is announced at once. What to do about it follows on a line of its own.
  */
-export function Toast({ kind, children, onDismiss }: ToastProps) {
+export function Toast({ message, onDismiss }: ToastProps) {
+  const { tone, text, detail, action } = message;
+  const isProblem = tone === 'problem';
   return (
     <div
-      role={kind === 'problem' ? 'alert' : undefined}
+      role={isProblem ? 'alert' : undefined}
       data-testid="toast"
       className={cn(
-        'absolute bottom-24 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-2.5 font-sn-pro text-base/6 font-medium shadow-large',
-        'max-sm:inset-x-4 max-sm:top-[calc(4rem+var(--map-safe-top))] max-sm:bottom-auto max-sm:translate-x-0 max-sm:flex-wrap max-sm:py-3',
-        KIND_LOOK[kind],
+        'pointer-events-auto flex min-h-11 w-fit max-w-160 items-start gap-3 rounded-xl py-2.5 pr-2 pl-4 font-sn-pro text-base/6 shadow-large max-sm:w-full',
+        TONE_LOOK[tone],
       )}
     >
-      {kind === 'problem' && (
-        <span aria-hidden className="size-5 shrink-0 text-para-text-danger *:size-full">
-          <AlertCircleIcon />
-        </span>
+      <span
+        aria-hidden
+        className={cn('mt-0.5 size-5 shrink-0 *:size-full', isProblem && 'text-para-text-danger')}
+      >
+        {TONE_ICON[tone]}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col pr-1">
+        <span className="font-medium">{text}</span>
+        {detail && (
+          <span
+            className={cn(
+              'text-sm/5 whitespace-pre-line',
+              tone === 'note' && 'text-para-text-secondary',
+            )}
+          >
+            {detail}
+          </span>
+        )}
+      </div>
+      {action && (
+        <button
+          type="button"
+          onClick={action.onAction}
+          className={cn(
+            'mr-1 shrink-0 rounded-sm font-bold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus',
+            isProblem && 'text-para-text-danger',
+          )}
+        >
+          {action.label}
+        </button>
       )}
-      <span className="max-sm:min-w-0 max-sm:flex-1">{children}</span>
-      <button type="button" onClick={onDismiss} aria-label="Dismiss">
-        ✕
-      </button>
+      {tone !== 'busy' && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="-my-0.5 grid size-7 shrink-0 place-items-center rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-current"
+        >
+          <span aria-hidden className="size-4 *:size-full">
+            <CloseIcon />
+          </span>
+        </button>
+      )}
     </div>
   );
 }

@@ -152,7 +152,7 @@ check(
   (await page.evaluate(async () => (await window.__src('saved-routes'))?.features.length ?? 0)) > 0,
 );
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.waitForTimeout(200);
 check(
   '+ then Routes enters drawing mode',
@@ -350,7 +350,7 @@ await centerOnLand();
 console.log('== Selecting a point with the mouse');
 const beforeSelecting = routerCalls;
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.waitForTimeout(200);
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
 for (const [dx, dy] of [
@@ -467,7 +467,7 @@ const dragWith = async (send, from, to) => {
 };
 const beforeSeveral = routerCalls;
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.waitForTimeout(200);
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
 for (const [dx, dy] of [
