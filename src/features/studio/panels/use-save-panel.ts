@@ -96,7 +96,7 @@ export function useSavePanel({
     headId,
     tailId,
     via,
-    mode: routeMode.mode,
+    mode: routeMode.lineMode,
     isLoop,
     signboard,
   });
@@ -116,13 +116,13 @@ export function useSavePanel({
   const loopLocked = !!existing || routeLocked;
 
   // Said over the saves before one is pressed (SaveFooter), and asked again by the save itself.
-  const refusal = routeRefusal({ isLoop, signboard, ends, facts });
+  const refusal = routeRefusal({ isLoop, signboard, isModeMissing: !routeMode.mode, ends, facts });
 
   // What Try again presses: the save that failed.
   const lastIntent = useRef<SaveIntent>('draft');
   async function submit(intent: SaveIntent) {
     lastIntent.current = intent;
-    if (refusal) return;
+    if (refusal || !routeMode.mode) return;
     await save(
       {
         routeId: parent?.id ?? null,

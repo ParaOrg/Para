@@ -13,7 +13,8 @@ import { roundLngLat } from '@/shared/utils/line-precision';
 /** The route's facts as the form has them: an end or a text not given is ''. */
 export interface FactsOnScreen {
   signboard: string;
-  mode: TransportMode;
+  /** Null while it is still to be chosen. */
+  mode: TransportMode | null;
   via: string;
   headId: string;
   tailId: string;
