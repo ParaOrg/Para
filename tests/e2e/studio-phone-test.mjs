@@ -797,6 +797,9 @@ await discard();
   };
   const canvas = await phone.locator('canvas.maplibregl-canvas').boundingBox();
   const pixel = async (at) => {
+    // A step begun may ease the box clear of its sheet: aimed at once the map is at rest.
+    await phone.waitForTimeout(200);
+    await phone.waitForFunction(() => !window.__map.isMoving());
     const [x, y] = await drawing(phone).proj(at);
     return [canvas.x + x, canvas.y + y];
   };
@@ -874,8 +877,8 @@ await discard();
 
   const fingers = await own.newCDPSession(phone);
   const centreOf = () => phone.evaluate(() => window.__map.getCenter().toArray());
-  const still = await centreOf();
   const [x, y] = await pixel(placed.points[0].at);
+  const still = await centreOf();
   const send = (type, touchPoints) =>
     fingers.send('Input.dispatchTouchEvent', { type, touchPoints });
   await send('touchStart', [{ x, y, id: 0 }]);
