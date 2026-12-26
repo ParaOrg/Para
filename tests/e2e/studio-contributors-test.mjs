@@ -38,6 +38,7 @@ import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { filterRecordings } from './lib/filter-recordings.mjs';
 import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
+import { pickEnd } from './lib/route-ends.mjs';
 
 const { check, tally } = harness();
 
@@ -561,12 +562,12 @@ check(
 );
 await openDetails(page);
 await page.getByTestId('save-head').waitFor({ timeout: 10000 });
-await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
-await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
+await pickEnd(page, 'save-head', 'Fairview Terminal');
+await pickEnd(page, 'save-tail', 'Cubao Terminal');
 await shot('3-save-panel');
-const modeField = page.getByLabel('Transportation mode');
+const modeField = page.getByLabel('Vehicle', { exact: true });
 check(
-  '  its ride is the Transportation mode, said to come from the recording',
+  '  its ride is the vehicle, said to come from the recording',
   (await modeField.inputValue()) === 'jeepney' &&
     (await page.getByText('From the recording. You can change it.').isVisible()),
 );
@@ -1322,8 +1323,8 @@ check(
 await useLine.click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 await openDetails(page);
-await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
-await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
+await pickEnd(page, 'save-head', 'Fairview Terminal');
+await pickEnd(page, 'save-tail', 'Cubao Terminal');
 unanswered = await holdUploadCheck();
 const saveDraft = page.getByRole('button', { name: 'Save as draft', exact: true });
 await saveDraft.click();
@@ -1727,8 +1728,8 @@ await open('Bahay to Opisina');
 await page.getByRole('button', { name: /^Use this line/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
 await openDetails(page);
-await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
-await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
+await pickEnd(page, 'save-head', 'Fairview Terminal');
+await pickEnd(page, 'save-tail', 'Cubao Terminal');
 const form = page.getByTestId('sidebar');
 /** Presses Publish with the database refusing `step` once; whether the form then says `words`. */
 const publishRefused = async (step, words) => {
@@ -1762,7 +1763,10 @@ check(
 await shot('use-not-recorded');
 check(
   '  one refused at the last step has its recording recorded, against the line its draft holds',
-  (await publishRefused('publish_draft', /refused on purpose/)) &&
+  (await publishRefused(
+    'publish_draft',
+    /could not say whether it was published\. Check the map/,
+  )) &&
     db.tables.draft.length === 1 &&
     isRecordedOnce(db.tables.draft[0].payload.directions),
   JSON.stringify(db.tables.contribution_use),

@@ -64,8 +64,9 @@ export function useSaveEnds({
     [savedHotspots, made],
   );
   const [making, setMaking] = useState<EndKind | null>(null);
-  const startSelect = useRef<HTMLSelectElement>(null);
-  const endSelect = useRef<HTMLSelectElement>(null);
+  // What each end is picked by: its row's select on the points list, its field among the details.
+  const startSelect = useRef<HTMLElement>(null);
+  const endSelect = useRef<HTMLElement>(null);
   const places = useMemo(() => groupPlaces(hotspots), [hotspots]);
   const ends = lineEnds({
     places,

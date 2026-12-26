@@ -32,10 +32,10 @@ export function useUnpublish({ kind, subjectId, onUnpublished }: UseUnpublishOpt
   const unpublish = async (name: string) => {
     if (!subjectId) return;
     const isYes = await confirm({
-      title: `Unpublish "${name}"?`,
+      title: `Unpublish “${name}”?`,
       detail: 'It leaves the public map at the next publish.',
       confirmLabel: 'Unpublish',
-      isDestructive: true,
+      isCautious: true,
     });
     if (!isYes) return;
     mutation.mutate(

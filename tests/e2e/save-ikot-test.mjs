@@ -30,6 +30,7 @@ import {
   closeByBadge,
   closeLoop,
   directionsOf,
+  detailsTitle,
   dismissToasts,
   done,
   draftOf,
@@ -135,8 +136,8 @@ let drawn;
     (await toggle().isChecked()) &&
       (await page.getByTestId('save-head').count()) === 0 &&
       (await page.getByTestId('save-tail').count()) === 0 &&
-      (await body()).includes('Save this ikot'),
-    (await body()).slice(0, 160),
+      (await detailsTitle()) === 'Route details',
+    await detailsTitle(),
   );
   check(
     '  its places are listed from the first drawn, the Ikot name asked for',
@@ -146,12 +147,12 @@ let drawn;
     (await page.getByTestId('save-timeline').innerText()).replace(/\s+/g, ' '),
   );
   n = log.length;
-  await saveButton().click();
-  await page.waitForTimeout(400);
   check(
-    'saving without an Ikot name is refused in words, and writes nothing',
-    /An ikot is called by its Ikot name/.test(await body()) && writesSince(n).length === 0,
-    said(writesSince(n)),
+    'without an Ikot name the saves are off, and the reason stands over them',
+    /An ikot is called by its Ikot name/.test(await page.getByTestId('route-panel').innerText()) &&
+      /Fix the Ikot name/.test(await page.getByTestId('save-reason').innerText()) &&
+      (await saveButton().isDisabled()),
+    await page.getByTestId('save-reason').innerText(),
   );
   await page.getByLabel('Ikot name').fill('UP – Ikot');
   const isKeptAtToast = keptAtToast();
@@ -215,13 +216,11 @@ let drawn;
   await closeByBadge();
   await done();
   await page.getByLabel('Ikot name').fill('  up – IKOT ');
-  n = log.length;
-  await saveButton().click();
-  await page.waitForTimeout(400);
   check(
-    'a second ikot with the same signboard is refused in words, to the fold, and writes nothing',
-    /Another ikot already has this signboard/.test(await body()) && writesSince(n).length === 0,
-    said(writesSince(n)),
+    'a second ikot with the same signboard is refused in words, to the fold, its saves off',
+    /Another ikot already has this signboard/.test(await body()) &&
+      (await saveButton().isDisabled()),
+    await body(),
   );
   check(
     '  a via tells them apart: the refusal goes, and approved it is a second ikot',
@@ -268,10 +267,11 @@ let drawn;
     (await toggle().isChecked()) &&
       (await toggle().isDisabled()) &&
       (await page.getByTestId('save-head').count()) === 0 &&
-      (await body()).includes('Update this ikot'),
+      (await detailsTitle()).includes('UP – Ikot'),
+    await detailsTitle(),
   );
   // Published and unchanged, the sidebar offers Unpublish, not a save: a mode makes it a change.
-  await page.getByLabel('Transportation mode').selectOption({ label: 'Modern e-jeepney' });
+  await page.getByLabel('Vehicle').selectOption({ label: 'Modern e-jeepney' });
   n = log.length;
   await saveButton().click();
   await drafted();

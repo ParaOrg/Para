@@ -33,6 +33,7 @@ import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
 import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
+import { endName, endValue, newPlaceAt, pickEnd } from './lib/route-ends.mjs';
 
 const { check, tally } = harness();
 
@@ -270,7 +271,7 @@ const done = async () => {
 };
 const saveButton = () => page.getByRole('button', { name: 'Save as draft', exact: true });
 const publishButton = () => page.getByRole('button', { name: 'Publish', exact: true });
-const DRAFTED = 'Saved as a draft. The map changes once it is approved.';
+const DRAFTED = 'Saved as a draft. Commuters see it after you approve it.';
 const drafted = () => waitFor(async () => (await body()).includes(DRAFTED));
 const draftOf = (kind, subjectId) =>
   tables.draft.find((d) => d.kind === kind && d.subject_id === subjectId);
@@ -374,8 +375,7 @@ for (const p of OUT) await clickAt(p, 300);
 await done();
 check(
   'Done opens the save panel, the ends guessed from where the line runs',
-  (await page.getByTestId('save-head').inputValue()) !== '' &&
-    (await page.getByTestId('save-tail').inputValue()) !== '',
+  (await endValue(page, 'save-head')) !== '' && (await endValue(page, 'save-tail')) !== '',
 );
 let n = log.length;
 await saveButton().click();
@@ -449,7 +449,7 @@ const draftPanel = page.getByTestId('route-panel');
 await done();
 check(
   '  the sidebar says it is a draft, and offers Approve',
-  /Status\s+Draft/.test(await page.getByTestId('line-detail').innerText()) &&
+  (await page.getByTestId('route-status').innerText()).includes('Draft') &&
     (await draftPanel.getByText('Draft', { exact: true }).first().isVisible()) &&
     (await draftPanel.getByRole('button', { name: 'Approve' }).isVisible()),
 );
@@ -533,7 +533,10 @@ await clickAt(BACK_MID, 300);
 await closeByBadge();
 await idle();
 await done();
-check('  the panel says it draws the return trip', (await body()).includes('Draw the return trip'));
+check(
+  '  the panel says they are the details of the return trip',
+  (await page.getByTestId('route-panel').innerText()).includes('Return trip details'),
+);
 n = log.length;
 await saveButton().click();
 await drafted();
@@ -585,7 +588,7 @@ check(
 await done();
 check(
   '  a published route with no draft opens as Published',
-  /Status\s+Published/.test(await page.getByTestId('line-detail').innerText()),
+  (await page.getByTestId('route-status').innerText()).includes('Published'),
 );
 await page.getByRole('button', { name: 'Back to the line' }).click();
 // Edit route opens in Move, where a click adds nothing: Snap, to add.
@@ -596,7 +599,9 @@ await waitFor(async () => (await pointsShown()) === OUT.length + 1);
 await done();
 check(
   '  the panel says it updates this direction',
-  (await body()).includes('Update this direction'),
+  / to /.test(
+    (await page.getByTestId('route-panel').getByRole('heading').first().innerText()).trim(),
+  ),
 );
 // A via in this edit: a route fact, kept in the draft, for 3a to find again.
 const viaField = () => page.getByLabel('Via (if applicable)');
@@ -655,7 +660,7 @@ check(
 await done();
 check(
   "  and opens as a Draft: the editor's own draft is waiting",
-  /Status\s+Draft/.test(await page.getByTestId('line-detail').innerText()),
+  (await page.getByTestId('route-status').innerText()).includes('Draft'),
 );
 await page.getByRole('button', { name: 'Back to the line' }).click();
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
@@ -755,7 +760,7 @@ check(
 check('  and leaves the file in the bucket: the approved map may still list it', bucket.has(board));
 // Out of Edit Route and the page read again; a tap on the editor's own draft opens the route's
 // detail.
-await page.getByRole('button', { name: 'Exit', exact: true }).click();
+await discardDrawing(page);
 await load();
 await openCard(OUT[1]);
 await page.getByTestId('route-line-detail').waitFor({ timeout: 10000 });
@@ -875,6 +880,62 @@ check(
 // The refused draft is the editor's to discard; the stand-in drops it so the next flow starts clean.
 tables.draft = tables.draft.filter((d) => d.subject_id !== route?.id);
 await load();
+
+// ---- 4c. Another editor's line published over the editor's own draft: both on the map to choose from
+{
+  await openCard(OUT[1]);
+  await page.getByRole('button', { name: 'Edit route' }).click();
+  await waitFor(async () => (await pointsShown()) > 0);
+  await done();
+  await viaField().fill('Behind Road');
+  await saveButton().click();
+  await drafted();
+  await load();
+  await openCard(OUT[1]);
+  await draftDetail.getByRole('button', { name: 'Edit route' }).click();
+  await waitFor(async () => (await pointsShown()) > 0);
+  await done();
+  const row = tables.route_variant.find((v) => v.id === outV?.id);
+  const before = row.shape;
+  const revised = tables.route.find((r) => r.id === route?.id);
+  row.shape = { type: 'LineString', coordinates: [P1, at(0, 0.004), P2] };
+  revised.revision += 1;
+  const panel = page.getByTestId('route-panel');
+  await panel.getByRole('button', { name: 'Approve' }).click();
+  await panel.getByRole('button', { name: 'Keep my draft' }).waitFor({ timeout: 10000 });
+  const tags = await waitFor(
+    async () =>
+      (await page.getByText('Published now', { exact: true }).isVisible()) &&
+      (await page.getByText('Your draft', { exact: true }).isVisible()),
+  );
+  const drawn = await page.evaluate(() => window.__src('draw-published-line'));
+  check(
+    'a draft another editor published past: their line shows beside it, each line named',
+    tags && drawn?.geometry.coordinates.length === 3,
+    JSON.stringify(drawn),
+  );
+  check(
+    '  the only ways on are to keep the draft or discard it',
+    (await panel.getByRole('button', { name: 'Discard my draft' }).isVisible()) &&
+      (await panel.getByRole('button', { name: 'Approve' }).count()) === 0 &&
+      (await saveButton().count()) === 0,
+  );
+  n = log.length;
+  await panel.getByRole('button', { name: 'Discard my draft' }).click();
+  await answerQuestion(page, 'Discard draft');
+  await waitFor(async () => (await body()).includes('Draft discarded. What is published is'));
+  w = writesSince(n);
+  check(
+    '  discarded, their line goes from the map with it, and what is published is left alone',
+    rpcs(w, 'discard_draft').length === 1 &&
+      approvedWrites(w).length === 0 &&
+      !draftOf('route', route?.id) &&
+      (await page.getByText('Published now', { exact: true }).count()) === 0,
+    said(w),
+  );
+  row.shape = before;
+  await load();
+}
 
 // ---- 5. Delete a direction: a draft approved in the same press
 await openCard(OUT[1]);
@@ -1091,9 +1152,11 @@ check(
 
 // ---- 9. "+ New place here…" from the save panel: each place a draft of its own
 {
-  const NEW = '+new-place';
   const L = [at(-0.003, 0.02), at(0, 0.0212), at(0.003, 0.02)];
-  const form = (end) => page.getByRole('group', { name: `New place for the ${end}` });
+  const form = (end) =>
+    page.getByRole('group', {
+      name: `New place for the ${end === 'head' ? 'origin' : 'destination'}`,
+    });
   await go(at(0, 0.02), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
   await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
@@ -1101,13 +1164,13 @@ check(
   for (const p of L) await clickAt(p, 300);
   await done();
   n = log.length;
-  await page.getByTestId('save-head').selectOption(NEW);
+  await newPlaceAt(page, 'save-head');
   await form('head')
     .getByLabel(/Ground name/)
     .fill('Stand-in Newhead');
   await form('head').getByRole('button', { name: 'Save place' }).click();
   await form('head').waitFor({ state: 'hidden' });
-  await page.getByTestId('save-tail').selectOption(NEW);
+  await newPlaceAt(page, 'save-tail');
   await form('tail')
     .getByLabel(/Ground name/)
     .fill('Stand-in Newtail');
@@ -1129,10 +1192,8 @@ check(
   );
   check(
     '  the pickers show them',
-    (await page.getByTestId('save-head').evaluate((e) => e.selectedOptions[0]?.text)) ===
-      'Stand-in Newhead' &&
-      (await page.getByTestId('save-tail').evaluate((e) => e.selectedOptions[0]?.text)) ===
-        'Stand-in Newtail',
+    (await endName(page, 'save-head')) === 'Stand-in Newhead' &&
+      (await endName(page, 'save-tail')) === 'Stand-in Newtail',
   );
   n = log.length;
   await saveButton().click();
@@ -1161,8 +1222,8 @@ check(
   await idle();
   await done();
   // Late in the suite the stand-in's places are drafts and edits: two of today's map's are picked.
-  await page.getByTestId('save-head').selectOption({ label: 'Cogeo' });
-  await page.getByTestId('save-tail').selectOption({ label: 'Tala' });
+  await pickEnd(page, 'save-head', 'Cogeo');
+  await pickEnd(page, 'save-tail', 'Tala');
   await viaField().fill('Published Road');
   n = log.length;
   await publishButton().click();
@@ -1232,8 +1293,8 @@ check(
   await page.waitForTimeout(200);
   for (const p of [at(-0.0035, -0.022), at(0, -0.0232), at(0.0035, -0.022)]) await clickAt(p, 300);
   await done();
-  await page.getByTestId('save-head').selectOption({ label: 'Turned Head' });
-  await page.getByTestId('save-tail').selectOption({ label: 'Turned Tail' });
+  await pickEnd(page, 'save-head', 'Turned Head');
+  await pickEnd(page, 'save-tail', 'Turned Tail');
   /** The line turned round, back on it, and its details again. */
   const reverse = async () => {
     await page.getByRole('button', { name: 'Back to the line' }).click();

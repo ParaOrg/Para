@@ -3,6 +3,7 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { directionRows } from './direction-rows';
 import { routeDraftState, stateForNewLine } from './draft-reads';
+import { SAVE_BUSY } from './draft-words';
 import { claimDraft, saveDraft, type DraftKind, type ReviewResult } from './drafts';
 import { forgetLineBefore, rememberSave } from './drawn-anew';
 import { hintuanLinksFor } from './hintuan-links';
@@ -120,9 +121,6 @@ export async function saveHotspotDraft(
   return { result, hotspotId };
 }
 
-/** What a stored draft says: the map is unchanged until it is approved. */
-export const DRAFTED = 'Saved as a draft. The map changes once it is approved.';
-
 /** A draft save's or take-down's refusal in the editor's words; null when it went through. */
 export function draftRefusal(r: ReviewResult): string | null {
   switch (r.code) {
@@ -136,9 +134,9 @@ export function draftRefusal(r: ReviewResult): string | null {
     case 'subject_gone':
       return 'This was deleted since you opened it.';
     case 'blocked':
-      return 'A route still ends here, so it cannot come off the map.';
+      return 'A route still ends here, so it can’t come off the map.';
     case 'busy':
-      return 'Another save was in progress. Try again.';
+      return SAVE_BUSY;
     case 'bad_payload':
     case 'payload_incomplete':
       return 'The draft was refused as incomplete. Nothing was saved.';

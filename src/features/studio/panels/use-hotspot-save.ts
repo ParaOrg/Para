@@ -1,7 +1,8 @@
-import { useContext, useRef, useState } from 'react';
+import { useCallback, useContext, useRef, useState } from 'react';
 
 import { hotspotRefusal, type HotspotCheck } from './hotspot-checks';
 import { notPublished } from './not-published';
+import { isOffline, saveFailure, type SaveFailure } from './save-failure';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { SaveSourceContext, type DraftUse } from './save-source';
 import { useLostPublish } from './use-lost-publish';
@@ -25,7 +26,7 @@ interface UseHotspotSaveOptions {
  */
 export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspotSaveOptions) {
   const [busy, setBusy] = useState<SaveIntent | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SaveFailure | null>(null);
   // A new hotspot's id for its draft, the same on every retry (useRouteSave's newRouteId).
   const newHotspotId = useRef<string | null>(null);
   const remembered = useRef<readonly DraftUse[]>([]);
@@ -46,9 +47,10 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
     setError(null);
     const refusal = hotspotRefusal(check);
     if (refusal) {
-      setError(refusal);
+      setError(saveFailure(refusal));
       return;
     }
+    const wasOffline = isOffline();
     setBusy(intent);
     try {
       await source?.check();
@@ -88,10 +90,13 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
       if (onDrafted) onDrafted(hotspotId);
       else setBusy(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(saveFailure(err, wasOffline));
       setBusy(null);
     }
   }
 
-  return { busy, error, setError, save };
+  // Stable, for an effect that reads the lines near the box and says when it can't.
+  const sayFailure = useCallback((message: string) => setError(saveFailure(message)), []);
+
+  return { busy, error, sayFailure, save };
 }

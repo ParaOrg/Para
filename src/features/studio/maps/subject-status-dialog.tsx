@@ -4,7 +4,9 @@ import { Button } from '@/design-system/primitives/button';
 
 import { SearchNotice } from './search-notice';
 import { BusyButton } from '../common/busy-button';
+import { DialogTitle } from '../common/dialog-title';
 import { StudioDialog } from '../common/studio-dialog';
+import { useIsPhoneScreen } from '../common/use-is-phone-screen';
 import type { PublicationSubject } from '../data/publication';
 
 const WORDS = {
@@ -33,7 +35,7 @@ interface SubjectStatusDialogProps {
 }
 
 /**
- * Asked before a route or place is taken down or put back (Figma 65:2067): what it does, then
+ * Asked before a route or place is taken down or put back (the studio's Figma, E6): what it does, then
  * Cancel, which takes the focus, and the act. It stays until the database has answered, and says
  * there what went wrong.
  */
@@ -46,29 +48,33 @@ export function SubjectStatusDialog({
 }: SubjectStatusDialogProps) {
   const titleId = useId();
   const detailId = useId();
+  const isPhone = useIsPhoneScreen();
   const words = WORDS[subject.status];
   return (
     <StudioDialog
-      place="confirm"
+      place="question"
       testId="confirm-dialog"
       labelledBy={titleId}
       describedBy={detailId}
       onDismiss={isBusy ? undefined : onCancel}
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 id={titleId} className="text-base/6 font-bold wrap-anywhere">
-            {words.act} “{subject.label}”?
-          </h2>
-          <p id={detailId} className="text-sm/5 text-para-text-secondary">
-            {words.detail}
-          </p>
-        </div>
+      <div className="flex flex-col gap-5">
+        <DialogTitle
+          id={titleId}
+          title={`${words.act} “${subject.label}”?`}
+          detail={words.detail}
+          detailId={detailId}
+        />
         {problem && <SearchNotice tone="danger" role="alert" text={problem} />}
-        <div className="flex justify-end gap-2 max-sm:*:flex-1">
-          <Button variant="secondary" label="Cancel" disabled={isBusy} onClick={onCancel} />
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            variant={isPhone ? 'secondary' : 'plain'}
+            label="Cancel"
+            disabled={isBusy}
+            onClick={onCancel}
+          />
           <BusyButton
-            variant={subject.status === 'approved' ? 'error' : 'primary'}
+            variant="primary"
             label={isBusy ? words.acting : words.act}
             isBusy={isBusy}
             disabled={isBusy}

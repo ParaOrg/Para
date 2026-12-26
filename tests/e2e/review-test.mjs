@@ -186,7 +186,7 @@ await page
   .click();
 const placePanel = await toBoxDetails(page);
 await placePanel.getByRole('button', { name: 'Discard draft', exact: true }).click();
-await answerQuestion(page, 'Discard');
+await answerQuestion(page, 'Discard draft');
 await toast('Draft discarded');
 assert.ok(
   !(await api('draft?select=*')).some((d) => d.payload.stop?.name === 'Browser-drawn draft place'),

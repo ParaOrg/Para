@@ -55,6 +55,7 @@ import {
   clickAt,
   closeLoop,
   directionsOf,
+  detailsTitle,
   dismissToasts,
   done,
   draftOf,
@@ -84,6 +85,7 @@ import {
   URL_LIMIT,
   writesSince,
 } from './lib/save-studio.mjs';
+import { endValue } from './lib/route-ends.mjs';
 
 // ---- 1. The load: the account menu's counts and the reads
 const loadReads = [...log];
@@ -558,8 +560,7 @@ check(
   await drawLine(OUT.slice(0, 2));
   check(
     '  the next new route begins in Draw, with nothing on it to lose, and as a bus',
-    beginsInDraw === 'true' &&
-      (await page.getByLabel('Transportation mode').inputValue()) === 'bus',
+    beginsInDraw === 'true' && (await page.getByLabel('Vehicle').inputValue()) === 'bus',
   );
   await discardDrawing(page);
   await newPanel.waitFor({ state: 'detached' });
@@ -631,9 +632,8 @@ check(
   await clickAt(OUT[0], 300);
   check(
     '  one point is no line yet: A has the place it stands at, and B none',
-    (await page.getByTestId('save-head').inputValue()) !== '' &&
-      (await page.getByTestId('save-tail').inputValue()) === '',
-    await page.getByTestId('save-tail').inputValue(),
+    (await endValue(page, 'save-head')) !== '' && (await endValue(page, 'save-tail')) === '',
+    await endValue(page, 'save-tail'),
   );
   check(
     '  Next waits for a line, and says so',
@@ -645,10 +645,10 @@ check(
   await page.waitForTimeout(300);
   check(
     '  as the line reaches its places, both ends show at once',
-    (await page.getByTestId('save-head').inputValue()) !== '' &&
-      (await page.getByTestId('save-tail').inputValue()) !== '' &&
+    (await endValue(page, 'save-head')) !== '' &&
+      (await endValue(page, 'save-tail')) !== '' &&
       (await next.isEnabled()),
-    await page.getByTestId('save-head').inputValue(),
+    await endValue(page, 'save-head'),
   );
   const facts = await panel.getByTestId('draw-facts').innerText();
   check(
@@ -660,7 +660,7 @@ check(
   await page.waitForTimeout(300);
   const step = {
     isFocusIn: await panel.evaluate((e) => e.contains(document.activeElement)),
-    isForm: await page.getByRole('form', { name: 'Route Information' }).isVisible(),
+    isForm: await page.getByRole('form', { name: 'Route details' }).isVisible(),
     isStripShown: await page.getByTestId('draw-toolbar').isVisible(),
     points: await pointsShown(),
   };
@@ -670,8 +670,8 @@ check(
     JSON.stringify(step),
   );
   check(
-    '  Line detail says a new route is Not saved',
-    /Status\s+Not saved/.test(await page.getByTestId('line-detail').innerText()),
+    '  its pill says a new route is Not saved',
+    (await page.getByTestId('route-status').innerText()).includes('Not saved'),
   );
   await backToMap();
   check(
@@ -808,6 +808,20 @@ check(
   await styles.getByRole('button', { name: 'Close' }).click();
 
   await close.click();
+  // A phone has the answers in another order: the very button about to be pressed must stay itself.
+  const discard = await question.getByRole('button', { name: 'Discard' }).elementHandle();
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width: 390, height });
+  await page.waitForTimeout(300);
+  const narrowed = await discard.innerText();
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(300);
+  const widened = await discard.innerText();
+  check(
+    '  Discard is still Discard as the window narrows to a phone and widens again',
+    narrowed === 'Discard' && widened === 'Discard',
+    `${narrowed}, ${widened}`,
+  );
   await question.getByRole('button', { name: 'Discard', exact: true }).click();
   await page.waitForTimeout(300);
   check('  and Discard ends the drawing', !(await panel.isVisible()));
@@ -823,8 +837,7 @@ await drawLine(OUT, async () =>
 );
 check(
   'the save panel has the ends guessed from where the line runs',
-  (await page.getByTestId('save-head').inputValue()) !== '' &&
-    (await page.getByTestId('save-tail').inputValue()) !== '',
+  (await endValue(page, 'save-head')) !== '' && (await endValue(page, 'save-tail')) !== '',
 );
 {
   const endMark = page.locator('[data-testid="drawing-end"][data-end="end"]');
@@ -977,8 +990,9 @@ check(
 );
 await done();
 check(
-  'the return trip opens as "Draw the return trip"',
-  (await body()).includes('Draw the return trip'),
+  "the return trip's details say what they are of",
+  (await detailsTitle()) === 'Return trip details',
+  await detailsTitle(),
 );
 {
   const notes = await page.getByTestId('save-loop').allInnerTexts();
@@ -1090,17 +1104,14 @@ check(
     (await page.getByTestId('save-loop-toggle').isDisabled()) &&
     (await page.getByTestId('save-head').count()) === 1 &&
     (await page.getByTestId('save-tail').count()) === 1 &&
-    (await body()).includes('Update this direction'),
+    / to /.test(await detailsTitle()),
 );
 await backToMap();
 await page.keyboard.press('Control+z');
 await waitFor(async () => (await pointsShown()) === OUT.length + 1);
 await go(at(0, 0), 15);
 await done();
-check(
-  '  the panel says it updates this direction',
-  (await body()).includes('Update this direction'),
-);
+check('  the panel says it updates this direction', / to /.test(await detailsTitle()));
 n = log.length;
 const rowsBefore = tables.route_variant.length;
 await saveButton().click();
@@ -1141,8 +1152,7 @@ const openSignboards = async () => {
   await waitFor(async () => (await editor.count()) === 1);
 };
 const exitEdit = async () => {
-  await page.getByTestId('sidebar').getByRole('button', { name: 'Exit' }).click();
-  await waitFor(async () => (await page.getByTestId('sidebar').count()) === 0);
+  await discardDrawing(page);
 };
 /**
  * Out of Edit Route and back on the outbound's detail: a tap on its line opens the detail, the

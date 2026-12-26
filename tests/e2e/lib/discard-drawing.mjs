@@ -1,18 +1,18 @@
 import { leaveBox } from './box-form.mjs';
 
 /**
- * Leaves the drawing without saving it, the way the editor would: by the ✕ of a route's panel or
- * Exit in its details, by the arrow of a hotspot's form, or by the toolbar's ✕ where there is
- * neither. With points to lose,
- * Para's own dialog asks first, and Discard answers it.
+ * Leaves the drawing without saving it, the way the editor would: by the ✕ of a route's panel, by
+ * the arrow of its details or of a hotspot's form first, or by the toolbar's ✕ where there is
+ * neither. With points to lose, Para's own dialog asks first, and Discard answers it.
  */
 export async function discardDrawing(page) {
   const cross = page.getByRole('button', { name: /^Discard this/ });
-  const exit = page.getByTestId('sidebar').getByRole('button', { name: 'Exit', exact: true });
+  const back = page.getByTestId('route-panel').getByRole('button', { name: 'Back to the line' });
   const close = page.getByTestId('route-panel').getByRole('button', { name: 'Close', exact: true });
-  const wayOut = cross.or(exit).or(close);
+  const wayOut = cross.or(close);
   const box = page.getByTestId('hotspot-panel');
-  await wayOut.or(box).first().waitFor({ timeout: 5000 });
+  await wayOut.or(back).or(box).first().waitFor({ timeout: 5000 });
+  if (await back.isVisible()) await back.click();
   if (await box.isVisible()) await leaveBox(page);
   else await wayOut.first().click();
   const question = page.getByTestId('leave-dialog');
