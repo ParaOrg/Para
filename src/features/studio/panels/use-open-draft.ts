@@ -1,7 +1,7 @@
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionDrawing, DirectionRow } from '@/features/routes/model/routes';
 
-import type { SaveToast } from './save-toasts';
+import type { SaveToast } from './save-toast';
 import { useIsWideScreen } from './use-is-wide-screen';
 import { isAnothersDraft } from '../data/draft-lock';
 import type { DraftRow } from '../data/review-schema';

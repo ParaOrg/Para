@@ -26,12 +26,10 @@ interface StudioBarSearchProps {
 }
 
 /**
- * The studio search in the Studio bar (option A of "Proposal: Search in the top bar", Figma
- * 5300:3087): the field 24 after "Para Studio", filling the room up to the view switch, at most
- * 360. With under 240 of room (`--container-bar-search`, a window under about 1230) or on a phone,
- * it folds into a magnifier; pressed, or "/", the field spreads across the bar (useSearchFold),
- * on a phone with a back arrow in front. It reads two widths: the bar's own (`bar`, a phone under
- * `@bar-wide`) and the room the bar leaves it (`search`). Its list hangs from it (StudioSearchDrop).
+ * The studio search in the Studio bar (Figma 66:4930): the field after "Para Studio", 260 wide.
+ * In a bar with no room for it (under `--container-bar-search`) it folds into a magnifier at the
+ * bar's right; pressed, or "/", the field spreads across the bar (useSearchFold), on a phone with
+ * a back arrow in front (66:6709). Its list hangs from it (StudioSearchDrop).
  */
 export function StudioBarSearch({
   search,
@@ -65,10 +63,7 @@ export function StudioBarSearch({
         search.handleBlur(event);
         handleBlur(event);
       }}
-      className={cn(
-        'flex min-w-0 flex-1 items-center gap-2 @bar-wide/bar:relative',
-        isSpread && '-ml-1 @bar-wide/bar:ml-0',
-      )}
+      className="flex min-w-0 flex-1 items-center gap-1 @bar-wide/bar:relative"
     >
       {isSpread && (
         <span className="flex @bar-wide/bar:hidden">
@@ -82,16 +77,17 @@ export function StudioBarSearch({
           />
         </span>
       )}
-      <div className="@container/search flex min-w-8 flex-1 items-center justify-end @bar-wide/bar:min-w-0 @bar-wide/bar:justify-start">
+      <div className="flex min-w-11 flex-1 items-center justify-end @bar-search/bar:justify-start">
         <SearchOpener ref={openerRef} isSpread={isSpread} onOpen={spread} />
         <div
           className={cn(
             'min-w-0 flex-1',
-            isSpread ? 'block' : 'hidden max-w-90 @bar-wide/bar:@bar-search/search:block',
+            isSpread ? 'block' : 'hidden max-w-65 @bar-search/bar:block',
           )}
         >
           <StudioSearchField
             ref={fieldRef}
+            isSpread={isSpread}
             value={search.query}
             onChange={(event) => search.handleQueryChange(event.target.value)}
             onClear={() => {

@@ -90,7 +90,7 @@ test("the studio's map shows the loader's failure with every diagnostic; the pub
   // The studio hands its MapView a loader of its own and the diagnostics (studio-map-marks.ts).
   assert.match(mapViewProps('app/studio/workshop.tsx'), /\{\.\.\.STUDIO_MAP_VIEW\}/);
   const marks = source('app/studio/studio-map-marks.ts');
-  assert.match(marks, /loader: makeMapLoader,/);
+  assert.match(marks, /loader: makeStudioMapLoader,/);
   assert.match(marks, /diagnostics: mapDiagnostics,/, 'a factory: each map made gets its own');
   for (const path of [
     'app/public-map/public-map-app.tsx',

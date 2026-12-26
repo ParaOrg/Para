@@ -11,9 +11,8 @@ interface SearchOpenerProps {
 }
 
 /**
- * The magnifier the Studio bar's search folds into (Figma 5301:3693, the IconButton set's
- * Secondary at Small, which the code's set does not draw yet): on a phone beside the account, on
- * a computer after "Para Studio" while the room the bar leaves the search (`search`) is under 240.
+ * The magnifier the Studio bar's search folds into, beside the account (Figma 66:5018 and
+ * 66:6527): on a phone, a tablet, and a window with no room for the field beside the view switch.
  */
 export function SearchOpener({ ref, isSpread, onOpen }: SearchOpenerProps) {
   return (
@@ -24,11 +23,8 @@ export function SearchOpener({ ref, isSpread, onOpen }: SearchOpenerProps) {
       title="Search places"
       onClick={onOpen}
       className={cn(
-        'size-8 shrink-0 rounded-xl bg-para-surface-sunken p-1.5 text-content-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-para-border-focus',
-        // On a phone 8 from the account, which the bar sets 12 from what comes before it.
-        isSpread
-          ? 'hidden'
-          : '-mr-1 block @bar-wide/bar:mr-0 @bar-wide/bar:@bar-search/search:hidden',
+        'size-11 shrink-0 rounded-lg p-3 text-para-icon-primary outline-none *:size-full hover:bg-para-surface-hover focus-visible:ring-2 focus-visible:ring-para-border-focus active:bg-para-surface-pressed',
+        isSpread ? 'hidden' : 'block @bar-search/bar:hidden',
       )}
     >
       <MagnifierIcon />

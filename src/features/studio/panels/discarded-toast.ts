@@ -1,4 +1,4 @@
-import type { SaveToast } from './save-toasts';
+import type { SaveToast } from './save-toast';
 import { reviewMessage } from '../data/review-commands';
 import type { ReviewResult } from '../data/review-schema';
 

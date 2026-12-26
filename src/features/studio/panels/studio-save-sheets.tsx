@@ -9,7 +9,7 @@ import { HotspotPanel } from './hotspot-panel';
 import { KeptSaveSheet } from './kept-save-sheet';
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
-import type { SaveToast } from './save-toasts';
+import type { SaveToast } from './save-toast';
 import type { OtherStart } from './start-choices';
 import type { SaveTarget } from './use-save-target';
 import { useStudioSession } from '../auth/use-studio-session';

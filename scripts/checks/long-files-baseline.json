@@ -1,6 +1,6 @@
 {
   "src/app/public-map/public-map-app.tsx": 339,
-  "src/app/studio/workshop.tsx": 385,
+  "src/app/studio/workshop.tsx": 383,
   "src/design-system/primitives/otp-field.tsx": 185,
   "src/features/contribute/account/account-fields.ts": 162,
   "src/features/contribute/account/account-page.tsx": 164,
@@ -68,8 +68,6 @@
   "src/features/routes/model/signboard-svg.ts": 204,
   "src/features/routes/model/timeline.ts": 244,
   "src/features/routes/published/fetch-index.ts": 179,
-  "src/features/studio/auth/change-password.tsx": 171,
-  "src/features/studio/auth/sign-in-card.tsx": 161,
   "src/features/studio/data/drafts.ts": 201,
   "src/features/studio/data/live.ts": 222,
   "src/features/studio/data/route-draft-state.ts": 164,
@@ -98,7 +96,6 @@
   "src/shared/ui/bottom-sheet.tsx": 387,
   "src/shared/ui/sheet-gesture.ts": 266,
   "src/shared/ui/toast.tsx": 163,
-  "src/shared/ui/turnstile.tsx": 164,
   "src/shared/ui/use-sheet-gestures.ts": 250,
   "src/shared/utils/geo.ts": 248
 }

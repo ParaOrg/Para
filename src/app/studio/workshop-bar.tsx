@@ -6,7 +6,7 @@ import { hotspotCount } from '@/features/routes/model/places';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
   AccountMenu,
-  getSupabase,
+  signOutOfStudio,
   goToStudioAddress,
   mapAddress,
   type SwitchOption,
@@ -64,7 +64,8 @@ export function WorkshopBar({
           hotspots={hotspots.length > 0 ? hotspotCount(hotspots) : 0}
           onSignIn={auth.openSignIn}
           onChangePassword={auth.openPasswordChange}
-          onSignOut={() => void getSupabase()?.auth.signOut()}
+          onOpenSettings={auth.openSettings}
+          onSignOut={() => void signOutOfStudio()}
         />
       }
     />

@@ -75,10 +75,10 @@ export function StudioSearchView({
           />,
           barSlot,
         )}
-      {/* Presses through its empty part reach the map; under the route list's controls' z-[5]. */}
+      {/* Presses through its empty part reach the map; clear of the map tools; under the route list's controls' z-[5]. */}
       <div
         data-testid="search-corner"
-        className="pointer-events-none absolute top-4 right-4 z-[4] flex w-96 max-w-[calc(100%-2rem)] flex-col items-end gap-2 *:pointer-events-auto @float:right-auto @float:left-104 @float:items-start"
+        className="pointer-events-none absolute top-4 right-19 z-[4] flex w-96 max-w-[calc(100%-5.75rem)] flex-col items-end gap-2 *:pointer-events-auto @float:right-auto @float:left-104 @float:items-start"
       >
         {!isOpen && picked && (
           <div className="hidden w-full @float:block">

@@ -1,20 +1,16 @@
-import { useId } from 'react';
+import { useId, type KeyboardEvent } from 'react';
 
-import { IconButton } from '@/design-system/primitives/icon-button';
+import { Button } from '@/design-system/primitives/button';
 import { cn } from '@/shared/utils/cn';
 
-import { CHOICES, type NewChoice } from './new-menu-choices';
+import type { NewChoice } from './new-menu-choices';
 import { AddIcon } from './new-menu-icons';
+import { NewMenuList } from './new-menu-list';
+import { NewSheet } from './new-sheet';
 import { useNewMenu } from './use-new-menu';
 import { MENU } from '../common/menu-look';
+import { useMedia } from '../contributors/use-media';
 import type { HotspotKind } from '../drawing/drawing-types';
-
-/**
- * What the + takes from the map's corner, for the locator's controls to
- * stand on (`--dock-foot`): its 2.5rem off the foot, clear of the map's ⓘ as
- * the controls are, and its 3rem. The workshop sets it while the menu shows.
- */
-export const NEW_MENU_DOCK_FOOT = '[--dock-foot:5.5rem]';
 
 interface NewMenuProps {
   /** Whether the map is there to draw on. */
@@ -31,9 +27,8 @@ interface NewMenuProps {
 }
 
 /**
- * The studio's one way to start, at the map's bottom right (Figma 4300:20889):
- * a Brand + under the locator's controls that opens LineSelection
- * (4304:21611) beside it — a route, a terminal or a hintuan. Disabled until the map is there to draw on.
+ * New, the studio's one way to add something (Figma B4, 66:5738): a menu under its button, and on
+ * a phone a sheet over the page's foot. It rests until the map is there to draw on.
  */
 export function NewMenu({
   isReady,
@@ -46,12 +41,12 @@ export function NewMenu({
 }: NewMenuProps) {
   const menuId = useId();
   const { rootRef, triggerRef, menuRef, handleMenuKeyDown } = useNewMenu(isOpen, onOpenChange);
+  const isWide = useMedia('(width >= 40rem)');
   // The "start from" choices, each offered only when its handler is given.
   const startFrom: Partial<Record<NewChoice, () => void>> = {
     osm: onNewFromOsm,
     'old-para': onNewFromOldPara,
   };
-  const isOffered = (choice: NewChoice) => !(choice in startFrom) || !!startFrom[choice];
 
   const handleChoose = (choice: NewChoice) => {
     onOpenChange(false);
@@ -59,59 +54,48 @@ export function NewMenu({
     else if (choice === 'osm' || choice === 'old-para') startFrom[choice]?.();
     else onNewHotspot(choice);
   };
+  // In the sheet Tab goes on to its ✕, as in any dialog; from the menu it leaves and closes it.
+  const handleSheetKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') handleMenuKeyDown(event);
+  };
+
+  const list = (
+    <NewMenuList
+      id={menuId}
+      ref={menuRef}
+      isOffered={(choice) => !(choice in startFrom) || !!startFrom[choice]}
+      onChoose={handleChoose}
+      onKeyDown={isWide ? handleMenuKeyDown : handleSheetKeyDown}
+    />
+  );
 
   return (
-    <div
-      ref={rootRef}
-      className="absolute right-[calc(0.75rem+env(safe-area-inset-right))] bottom-[calc(2.5rem+env(safe-area-inset-bottom))] z-10 flex items-end gap-3"
-    >
-      {isOpen && (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          tabIndex={-1}
-          aria-label="New"
-          onKeyDown={handleMenuKeyDown}
-          className={cn(MENU, 'flex w-80 max-w-[calc(100cqw-5.25rem)] flex-col gap-1')}
-        >
-          {CHOICES.filter(({ choice }) => isOffered(choice)).map(
-            ({ choice, title, description, icon, iconClassName }) => (
-              <button
-                key={choice}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                onClick={() => handleChoose(choice)}
-                className="flex w-full flex-col rounded-lg p-2 text-left font-sn-pro text-sm/5 -outline-offset-2 hover:bg-para-surface-hover focus-visible:bg-para-surface-hover"
-              >
-                <span className="flex w-full items-center gap-1">
-                  <span aria-hidden className={cn('size-5 shrink-0 *:size-full', iconClassName)}>
-                    {icon}
-                  </span>
-                  <span className="flex-1 text-base/6 font-medium text-para-text-primary">
-                    {title}
-                  </span>
-                </span>
-                <span className="text-para-text-secondary">{description}</span>
-              </button>
-            ),
-          )}
-        </div>
-      )}
-      <IconButton
+    <div ref={rootRef} className="relative flex">
+      <Button
         ref={triggerRef}
-        variant="brand"
-        size="large"
-        icon={<AddIcon />}
-        label="New route, terminal or hintuan"
-        tooltip="bottom"
+        variant="primary"
+        firstIcon={<AddIcon />}
+        label="New"
+        aria-label="New route, terminal or hintuan"
         disabled={!isReady}
         onClick={() => onOpenChange(!isOpen)}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
       />
+      {isOpen &&
+        (isWide ? (
+          <div
+            className={cn(
+              MENU,
+              'absolute top-full left-0 z-10 mt-2 max-h-[calc(100cqh-6rem)] w-90 max-w-[calc(100cqw-2rem)] overflow-y-auto overscroll-contain rounded-2xl',
+            )}
+          >
+            {list}
+          </div>
+        ) : (
+          <NewSheet onClose={() => onOpenChange(false)}>{list}</NewSheet>
+        ))}
     </div>
   );
 }

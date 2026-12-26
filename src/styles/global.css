@@ -28,13 +28,13 @@
   --container-wide: 40rem;
   --container-float: 64rem;
   /*
-   * The least room the Studio bar's search field has beside the view switch before it folds into
-   * a magnifier (StudioBarSearch; "Proposal: Search in the top bar", Figma 5300:3087).
+   * The Studio bar's width from which its search field stands whole between "Para Studio" and the
+   * centred view switch; under it the search folds into a magnifier (StudioBarSearch).
    */
-  --container-bar-search: 15rem;
+  --container-bar-search: 73rem;
   /*
    * Where the Studio bar takes its computer layout (StudioTopBar): the centred view switch, with
-   * "Para Studio" and the search's magnifier (32, 24 clear each side) beside it, fits from 832.
+   * "Para Studio" and the search's magnifier either side of it, fits from 832.
    * The same width as a window breakpoint, for what stands under the bar (studio-bar-size.ts).
    */
   --container-bar-wide: 52rem;
@@ -46,6 +46,17 @@
  * (ButtonLink) is as well, since only a form control can be :enabled.
  */
 @custom-variant usable (&:not(:disabled));
+
+/*
+ * `tools-foot:` is the studio's map tools standing at the map's foot, all of them, zoom and Help
+ * too: a computer, or a tablet held upright. Anything smaller or shorter has the few a phone
+ * shows, at the map's top right, where a sheet at the foot leaves them clear (MapTools).
+ */
+@custom-variant tools-foot {
+  @media ((width >= 40rem) and (height >= 52rem)) or ((width >= 64rem) and (height >= 30rem)) {
+    @slot;
+  }
+}
 
 /*
  * BottomSheet (src/shared/ui/bottom-sheet.tsx) stops being a sheet once

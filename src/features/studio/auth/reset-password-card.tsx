@@ -2,13 +2,15 @@ import { useId } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { PasswordField } from '@/design-system/primitives/password-field';
-import { coarse } from '@/features/routes/map/map-view';
 
 import { AuthCard } from './auth-card';
+import type { AuthProblem } from './auth-problem';
 import { AuthSubmit } from './auth-submit';
-import { PASSWORD_MIN_LENGTH, PASSWORD_RULE_HINT } from './password-rule';
+import { PASSWORD_MIN_LENGTH } from './password-rule';
+import { PasswordRuleLine } from './password-rule-line';
+import { ProblemNotice } from './problem-notice';
 
-/** Which field a message belongs under: the rule is the new password's, the rest the pair's. */
+/** Which field a message belongs under: what the new password is, or that the two differ. */
 export interface ResetError {
   field: 'password' | 'confirm';
   message: string;
@@ -21,6 +23,8 @@ interface ResetPasswordCardProps {
   confirm: string;
   isBusy: boolean;
   error: ResetError | null;
+  /** What stopped the last try, when it was not what was typed. */
+  problem: AuthProblem | null;
   onPasswordChange: (password: string) => void;
   onConfirmChange: (confirm: string) => void;
   onSubmit: () => void;
@@ -30,8 +34,8 @@ interface ResetPasswordCardProps {
 
 /**
  * The new password, after a reset link or an invite, in the sign-in's card
- * (Figma 4618:10477): the two fields with the rule under the first, Save
- * password, and Skip for now unless it is an invite.
+ * (Figma 63:686): the two fields with the rule under them, Save password, and
+ * Skip for now unless it is an invite.
  */
 export function ResetPasswordCard({
   isInvite,
@@ -39,6 +43,7 @@ export function ResetPasswordCard({
   confirm,
   isBusy,
   error,
+  problem,
   onPasswordChange,
   onConfirmChange,
   onSubmit,
@@ -51,30 +56,24 @@ export function ResetPasswordCard({
   return (
     <AuthCard
       title={isInvite ? 'Set your password' : 'Choose a new password'}
-      subtitle={
+      isDoor
+      detail={
         isInvite
           ? 'Welcome to Para Studio. You are signed in from your invite. Choose a password to sign in with next time.'
           : 'You are signed in from your reset link. Set a password to finish.'
       }
       fields={
         <>
-          <div className="flex flex-col gap-1.5">
-            <PasswordField
-              label="New password"
-              aria-describedby={hintId}
-              required
-              // eslint-disable-next-line jsx-a11y/no-autofocus -- this overlay opens for typing, so its first field takes focus; not on touch, where it would open the keyboard unasked
-              autoFocus={!coarse}
-              minLength={PASSWORD_MIN_LENGTH}
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => onPasswordChange(event.target.value)}
-              error={errorUnder('password')}
-            />
-            <p id={hintId} className="font-sn-pro text-sm/5 text-content-tertiary">
-              {PASSWORD_RULE_HINT}
-            </p>
-          </div>
+          <PasswordField
+            label="New password"
+            aria-describedby={hintId}
+            required
+            minLength={PASSWORD_MIN_LENGTH}
+            autoComplete="new-password"
+            value={password}
+            onChange={(event) => onPasswordChange(event.target.value)}
+            error={errorUnder('password')}
+          />
           <PasswordField
             label="Confirm new password"
             required
@@ -84,15 +83,17 @@ export function ResetPasswordCard({
             onChange={(event) => onConfirmChange(event.target.value)}
             error={errorUnder('confirm')}
           />
+          <PasswordRuleLine id={hintId} />
         </>
       }
+      notice={<ProblemNotice problem={problem} />}
       onSubmit={onSubmit}
       actions={
         <>
           <AuthSubmit isBusy={isBusy} label="Save password" busyLabel="Saving…" />
           {!isInvite && (
             <Button
-              variant="secondary"
+              variant="plain"
               label="Skip for now"
               title="Stay signed in with your old password"
               onClick={onSkip}

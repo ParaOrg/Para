@@ -1,21 +1,28 @@
-import { useId, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react';
 
-import { Turnstile } from '@/shared/ui/turnstile';
+import { coarse } from '@/features/routes/map/map-view';
 
-import { AuthDialog } from './auth-dialog';
+import { BotCheck } from './bot-check';
 import paraLogo from './para-logo.svg';
 import type { Captcha } from './use-captcha';
+import { DialogTitle } from '../common/dialog-title';
+import { StudioDialog } from '../common/studio-dialog';
 
 interface AuthCardProps {
   title: string;
   /** The line under the heading. */
-  subtitle?: string;
-  /** The Para logo beside the heading, as the sign-in draws it. */
-  hasLogo?: boolean;
-  /** What Escape does; without it, Escape leaves the card open (the studio's front door). */
+  detail?: string;
+  /**
+   * The studio's front door and what a link opens (Figma 63:6, 63:686): the Para logo over the
+   * heading, and the map behind as it is. Every other card dims what it was opened over.
+   */
+  isDoor?: boolean;
+  /** What ✕ and Escape do; without it there is no ✕, and Escape leaves the card open. */
   onDismiss?: () => void;
   /** The fields, in order; none for a card that only says something. */
   fields?: ReactNode;
+  /** A problem that is about no field, on its own line under them (AuthNotice). */
+  notice?: ReactNode;
   /** The bot check, under the fields and above the buttons, for a card that sends to Auth. */
   captcha?: Captcha;
   /** The buttons, the main one first. */
@@ -24,20 +31,31 @@ interface AuthCardProps {
 }
 
 /**
- * The studio's account card (Figma 4618:10356): the heading block, the fields, Turnstile and
- * the buttons, full width one under the other, in a modal dialog over a see-through dark page.
+ * The studio's account card (Figma 63:6): the heading block, the fields, the bot check and the
+ * buttons, full width one under the other.
  */
 export function AuthCard({
   title,
-  subtitle,
-  hasLogo = false,
+  detail,
+  isDoor = false,
   onDismiss,
   fields,
+  notice,
   captcha,
   actions,
   onSubmit,
 }: AuthCardProps) {
   const headingId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // The card opens for typing, and its ✕ comes before its fields: the first field takes the focus,
+  // or the main button of a card that has none. Again when the card moves on (its title changes),
+  // as what was pressed has gone. Not on touch, where it would open the keyboard unasked.
+  useEffect(() => {
+    if (coarse) return;
+    const first = formRef.current?.querySelector<HTMLElement>('input:not([hidden])');
+    (first ?? formRef.current?.querySelector<HTMLElement>('[type="submit"]'))?.focus();
+  }, [title]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -45,27 +63,19 @@ export function AuthCard({
   };
 
   return (
-    <AuthDialog labelledBy={headingId} onDismiss={onDismiss} look="card">
-      <form onSubmit={handleSubmit}>
-        <div className="flex items-center gap-3 p-5">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5 break-words">
-            <h2 id={headingId} className="text-3xl/9 font-semibold text-content-primary">
-              {title}
-            </h2>
-            {subtitle && <p className="text-base-lower/6 text-content-secondary">{subtitle}</p>}
-          </div>
-          {hasLogo && <img src={paraLogo} alt="" className="h-10 w-auto shrink-0" />}
+    <StudioDialog labelledBy={headingId} onDismiss={onDismiss} isDimmed={!isDoor}>
+      <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4 sm:gap-5">
+        <div className="flex flex-col gap-3">
+          {isDoor && <img src={paraLogo} alt="" className="h-10 w-auto self-start" />}
+          <DialogTitle id={headingId} title={title} detail={detail} onClose={onDismiss} />
         </div>
-        {(fields || captcha?.siteKey) && (
-          <div className="flex flex-col gap-3 px-5 py-4">
-            {fields}
-            {captcha?.siteKey && (
-              <Turnstile key={captcha.round} siteKey={captcha.siteKey} onToken={captcha.setToken} />
-            )}
-          </div>
+        {fields && <div className="flex flex-col gap-3">{fields}</div>}
+        {notice}
+        {captcha?.siteKey && (
+          <BotCheck key={captcha.round} siteKey={captcha.siteKey} captcha={captcha} />
         )}
-        <div className="flex flex-col gap-2 px-5 pb-5">{actions}</div>
+        <div className="flex flex-col gap-2">{actions}</div>
       </form>
-    </AuthDialog>
+    </StudioDialog>
   );
 }

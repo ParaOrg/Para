@@ -15,7 +15,7 @@ import { DRAWN_FROM_UNAVAILABLE } from '../../data/upload-available';
 import { useUploadCheck } from '../../data/use-contributions-query';
 import type { Drawing } from '../../drawing/use-drawing';
 import type { SaveSource } from '../../panels/save-source';
-import type { SaveToast } from '../../panels/save-toasts';
+import type { SaveToast } from '../../panels/save-toast';
 
 /** The part of a drawing the start needs; the Playground's own state. */
 type StartableDrawing = Pick<

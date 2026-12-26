@@ -15,7 +15,7 @@ import { SaveError } from './save-error';
 import { SaveFooter } from './save-footer';
 import { SaveNotices } from './save-notices';
 import { SaveTimeline } from './save-timeline';
-import type { SaveToast } from './save-toasts';
+import type { SaveToast } from './save-toast';
 import { BESIDE_BODY } from './sheet';
 import type { OtherStart } from './start-choices';
 import { useLineStamps } from './use-line-stamps';
@@ -88,7 +88,7 @@ export function SavePanel({
   const isChanged =
     !storedDrawing ||
     !isLineAsStored(draw, storedDrawing) ||
-    !areFactsAsStored({ ...panel, headId, tailId }, panel.parent);
+    !areFactsAsStored({ ...panel, headId, tailId }, panel.parent, panel.newRouteMode);
   const stored = useStoredDraft({
     kind: 'route',
     subjectId: panel.parent?.id ?? null,

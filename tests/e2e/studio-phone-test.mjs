@@ -160,7 +160,7 @@ const startRoute = async (n) => {
   await discard();
   await recentre();
   await tapButton(page.getByRole('button', { name: 'New route, terminal or hintuan' }));
-  await tapButton(page.getByRole('menuitem', { name: /Routes/ }));
+  await tapButton(page.getByRole('menuitem', { name: /^Route(?! from)/ }));
   for (const [x, y] of await roadPixels(n, 70)) {
     await tap(x, y);
     await page.waitForTimeout(150);

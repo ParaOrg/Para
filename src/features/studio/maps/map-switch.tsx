@@ -3,7 +3,6 @@ import { useId } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import { SWITCH_LABELS, SWITCH_OPTIONS, type SwitchOption } from './studio-map';
-import { StudioViewIcon } from './studio-view-icon';
 import { SEGMENTS, segmentClasses } from '../common/segment-look';
 
 interface MapSwitchProps {
@@ -34,7 +33,7 @@ function OptionLabel({ label }: OptionLabelProps) {
 }
 
 /**
- * The studio's map switch, in the Studio bar on a computer (StudioViewSwitch, Figma 5245:2722):
+ * The studio's map switch, in the Studio bar on a computer (Figma 66:4930):
  * Contributors, Playground, Public and OSM routes. One radio group, so Tab reaches it once and
  * the arrow keys move across all four. The three maps change what the map shows; OSM routes opens
  * the page under the bar (studio-view.ts). The switch only says what was chosen; it moves nothing
@@ -49,7 +48,7 @@ export function MapSwitch({ value, onChange }: MapSwitchProps) {
       {SWITCH_OPTIONS.map((option) => {
         const isCurrent = option === value;
         return (
-          <label key={option} className={cn('gap-1 px-2', segmentClasses(isCurrent))}>
+          <label key={option} className={cn('px-3', segmentClasses(isCurrent))}>
             <input
               type="radio"
               name={name}
@@ -58,7 +57,6 @@ export function MapSwitch({ value, onChange }: MapSwitchProps) {
               onChange={() => onChange(option)}
               className="sr-only"
             />
-            <StudioViewIcon option={option} />
             <OptionLabel label={SWITCH_LABELS[option]} />
           </label>
         );

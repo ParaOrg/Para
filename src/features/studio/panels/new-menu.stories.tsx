@@ -8,17 +8,9 @@ import { NewMenu } from './new-menu';
 const meta = {
   title: 'Features/Studio/NewMenu',
   component: NewMenu,
-  // The menu sits at the map's bottom right, in the workshop's @container. The
-  // `phone` parameter gives it a handset's width, as card-actions.stories.tsx does.
   decorators: [
-    (Story, ctx) => (
-      <div
-        className={
-          ctx.parameters.phone
-            ? '@container relative h-96 w-[390px] bg-surface-quaternary'
-            : '@container relative h-96 bg-surface-quaternary'
-        }
-      >
+    (Story) => (
+      <div className="@container relative h-140 bg-para-surface-sunken p-4">
         <Story />
       </div>
     ),
@@ -36,19 +28,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const PLUS = { name: 'New route, terminal or hintuan' };
+const NEW = { name: 'New route, terminal or hintuan' };
 
-/** Closed: the Brand + alone. Pressing it asks the workshop to open the menu. */
+/** Closed: the button alone. Pressing it asks the workshop to open the menu. */
 export const Closed: Story = {
   play: async ({ canvasElement, args }) => {
-    const plus = within(canvasElement).getByRole('button', PLUS);
-    await expect(plus).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(plus);
+    const trigger = within(canvasElement).getByRole('button', NEW);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(trigger);
     await expect(args.onOpenChange).toHaveBeenCalledWith(true);
   },
 };
 
-/** With "Start from OSM route" offered (.scratch/osm-route-start): a fourth choice, a placeholder until designed. */
+/** With "Start from OSM route" offered (.scratch/osm-route-start): a fourth choice. */
 export const WithOsmRoute: Story = {
   args: { isOpen: true, onNewFromOsm: fn() },
   play: async ({ canvasElement, args }) => {
@@ -60,7 +52,7 @@ export const WithOsmRoute: Story = {
   },
 };
 
-/** With "Start from an old Para route" offered too (.scratch/old-para-routes): a fifth choice, a placeholder. */
+/** With "Start from an old Para route" offered too (.scratch/old-para-routes): a fifth choice. */
 export const WithOldParaRoute: Story = {
   args: { isOpen: true, onNewFromOsm: fn(), onNewFromOldPara: fn() },
   play: async ({ canvasElement, args }) => {
@@ -72,23 +64,25 @@ export const WithOldParaRoute: Story = {
   },
 };
 
-/** Open, as Figma 4300:20889 draws it: Routes, Terminal and Hintuan beside the +. */
+/** Open: a route, a terminal and a hintuan under the button, a rule between them. */
 export const Open: Story = {
   args: { isOpen: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', PLUS)).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByRole('button', NEW)).toHaveAttribute('aria-expanded', 'true');
     await expect(canvas.getAllByRole('menuitem')).toHaveLength(3);
     // The first item takes the focus once the menu has opened, a frame after it shows.
-    await waitFor(() => expect(canvas.getByRole('menuitem', { name: /Routes/ })).toHaveFocus());
+    await waitFor(() =>
+      expect(canvas.getByRole('menuitem', { name: /^Route Lines/ })).toHaveFocus(),
+    );
   },
 };
 
-/** Routes picked: the menu closes and a route's drawing starts. */
+/** Route picked: the menu closes and a route's drawing starts. */
 export const PickRoute: Story = {
   args: { isOpen: true },
   play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('menuitem', { name: /Routes/ }));
+    await userEvent.click(within(canvasElement).getByRole('menuitem', { name: /^Route Lines/ }));
     await expect(args.onOpenChange).toHaveBeenCalledWith(false);
     await expect(args.onNewRoute).toHaveBeenCalledOnce();
   },
@@ -116,21 +110,21 @@ export const PickHintuan: Story = {
 
 /**
  * By keyboard, with the workshop's state: Enter opens, the arrows move, Enter
- * picks; Escape closes and hands focus back to the +.
+ * picks; Escape closes and hands focus back to New.
  */
 export const Keyboard: Story = {
   render: (args) => <StatefulNewMenu {...args} />,
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const plus = canvas.getByRole('button', PLUS);
-    plus.focus();
+    const trigger = canvas.getByRole('button', NEW);
+    trigger.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(canvas.getByRole('menuitem', { name: /Routes/ })).toHaveFocus();
+    await expect(canvas.getByRole('menuitem', { name: /^Route Lines/ })).toHaveFocus();
     await userEvent.keyboard('{ArrowUp}');
     await expect(canvas.getByRole('menuitem', { name: /Hintuan/ })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await expect(canvas.queryByRole('menu')).toBeNull();
-    await expect(plus).toHaveFocus();
+    await expect(trigger).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.keyboard('{Enter}');
@@ -138,21 +132,30 @@ export const Keyboard: Story = {
   },
 };
 
-/** Before the map has loaded: the + rests, since there is nothing to draw on. */
+/** Before the map has loaded: New rests, since there is nothing to draw on. */
 export const NotReady: Story = {
   args: { isReady: false },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', PLUS)).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', NEW)).toBeDisabled();
   },
 };
 
-/** At phone width, open: the menu narrows to the map's width beside the +. */
+/** On a phone, a sheet over the page's foot, with ✕; closed, the focus is back on New. */
 export const Phone: Story = {
-  args: { isOpen: true },
-  parameters: { phone: true },
+  render: (args) => <StatefulNewMenu {...args} />,
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
   play: async ({ canvasElement }) => {
-    const menu = within(canvasElement).getByRole('menu');
-    await expect(menu.getBoundingClientRect().width).toBeLessThanOrEqual(390 - 5.25 * 16);
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole('button', NEW);
+    await userEvent.click(trigger);
+    if (!window.matchMedia('(width >= 40rem)').matches) {
+      const sheet = canvas.getByRole('dialog', { name: 'New' });
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+      await expect(canvas.queryByRole('menu')).toBeNull();
+      await expect(trigger).toHaveFocus();
+      await userEvent.click(trigger);
+    }
+    await expect(canvas.getByRole('menu')).toBeVisible();
   },
 };
 

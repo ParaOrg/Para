@@ -24,9 +24,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * The Playground, where editors work: the owner's Active pill, pale purple with its words in
- * Brand/surface and semibold, and no check; the other three left plain and regular, each with its
- * own mark.
+ * The Playground, where editors work: lifted onto white, its words semibold; the other three left
+ * plain on the grey ground.
  */
 export const Playground: Story = {
   play: async ({ canvasElement }) => {
@@ -40,10 +39,6 @@ export const Playground: Story = {
     // Not by colour alone: the current one's words are semibold, the others medium.
     await expect(look('Playground').fontWeight).toBe('600');
     await expect(look('Public').fontWeight).toBe('500');
-    // One mark each, the current one too: no check beside it.
-    for (const label of canvasElement.querySelectorAll('label')) {
-      await expect(label.querySelectorAll('svg')).toHaveLength(1);
-    }
   },
 };
 

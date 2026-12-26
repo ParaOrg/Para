@@ -876,7 +876,7 @@ export async function hintuan(c, name) {
 export async function drawLine(points, onRoutes = async () => {}) {
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   await onRoutes();
   for (const p of points) await clickAt(p, 300);

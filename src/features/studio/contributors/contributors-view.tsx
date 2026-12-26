@@ -6,7 +6,6 @@ import { rowsOf, tabCounts } from './contribution-tabs';
 import type { ContributorsNotice } from './contributors-notice';
 import { ContributorsPanel } from './contributors-panel';
 import type { StudioContributorsProps } from './contributors-props';
-import { ContributorsToast } from './contributors-toast';
 import { MapCard } from './map-card';
 import { ON_THE_MAP_AT_FIRST } from './on-the-map';
 import { OpenedView } from './opened-view';
@@ -18,6 +17,7 @@ import { useOpenedRecording } from './use-opened-recording';
 import { useOwnRoutes } from './use-own-routes';
 import { usePanelPlace } from './use-panel-place';
 import { useRecordingsFilters } from './use-recordings-filters';
+import { useMessage } from '../common/messages';
 import type { Contribution } from '../data/contributions-read';
 import { useContributionsQuery } from '../data/use-contributions-query';
 
@@ -67,6 +67,15 @@ export function ContributorsView({
     if (recording.hasFailed) recording.retry();
   };
   const handleDismiss = useCallback(() => setNotice(null), []);
+  useMessage(
+    'contributors',
+    notice && {
+      tone: notice.kind === 'done' ? 'done' : 'problem',
+      text: notice.text,
+      onDismiss: handleDismiss,
+    },
+    notice,
+  );
   const isStale = hasList && (list.isError || (recording.hasFailed && recording.detail !== null));
 
   useOwnRoutes(map, shown.routes);
@@ -133,7 +142,6 @@ export function ContributorsView({
           isFolding={panel !== 'beside'}
         />
       )}
-      <ContributorsToast notice={notice} onDismiss={handleDismiss} />
     </>
   );
 }

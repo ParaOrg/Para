@@ -198,7 +198,7 @@ check(
   };
   await go(first.tap, 18);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   await tapIn(first.tap, first.name);
   let placed = await drawnPoints();
@@ -288,7 +288,7 @@ check(
   await go(beside, 17);
   await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 });
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   await clickAt(beside, 300);
   const only = (await drawnPoints())[0];
@@ -318,7 +318,7 @@ check(
     a.c[0] === b.c[0] && a.c[1] === b.c[1] && a.z === b.z && a.b === b.b && a.p === b.p;
   const mapOf = () => new URL(page.url()).searchParams.get('map');
 
-  // The Map Style sheet's Close, clicked: nothing may stand over it.
+  // The Map design card's Close, clicked: nothing may stand over it.
   const closeMapStyle = (sheet) => sheet.getByRole('button', { name: 'Close' }).click();
   const basemapPicked = async () => {
     await page.getByRole('button', { name: 'Map design' }).click();
@@ -337,7 +337,7 @@ check(
   const basemapBefore = await basemapPicked();
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   await clickAt(OUT[0], 300);
   await clickAt(OUT[1], 300);
@@ -366,7 +366,7 @@ check(
         labels.filter(filled).length === 1 &&
         getComputedStyle(current[0]).fontWeight === '600' &&
         labels.filter((l) => getComputedStyle(l).fontWeight === '600').length === 1 &&
-        labels.every((l) => l.querySelectorAll('svg').length === 1)
+        labels.every((l) => l.querySelectorAll('svg').length === 0)
       );
     }),
   );
@@ -463,15 +463,22 @@ check(
   );
 }
 
-// ---- 2c. The map's ⓘ: at the map's bottom left, opening Map Data Source
+// ---- 2c. The map's ⓘ: at the map's bottom left, opening Map data sources
 {
   check(
-    'the top bar has no Drafts button: drafts open from the map',
-    (await page.getByRole('button', { name: /^Drafts/ }).count()) === 0,
+    'the top bar has no Drafts button: Drafts stands on the map, beside New',
+    (await page
+      .getByTestId('studio-top-bar')
+      .getByRole('button', { name: /^Drafts/ })
+      .count()) === 0 &&
+      (await page
+        .locator('[data-map-box]')
+        .getByRole('button', { name: /^Drafts/ })
+        .count()) === 1,
   );
 
   const info = page.getByRole('button', { name: 'Map data sources' });
-  const sheet = page.getByRole('dialog', { name: 'Map Data Source' });
+  const sheet = page.getByRole('dialog', { name: 'Map data sources' });
   const infoBox = await info.boundingBox();
   const mapBox = await page.locator('[data-map-box]').boundingBox();
   const scaleBox = await page.locator('.maplibregl-ctrl-scale').boundingBox();
@@ -493,7 +500,7 @@ check(
   await info.click();
   await sheet.waitFor();
   check(
-    '  it opens Map Data Source over the studio, the map and the switch out of reach under it',
+    '  it opens Map data sources over the studio, the map and the switch out of reach under it',
     (await page.evaluate(() => !!document.querySelector('[data-map-box]')?.closest('[inert]'))) &&
       (await page.evaluate(
         () => !!document.querySelector('[role=radiogroup]')?.closest('[inert]'),
@@ -510,11 +517,75 @@ check(
   );
 }
 
+// ---- 2d. Settings, from the account menu: kept on this device as they are made
+{
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  const openSettings = async () => {
+    await page.getByRole('button', { name: /^Account, / }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await settings.waitFor();
+  };
+  const vehicle = settings.getByRole('combobox', { name: 'Vehicle for new routes' });
+  const stored = () =>
+    page.evaluate(() => localStorage.getItem('para.studio.drawing-defaults.v1') ?? '');
+  await openSettings();
+  await settings.getByText('Straight line').click();
+  await vehicle.selectOption({ label: 'Bus' });
+  check(
+    'Settings keeps how a new route begins on this device as it is chosen, and says so',
+    (await settings.getByText('Saved on this device').isVisible()) &&
+      (await stored()) === JSON.stringify({ line: 'straight', mode: 'bus' }),
+    await stored(),
+  );
+  await page.keyboard.press('Escape');
+  await settings.waitFor({ state: 'detached' });
+  check(
+    '  Escape closes it, focus back on the account button',
+    await page
+      .getByRole('button', { name: /^Account, / })
+      .evaluate((el) => el === document.activeElement),
+  );
+  await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
+  await page.getByTestId('sidebar').waitFor();
+  check(
+    '  the next new route begins in Draw, as a bus, with nothing on it to lose',
+    (await page.getByRole('button', { name: 'Draw', exact: true }).getAttribute('aria-pressed')) ===
+      'true' && (await page.getByLabel('Transportation mode').inputValue()) === 'bus',
+  );
+  await page.getByTestId('sidebar').getByRole('button', { name: 'Exit' }).click();
+  await page.getByTestId('sidebar').waitFor({ state: 'detached' });
+  await openSettings();
+  await settings.getByText('Follow streets').click();
+  await vehicle.selectOption({ label: 'Jeepney' });
+  const labels = (within) => within.getByRole('switch', { name: 'Location Labels' });
+  const stateOf = (within) => labels(within).getAttribute('aria-checked');
+  const labelsAtFirst = await stateOf(settings);
+  await labels(settings).click();
+  await page.keyboard.press('Escape');
+  await settings.waitFor({ state: 'detached' });
+  const card = page.getByTestId('basemap-menu');
+  await page.getByRole('button', { name: 'Map design' }).click();
+  await card.waitFor();
+  const labelsOnCard = await stateOf(card);
+  await labels(card).click();
+  await page.getByRole('button', { name: 'Map design' }).click();
+  await card.waitFor({ state: 'detached' });
+  await openSettings();
+  check(
+    "Location Labels switched in Settings is switched on the Map design card, and the card's in Settings",
+    labelsOnCard !== labelsAtFirst && (await stateOf(settings)) === labelsAtFirst,
+    `${labelsAtFirst}, then ${labelsOnCard}, then ${await stateOf(settings)}`,
+  );
+  await page.keyboard.press('Escape');
+  await settings.waitFor({ state: 'detached' });
+}
+
 // ---- 3a. On a computer, the route's form stands beside the map while the line is drawn
 {
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(300);
   const panel = page.getByTestId('sidebar');
   const save = panel.getByRole('button', { name: /^(Publish|Save as draft)$/ }).last();
@@ -618,7 +689,7 @@ check(
 
   // Exit, at the sidebar's foot: it asks before it loses a line, and ends the drawing.
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(300);
   const exit = panel.getByRole('button', { name: 'Exit' });
   await clickAt(OUT[0], 300);
@@ -679,7 +750,7 @@ check(
     await focused(),
   );
 
-  // The Map Style card open over the map, which stays drawn on: its keys are its own.
+  // The Map design card open over the map, which stays drawn on: its keys are its own.
   await row.press('Enter');
   await card.waitFor({ timeout: 5000 });
   await page.getByRole('button', { name: 'Map design' }).click();
@@ -693,7 +764,7 @@ check(
     countsAfter.push(await pointsShown());
   }
   check(
-    '  no key edits the line behind the Map Style card',
+    '  no key edits the line behind the Map design card',
     countsAfter.every((count) => count === 2),
     countsAfter.join(', '),
   );

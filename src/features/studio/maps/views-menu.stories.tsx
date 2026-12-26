@@ -13,7 +13,7 @@ const meta = {
   decorators: [
     (Story) => (
       <div className="h-80 w-97.5 bg-surface-quaternary">
-        <div className="relative flex h-13 items-center bg-surface px-4">
+        <div className="@container/bar relative flex h-12 items-center bg-surface px-2">
           <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border-primary" />
           <Story />
         </div>
@@ -28,7 +28,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Closed: the current view, pale purple, and ▾. */
+/** Closed: the current view and ▾. */
 export const Playground: Story = {
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole('button', { name: 'Studio view, Playground' });
@@ -47,7 +47,7 @@ export const Contributors: Story = {
   args: { value: 'contributors' },
 };
 
-/** Opened: the four views, the current one checked and pale purple, focus on the first. */
+/** Opened: the four views, the current one with a check, focus on the first. */
 export const Open: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -64,13 +64,8 @@ export const Open: Story = {
       'aria-checked',
       'true',
     );
-    // Not by colour alone: the current view in semibold, the others medium.
-    await expect(items.map((item) => getComputedStyle(item).fontWeight)).toEqual([
-      '500',
-      '600',
-      '500',
-      '500',
-    ]);
+    // Not by colour alone: the current view has the check, the others none.
+    await expect(items.map((item) => item.querySelectorAll('svg').length)).toEqual([0, 1, 0, 0]);
     await waitFor(() => expect(items[0]).toHaveFocus());
   },
 };

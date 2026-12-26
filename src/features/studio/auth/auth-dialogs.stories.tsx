@@ -25,7 +25,7 @@ const meta = {
   ],
   parameters: { layout: 'fullscreen' },
   args: {
-    signingIn: false,
+    isSigningIn: false,
     onSignInDismiss: fn(),
     resettingFor: null,
     onResetDone: fn(),
@@ -44,13 +44,36 @@ export const None: Story = {
   },
 };
 
-/** Sign in, from the pill or asked for at Done: a dialog, so it has Cancel. */
+/** Sign in, from the bar or asked for at Done: a dialog, so it has Cancel. */
 export const SigningIn: Story = {
-  args: { signingIn: true },
+  args: { isSigningIn: true },
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'Sign in to save' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  },
+};
+
+/** Asked for at Done: the drawing behind stays. */
+export const SigningInOverADrawing: Story = {
+  args: { isSigningIn: true, isDrawing: true },
+  play: async ({ canvasElement }) => {
+    const canvas = await openDialog(canvasElement);
+    await expect(
+      canvas.getByText('Your drawing stays open behind this. Nothing is lost.'),
+    ).toBeVisible();
+  },
+};
+
+/** Someone was signed in and is not any more: it says so, and that the drawing is safe. */
+export const SignedOut: Story = {
+  args: { isSigningIn: true, isDrawing: true, wasSignedIn: true },
+  play: async ({ canvasElement }) => {
+    const canvas = await openDialog(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'You were signed out' })).toBeVisible();
+    await expect(
+      canvas.getByText('Sign in again to save. Your drawing is still here.'),
+    ).toBeVisible();
   },
 };
 
@@ -74,18 +97,17 @@ export const Invited: Story = {
   },
 };
 
-/** From the pill's Password: change it, for the signed-in email. */
+/** From the account menu: change it, for the signed-in email. */
 export const ChangingPassword: Story = {
   args: { changingPasswordFor: 'owner@example.com' },
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'Change password' })).toBeVisible();
-    await expect(canvas.getByText('Signed in as owner@example.com.')).toBeVisible();
   },
 };
 
 /** At phone width, signing in. */
 export const Phone: Story = {
-  args: { signingIn: true },
+  args: { isSigningIn: true },
   globals: { viewport: { value: 'mobile1', isRotated: false } },
 };

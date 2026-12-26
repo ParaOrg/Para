@@ -30,7 +30,7 @@ interface MapCardProps {
   isFolding: boolean;
 }
 
-/** On the map (5455:8343): what the map shows of the recordings listed, and Para's own routes. */
+/** On the map (5455:8343), beside the map tools: what the map shows of the recordings listed, and Para's own routes. */
 export function MapCard({
   shown,
   onChange,
@@ -46,7 +46,7 @@ export function MapCard({
   return (
     <section
       aria-labelledby={headingId}
-      className="absolute top-4 right-4 z-10 flex w-62 flex-col gap-3 rounded-2xl bg-bg-surface p-4 font-sn-pro shadow-large max-lg:top-[calc(1rem+var(--map-safe-top))] max-lg:w-auto max-lg:py-2"
+      className="absolute top-4 right-19 z-10 flex w-62 flex-col gap-3 rounded-2xl bg-bg-surface p-4 font-sn-pro shadow-large max-lg:top-[calc(1rem+var(--map-safe-top))] max-lg:w-auto max-lg:py-2"
     >
       <h2 id={headingId} className="text-base/6 font-bold text-text-primary">
         {isFolding ? (

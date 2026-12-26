@@ -5,7 +5,7 @@ import { isLoop, LOOP_WORD, type DirectionRow } from '@/features/routes/model/ro
 
 import { discardedToast } from './discarded-toast';
 import { endsRefusal } from './hotspot-in-use';
-import type { SaveToast } from './save-toasts';
+import type { SaveToast } from './save-toast';
 import { useConfirm } from './use-confirm';
 import { assertNotAnothersDraft } from '../data/draft-guard';
 import { deleteDirectionDraft, draftRefusal, DRAFTED } from '../data/draft-save';

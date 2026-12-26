@@ -6,7 +6,7 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import type { AddWay } from './add-way';
 import { sameWayNotice } from './return-trip-notes';
-import type { SaveToast } from './save-toasts';
+import type { SaveToast } from './save-toast';
 import type { OtherStart } from './start-choices';
 import type { SaveTarget } from './use-save-target';
 import type { Drawing } from '../drawing/use-drawing';
