@@ -3,15 +3,23 @@ import { useId, useState, type ReactNode } from 'react';
 import { EyeClosedIcon, EyeOpenIcon } from '@/design-system/primitives/field-icons';
 import { IconButton } from '@/design-system/primitives/icon-button';
 import { DeleteIcon } from '@/shared/ui/delete-icon';
-import { CloseIcon, ReloadIcon } from '@/shared/ui/route-icons';
+import { ReloadIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
 import { MENU, MENU_ITEM, MENU_WORDS } from '../../common/menu-look';
+import { StudioIcon } from '../../common/studio-icon';
+import { UndoIcon } from '../../drawing/draw-toolbar-icons';
 import { MoreIcon } from '../../panels/route-line-icons';
 import { useNewMenu } from '../../panels/use-new-menu';
 import { phoneItem, type PhoneAction, type PhoneRead } from '../phone-words';
 
 export type RecordingMenuAction = 'hide' | 'show' | 'delete' | Exclude<PhoneAction, null>;
+
+const PHONE_ICON = {
+  block: <StudioIcon sign="lock" />,
+  unblock: <UndoIcon />,
+  retry: <ReloadIcon />,
+} satisfies Record<Exclude<PhoneAction, null>, ReactNode>;
 
 interface RecordingMenuProps {
   isHidden: boolean;
@@ -66,7 +74,7 @@ export function RecordingMenu({ isHidden, phone, onChoose }: RecordingMenuProps)
           />
           {phoneChoice && (
             <MenuItem
-              icon={phoneChoice.action === 'retry' ? <ReloadIcon /> : <CloseIcon />}
+              icon={PHONE_ICON[phoneChoice.action ?? 'block']}
               label={phoneChoice.label}
               detail={phoneChoice.detail}
               isDisabled={phoneChoice.action === null}

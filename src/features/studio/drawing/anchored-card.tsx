@@ -16,7 +16,7 @@ const ROOM = {
   drawing:
     'right-4 left-[calc(1rem+var(--panel-room,0px))] top-[calc(1rem+var(--map-safe-top)+var(--draw-head-room,0px))] bottom-[calc(5.5rem+max(var(--dock-foot,0px),env(safe-area-inset-bottom)))] md:top-[calc(4.75rem+var(--map-safe-top))] md:bottom-4',
   recording:
-    'top-4 right-4 left-[calc(1rem+var(--panel-room,0px))] bottom-[calc(1rem+var(--map-safe-bottom,0px))]',
+    'top-4 right-4 left-[calc(1rem+var(--panel-room,0px))] bottom-[calc(1rem+var(--dock-foot,0px))]',
 } as const;
 
 /** The sides of its point a card is tried on, in turn. */

@@ -26,8 +26,9 @@ export function UseLineFooter({
   const words = isPhone && !isOff ? 'Use line' : 'Use this line';
   return (
     <footer className={PANEL_FOOT}>
-      <div className="flex gap-2">
-        <div className="flex flex-1 *:flex-1">
+      <div className="flex gap-2 max-lg:*:px-3">
+        {/* On a tablet the panel just holds both, on a line each. */}
+        <div className="flex flex-1 *:flex-1 max-lg:px-0! max-lg:*:px-2">
           <Button
             variant="primary"
             label={isOff ? words : `${words} · ${kilometres(metres)}`}

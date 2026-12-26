@@ -9,6 +9,9 @@ import { footRoom, panelRoom } from '../common/draw-room';
 import { setOwnOverview } from '../common/own-overview';
 import type { Contribution } from '../data/contributions-read';
 
+/** How far the strip's card and its margin stand over the map's foot (map-foot.tsx). */
+const STRIP_FOOT_PX = 168;
+
 interface FitOpenedOptions {
   map: MapLibreMap | null;
   /** The recording opened, or null. */
@@ -31,7 +34,9 @@ export function useFitOpened({ map, opened, place: { isPhone, strip } }: FitOpen
     const fit = (duration: number) => {
       const { clientWidth: width, clientHeight: height } = map.getContainer();
       // As the page measures them: the panel may be folded away, and a phone's sheet pulled up.
-      const taken = { left: panelRoom(map), foot: footRoom(map), hasMapCard: strip === 'beside' };
+      // The strip only comes once the trail is read, after this: its room is kept for it.
+      const foot = Math.max(footRoom(map), strip === null ? 0 : STRIP_FOOT_PX);
+      const taken = { left: panelRoom(map), foot, hasMapCard: strip === 'beside' };
       const padding = fitRoom({ width, height }, taken);
       map.fitBounds([sw, ne], { padding, maxZoom: 16, duration });
     };

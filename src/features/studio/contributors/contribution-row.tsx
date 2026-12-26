@@ -23,11 +23,11 @@ const factsOf = (c: Contribution): string =>
     .filter(Boolean)
     .join(' · ');
 
-/** When it was, unless that is its name, and which phone sent it. */
-const sentOf = (c: Contribution): string =>
+/** When it was, unless that is its name, and which phone sent it, where its state leaves room. */
+const sentOf = (c: Contribution, isPhoneSaid: boolean): string =>
   [
     namedEnds(c).length > 0 && manilaTime(c.startedAt),
-    c.phoneCode !== null && `Phone ${c.phoneCode}`,
+    isPhoneSaid && c.phoneCode !== null && `Phone ${c.phoneCode}`,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -67,7 +67,9 @@ export function ContributionRow({
           {contributionName(c)}
         </span>
         <span className="text-sm/5 text-para-text-secondary">{factsOf(c)}</span>
-        <span className="text-sm/5 text-para-text-secondary empty:hidden">{sentOf(c)}</span>
+        <span className="text-sm/5 text-para-text-secondary empty:hidden">
+          {sentOf(c, !isStateSaid)}
+        </span>
       </span>
       {(isStateSaid || c.hiddenAt !== null) && (
         <RecordingStatePill state={c.hiddenAt === null ? stateOf(c) : 'hidden'} />

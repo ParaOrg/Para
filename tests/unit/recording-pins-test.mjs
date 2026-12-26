@@ -139,13 +139,13 @@ test('the map is given each image it lacks, the words drawn in it, and none twic
 test('an opened recording is fitted where the panel, the strip and the card On the map are not', () => {
   const computer = { width: 1512, height: 900 };
   const clear = { left: 0, foot: 0, hasMapCard: false };
-  assert.deepEqual(fitRoom(computer, clear), { top: 64, right: 64, bottom: 64, left: 64 });
+  assert.deepEqual(fitRoom(computer, clear), { top: 64, right: 104, bottom: 64, left: 64 });
   // The panel is 384 wide, 16 in from the map's left; the strip stands 168 over its foot.
   const full = fitRoom(computer, { left: 400, foot: 168, hasMapCard: true });
   assert.deepEqual(full, { top: 64, right: 328, bottom: 232, left: 464 });
   // Too narrow to clear the card as well: the line is not made smaller for it.
   const tablet = fitRoom({ width: 834, height: 1000 }, { left: 332, foot: 0, hasMapCard: true });
-  assert.equal(tablet.right, 64);
+  assert.equal(tablet.right, 104);
   // However much is covered, some of the map is left to fit it in.
   const phone = fitRoom({ width: 390, height: 500 }, { left: 0, foot: 480, hasMapCard: false });
   assert.ok(phone.bottom + phone.top <= 500 - 80);

@@ -6,9 +6,6 @@ import { cn } from '@/shared/utils/cn';
 import type { StripPlace } from './use-panel-place';
 import { FOOT_ROOM } from '../common/draw-room';
 
-/** What the map's own corner controls stand on (map-frame.css, locator.tsx). */
-const FEET = ['--map-safe-bottom', FOOT_ROOM] as const;
-
 const PLACE: Record<NonNullable<StripPlace>, string> = {
   // Clear of the tab that folds the panel away.
   beside: 'right-4 bottom-4 left-[calc(2rem+var(--panel-room,0px))]',
@@ -31,9 +28,9 @@ export function MapFoot({ map, place, holds, children }: MapFootProps) {
     const box = map?.getContainer().closest<HTMLElement>('[data-map-box]');
     if (!card || !box) return;
     const px = card.offsetHeight + parseFloat(getComputedStyle(card).bottom);
-    for (const foot of FEET) box.style.setProperty(foot, `${px}px`);
+    box.style.setProperty(FOOT_ROOM, `${px}px`);
     return () => {
-      for (const foot of FEET) box.style.removeProperty(foot);
+      box.style.removeProperty(FOOT_ROOM);
     };
   }, [map, place, holds]);
   return (

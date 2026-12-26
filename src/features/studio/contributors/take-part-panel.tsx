@@ -59,7 +59,7 @@ export function TakePartPanel({
             backLabel="Back to the recording"
             onBack={onCancel}
           />
-          <p className="text-sm/5 text-para-text-secondary">
+          <p className="text-sm/5 text-para-text-secondary max-sm:sr-only">
             {[rideName, contributionName(contribution)].filter(Boolean).join(' · ')}
           </p>
         </header>

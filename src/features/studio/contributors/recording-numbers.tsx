@@ -13,10 +13,17 @@ interface RecordingNumbersProps {
   flagged: number | null;
   /** How long was walked and ridden, in milliseconds; null as above. */
   times: Record<ContributionMode, number> | null;
+  /** The strip is right under the numbers, and says how long each stretch was. */
+  isPhone: boolean;
 }
 
 /** A recording's three numbers over its Lakad and Sakay bar (the studio's Figma, J3). */
-export function RecordingNumbers({ contribution: c, flagged, times }: RecordingNumbersProps) {
+export function RecordingNumbers({
+  contribution: c,
+  flagged,
+  times,
+  isPhone,
+}: RecordingNumbersProps) {
   const numbers = [
     { label: 'Time', value: duration(c.endedAt - c.startedAt) },
     { label: 'Distance', value: kilometres(c.distanceM) },
@@ -27,7 +34,7 @@ export function RecordingNumbers({ contribution: c, flagged, times }: RecordingN
   return (
     <div className="flex flex-col gap-4">
       <NumberGrid numbers={numbers} />
-      {times && <ModeBar times={times} vehicle={c.vehicle} />}
+      {times && !isPhone && <ModeBar times={times} vehicle={c.vehicle} />}
     </div>
   );
 }

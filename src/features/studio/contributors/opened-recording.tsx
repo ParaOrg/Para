@@ -83,6 +83,7 @@ export function OpenedRecording({
           contribution={c}
           flagged={detail ? detail.marks.length : null}
           times={detail && timeByMode(detail, stretches)}
+          isPhone={isPhone}
         />
         {strip}
         {c.description && (
