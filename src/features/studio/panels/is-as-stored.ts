@@ -40,12 +40,19 @@ export const isLineAsStored = (line: StoredLine, stored: StoredLine): boolean =>
   line.segments.length === stored.segments.length &&
   line.segments.every((s, i) => isSameStretch(s, stored.segments[i]));
 
-/** The signboard, mode, via, ends and ikot tick; a route with nothing stored has none of them. */
-export function areFactsAsStored(facts: FactsOnScreen, stored: RouteRow | null): boolean {
+/**
+ * The signboard, mode, via, ends and ikot tick; a route with nothing stored has none of them, and
+ * the mode a new route opens on.
+ */
+export function areFactsAsStored(
+  facts: FactsOnScreen,
+  stored: RouteRow | null,
+  newRouteMode: TransportMode = 'jeepney',
+): boolean {
   const isLoop = stored?.isLoop === true;
   return (
     facts.signboard.trim() === (stored?.signboard ?? '').trim() &&
-    facts.mode === (stored?.mode ?? 'jeepney') &&
+    facts.mode === (stored?.mode ?? newRouteMode) &&
     facts.via.trim() === (stored?.via ?? '').trim() &&
     facts.isLoop === isLoop &&
     // An ikot has no ends to change.
