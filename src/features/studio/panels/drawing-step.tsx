@@ -61,8 +61,10 @@ export function DrawingStep({
   const { isLoop, ends, signboard } = panel;
   const points = draw.controlPoints.length;
   // With nothing drawn the points are the other ways to start: the sheet opens on them.
-  // A phone's card of what is selected stands over the sheet, which is low under it.
-  const isOpen = (openChoice ?? points === 0) && !(isPhone && draw.selected.length > 0);
+  // A phone's card of what is selected stands over the sheet, which is low and out of reach under
+  // it. The card at the top stays in sight, and so does its way out.
+  const isUnderCard = isPhone && draw.selected.length > 0;
+  const isOpen = (openChoice ?? points === 0) && !isUnderCard;
   const isListShown = !isPhone || isOpen;
   const facts = useLinePoints(draw, panel);
   const start = ends.start.place?.label ?? facts.at(0)?.name ?? null;
@@ -83,7 +85,6 @@ export function DrawingStep({
           : 'gap-6 p-4 lg:p-5',
       )}
     >
-      {isPhone && <SheetToggle isOpen={isOpen} onOpenChange={setIsOpen} />}
       <DrawHeader
         id={headingId}
         title={drawingTitle({ isEdit, isReturnTrip, isLoop, ikotName: signboard, isPhone })}
@@ -92,45 +93,48 @@ export function DrawingStep({
         isReturnTrip={isReturnTrip}
         onClose={onLeave}
       />
-      <BroughtBackNotice draw={draw} />
-      {isListShown ? (
-        <DrawnLineSections
-          draw={draw}
-          panel={panel}
-          points={facts}
-          directions={directions}
-          isEdit={isEdit}
-          onStartFrom={onStartFrom}
-          isPhone={isPhone}
-          onShowMap={isPhone ? showMap : undefined}
-        >
-          {isLoop && <IkotFields panel={panel} />}
-          <StraightNotice draw={draw} />
-          <LineNotices panel={panel} />
-        </DrawnLineSections>
-      ) : isLoop ? (
-        <IkotFields panel={panel} />
-      ) : (
-        <DrawSummary
-          title={countedPoints(points, lineRuns(draw.segments).byHandM)}
-          detail={isLoop ? null : lineBetween(start, end)}
-          onOpen={() => setIsOpen(true)}
-        />
-      )}
-      {!isListShown && <LineNotices panel={panel} />}
-      {children}
-      {points > 0 && (
-        <div className="flex shrink-0 gap-2 *:flex-1 [&>*]:w-full">
-          {!isPhone && <Button variant="secondary" label="Discard" onClick={onLeave} />}
-          <Button
-            variant="primary"
-            label="Next: details"
-            onClick={onNext}
-            disabled={nextBlocked !== null}
-            title={nextBlocked ?? undefined}
+      <div inert={isUnderCard} className="contents">
+        {isPhone && <SheetToggle isOpen={isOpen} onOpenChange={setIsOpen} />}
+        <BroughtBackNotice draw={draw} />
+        {isListShown ? (
+          <DrawnLineSections
+            draw={draw}
+            panel={panel}
+            points={facts}
+            directions={directions}
+            isEdit={isEdit}
+            onStartFrom={onStartFrom}
+            isPhone={isPhone}
+            onShowMap={isPhone ? showMap : undefined}
+          >
+            {isLoop && <IkotFields panel={panel} />}
+            <StraightNotice draw={draw} />
+            <LineNotices panel={panel} />
+          </DrawnLineSections>
+        ) : isLoop ? (
+          <IkotFields panel={panel} />
+        ) : (
+          <DrawSummary
+            title={countedPoints(points, lineRuns(draw.segments).byHandM)}
+            detail={isLoop ? null : lineBetween(start, end)}
+            onOpen={() => setIsOpen(true)}
           />
-        </div>
-      )}
+        )}
+        {!isListShown && <LineNotices panel={panel} />}
+        {children}
+        {points > 0 && (
+          <div className="flex shrink-0 gap-2 *:flex-1 [&>*]:w-full">
+            {!isPhone && <Button variant="secondary" label="Discard" onClick={onLeave} />}
+            <Button
+              variant="primary"
+              label="Next: details"
+              onClick={onNext}
+              disabled={nextBlocked !== null}
+              title={nextBlocked ?? undefined}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

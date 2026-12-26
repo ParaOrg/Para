@@ -73,8 +73,6 @@ export function useDrawPanels({
     isExtending,
     /** What of the map a route's form stands over: a phone, which takes the whole screen for it, gives it the foot. */
     routeOver: isOverRoute ? (isPhone ? ('foot' as const) : ('side' as const)) : undefined,
-    /** A phone's card of the selected points stands over the sheet: out of reach until it goes. */
-    isUnderCard: isPhone && !isSaving && draw.selected.length > 0,
     /** The form is up while the line is drawn, and its ✕ is the way out: the strip has none. */
     hasPanel,
     /** The form covers the map, which is out of reach; aside for an entry point's tap. */
