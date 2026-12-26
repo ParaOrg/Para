@@ -255,10 +255,9 @@ test('the hotspot side links what the route side links: every published directio
     const line = directionLine(v);
     const along = hintuansAlong(line, map.hotspots, v.route, travelEndsOf(v, map.hotspots));
     for (const s of map.hotspots.filter((h) => h.kind === 'hintuan' && h.area)) {
-      const fromBox = linksThrough(hotspotRing(s), [v], s.line ?? null, {
-        box: s,
-        hotspots: map.hotspots,
-      });
+      // The box's own bound with it, as a save passes it (hotspot-save-input.ts).
+      const boxes = { box: s, hotspots: map.hotspots };
+      const fromBox = linksThrough(hotspotRing(s), [v], s.line ?? null, boxes, s.bound ?? null);
       const fromLine = along.find((a) => a.hotspot.id === s.id);
       assert.equal(fromBox.length === 1, !!fromLine, `${v.id} · ${s.name}`);
       if (fromLine)
