@@ -58,7 +58,7 @@ Nothing is removed without the owner's answer. What the owner chooses to keep go
 ## 4. Fix only what was picked
 
 - One small PR per kind (code removals apart from docs), each into `staging` from the latest `origin/staging`, never a draft. A PR that would touch more than about 20 files is split.
-- Behaviour must not change. Before each push: `npm run check` (format, lint, the architecture doc, the build with its guards, the unit checks), `npm run build-storybook`, and the headless suites that reach the files touched (`tests/e2e/README.md`).
+- Behaviour must not change. Before each push: `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run docs:architecture:check` (a removal can change that page), and the unit checks, headless suites and stories that reach the files touched (`docs/agents/how-we-work.md` says how to find them). CI runs everything before it reaches `staging`.
 - The PR body lists each removal with its proof, and the size change the build reports (the page budgets in `scripts/checks/`).
 - Follow `.claude/CLAUDE.md` and `docs/agents/how-we-work.md`: no new dependency, no unrelated changes, no mass refactor. The hub reviews and merges; the skill never merges.
 
