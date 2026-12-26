@@ -127,8 +127,8 @@ await picker.getByRole('button', { name: 'Start drawing' }).waitFor();
 check('the card reads the route’s own file', asked.includes('para-9001.json'));
 check(
   '  and the chosen route shows its line on the map before the start',
-  ((await page.evaluate(() => window.__src('line-preview')))?.geometry?.coordinates.length ?? 0) >
-    1,
+  ((await page.evaluate(() => window.__src('line-preview')))?.geometry?.coordinates.flat().length ??
+    0) > 1,
 );
 const beforeDrawing = log.length;
 await picker.getByRole('button', { name: 'Start drawing' }).click();

@@ -134,8 +134,8 @@ check(
 await picker.getByLabel('Ref, name or relation id').fill(`r${ID}`);
 check('  so does its relation id', (await result.count()) === 1);
 const isLineShown = async () =>
-  ((await page.evaluate(() => window.__src('line-preview')))?.geometry?.coordinates.length ?? 0) >
-  1;
+  ((await page.evaluate(() => window.__src('line-preview')))?.geometry?.coordinates.flat().length ??
+    0) > 1;
 await page.waitForTimeout(300);
 const wasLineShown = await isLineShown();
 await result.first().hover();
@@ -186,7 +186,7 @@ check(
 );
 check(
   '  the hint lists one place to check: the gap the router bridged',
-  (await hint.innerText()).includes('1 place to check') &&
+  (await hint.innerText()).includes('Places to check · 1') &&
     (await hint.innerText()).includes('A 82 m gap in OSM’s line'),
 );
 check(
@@ -206,8 +206,9 @@ check(
   ),
 );
 const likelyEnds = async () =>
-  /Likely start: (.+?)\. Likely end: (.+?)\./.exec((await hint.textContent()) ?? '')?.slice(1) ??
-  [];
+  (
+    await hint.getByRole('list', { name: 'Likely ends' }).getByRole('listitem').allTextContents()
+  ).flatMap((end) => /^[AB](.+) Likely (?:start|end)$/.exec(end)?.slice(1) ?? []);
 const asSeeded = await likelyEnds();
 await page.getByRole('button', { name: 'Reverse' }).click();
 await page.waitForTimeout(300);
@@ -385,7 +386,7 @@ const slotWrites = log.length;
 await saveButton().click();
 const isRefusalSaid = await waitFor(async () =>
   (await body()).includes(
-    'Saved, but its link to OSM route 999001 was not recorded (this account may not record links)',
+    'The route is saved, but not that it came from OSM (this account may not record links).',
   ),
 );
 await page.unroute(REFUSED_LINK);
