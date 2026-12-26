@@ -8,8 +8,8 @@ import type { LngLat } from '@/shared/utils/geo';
  * of where the line may close (its own first point, or a return trip's
  * outbound start), a small connect badge shows beside that point, as a pen
  * tool marks the click that closes a path; a click there ends the line on
- * that point exactly (draw-clicks.ts). A mouse's cue: a finger, and a
- * keyboard, close the loop with the toolbar's button.
+ * that point exactly (draw-clicks.ts). A mouse's cue: a finger drags
+ * the last point there instead.
  */
 
 /** How near, in screen pixels, the cursor or a click must be to the closing point. */

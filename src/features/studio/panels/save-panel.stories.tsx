@@ -579,7 +579,9 @@ export const OpenLineTickedAsAnIkot: Story = {
     await userEvent.click(canvas.getByRole('checkbox', { name: /Ikot/ }));
     await userEvent.type(canvas.getByLabelText('Ikot name'), 'UP – Ikot');
     await userEvent.click(saveButton(canvas));
-    await expect(await canvas.findByText(/An ikot ends where it began/)).toBeVisible();
+    await expect(
+      await canvas.findByText(/An ikot ends where it began.+go back to the map and/),
+    ).toBeVisible();
   },
 };
 

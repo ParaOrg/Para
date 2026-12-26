@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { coarsePointer } from '@/features/routes/map/tap';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { RouteRow, TransportMode, DirectionRow } from '@/features/routes/model/routes';
 
@@ -120,6 +121,7 @@ export function useSavePanel({
           gapM: facts.loopGapM,
           placesCount: facts.loopPlacesCount,
           signboardTaken: facts.signboardTaken,
+          isFinger: coarsePointer(),
         })
       : saveRefusal({
           headId,

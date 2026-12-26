@@ -156,7 +156,7 @@ test('the faint outbound is its line with a ring at its start and a dot at its e
   assert.deepEqual(outboundFeatures([START]).features, []);
 });
 
-test('"Close the loop" says why not: no point yet, or the loop is already closed', () => {
+test('closing the loop says why not: no point yet, or the loop is already closed', () => {
   assert.equal(whyCannotCloseLoop([], START), 'add a point first');
   assert.equal(whyCannotCloseLoop([END, at(300, 700)], START), null);
   assert.equal(whyCannotCloseLoop([END, at(300, 700), START], START), 'the loop is closed');
