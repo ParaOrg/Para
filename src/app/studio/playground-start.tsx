@@ -7,7 +7,6 @@ import {
   type useAuthFlow,
   type useDrawing,
   useDraftsOnMap,
-  type useSaveFlow,
 } from '@/features/studio';
 
 interface PlaygroundStartProps {
@@ -16,28 +15,30 @@ interface PlaygroundStartProps {
   draw: ReturnType<typeof useDrawing>;
   /** The start pickers, shared with "+ Add route" (useRouteStarts). */
   starts: RouteStarts;
-  setNotice: ReturnType<typeof useSaveFlow>['setNotice'];
+  /** Opens the drafts by name (DraftsPanel). */
+  onOpenDrafts: () => void;
   isNewMenuOpen: boolean;
   onNewMenuOpenChange: (isOpen: boolean) => void;
 }
 
 /**
  * New and Drafts over the Playground's map. Drawing needs no account; saving does, and asks for it
- * at Done. Drafts brings the drafts, which the map draws, into view.
+ * at Done. Drafts lists the drafts and brings them, which the map draws, into view.
  */
 export function PlaygroundStart({
   map,
   auth,
   draw,
   starts,
-  setNotice,
+  onOpenDrafts,
   isNewMenuOpen,
   onNewMenuOpenChange,
 }: PlaygroundStartProps) {
   const { osm, oldPara } = starts;
   const drafts = useDraftsOnMap(map, auth.isSignedIn);
   const handleShowDrafts = () => {
-    if (!drafts.showAll()) setNotice({ kind: 'success', text: 'No drafts on the map yet.' });
+    drafts.showAll();
+    onOpenDrafts();
   };
   return (
     <StartHere

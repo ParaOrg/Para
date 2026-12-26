@@ -6,13 +6,17 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 
 import { DraftLines } from './draft-lines';
 import { DraftMarkers } from './draft-markers';
-import { HeldDraftSheet } from './held-draft-sheet';
+import { showDrafts } from './show-drafts';
 import { subscribeReviewChanges } from '../data/review-events';
 import { reviewKeys } from '../data/review-keys';
 import type { DraftRow } from '../data/review-schema';
 import { useReviewNames, useReviewQuery } from '../data/use-review-query';
 import { DraftPlaceCard } from '../panels/draft-place-card';
+import { DraftsPanel } from '../panels/drafts-panel';
+import { HeldDraftPanel } from '../panels/held-draft-panel';
 import type { DraftOpening } from '../panels/use-open-draft';
+
+const NO_DRAFTS: DraftRow[] = [];
 
 interface StudioDraftsProps {
   map: MapLibreMap | null;
@@ -21,20 +25,34 @@ interface StudioDraftsProps {
    * from a draft place card's Edit (useOpenDraft).
    */
   onOpenDraft: (draft: DraftRow, directionId?: string, isToEdit?: boolean) => DraftOpening;
-  /** Another editor's new draft approved from its sheet: the map reads its rows again. */
+  /** Another editor's new draft approved from its panel: the map reads its rows again. */
   onApproved: () => void;
+  /** The Drafts panel is open (Figma I1); it waits behind whatever is opened from it. */
+  isListOpen: boolean;
+  /** A route's or a hotspot's card is open, or the picker a route starts from. */
+  isCardOpen: boolean;
+  onListClose: () => void;
 }
 
 /**
- * Every draft on the map, signed in: a route's drawn ways dashed, a mark at each draft. A tap
- * opens it to read first (useOpenDraft): a route's in its route line detail on a computer, a place
- * that is a draft only in its card here (DraftPlaceCard); another editor's other new drafts, which
- * have no card, in their sheet (HeldDraftSheet). The list is read again whenever a draft changes.
+ * Every draft on the map, signed in: a route's drawn ways dashed, a mark at each draft, and the
+ * list of them by name. A tap opens one to read first (useOpenDraft): a route's in its route line
+ * detail on a computer, a place that is a draft only in its card here (DraftPlaceCard); another
+ * editor's new route, which has no card, in its panel (HeldDraftPanel). The list is read again
+ * whenever a draft changes.
  */
-export function StudioDrafts({ map, onOpenDraft, onApproved }: StudioDraftsProps) {
+export function StudioDrafts({
+  map,
+  onOpenDraft,
+  onApproved,
+  isListOpen,
+  isCardOpen,
+  onListClose,
+}: StudioDraftsProps) {
   const client = useQueryClient();
   const query = useReviewQuery();
-  const names = useReviewNames(query.data ?? []);
+  const drafts = query.data;
+  const names = useReviewNames(drafts ?? NO_DRAFTS);
   useEffect(
     () =>
       subscribeReviewChanges(() => {
@@ -48,11 +66,19 @@ export function StudioDrafts({ map, onOpenDraft, onApproved }: StudioDraftsProps
   useEffect(() => {
     onOpenDraftRef.current = onOpenDraft;
   }, [onOpenDraft]);
-  const drafts = query.data;
-  // Another editor's new draft tapped: it has no card, so its sheet shows here.
+  // Another editor's new route tapped: it has no card, so its panel shows here.
   const [held, setHeld] = useState<DraftRow | null>(null);
-  // A place that is a draft only, tapped on a computer: its card shows here.
+  // A place that is a draft only, tapped: its card shows here.
   const [place, setPlace] = useState<{ draft: DraftRow; hotspot: HotspotRow } | null>(null);
+  // What a card takes the panel's place from is let go: the card closed leaves the map, or the list.
+  const [wasCardOpen, setWasCardOpen] = useState(isCardOpen);
+  if (isCardOpen !== wasCardOpen) {
+    setWasCardOpen(isCardOpen);
+    if (isCardOpen) {
+      setHeld(null);
+      setPlace(null);
+    }
+  }
   const openDraft = useCallback(
     (id: string, directionId?: string) => {
       const draft = drafts?.find((d) => d.id === id);
@@ -63,25 +89,52 @@ export function StudioDrafts({ map, onOpenDraft, onApproved }: StudioDraftsProps
     },
     [drafts],
   );
-  if (!drafts) return null;
+  const openListed = (id: string) => {
+    const draft = drafts?.find((d) => d.id === id);
+    // First, so what opens may take the camera on from there.
+    if (map && draft) showDrafts(map, [draft]);
+    openDraft(id);
+  };
   // The card follows its draft as the list is read again: approved or discarded, it goes.
-  const placeDraft = place && drafts.find((d) => d.id === place.draft.id);
+  const placeDraft = place && drafts?.find((d) => d.id === place.draft.id);
+  const chosenId = held?.id ?? placeDraft?.id ?? null;
   return (
     <>
-      <DraftLines map={map} drafts={drafts} onReview={openDraft} />
-      <DraftMarkers map={map} drafts={drafts} places={names} onReview={openDraft} />
+      {drafts && <DraftLines map={map} drafts={drafts} chosenId={chosenId} onReview={openDraft} />}
+      {map && drafts && (
+        <DraftMarkers
+          map={map}
+          drafts={drafts}
+          places={names}
+          chosenId={chosenId}
+          onReview={openDraft}
+        />
+      )}
+      {isListOpen && (
+        <DraftsPanel
+          drafts={drafts}
+          hasFailed={query.isError}
+          onRetry={() => void query.refetch()}
+          places={names}
+          hidden={isCardOpen || chosenId !== null}
+          onOpen={openListed}
+          onClose={onListClose}
+        />
+      )}
       {held && (
-        <HeldDraftSheet
+        <HeldDraftPanel
           key={held.id}
+          map={map}
           draft={held}
           places={names}
-          onApproved={onApproved}
+          onSettled={onApproved}
           onClose={() => setHeld(null)}
         />
       )}
       {place && placeDraft && (
         <DraftPlaceCard
           key={placeDraft.id}
+          map={map}
           draft={placeDraft}
           hotspot={place.hotspot}
           onEdit={() => {

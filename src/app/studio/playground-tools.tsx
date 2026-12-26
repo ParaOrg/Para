@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import type { MapLibreMap } from 'maplibre-gl';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
@@ -45,8 +45,8 @@ interface PlaygroundToolsProps {
   extendEnds: ReturnType<typeof useSaveTarget>['extendEnds'];
   isPlayground: boolean;
   isChoosing: boolean;
-  isNewMenuOpen: boolean;
-  onNewMenuOpenChange: (isOpen: boolean) => void;
+  /** A route's or a hotspot's card is open, or a draft's. */
+  isCardOpen: boolean;
   /** Where the drawing's form stands, and Done's way to it. */
   panels: DrawPanels;
 }
@@ -68,14 +68,15 @@ export function PlaygroundTools({
   extendEnds,
   isPlayground,
   isChoosing,
-  isNewMenuOpen,
-  onNewMenuOpenChange,
+  isCardOpen,
   panels,
   onOpenDraft,
 }: PlaygroundToolsProps) {
   const { isSignedIn, isAccountDialogOpen } = auth;
   const { isSaving, toast, setNotice } = saveFlow;
   const { osm: osmStart, oldPara: oldParaStart } = starts;
+  const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
+  const [isDraftListOpen, setIsDraftListOpen] = useState(false);
   // A page over the map (the OSM routes page) takes the keys: the drawing under it must not.
   const isCovered = useStudioView() !== 'map';
   useMessage(
@@ -92,6 +93,9 @@ export function PlaygroundTools({
           map={map}
           onOpenDraft={onOpenDraft}
           onApproved={() => void Promise.all([saved.reload(), hotspots.reload()])}
+          isListOpen={isDraftListOpen}
+          isCardOpen={isCardOpen || osmStart.isPickerOpen || oldParaStart.isPickerOpen}
+          onListClose={() => setIsDraftListOpen(false)}
         />
       )}
 
@@ -135,9 +139,9 @@ export function PlaygroundTools({
           auth={auth}
           draw={draw}
           starts={starts}
-          setNotice={setNotice}
+          onOpenDrafts={() => setIsDraftListOpen(true)}
           isNewMenuOpen={isNewMenuOpen}
-          onNewMenuOpenChange={onNewMenuOpenChange}
+          onNewMenuOpenChange={setIsNewMenuOpen}
         />
       )}
     </>
