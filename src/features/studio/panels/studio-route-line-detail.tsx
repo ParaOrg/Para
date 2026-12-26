@@ -1,5 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import type { Ref } from 'react';
+import type { ComponentProps } from 'react';
 
 import { lookAt } from '@/features/routes/map/look-at';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
@@ -7,18 +7,15 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { isLoop, type DirectionRow } from '@/features/routes/model/routes';
 import type { TripTimeline } from '@/features/routes/model/trip-timeline';
-import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import type { AddWay } from './add-way';
-import { DeleteNote } from './delete-note';
 import { DetailActions } from './detail-actions';
+import { DetailBelowStops } from './detail-below-stops';
 import { DetailMenu } from './detail-menu';
-import { DetailSignboards } from './detail-signboards';
+import { DetailNotices } from './detail-notices';
 import { directionTabs } from './direction-tabs';
-import { LockedDraft } from './locked-draft';
 import { RouteLineDetail } from './route-line-detail';
-import { aboutLine, routeFacts, routesFromHere, routeStatus, routeStops } from './route-line-facts';
-import { RoutesFromHere } from './routes-from-here';
+import { aboutLine, routeFacts, routeStatus, routeStops } from './route-line-facts';
 import type { useDeleteActions } from './use-delete-actions';
 import { useDraftLock } from './use-draft-lock';
 import { directionTitle } from '../common/direction-title';
@@ -29,7 +26,11 @@ import type { SignboardLibraryDoor } from '../signboards/use-signboard-library';
 type Saved = ReturnType<typeof useSavedRoutes<DirectionRow>>;
 type Hotspots = ReturnType<typeof useSavedHotspots<HotspotRow>>;
 
-interface StudioRouteLineDetailProps {
+/** `hidden`: kept behind the signboard library. */
+interface StudioRouteLineDetailProps extends Pick<
+  ComponentProps<typeof RouteLineDetail>,
+  'hidden' | 'height' | 'ref'
+> {
   map: MapLibreMap | null;
   /** The open direction: `saved.selected`, known to be there. */
   direction: DirectionRow;
@@ -40,10 +41,7 @@ interface StudioRouteLineDetailProps {
   timeline: TripTimeline;
   /** A signed-in editor; another editor's draft of the route still leaves it read-only. */
   canEdit: boolean;
-  /**
-   * A route that is a draft only, opened from the editor's draft: its Status reads Draft, and it
-   * has no Extend, Delete or way to add, which work on approved rows.
-   */
+  /** A draft only, opened to read: no Extend, Delete or way to add, which work on approved rows. */
   isDraftOnly?: boolean;
   opening: ReturnType<typeof useFollow>['opening'];
   signboardLibrary: SignboardLibraryDoor;
@@ -59,10 +57,6 @@ interface StudioRouteLineDetailProps {
   onBack: () => void;
   /** Closes everything: Edit route and Extend start a drawing. */
   onClose: () => void;
-  /** Kept behind the signboard library. */
-  hidden?: boolean;
-  height?: SheetHeight;
-  ref?: Ref<HTMLDivElement>;
 }
 
 /**
@@ -115,18 +109,14 @@ export function StudioRouteLineDetail({
       onAddRoute={isEditable && !isDraftOnly ? onAddOtherWay : undefined}
       facts={routeFacts(direction, saved.directions, timeline)}
       notice={
-        <>
-          {canEdit && lock && (
-            <LockedDraft
-              kind="route"
-              subjectId={direction.routeId}
-              lock={lock}
-              onRetry={retry}
-              onSettled={() => void saved.reload()}
-            />
-          )}
-          {deletes && <DeleteNote standing={deletes.standing} subjectId={direction.id} />}
-        </>
+        <DetailNotices
+          routeId={direction.routeId}
+          directionId={direction.id}
+          lock={canEdit ? lock : null}
+          onRetry={retry}
+          onSettled={() => void saved.reload()}
+          standing={deletes?.standing}
+        />
       }
       actions={
         <DetailActions
@@ -143,22 +133,14 @@ export function StudioRouteLineDetail({
       }
       stops={routeStops(timeline, isLoop(direction))}
       onStop={handleStop}
-      signboards={
-        <DetailSignboards
+      belowStops={
+        <DetailBelowStops
           isEditable={isEditable}
           direction={direction}
           directions={saved.directions}
-          hotspots={hotspots.hotspots}
-          hotspotsAlong={hotspots.hotspotsAlong}
+          hotspots={hotspots}
           library={signboardLibrary}
           map={map}
-        />
-      }
-      fromHere={
-        <RoutesFromHere
-          key={direction.id}
-          routes={routesFromHere(direction, saved.directions, hotspots.hotspots)}
-          hotspots={hotspots}
           onOpen={onShow}
         />
       }

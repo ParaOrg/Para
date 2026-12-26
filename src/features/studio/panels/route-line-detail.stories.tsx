@@ -119,10 +119,12 @@ const meta = {
     actions: <RouteLineActions exporter={exporter} onEdit={fn()} onExtend={fn()} />,
     stops: STOPS,
     onStop: fn(),
-    signboards: (
-      <RouteSignboardsSection signboards={[board('BAYAN'), board('SM'), board('LITEX')]} />
+    belowStops: (
+      <>
+        <RouteSignboardsSection signboards={[board('BAYAN'), board('SM'), board('LITEX')]} />
+        <RoutesFromHere routes={FROM_HERE} hotspots={NO_HOTSPOTS} onOpen={handleOpen} />
+      </>
     ),
-    fromHere: <RoutesFromHere routes={FROM_HERE} hotspots={NO_HOTSPOTS} onOpen={handleOpen} />,
     onBack: fn(),
   },
 } satisfies Meta<typeof RouteLineDetail>;
@@ -290,7 +292,7 @@ export const StopsPastItsEnds: Story = {
 
 /** Nothing yet: no other route from here (no section), no signboard and no stops, each said so. */
 export const Empty: Story = {
-  args: { fromHere: null, signboards: <RouteSignboardsSection signboards={[]} />, stops: [] },
+  args: { belowStops: <RouteSignboardsSection signboards={[]} />, stops: [] },
 };
 
 /** A file on its way: said over the actions, and Export waits. */

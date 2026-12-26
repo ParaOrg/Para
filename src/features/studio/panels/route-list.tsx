@@ -1,25 +1,22 @@
 import { useState, type ComponentProps } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
-import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
 import { listWay } from '@/features/routes/cards/list-way';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
-import { liveryOf } from '@/features/routes/model/liveries';
-import { NO_PICKS, passesModePicks } from '@/features/routes/model/mode-filter';
-import { directionEnds, type DirectionRow as Direction } from '@/features/routes/model/routes';
+import { passesModePicks } from '@/features/routes/model/mode-filter';
+import type { DirectionRow as Direction } from '@/features/routes/model/routes';
 import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import { DirectionRow } from './direction-row';
 import { HotspotRows } from './hotspot-rows';
-import { RouteListLoading } from './route-list-loading';
+import { RouteListEmpty } from './route-list-empty';
 import { RouteListWay } from './route-list-way';
-import { goingWords, listedDirections, listTitle, noneWords, vehiclesIn } from './route-list-words';
+import { goingWords, listedDirections, listTitle, vehiclesIn } from './route-list-words';
+import { rowLight } from './row-light';
 import { VehicleChips } from './vehicle-chips';
-import { PanelEmpty } from '../common/panel-empty';
 import { ReadingSheet } from '../common/reading-sheet';
-import { SearchIcon } from '../osm-routes/osm-table-icons';
 
 /** How many routes show before "Show more". */
 const FIRST_ROWS = 6;
@@ -54,9 +51,8 @@ interface RouteListProps {
 }
 
 /**
- * The routes on the road tapped (Figma F1, 50:8): each a row that opens it, its line lit alone
- * while it is pointed at, and the vehicles to narrow the list and the map to. The hotspots under
- * the tap come first.
+ * The routes on the road tapped (Figma F1, 50:8), the hotspots under the tap first: each a row that
+ * opens it, its line lit while pointed at, and the vehicles to narrow the list and the map to.
  */
 export function RouteList({
   saved,
@@ -78,15 +74,12 @@ export function RouteList({
   const turning = listWay(candidates, back, listing, modePicks, way);
   const title = listTitle(listed.length || all.length, hotspots.candidates.length, listing);
 
-  const point = (v: Direction) =>
-    highlightCard({
-      where: 'list',
-      card: v.id,
-      from: directionEnds(v).from,
-      ids: [v.id],
-      livery: liveryOf(v),
-    });
+  const point = (v: Direction) => highlightCard(rowLight(v));
   const letGo = () => highlightCard(null);
+  const handleRoute = (v: Direction) => {
+    letGo();
+    onRoute(v);
+  };
 
   return (
     <ReadingSheet
@@ -127,30 +120,19 @@ export function RouteList({
               onPointerLeave={letGo}
               onFocus={(event) => event.target.matches(':focus-visible') && point(v)}
               onBlur={letGo}
-              onClick={() => {
-                letGo();
-                onRoute(v);
-              }}
+              onClick={() => handleRoute(v)}
             />
           </li>
         ))}
       </ul>
-      {all.length === 0 && saved.loading && <RouteListLoading />}
-      {all.length === 0 && saved.error && (
-        <PanelEmpty
-          tone="danger"
-          icon={<AlertCircleIcon />}
-          title="Routes didn’t load"
-          detail="Check your connection and try again."
-          action={{ label: 'Try again', onPress: () => void saved.reload() }}
-        />
-      )}
-      {all.length > 0 && listed.length === 0 && (
-        <PanelEmpty
-          icon={<SearchIcon />}
-          title={noneWords(modePicks)}
-          detail="Other vehicles do pass here."
-          action={{ label: 'Show all routes', onPress: () => onPicks(NO_PICKS) }}
+      {listed.length === 0 && (
+        <RouteListEmpty
+          hasOthers={all.length > 0}
+          isLoading={saved.loading}
+          hasFailed={!!saved.error}
+          picks={modePicks}
+          onPicks={onPicks}
+          onRetry={() => void saved.reload()}
         />
       )}
       {listed.length > shown.length && (

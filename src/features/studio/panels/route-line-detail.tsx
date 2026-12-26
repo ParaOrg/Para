@@ -37,10 +37,8 @@ export interface RouteLineDetailProps {
   actions: ReactNode;
   stops: readonly RouteStop[];
   onStop: (id: string) => void;
-  /** Its signboards: the boards to switch (RouteSignboards), or to read (RouteSignboardsSection). */
-  signboards: ReactNode;
-  /** The other routes out of the same place (RoutesFromHere). */
-  fromHere: ReactNode;
+  /** Its signboards, and the other routes out of the same place (DetailBelowStops). */
+  belowStops: ReactNode;
   onBack: () => void;
   /** Kept behind what was opened from it, the signboard library. */
   hidden?: boolean;
@@ -68,8 +66,7 @@ export function RouteLineDetail({
   actions,
   stops,
   onStop,
-  signboards,
-  fromHere,
+  belowStops,
   onBack,
   hidden,
   height,
@@ -123,8 +120,7 @@ export function RouteLineDetail({
                 {actions}
               </div>
               <RouteStopsSection stops={stops} isLoop={facts.isLoop} onStop={onStop} />
-              {signboards}
-              {fromHere}
+              {belowStops}
             </>
           )}
         </div>
