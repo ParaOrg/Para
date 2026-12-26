@@ -3,7 +3,8 @@ import type { SwitchOption } from '@/features/studio';
 /**
  * Puts the focus on the bar's view control that shows: the switch's radio for `option` (the
  * checked one when none is named) on a computer, the views menu's button on a phone, where the
- * switch is hidden.
+ * switch is hidden. While a line is drawn a phone hides the bar as well: the focus goes to the way
+ * out of the card that stands there (DrawHeader).
  */
 export function focusStudioView(bar: HTMLElement | null, option?: SwitchOption): void {
   if (!bar) return;
@@ -14,7 +15,9 @@ export function focusStudioView(bar: HTMLElement | null, option?: SwitchOption):
     radio.focus();
     return;
   }
-  bar.querySelector<HTMLButtonElement>('[data-views-menu]')?.focus();
+  const viewsMenu = bar.querySelector<HTMLButtonElement>('[data-views-menu]');
+  if (viewsMenu?.checkVisibility()) viewsMenu.focus();
+  else document.querySelector<HTMLButtonElement>('[data-draw-close]')?.focus();
 }
 
 /**

@@ -3,8 +3,10 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
+  ExtendPanel,
   SaveSourceContext,
   StudioSaveSheets,
+  type DrawPanels,
   type RouteStarts,
   type useContributionStart,
   type useDrawing,
@@ -14,10 +16,8 @@ import {
 
 interface PlaygroundSaveSheetsProps {
   isPlayground: boolean;
-  /** The form is up while its line or box is drawn (StudioSaveSheets). */
-  isBeside: boolean;
-  /** On to a hotspot's details, as the strip's Done goes. */
-  onNext: () => void;
+  /** Where the drawing's form stands (StudioSaveSheets). */
+  panels: DrawPanels;
   draw: ReturnType<typeof useDrawing>;
   saved: ReturnType<typeof useSavedRoutes<DirectionRow>>;
   hotspots: ReturnType<typeof useSavedHotspots<HotspotRow>>;
@@ -37,8 +37,7 @@ interface PlaygroundSaveSheetsProps {
  */
 export function PlaygroundSaveSheets({
   isPlayground,
-  isBeside,
-  onNext,
+  panels,
   draw,
   saved,
   hotspots,
@@ -48,23 +47,16 @@ export function PlaygroundSaveSheets({
   starts,
   draftHotspots,
 }: PlaygroundSaveSheetsProps) {
-  const { isSaving, setIsSaving, onDrafted, onPublished, onUnpublished, onDiscarded } = saveFlow;
-
-  // What was pressed had the focus and goes out of sight with the form: the map has it then, not
-  // the page. Once the form is away, as the map is out of reach under it.
-  const handleBackToMap = () => {
-    setIsSaving(false);
-    // A click adds a corner again.
-    if (draw.area) draw.setMoving(false);
-    queueMicrotask(draw.focusMap);
-  };
+  const { onDrafted, onPublished, onUnpublished, onDiscarded } = saveFlow;
 
   return (
     <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
       <SaveSourceContext value={contribution.saveSource}>
+        {panels.isExtending && (
+          <ExtendPanel draw={draw} ends={target.extendEnds} isPhone={panels.isPhone} />
+        )}
         <StudioSaveSheets
-          isSaving={isSaving}
-          isBeside={isBeside}
+          panels={panels}
           draw={draw}
           saved={saved}
           hotspots={hotspots}
@@ -82,8 +74,6 @@ export function PlaygroundSaveSheets({
             if (routeId) void starts.osm.recordSaved(routeId);
             onPublished();
           }}
-          onNext={onNext}
-          onCancel={handleBackToMap}
         />
       </SaveSourceContext>
     </div>

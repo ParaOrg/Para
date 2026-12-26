@@ -9,13 +9,14 @@ import assert from 'node:assert/strict';
 
 import {
   areaFeatures,
-  borrowFeatures,
-  handleFeatures,
-  handlePoints,
   lineFeatures,
   pointFeatures,
   uTurnFeatures,
 } from '../../src/features/studio/drawing/draw-features.ts';
+import { handleFeatures, handlePoints } from '../../src/features/studio/drawing/handle-features.ts';
+import { NUMBERED_POINTS } from '../../src/features/studio/drawing/draw-point-layers.ts';
+import { borrowFeatures } from '../../src/features/studio/drawing/borrow-features.ts';
+import { haversine } from '../../src/shared/utils/geo.ts';
 import { CLOSING } from '../../src/features/studio/drawing/draw-layers.ts';
 
 const A = [121.0, 14.7];
@@ -29,6 +30,18 @@ test('a segment keeps its own index when one before it has no line yet', () => {
   assert.equal(features.length, 1);
   assert.deepEqual(features[0].properties, { index: 1, snap: 'freehand' });
   assert.deepEqual(features[0].geometry, { type: 'LineString', coordinates: [B, C] });
+});
+
+test('a stretch the router has not answered for yet is marked, for its dots', () => {
+  const [first, second] = [seg('snapped', A, B), seg('snapped', B, C)];
+  const { features } = lineFeatures([first, second], [A, B, C], null, (s) => s === second);
+  assert.deepEqual(
+    features.map((f) => f.properties),
+    [
+      { index: 0, snap: 'snapped' },
+      { index: 1, snap: 'snapped', isWaiting: true },
+    ],
+  );
 });
 
 test('a hotspot gets its closing edge, last corner to first, from three corners only', () => {
@@ -46,9 +59,9 @@ test('each point by its index, only the selected ones marked', () => {
   assert.deepEqual(
     features.map((f) => f.properties),
     [
-      { index: 0, selected: false },
-      { index: 1, selected: true },
-      { index: 2, selected: false },
+      { index: 0, selected: false, isNumbered: true },
+      { index: 1, selected: true, isNumbered: true },
+      { index: 2, selected: false, isNumbered: true },
     ],
   );
   assert.ok(pointFeatures([A], []).features.every((f) => !f.properties.selected));
@@ -56,6 +69,15 @@ test('each point by its index, only the selected ones marked', () => {
   assert.deepEqual(
     pointFeatures([A, B, C], [0, 2]).features.map((f) => f.properties.selected),
     [true, false, true],
+  );
+});
+
+test('too many points to number are small, but for the ones selected', () => {
+  const many = Array.from({ length: NUMBERED_POINTS + 1 }, () => A);
+  const large = pointFeatures(many, [3]).features.filter((f) => f.properties.isNumbered);
+  assert.deepEqual(
+    large.map((f) => f.properties.index),
+    [3],
   );
 });
 
@@ -97,6 +119,14 @@ test('Extend: nothing while not picking; the line, then its spot once one is pic
     ['LineString', 'Point'],
   );
   assert.deepEqual(spotted.features[1].geometry.coordinates, B);
+  // The part a Keep button would keep, apart from the rest of the line.
+  const spot = { point: B, metres: haversine(A, B) };
+  const leftOut = (shownPart) =>
+    borrowFeatures({ direction, spot, shownPart }).features.map(
+      (f) => f.properties.isLeftOut ?? false,
+    );
+  assert.deepEqual(leftOut('start'), [false, true, false]);
+  assert.deepEqual(leftOut('end'), [true, false, false]);
 });
 
 test("handles: the shown points' own, the one in and the one out; none for a hotspot", () => {

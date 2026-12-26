@@ -6,13 +6,14 @@ import { hoverLayer } from '@/features/routes/map/hover-query';
 import { clickHandlers } from './draw-clicks';
 import { letGo, type DrawActions, type DrawContext, type DrawRefs } from './draw-context';
 import { handleDragHandlers } from './draw-handle-drag';
-import { HANDLE_DOT_LAYER, HIT_LAYER } from './draw-layers';
+import { HIT_LAYER } from './draw-layers';
 import { lineBendHandlers } from './draw-line-bend';
 import { mouseHandlers } from './draw-mouse';
 import { penHandlers } from './draw-pen';
 import { POINT_LAYER } from './draw-point-layers';
 import { selectBoxHandlers } from './draw-select-box';
 import { touchHandlers } from './draw-touch';
+import { HANDLE_DOT_LAYER } from './handle-layers';
 
 /**
  * The drawing's pointer, while drawing: a click on the map adds a point, on

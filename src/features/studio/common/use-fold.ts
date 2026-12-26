@@ -7,7 +7,7 @@ const HAS_ROOM = '(width >= 40rem)';
 
 interface Fold {
   isFolded: boolean;
-  /** How far down the map the tab stood when the panel was folded. */
+  /** How far down the map, or down its own frame (`data-fold-host`), the tab stood when folded. */
   topPx: number;
   /** The tab, on the panel or, folded, at the map's edge. */
   tabRef: RefObject<HTMLButtonElement | null>;
@@ -39,8 +39,10 @@ export function useFold(step = 'only'): Fold {
     tabRef,
     fold: () => {
       const tab = tabRef.current?.getBoundingClientRect();
-      const map = tabRef.current?.closest('[data-dock-host]')?.getBoundingClientRect();
-      if (tab) setTopPx(tab.top - (map?.top ?? 0));
+      const host = tabRef.current
+        ?.closest('[data-fold-host], [data-dock-host]')
+        ?.getBoundingClientRect();
+      if (tab) setTopPx(tab.top - (host?.top ?? 0));
       setAwayAt(step);
     },
     unfold: () => setAwayAt(null),

@@ -4,7 +4,7 @@ import { overview } from '@/features/routes/map/use-overviews';
 import type { RouteCardsState } from '@/features/routes/map/use-route-cards';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { directionLine, type DirectionRow } from '@/features/routes/model/routes';
-import { ownOverview, type DraftTrip, type useDrawing } from '@/features/studio';
+import { fitToLine, ownOverview, type DraftTrip, type useDrawing } from '@/features/studio';
 
 interface WorkshopOverviewOptions {
   map: MapLibreMap | null;
@@ -33,7 +33,8 @@ export function useWorkshopOverview({
     const sheet = camera.openSheet();
     const own = ownOverview();
     if (own) own();
-    else if (draw.controlPoints.length > 1) overview(map, [draw.controlPoints], sheet, cards.snap);
+    else if (draw.controlPoints.length > 1)
+      fitToLine(map, draw.controlPoints, { maxZoom: 16, duration: 700 });
     else if (isRouteOpen) camera.overviewButton.go();
     else if (draftTrip) overview(map, [directionLine(draftTrip.direction)], sheet, cards.snap);
     else overview(map, directions.map(directionLine), sheet, cards.snap);

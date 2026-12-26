@@ -1,5 +1,6 @@
 import type { Segment } from '@/shared/utils/geo';
 
+import { pointsToClose } from './close-ikot';
 import type { AreaTarget } from './drawing-types';
 
 /**
@@ -67,6 +68,11 @@ interface HintedDrawing {
   controlPoints: readonly unknown[];
   moving: boolean;
   freehand: boolean;
+  /** The route it is for, when that exists already: a return trip, or a saved line. */
+  target: { routeId: string | null };
+  /** The points selected, and whether the editor has said the line is an ikot. */
+  selected: readonly number[];
+  pickedLoop: boolean | null;
 }
 
 /** What the next click on the map does, said under the strip; null where the tool speaks for itself. */
@@ -75,6 +81,12 @@ export function toolHint(draw: HintedDrawing, isFinger: boolean): string | null 
   const click = isFinger ? 'Tap' : 'Click';
   if (draw.area) return cornerHint(draw.controlPoints.length, click);
   if (draw.controlPoints.length === 0) return `${click} where the jeep leaves from.`;
+  // Asking to close it, by its first point or by calling it an ikot, before it can go round.
+  const isFirstPicked = draw.selected.length === 1 && draw.selected[0] === 0;
+  const isClosing = !draw.target.routeId && (draw.pickedLoop === true || isFirstPicked);
+  const missing = pointsToClose(draw.controlPoints.length);
+  if (isClosing && missing > 0)
+    return `Add ${missing} more ${missing === 1 ? 'point' : 'points'} first, then close the ikot.`;
   return `${click} to add a point. It ${draw.freehand ? 'goes straight' : 'follows the streets'}.`;
 }
 
@@ -82,36 +94,6 @@ export function toolHint(draw: HintedDrawing, isFinger: boolean): string | null 
 function cornerHint(corners: number, click: string): string {
   if (corners === 0) return `${click} where the first corner goes.`;
   return corners < 3 ? `${click} the next corner.` : `${click} the next corner, or press Done.`;
-}
-
-/** The direction being extended: where it runs from and to, and whether its stored line runs the other way. */
-export interface ExtendEnds {
-  from: string;
-  to: string;
-  backwards: boolean;
-}
-
-/** One of Extend's keep buttons: the part of the stored line it keeps, and what it says. */
-export interface KeepOption {
-  part: 'start' | 'end';
-  label: string;
-  hint: string;
-}
-
-/**
- * Extend's two keep buttons. They speak in travel order; `part` is the
- * stored line's order, swapped when it runs the other way round.
- */
-export function keepOptions(ends: ExtendEnds | null): KeepOption[] {
-  const from = ends?.from ?? 'the start';
-  const to = ends?.to ?? 'the end';
-  const options: KeepOption[] = [
-    { part: 'start', label: `Keep ${from} → here`, hint: 'the new route carries on from here' },
-    { part: 'end', label: `Keep here → ${to}`, hint: 'the new route joins here' },
-  ];
-  return options.map((o) =>
-    ends?.backwards ? { ...o, part: o.part === 'start' ? 'end' : 'start' } : o,
-  );
 }
 
 /** Why Done cannot be pressed yet; null when it can. */

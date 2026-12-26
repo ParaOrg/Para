@@ -4,7 +4,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import { LeaveDialog } from './leave-dialog';
 import { leaveWords } from './leave-words';
 
-const newRoute = { controlPoints: Array.from({ length: 7 }), metres: 4_600, area: null };
+const newRoute = { controlPoints: Array.from({ length: 7 }), area: null };
 const unsaved = { routeId: null, directionId: null };
 
 const meta = {
@@ -22,13 +22,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A new route: how much of it would go, and the three ways out. */
+/** A new route: all of it would go, and the three ways out. */
 export const NewRoute: Story = {
   play: async ({ canvasElement, args }) => {
     const dialog = within(
       await within(canvasElement).findByRole('dialog', { name: 'Discard this route?' }),
     );
-    await expect(dialog.getByText('7 points and 4.6 km, not saved yet.')).toBeVisible();
+    await expect(
+      dialog.getByText('What you drew is not saved yet. It can’t be brought back.'),
+    ).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: 'Save as draft' }));
     await expect(args.onSave).toHaveBeenCalledOnce();
     await userEvent.click(dialog.getByRole('button', { name: 'Keep drawing' }));
@@ -38,16 +40,18 @@ export const NewRoute: Story = {
   },
 };
 
-/** One point can't be saved: Save as draft is not offered. */
+/** Nothing drawn can't be saved: Save as draft is not offered. */
 export const TooShortToSave: Story = {
   args: {
-    words: leaveWords({ controlPoints: [null], metres: 0, area: null, target: unsaved }),
+    words: leaveWords({ controlPoints: [], area: null, target: unsaved }),
     onSave: undefined,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('dialog', { name: 'Discard this route?' });
-    await expect(canvas.getByText('1 point, not saved yet.')).toBeVisible();
+    await expect(
+      canvas.getByText('What you filled in is not saved yet. It can’t be brought back.'),
+    ).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Save as draft' })).toBeNull();
   },
 };

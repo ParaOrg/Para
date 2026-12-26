@@ -5,8 +5,9 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, type DrawContext } from './draw-context';
 import { isPastDrag } from './draw-gestures';
-import { EMPTY, HANDLE_ARM_WIDTH, HANDLE_DOT_LAYER, isGeoJSON } from './draw-layers';
+import { EMPTY, isGeoJSON } from './draw-layers';
 import { POINT_LAYER } from './draw-point-layers';
+import { HANDLE_ARM_WIDTH, HANDLE_DOT_LAYER } from './handle-layers';
 import { isBoxPress, isToggleKey, pointsInBox } from './selection';
 
 /**
@@ -31,7 +32,7 @@ function addBoxLayers(map: MapLibreMap): void {
     id: `${SELECT_BOX_SRC}-fill`,
     type: 'fill',
     source: SELECT_BOX_SRC,
-    paint: { 'fill-color': BOX_COLOUR, 'fill-opacity': 0.08 },
+    paint: { 'fill-color': BOX_COLOUR, 'fill-opacity': 0.14 },
   });
   map.addLayer({
     id: `${SELECT_BOX_SRC}-edge`,

@@ -29,6 +29,11 @@ export function missedSegment(from: LngLat, to: LngLat, err: unknown): Segment {
   return segment;
 }
 
+/** Whether any stretch was drawn straight on purpose, not for want of a road from the router. */
+export function hasHandDrawn(segments: readonly (Segment | undefined)[]): boolean {
+  return segments.some((s) => s?.snap === 'freehand' && !misses.has(s));
+}
+
 const WORDS: Record<RouterMiss, string> = {
   unanswered: 'Drawn straight: no answer from the router.',
   'off-road': 'Drawn straight: too far from a road.',
@@ -37,7 +42,7 @@ const WORDS: Record<RouterMiss, string> = {
 
 export interface RouterNote {
   text: string;
-  /** The stretches worth asking for again; none where the router's answer would be the same. */
+  /** The stretches Try again asks the router for once more. */
   retry: number[];
 }
 
@@ -58,5 +63,49 @@ export function routerNote({ segments, selected }: RoutedDrawing): RouterNote | 
   const near = new Set([segments.length - 1, ...selected.flatMap((point) => [point - 1, point])]);
   const refused = segments.findLast((s, gap) => near.has(gap) && misses.has(s));
   const why = refused && misses.get(refused);
-  return why ? { text: WORDS[why], retry } : null;
+  return refused && why ? { text: WORDS[why], retry: [segments.indexOf(refused)] } : null;
+}
+
+/** Why one stretch is straight, or several of them, after how many there are. */
+const REASONS: Record<RouterMiss, { why: string[]; counted: string[] }> = {
+  unanswered: {
+    why: ['the router didn’t answer', 'the router didn’t answer'],
+    counted: ['got no answer', 'got no answer'],
+  },
+  'off-road': {
+    why: ['it is too far from a road', 'they are too far from a road'],
+    counted: ['is too far from a road', 'are too far from a road'],
+  },
+  'no-way': {
+    why: ['the router found no way there', 'the router found no way there'],
+    counted: ['has no way through', 'have no way through'],
+  },
+};
+const MISS_ORDER = ['unanswered', 'off-road', 'no-way'] as const;
+
+/**
+ * Every stretch the router left straight, for the drawing's panel: how many, why, and all of them
+ * to ask for again at once. Null when it left none.
+ */
+export function straightNotice(segments: readonly Segment[]): RouterNote | null {
+  const retry: number[] = [];
+  const counts = new Map<RouterMiss, number>();
+  segments.forEach((s, gap) => {
+    const miss = misses.get(s);
+    if (!miss) return;
+    retry.push(gap);
+    counts.set(miss, (counts.get(miss) ?? 0) + 1);
+  });
+  const found = MISS_ORDER.flatMap((miss) => {
+    const count = counts.get(miss) ?? 0;
+    return count > 0 ? [{ count, words: REASONS[miss], isMany: count === 1 ? 0 : 1 }] : [];
+  });
+  if (found.length === 0) return null;
+  const are =
+    retry.length === 1 ? '1 stretch is straight' : `${retry.length} stretches are straight`;
+  const text =
+    found.length === 1
+      ? `${are} because ${found[0].words.why[found[0].isMany]}.`
+      : `${are}: ${found.map((f) => `${f.count} ${f.words.counted[f.isMany]}`).join(', ')}.`;
+  return { text, retry };
 }

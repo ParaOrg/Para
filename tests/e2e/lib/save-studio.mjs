@@ -16,11 +16,11 @@ import { basename } from 'node:path';
 import { chromium } from 'playwright';
 import { answerQuestion } from './answer-question.mjs';
 import { readPublished } from './big-map.mjs';
-import { toBoxDetails } from './box-form.mjs';
 import { BASE, bareStyle, harness, waitFor } from './harness.mjs';
 import { fakeTurnstile } from './fake-turnstile.mjs';
 import { draftWorkflow } from './fake-studio-db.mjs';
 import { SIGNBOARD_TABLES, tableNotThere } from './fake-signboards.mjs';
+import { openDetails } from './open-details.mjs';
 
 /** The project ref in VITE_SUPABASE_URL, which names the storage key. */
 const PROJECT_REF = 'smzwbqxttdyvohuizynl';
@@ -728,7 +728,13 @@ export const said = (ws) =>
 export const go = async (c, zoom) => {
   await page.evaluate(
     ([c, z]) => {
-      window.__map.jumpTo({ center: c, zoom: z });
+      const map = window.__map;
+      map.jumpTo({ center: c, zoom: z });
+      // In the middle of what a drawing's panel leaves of the map.
+      const room = parseFloat(
+        getComputedStyle(map.getContainer()).getPropertyValue('--panel-room'),
+      );
+      if (room) map.panBy([-room / 2, 0], { animate: false });
     },
     [c, zoom],
   );
@@ -744,7 +750,7 @@ export const px = async (ll) => {
   await page
     .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 })
     .catch(() => {});
-  // Measured each time: on a computer the route's form opens left of the map and moves it.
+  // Measured each time: on a computer a hotspot's form opens left of the map and moves it.
   const live = await page.locator('canvas.maplibregl-canvas').boundingBox();
   const p = await page.evaluate((ll) => {
     const q = window.__map.project(ll);
@@ -769,29 +775,16 @@ const countIn = (text) => {
   return Number(detail?.[1] ?? toolbar?.[1] ?? 0);
 };
 export const pointsShown = async () => countIn(await body());
-/**
- * On to what is saved: a hotspot's box by its form's Next, to its details; a route's sidebar
- * already stands beside a computer's map, whose saves are Done, so the toolbar has none; a phone
- * or a signed-out editor still press it.
- */
+/** On to what is saved, once the line has settled. */
 export const done = async () => {
   await idle();
-  if (await page.getByTestId('hotspot-panel').isVisible()) {
-    await toBoxDetails(page);
-    await page.waitForTimeout(600);
-    return;
-  }
-  if (await page.getByTestId('sidebar').isVisible()) {
-    await page.waitForTimeout(600);
-    return;
-  }
-  await page.getByRole('button', { name: /Done/ }).click();
+  await openDetails(page);
   await page.waitForTimeout(600);
 };
 export const routePanel = () => page.getByTestId('route-panel');
-/** Back to the map from a route's form that covers it; beside the map there is nothing to go back from. */
+/** Back to the line from a route's details, or to the map from a form that covers it. */
 export const backToMap = async () => {
-  const back = page.getByRole('button', { name: 'Back to map' });
+  const back = page.getByRole('button', { name: /^Back to (map|the line)$/ });
   if (await back.isVisible()) await back.click();
 };
 // The sidebar's save: Save as draft, the footer's last button.

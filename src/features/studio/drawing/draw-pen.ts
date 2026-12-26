@@ -4,9 +4,11 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { mirror, penStretch } from './curves';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
-import { handleLines, lineFeatures } from './draw-features';
-import { HANDLE_DOT_LAYER, HANDLE_SRC, HIT_LAYER, LINE_SRC, isGeoJSON } from './draw-layers';
+import { lineFeatures } from './draw-features';
+import { HIT_LAYER, LINE_SRC, isGeoJSON } from './draw-layers';
 import { POINT_LAYER } from './draw-point-layers';
+import { handleLines } from './handle-features';
+import { HANDLE_DOT_LAYER, HANDLE_SRC } from './handle-layers';
 import { isBehindDialog } from './is-behind-dialog';
 import { isModifiedPress } from './selection';
 import { isTyping } from './toolbar-text';
@@ -18,9 +20,8 @@ import { isNearClose, closeTargetOf } from './use-connect-hint';
  * let go without a drag is a click, and places a corner (draw-clicks.ts). While the drag pulls, the
  * stretch in bends live under the pointer, as the release writes it. In Draw a drag on empty map
  * therefore shapes a curve rather than panning: hold Space to pan, as in a pen tool, or pan in
- * Snap; with Shift or Ctrl/⌘ held it draws a selection's box. A mouse's: a finger places corners.
+ * Snap; with Shift or Ctrl/⌘ held it draws a selection's box. A mouse's alone.
  */
-
 export function penHandlers(ctx: DrawContext) {
   const { map, canvas, refs } = ctx;
   const { addSmoothPoint } = ctx.actions;
@@ -33,7 +34,6 @@ export function penHandlers(ctx: DrawContext) {
     clientY: number;
     out: LngLat | null;
   } | null = null;
-
   /** The point being placed and its two handles, the only ones shown while the drag shapes them. */
   const showHandles = (at: LngLat, out: LngLat) => {
     const src = map.getSource(HANDLE_SRC);

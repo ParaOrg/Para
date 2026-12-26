@@ -116,7 +116,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     reloadRoutes: saved.reload,
     reloadHotspots: hotspots.reload,
   });
-  const { isSaving, setNotice } = saveFlow;
+  const { setNotice } = saveFlow;
   // A drawing begun from an upload (Use this line, Draw a hintuan here), and the
   // record of which uploads its save came from (contributors/actions).
   const contribution = useContributionStart({ map, draw, setNotice });
@@ -190,7 +190,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   });
 
   // A return trip starts at its first tap, shows the other way faintly, and can close the loop.
-  const { startReturnTrip } = useLoopClosing(
+  const joins = useLoopClosing(
     map,
     draw,
     target.editing ? null : (target.parentRoute?.id ?? null),
@@ -199,20 +199,14 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     hotspots.hotspots,
   );
   // The New +'s and "+ Add route"'s pickers: from an OSM route, or an old Para route.
-  const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip, target });
+  const starts = useRouteStarts({ map, draw, setNotice, target, ...joins });
 
-  const { isBeside, boxStep, onDone } = useDrawingForm({
-    map,
-    draw,
-    auth,
-    saveFlow,
-    isPlayground,
-  });
+  // Where the drawing's form stands, and Done's way to it.
+  const panels = useDrawingForm({ map, draw, auth, saveFlow });
 
   // Nothing behind a save sheet or an account dialog can be reached, the bar's search too: the
   // toolbar would change the line under it.
-  const isSheetOpen =
-    (isPlayground && isSaving && !isBeside && draw.drawing) || isAccountDialogOpen;
+  const isSheetOpen = (isPlayground && panels.isMapCovered) || isAccountDialogOpen;
 
   // Delete on the trip's card and the hotspot's: signed out, it asks for sign-in.
   const deletes = useDeleteActions({
@@ -230,7 +224,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   return (
     <div
       data-draw-host
-      data-hotspot-drawing={isCovered ? undefined : boxStep}
+      data-route-drawing={isPlayground && !isCovered ? panels.routeOver : undefined}
+      data-hotspot-drawing={isPlayground && !isCovered ? panels.boxStep : undefined}
       className="relative flex h-full w-full flex-col"
     >
       <div inert={credits.state === 'open'} className="contents">
@@ -247,8 +242,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
           {/* On a computer the left panel area, under the bar, read first; outside the map's column, so a phone's full-screen panel covers the bar too. All of it out of sight and reach under the OSM routes page; the bar stays (StudioPages). */}
           <PlaygroundSaveSheets
             isPlayground={isPlayground}
-            isBeside={isBeside}
-            onNext={onDone}
+            panels={panels}
             draw={draw}
             saved={saved}
             hotspots={hotspots}
@@ -369,10 +363,9 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 isChoosing={cards.choosing}
                 isNewMenuOpen={isNewMenuOpen}
                 onNewMenuOpenChange={setIsNewMenuOpen}
-                isBeside={isBeside}
-                onDone={onDone}
+                panels={panels}
               />
-              <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target }} />
+              <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target, joins }} />
             </div>
           </div>
         </div>

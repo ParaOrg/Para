@@ -464,14 +464,18 @@ c = await startRoute(3);
 let at1 = await proj(c[1]);
 await tap(...at1);
 await page.waitForTimeout(300);
-const ring = await page.evaluate(async () =>
-  ((await window.__src('draw-points'))?.features ?? [])
-    .filter((f) => f.properties.selected)
-    .map((f) => f.properties.index),
-);
+/** The points selected, by their index, as the map rings them. */
+const selectedPoints = () =>
+  page.evaluate(async () =>
+    ((await window.__src('draw-points'))?.features ?? [])
+      .filter((f) => f.properties.selected)
+      .map((f) => f.properties.index)
+      .join(),
+  );
+const ring = await selectedPoints();
 check(
   'a tap on a point opens its bar and rings it',
-  (await bar.count()) === 1 && ring.join() === '1',
+  (await bar.count()) === 1 && ring === '1',
   `bar ${await bar.count()}, ringed ${ring}`,
 );
 const before = await snaps();
@@ -507,6 +511,36 @@ check(
   after.length === 3 && metres(after[1], c[1]) < 1 && (await snaps()).length === 2,
   `${after.length} points`,
 );
+
+// Several points by touch: one is held, and a tap on another adds it, or takes it out again.
+{
+  const [first, second] = await Promise.all((await cp()).slice(0, 2).map(proj));
+  await touch('touchStart', [finger(...first)]);
+  const hint = page.getByText('Tap more points to add them.');
+  // Held until it is taken for a hold, which a slow page draws late.
+  await hint.waitFor({ timeout: 5000 }).catch(() => undefined);
+  const said = await hint.count();
+  await touch('touchEnd', []);
+  await page.waitForTimeout(300);
+  const held = await selectedPoints();
+  await tap(...second);
+  await page.waitForTimeout(300);
+  const both = await selectedPoints();
+  const title = await bar.getByRole('heading').first().textContent();
+  await tap(...second);
+  await page.waitForTimeout(300);
+  check(
+    'a point held is selected, and a tap on another adds it, then takes it out',
+    said === 1 &&
+      held === '0' &&
+      both === '0,1' &&
+      title === '2 points selected' &&
+      (await selectedPoints()) === '0',
+    `${said} hint, held ${held}, then ${both} (${title}), then ${await selectedPoints()}`,
+  );
+  await bar.getByRole('button', { name: 'Close' }).tap();
+  await page.waitForTimeout(700);
+}
 
 // With the bar open, a tap on the line closes it and inserts nothing. The bar stands under its
 // point, so it is opened on the lowest one and the line above stays clear; the spot is the line's

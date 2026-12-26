@@ -81,6 +81,27 @@ export function RouteSign() {
   );
 }
 
+/** Something to look at: an exclamation mark in a triangle. */
+export function WarningSign() {
+  return (
+    <Sign>
+      <path d="M8.75 3.6 2.4 14.35a1.45 1.45 0 0 0 1.25 2.2h12.7a1.45 1.45 0 0 0 1.25-2.2L11.25 3.6a1.45 1.45 0 0 0-2.5 0Z" />
+      <path d="M10 8v3.1" />
+      <path d="M10 13.7h.01" strokeWidth={2} />
+    </Sign>
+  );
+}
+
+/** Something waited for: a clock. */
+export function WaitingSign() {
+  return (
+    <Sign>
+      <circle cx="10" cy="10" r="7.5" />
+      <path d="M10 5.9V10l2.75 1.65" />
+    </Sign>
+  );
+}
+
 /** North up: an arrow straight up, for a map that has turned. */
 export function NorthSign() {
   return (

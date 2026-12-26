@@ -5,7 +5,7 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { RouteRow, DirectionRow } from '@/features/routes/model/routes';
 
 import { isIkotLine } from './line-ends';
-import { returnTripNotes } from './return-trip-notes';
+import { otherWayNotes } from './return-trip-notes';
 import { loopSaveRefusal, saveRefusal } from './save-checks';
 import type { SaveIntent } from './save-intent';
 import { useRouteMode } from './use-route-mode';
@@ -100,8 +100,8 @@ export function useSavePanel({
     isLoop,
     signboard,
   });
-  // A return trip short of where the other way began or ended notes it, and saves anyway.
-  const loop = existing ? [] : returnTripNotes(directions, route?.id ?? null, hotspots, draw.line);
+  const lineIs = { hasEnd: ends.isEndReached, isWhole };
+  const otherWay = otherWayNotes(directions, existing ? null : route, hotspots, draw.line, lineIs);
   const { busy, error, setError, save } = useRouteSave({
     facts,
     draw,
@@ -164,7 +164,7 @@ export function useSavePanel({
     isLoop,
     setIsLoop: draw.pickLoop,
     facts,
-    loop,
+    otherWay,
     busy,
     error,
     routeLocked,

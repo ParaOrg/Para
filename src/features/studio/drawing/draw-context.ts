@@ -17,10 +17,7 @@ import type { ReadHotspots } from './tap-point';
  */
 export const ECHO_MS = 700;
 
-/**
- * A mouse drag let go back near its press still ends in a click, straight
- * after: one this soon is the drag's (the pen's, a handle's), adding nothing.
- */
+/** A drag let go near its press ends in a click: one this soon is the drag's, adding nothing. */
 export const CLICK_AFTER_MS = 50;
 
 /** A mouse press that moves this far is a drag (the pen's, a bend's): MapLibre's click tolerance. */
@@ -84,6 +81,10 @@ export interface DrawActions {
   select: (i: number | null) => void;
   /** Point `i` added to the selection, or taken out (Shift+click or Ctrl/⌘+click). */
   toggleSelect: (i: number) => void;
+  /** Point `i` held by a finger: selected, and the taps after it add more. */
+  holdSelect: (i: number) => void;
+  /** Point `i` tapped by a finger: selected alone, or, after a hold, added or taken out. */
+  tapSelect: (i: number) => void;
   /** Points added to the selection (a Shift or Ctrl/⌘+drag box, draw-select-box.ts). */
   selectAlso: (indices: readonly number[]) => void;
   /** The drawing as it is now, for a drag to record once it has moved (use-history.ts). */
@@ -98,9 +99,8 @@ export interface DrawActions {
 }
 
 /**
- * What every gesture's handlers share, built once per drawing by
- * useDrawEvents: the map, its canvas, the drawing's refs and actions, and the
- * state the gestures pass between them, read and written live.
+ * What every gesture's handlers share, built once per drawing by useDrawEvents, and the state the
+ * gestures pass between them, read and written live.
  */
 export interface DrawContext {
   map: MapLibreMap;

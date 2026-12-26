@@ -2,12 +2,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { MapLibreMap } from 'maplibre-gl';
 import { useState } from 'react';
 
-import { bboxOf, type LngLat } from '@/shared/utils/geo';
+import type { LngLat } from '@/shared/utils/geo';
 import { noop } from '@/shared/utils/noop';
 
 import type { ContributionSource, ContributionStart, UploadNames } from './contribution-start';
 import { notRecorded } from './not-recorded';
 import { recordUses, withUses } from './record-uses';
+import { fitToLine } from '../../common/fit-to-line';
 import { RecordingGoneError } from '../../data/contributions-write';
 import { fetchContributionsWithHintoIn } from '../../data/hintos-read';
 import { reviewKeys } from '../../data/review-keys';
@@ -70,14 +71,7 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
       return;
     }
     const around: LngLat[] = next.kind === 'direction' ? next.points : next.ring;
-    const [west, south, east, north] = bboxOf(around);
-    map?.fitBounds(
-      [
-        [west, south],
-        [east, north],
-      ],
-      { padding: 80, maxZoom: 18, duration: 0 },
-    );
+    fitToLine(map, around, { maxZoom: 18 });
     if (next.kind === 'direction') {
       setNames({ start: next.startName, end: next.endName });
       draw.startWithPoints(next.points, null, next.contributionId);

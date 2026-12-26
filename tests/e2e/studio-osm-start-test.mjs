@@ -343,11 +343,11 @@ check(
     (await page.evaluate(() => window.__src('draw-outbound')))?.features.length === 3,
   `${await pointsShown()} points`,
 );
-const toast = (await page.getByTestId('toast').allInnerTexts()).join(' ');
+const sameWay = (await page.getByTestId('draw-same-way').allInnerTexts()).join(' ');
 check(
-  '  the line runs the same way as the drawn one: the toast says so, nothing reversed',
-  /This line runs the same way as (.+?), and the empty slot is for the other way\./.test(toast),
-  toast,
+  '  the line runs the same way as the drawn one: the panel says so, nothing reversed',
+  /This line runs the same way as (.+?), and the empty slot is for the other way\./.test(sameWay),
+  sameWay,
 );
 await done();
 // Saved with the database refusing the link, as it would for an account that is no longer an
@@ -506,7 +506,7 @@ check(
 );
 
 // ---- 9. The drawer, and a Para route started from it. The page is opened over the Playground,
-// where the drawing begins, so step 9b's sidebar is the map's under the page too.
+// where the drawing begins, so step 9b's panel is the map's under the page too.
 await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
 await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
 await table.waitFor();
@@ -543,9 +543,9 @@ check(
   `${await pointsShown()} points`,
 );
 
-// ---- 9b. A drawing's sidebar stands beside the map; on the page the switch stays put, the table
+// ---- 9b. A drawing's panel stands over the map; on the page the switch stays put, the table
 // takes the whole width, and the picture is kept for a look.
-const hasSidebar = await page.getByTestId('sidebar').isVisible();
+const hasPanel = await page.getByTestId('route-panel').isVisible();
 const mapSwitchBox = await page.getByRole('radiogroup', { name: 'Studio view' }).boundingBox();
 await page.goBack();
 await table.waitFor();
@@ -556,9 +556,9 @@ const sameBox = ['x', 'y', 'width', 'height'].every(
   (side) => Math.abs((mapSwitchBox?.[side] ?? -1) - (pageSwitchBox?.[side] ?? -2)) < 1,
 );
 check(
-  'beside a drawing’s sidebar, the page’s switch stands where the map’s does; the table the whole width',
-  hasSidebar && sameBox && (tableBox?.x ?? 999) < 64,
-  JSON.stringify({ hasSidebar, mapSwitchBox, pageSwitchBox, tableX: tableBox?.x }),
+  'with a drawing under way, the page’s switch stands where the map’s does; the table the whole width',
+  hasPanel && sameBox && (tableBox?.x ?? 999) < 64,
+  JSON.stringify({ hasPanel, mapSwitchBox, pageSwitchBox, tableX: tableBox?.x }),
 );
 await page.goForward();
 await table.waitFor({ state: 'detached' });
@@ -575,11 +575,12 @@ const selectedPoints = async () =>
         .map((f) => f.properties.index),
     ),
   );
-// Added in Draw, so no router is asked, a little below the map's middle: the camera fits the
-// route with its last point near the edge, so a point past it could land off the map.
+// Added in Draw, so no router is asked, under the map's right half: the hint stands over the middle,
+// and the camera fits the route with its last point near the edge, so a point past it could land off
+// the map.
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
 const canvasBox = await page.locator('canvas.maplibregl-canvas').boundingBox();
-await page.mouse.click(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2 + 90);
+await page.mouse.click(canvasBox.x + canvasBox.width * 0.75, canvasBox.y + canvasBox.height * 0.8);
 await page.waitForTimeout(600);
 await idle();
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
@@ -638,7 +639,7 @@ check(
   'back on the page, the focus off the map (the drawer or the bar), Ctrl+Z, Delete and D leave the map as it was',
   isOsmCheckedOnBack &&
     isFocusOffTheMap &&
-    (await page.getByRole('button', { name: 'Studio view, Playground' }).count()) === 1 &&
+    (await page.getByRole('heading', { name: 'New route' }).isVisible()) &&
     (await pointsShown()) === pointsBefore &&
     (await selectedPoints()) === selectedBefore &&
     (await tool('Snap')) === 'true' &&
@@ -646,21 +647,24 @@ check(
     (await page.locator('dialog[open]').count()) === 0,
   `${await pointsShown()} points, selected ${await selectedPoints()}, focus off the map ${isFocusOffTheMap} (${focusOnBack})`,
 );
-// Forward leaves the focus on the bar's view control, at a phone's width its views menu: the
-// shortcuts work there at once.
-const isOnSwitch = await isFocused(page.getByRole('button', { name: 'Studio view, Playground' }));
+// Forward leaves the focus on what stands at the top: a phone hides the bar while a line is drawn, so
+// on the way out of the card in its place. The shortcuts work there at once.
+const isOnCard = await isFocused(page.locator('[data-draw-close]'));
+const focusOnForward = await page.evaluate(() => {
+  const el = document.activeElement;
+  return `${el?.tagName.toLowerCase()} "${el?.getAttribute('aria-label') ?? ''}"`;
+});
 await page.keyboard.press('Control+z');
 await page.waitForTimeout(600);
 check(
-  '  on the map again, Ctrl+Z undoes the added point at once, the focus on the views menu: the keys rested',
-  isOnSwitch && (await pointsShown()) === pointsBefore - 1,
-  `${await pointsShown()} points, focus on the views menu ${isOnSwitch}`,
+  '  on the map again, Ctrl+Z undoes the added point at once, the focus on the drawing’s card: the keys rested',
+  isOnCard && (await pointsShown()) === pointsBefore - 1,
+  `${await pointsShown()} points, focus on ${focusOnForward}`,
 );
 await page.setViewportSize({ width: 1280, height: 800 });
-// The studio learns of the wider window a frame later (a media query's change), so until the
-// sidebar stands beside the map the phone's toolbar, its Done included, is still on the page:
-// done() reads the layout, and would press that Done just as it goes.
-await page.getByTestId('sidebar').waitFor();
+// The studio learns of the wider window a frame later (a media query's change): done() presses the
+// computer's Next, not the phone's just as it goes.
+await page.getByTestId('draw-facts').or(page.getByTestId('line-runs')).first().waitFor();
 
 // ---- 11. The drawing begun from the drawer, saved: a new route, linked under its draft's id to
 // the relation it was drawn from, at the version drawn. Its ends are the approved route's: a via

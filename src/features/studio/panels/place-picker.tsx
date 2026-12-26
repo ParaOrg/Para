@@ -31,7 +31,7 @@ interface PlacePickerProps {
  * turns the picked place into the box the route references. A place with several terminals is
  * followed by each of them, "Cubao · Cubao Mercury", to end at that one. Its last option,
  * NEW_PLACE_KEY, asks the panel for a form to make a place at that end of the line. A native
- * select, so the phone's own picker opens it.
+ * select, so the phone's own picker opens it; its arrow waits for the row to be pointed at.
  */
 export function PlacePicker({
   ref,
@@ -54,11 +54,10 @@ export function PlacePicker({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         data-testid={testId}
-        // 16 px where the form covers the map, a phone's: iOS zooms in on a smaller field.
         className={cn(
-          'field-sizing-content h-8 max-w-full appearance-none truncate rounded-md bg-transparent text-base/5 font-medium lg:text-sm/5',
+          'field-sizing-content h-8 max-w-full appearance-none truncate rounded-md bg-transparent text-base font-medium',
           isDisabled ? 'cursor-not-allowed' : 'cursor-pointer pr-5',
-          isSettled ? 'text-text-primary' : 'text-text-tertiary',
+          isSettled ? 'text-para-text-primary' : 'text-para-text-secondary',
         )}
       >
         <option value="">{placeholder}</option>
@@ -72,7 +71,7 @@ export function PlacePicker({
       {!isDisabled && (
         <span
           aria-hidden
-          className="pointer-events-none -ml-4.5 size-4 shrink-0 text-text-tertiary *:size-full"
+          className="pointer-events-none -ml-4.5 size-4 shrink-0 text-para-text-secondary *:size-full pointer-fine:opacity-0 pointer-fine:group-focus-within/row:opacity-100 pointer-fine:group-hover/row:opacity-100"
         >
           <ChevronDownIcon />
         </span>

@@ -3,15 +3,9 @@ import type { MapTouchEvent } from 'maplibre-gl';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { ECHO_MS, grab, letGo, type DrawContext } from './draw-context';
-import { modesAround, nearestWithin, waitingGapsAround } from './draw-gestures';
+import { modesAround, waitingGapsAround } from './draw-gestures';
+import { fingersOnMap, pointUnderFinger } from './fingers';
 
-/**
- * A finger within this many pixels of one of the drawing's points is on that
- * point, the nearest one winning. A dot is 6 px across its middle; a finger is
- * not, and a tap just beside a dot would otherwise insert a second point on
- * the line under it.
- */
-const FINGER_PX = 20;
 /** A finger on a point drags it once it has moved this far: less is a tap. */
 const DRAG_START_PX = 6;
 /** A finger held this long without moving is a long-press, which adds nothing. */
@@ -19,8 +13,8 @@ const LONG_PRESS_MS = 500;
 
 /**
  * The drawing by finger: a drag from a point moves it, and a second finger
- * puts it back and pinches instead. A tap or a long-press on or beside a
- * point selects it, for the point bar's Delete and stretch buttons. A drag
+ * puts it back and pinches instead. A tap on or beside a point selects it,
+ * for its card; a long-press does too, and the taps after it add more. A drag
  * moves and settles as the mouse's does (`mouse`, mouseHandlers').
  */
 export function touchHandlers(
@@ -28,8 +22,16 @@ export function touchHandlers(
   mouse: { dragTo: (point: LngLat) => void; settleDrag: (i: number | null) => void },
 ) {
   const { map, refs, drag, echo } = ctx;
-  const { resolveGaps, writePoints, writeSegments, isStandIn, select, setFollowOffer } =
-    ctx.actions;
+  const {
+    resolveGaps,
+    writePoints,
+    writeSegments,
+    isStandIn,
+    select,
+    holdSelect,
+    tapSelect,
+    setFollowOffer,
+  } = ctx.actions;
   const { dragTo, settleDrag } = mouse;
 
   // The finger on the map, if one is: where it went down, the point it is
@@ -44,42 +46,25 @@ export function touchHandlers(
     before: { points: LngLat[]; segments: Segment[]; join: LngLat | null } | null;
   } | null = null;
 
-  /** The drawing's point nearest a finger at `p`, if one is within reach. */
-  const pointUnderFinger = (p: { x: number; y: number }): number | null =>
-    nearestWithin(
-      refs.points.current.map((c) => map.project(c)),
-      p,
-      FINGER_PX,
-    );
-
-  /**
-   * The fingers on the map, in its pixels. A touch event lists every finger
-   * on the screen, and MapLibre's points and centre count them all, so a
-   * thumb resting on the toolbar would turn one finger on a point into a
-   * pinch, and its lifting would never end the drag.
-   */
-  const container = map.getCanvasContainer();
-  const fingersOnMap = (e: TouchEvent) => {
-    const r = container.getBoundingClientRect();
-    return [...e.touches]
-      .filter((f) => f.target instanceof Node && container.contains(f.target))
-      .map((f) => ({ x: f.clientX - r.left, y: f.clientY - r.top }));
-  };
-
   // A finger on a point holds the map still, so that a drag moves the point
   // rather than panning; anywhere else the map pans and pinches as ever.
   const onTouchStart = (e: MapTouchEvent) => {
     // A new touch: whatever click the last one was owed has come by now.
     echo.until = -Infinity;
-    const fingers = fingersOnMap(e.originalEvent);
+    const fingers = fingersOnMap(map, e.originalEvent);
     if (touch) {
       putBack();
       if (fingers.length > 1) return;
     }
     const one = fingers.length === 1 ? fingers[0] : null;
-    const idx = refs.picking.current || !one ? null : pointUnderFinger(one);
+    const idx =
+      refs.picking.current || !one ? null : pointUnderFinger(map, refs.points.current, one);
     const timer = setTimeout(() => {
-      if (touch) touch.long = true;
+      if (!touch) return;
+      touch.long = true;
+      if (touch.idx === null) return;
+      setFollowOffer(null);
+      holdSelect(touch.idx);
     }, LONG_PRESS_MS);
     touch = { start: one ?? e.point, idx, long: false, timer, before: null };
     if (idx !== null) grab(ctx);
@@ -87,13 +72,15 @@ export function touchHandlers(
 
   const onTouchMove = (e: MapTouchEvent) => {
     const t = touch;
-    const fingers = fingersOnMap(e.originalEvent);
+    const fingers = fingersOnMap(map, e.originalEvent);
     if (!t || fingers.length !== 1) return;
     const p = fingers[0];
     if (Math.hypot(p.x - t.start.x, p.y - t.start.y) < DRAG_START_PX && drag.idx === null) return;
     clearTimeout(t.timer);
     if (t.idx === null) return;
     if (drag.idx === null) {
+      // Held, then dragged: it is the drag, and picks nothing.
+      if (t.long) select(null);
       drag.idx = t.idx;
       drag.moved = false;
       drag.modes = modesAround(refs.segments.current, t.idx);
@@ -136,7 +123,7 @@ export function touchHandlers(
 
   const onTouchEnd = (e: MapTouchEvent) => {
     // One finger of two lifted: the gesture is not over.
-    if (fingersOnMap(e.originalEvent).length > 0) return;
+    if (fingersOnMap(map, e.originalEvent).length > 0) return;
     const t = touch;
     touch = null;
     echo.lastTouchEnd = performance.now();
@@ -150,10 +137,11 @@ export function touchHandlers(
     const i = drag.idx;
     drag.idx = null;
     letGo(ctx);
-    if (i === null) {
+    if (i !== null) settleDrag(i);
+    else if (!t.long) {
       setFollowOffer(null);
-      select(t.idx);
-    } else settleDrag(i);
+      tapSelect(t.idx);
+    }
   };
 
   /** The long-press timer of a finger still down, cleared as the drawing ends. */

@@ -108,6 +108,11 @@ test('the last point is B only once the line has reached where it ends', () => {
   assert.equal(only.label, 'A');
 });
 
+test("an ikot's points all have numbers: it has no ends", () => {
+  const labels = rowsOf({ isBackward: false, isEndReached: false, isLoop: true }).map((r) => r[1]);
+  assert.deepEqual(labels, [1, 2, 3]);
+});
+
 test("a line drawn from its far end is listed the jeeps' way, each row still its own point", () => {
   assert.deepEqual(rowsOf({ isBackward: true, isEndReached: true }), [
     [2, 'A', '0 km'],

@@ -27,6 +27,7 @@ import { answerQuestion } from './lib/answer-question.mjs';
 import { toBoxDetails } from './lib/box-form.mjs';
 import { BASE, bareStyle, comeBackTo, harness, waitForSource } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
+import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
 const { check, tally } = harness();
@@ -231,15 +232,14 @@ const writesOf = (db, from = 0) =>
   db.log.slice(from).filter((r) => r.method !== 'GET' && r.method !== 'HEAD');
 const APPROVED_TABLES = ['route', 'route_variant', 'route_stop', 'stop'];
 
-/** Edit route → Update: the editor's own save, which becomes a draft. On a computer the form is beside the map, with no Done. */
+/** Edit route → Update: the editor's own save, which becomes a draft. */
 async function editAndSave(page) {
   await page.getByRole('button', { name: 'Edit route' }).click();
   await page.waitForFunction(() => /\d+ points?\b|\bPoints\s+\d+/.test(document.body.innerText));
   await page
     .waitForFunction(() => !document.body.innerText.includes('snapping…'), null, { timeout: 15000 })
     .catch(() => {});
-  if (!(await page.getByTestId('sidebar').isVisible()))
-    await page.getByRole('button', { name: /Done/ }).click();
+  await openDetails(page);
   // Published and unchanged, the sidebar offers Unpublish, not a save: a via makes it a change.
   await page.getByLabel('Via (if applicable)').fill('Two Editors Road');
   await page
@@ -446,6 +446,7 @@ check(
 );
 await aDetail.getByRole('button', { name: 'Edit route' }).click();
 const aPanel = a.page.getByTestId('route-panel');
+await aPanel.getByRole('button', { name: 'Next: details' }).click();
 await aPanel.getByRole('button', { name: 'Discard', exact: true }).waitFor({ timeout: 10000 });
 check(
   "A's own draft opens in A's sidebar, marked Draft, with Discard and Approve",
@@ -495,8 +496,7 @@ db.tables.draft.push({
   submitted_at: null,
 });
 const staleWrites = writesOf(db).length;
-if (!(await b.page.getByTestId('sidebar').isVisible()))
-  await b.page.getByRole('button', { name: /Done/ }).click();
+await openDetails(b.page);
 // Published and unchanged, the sidebar offers Unpublish, not a save: a via makes it a change.
 await b.page.getByLabel('Via (if applicable)').fill('Two Editors Road');
 await b.page
@@ -609,6 +609,7 @@ for (const { kind, id, open, field, published, payload } of [
     open: async () => {
       await openRouteFromPlace(b.page);
       await b.page.getByRole('button', { name: 'Edit route' }).click();
+      await b.page.getByRole('button', { name: 'Next: details' }).click();
     },
     field: () => b.page.getByLabel('Via (if applicable)'),
     published: () => rowOf('route', ROUTE_ID).via,

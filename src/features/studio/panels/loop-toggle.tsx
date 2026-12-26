@@ -17,10 +17,10 @@ interface LoopToggleProps {
 export function LoopToggle({ isLoop, isLocked, onChange }: LoopToggleProps) {
   const ids = useId();
   return (
-    <div className="mt-3">
+    <div>
       <label
         htmlFor={ids}
-        className="flex items-center gap-2 text-sm font-medium text-para-text-primary"
+        className="flex items-center gap-2 text-sm/5 font-medium text-para-text-primary"
       >
         <input
           id={ids}
@@ -30,11 +30,11 @@ export function LoopToggle({ isLoop, isLocked, onChange }: LoopToggleProps) {
           checked={isLoop}
           disabled={isLocked}
           onChange={(e) => onChange(e.target.checked)}
-          className="h-4 w-4 accent-para-action-primary"
+          className="size-4.5 accent-para-action-primary"
         />
         {LOOP_WORD}: goes round, no ends
       </label>
-      <p id={`${ids}-hint`} className="mt-0.5 pl-6 text-xs text-para-text-secondary">
+      <p id={`${ids}-hint`} className="mt-1 text-xs/4 text-para-text-secondary">
         {isLocked
           ? 'A route is made an ikot or not, and stays so.'
           : 'No head, no tail, one direction: the jeep goes round the way this line was drawn.'}

@@ -251,8 +251,8 @@ test('every line Para draws stays as readable as it was measured', () => {
     ['the line being drawn', STUDIO_PAINT['Paint/draw-line'], 4.7, 5.2, 4.7, 4.7, 4.85],
     ['a stretch drawn by hand', STUDIO_PAINT['Paint/draw-by-hand'], 4.7, 5.2, 4.6, 4.6, 4.8],
     ['a hotspot being drawn', STUDIO_PAINT['Paint/draw-outline'], 9, 10, 9, 9, 9.6],
-    ['a curve’s handle', STUDIO_PAINT['Paint/draw-handle-dot'], 4.3, 4.7, 4.2, 4.2, 4.4],
-    ['a selected point’s halo', STUDIO_PAINT['Paint/draw-line-halo'], 1.6, 1.8, 1.6, 1.6, 1.65],
+    ['a curve’s handle', STUDIO_PAINT['Paint/draw-handle-dot'], 6.9, 7.6, 6.8, 6.8, 7],
+    ['a selected point’s ring', STUDIO_PAINT['Paint/draw-point-selected'], 6.9, 7.6, 6.8, 6.8, 7],
     ['a join that turns back', STUDIO_PAINT['Paint/draw-uturn'], 1.9, 2.1, 1.9, 1.9, 1.95],
     ['Jeep', MODE_COLOURS['Card/Jeep/Jeep-surface'], 6, 6.5, 6, 6, 6.3],
     [
