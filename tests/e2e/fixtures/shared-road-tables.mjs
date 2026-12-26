@@ -29,7 +29,10 @@
 const ORIGIN = [121.05, 14.72];
 const M_LAT = 111_000;
 const M_LNG = 111_000 * Math.cos((ORIGIN[1] * Math.PI) / 180);
-const at = ([x, y]) => [+(ORIGIN[0] + x / M_LNG).toFixed(7), +(ORIGIN[1] + y / M_LAT).toFixed(7)];
+const at = ([x, y]) => [
+  +(ORIGIN[0] + x / M_LNG).toFixed(7),
+  +(ORIGIN[1] + y / M_LAT).toFixed(7),
+];
 
 /** Metres between points on a line: what the router gives. */
 const POINT_EVERY_M = 20;
