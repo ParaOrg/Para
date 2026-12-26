@@ -44,7 +44,7 @@ export function AskDialog({ title, detail, testId, onEscape, children }: AskDial
       onCancel={handleCancel}
       onClose={handleClose}
       onKeyDown={handleKeyDown}
-      className="pointer-events-auto m-auto w-[calc(100%-2rem)] max-w-100 rounded-2xl bg-bg-surface p-6 font-sn-pro shadow-large outline-none backdrop:bg-black/40"
+      className="pointer-events-auto m-auto w-[calc(100%-2rem)] max-w-112 rounded-2xl bg-bg-surface p-6 font-sn-pro shadow-large outline-none backdrop:bg-para-surface-scrim/45"
     >
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">

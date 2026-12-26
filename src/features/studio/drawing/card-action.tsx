@@ -30,7 +30,7 @@ export function CardAction({
       onClick={onClick}
       className={cn(
         'flex h-5 w-full items-center gap-2 rounded-md text-left text-sm/5',
-        isDestructive ? 'font-semibold text-text-error' : 'font-medium text-text-primary',
+        isDestructive ? 'font-medium text-para-text-danger' : 'font-medium text-text-primary',
       )}
     >
       <span aria-hidden className="flex size-5 shrink-0 items-center justify-center *:size-full">
