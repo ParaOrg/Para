@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { loadTurnstile, SCRIPT_URL, type TurnstileAppearance } from './load-turnstile';
+import { loadTurnstile, SCRIPT_URL, type TurnstileAppearance } from './turnstile-script';
 
 /** Interaction-only draws nothing most of the time, so its waiting line is for screen readers. */
 const CHECKING_LINE = {
