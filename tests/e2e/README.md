@@ -64,16 +64,16 @@ Para fetches nothing from OpenFreeMap automatically.
 What each CI job that runs a browser or reaches off the runner touches, on a pull request's run
 (setup traffic — npm, apt, actions, Playwright's browser, GitHub's own API — left out):
 
-| Job                                                       | Outside hosts                                                       | On a pull request                                                         |
-| --------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| The e2e suites (ci.yml), review-test (database.yml)       | OpenFreeMap, Turnstile, the database, the router, elevation tiles   | Stood in; any network answer fails the suite (`lib/outside-requests.mjs`) |
-| Storybook plays (ci.yml)                                  | Turnstile, the basemaps' styles (OpenFreeMap, tiles.para.ph)        | Stood in; any other request fails its story; no outside host resolves     |
-| pwa-test (own tiles) (ci.yml)                             | None: its loopback server answers from `fixtures/basemap/`          | Stood in, live too; an address the fixtures lack fails the run            |
-| The contributor app's emulator jobs (contributor-app.yml) | OpenFreeMap tiles in the app's WebView; the APK build's style fetch | Live: a ticket, the owner to decide                                       |
-| The APK build (contributor-app.yml)                       | OpenFreeMap's styles, baked into the app (`vite.apk.config.ts`)     | Live: a ticket                                                            |
-| Tiles (tiles.yml), landmarks (landmarks.yml)              | Geofabrik, Planetiler's sources, OpenFreeMap's assets               | Live by design: the sanctioned copies (`docs/operations.md`)              |
-| Watch (watch.yml)                                         | Para's own site and tiles host                                      | Live by design: a dry run, no issue written                               |
-| Publish map, backup                                       | The database, R2                                                    | Never on a pull request: production jobs                                  |
+| Job                                                         | Outside hosts                                                                       | On a pull request                                                          |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| The e2e suites (ci.yml), review-test (database.yml)         | OpenFreeMap, Turnstile, the database, the router, elevation tiles                   | Stood in; any network answer fails the suite (`lib/outside-requests.mjs`)   |
+| Storybook plays (ci.yml)                                    | Turnstile, the basemaps' styles (OpenFreeMap, tiles.para.ph)               | Stood in; any other request fails its story; no outside host resolves       |
+| pwa-test (own tiles) (ci.yml)                               | None: its loopback server answers from `fixtures/basemap/` | Stood in, live too; an address the fixtures lack fails the run |
+| The contributor app's emulator jobs (contributor-app.yml)   | OpenFreeMap tiles in the app's WebView; the APK build's style fetch                | Live: a ticket, the owner to decide                                          |
+| The APK build (contributor-app.yml)                         | OpenFreeMap's styles, baked into the app (`vite.apk.config.ts`)                     | Live: a ticket                                                              |
+| Tiles (tiles.yml), landmarks (landmarks.yml)                | Geofabrik, Planetiler's sources, OpenFreeMap's assets                               | Live by design: the sanctioned copies (`docs/operations.md`)                 |
+| Watch (watch.yml)                                           | Para's own site and tiles host                                                      | Live by design: a dry run, no issue written                                 |
+| Publish map, backup                                         | The database, R2                                                                    | Never on a pull request: production jobs                                     |
 
 On staging and main pushes and the nightly run the e2e suites run live (`PARA_LIVE_SERVICES=1`).
 
