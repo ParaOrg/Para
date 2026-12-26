@@ -1,13 +1,40 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 
-import { ModeFilterIcon } from '@/features/routes/cards/mode-filter-icon';
 import { areTapsHeld } from '@/features/routes/map/held-taps';
 import { featuresUnder } from '@/features/routes/map/hover-query';
 import { LAYERS } from '@/features/routes/map/layers';
-import { MODES, passesModePicks } from '@/features/routes/model/mode-filter';
+import { MODES, passesModePicks, type Mode } from '@/features/routes/model/mode-filter';
 import { directionEnds, isLoop, type DirectionRow } from '@/features/routes/model/routes';
+import {
+  BusIcon,
+  EJeepIcon,
+  FerryIcon,
+  JeepneyIcon,
+  TrainIcon,
+  UvExpressIcon,
+} from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
+
+const ICON = {
+  jeep: JeepneyIcon,
+  ejeep: EJeepIcon,
+  uv: UvExpressIcon,
+  bus: BusIcon,
+  p2p: BusIcon,
+  train: TrainIcon,
+  ferry: FerryIcon,
+} satisfies Record<Mode, ComponentType>;
+
+/** A mode's sign, before the route's name. */
+function ModeSign({ mode }: { mode: Mode }) {
+  const Icon = ICON[mode];
+  return (
+    <span className="size-3.5 shrink-0 *:size-full">
+      <Icon />
+    </span>
+  );
+}
 
 interface RouteNameHintProps {
   map: MapLibreMap | null;
@@ -76,11 +103,11 @@ export function RouteNameHint({ map, directions }: RouteNameHintProps) {
     >
       <span
         className={cn(
-          'absolute top-4 flex max-w-60 items-center gap-1 rounded-md bg-card-jeep-surface px-2 py-1 font-sn-pro text-xs/4 font-bold whitespace-nowrap text-text-on-fill [&_svg]:size-3.5!',
+          'absolute top-4 flex max-w-60 items-center gap-1 rounded-md bg-card-jeep-surface px-2 py-1 font-sn-pro text-xs/4 font-bold whitespace-nowrap text-text-on-fill',
           isFlipped ? 'right-3' : 'left-3',
         )}
       >
-        {mode && <ModeFilterIcon mode={mode} />}
+        {mode && <ModeSign mode={mode} />}
         <span className="truncate">{nameOf(top, others)}</span>
       </span>
     </div>
