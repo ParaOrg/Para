@@ -15,6 +15,8 @@ interface SearchRowProps {
   /** What is typed: bold where it appears in the name. Empty for a recent search. */
   typed: string;
   isActive: boolean;
+  /** Shaded with no arrow on it: a pasted spot, the one row there is, which Enter takes. */
+  isNext?: boolean;
   onPick: () => void;
   /** Its row in a grid the list shares with what stands beside it (the recent searches' ✕). */
   gridRow?: number;
@@ -25,7 +27,15 @@ interface SearchRowProps {
  * bold, what it is under it, and a draft's mark at its right. An option of the list: the field
  * keeps focus, its arrows and Enter go through the rows, and a press picks.
  */
-export function SearchRow({ id, facts, typed, isActive, onPick, gridRow }: SearchRowProps) {
+export function SearchRow({
+  id,
+  facts,
+  typed,
+  isActive,
+  isNext = false,
+  onPick,
+  gridRow,
+}: SearchRowProps) {
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a combobox's keys stay on its field (useStudioPlaceSearch's arrows and Enter); the row only takes the pointer
     <div
@@ -40,7 +50,7 @@ export function SearchRow({ id, facts, typed, isActive, onPick, gridRow }: Searc
       style={gridRow === undefined ? undefined : { gridRow }}
       className={cn(
         'flex min-h-14 min-w-0 cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-para-surface-hover',
-        isActive && 'bg-para-surface-hover',
+        (isActive || isNext) && 'bg-para-surface-hover',
       )}
     >
       <SearchTile kind={tileOf(facts)} />

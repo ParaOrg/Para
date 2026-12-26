@@ -6,7 +6,7 @@ import { optionId } from './option-id';
 import { GROUP_TITLE, type SearchGroup, type SearchGroupKind } from './search-groups';
 import { SearchListHeading } from './search-list-heading';
 import { SearchRow } from './search-row';
-import { searchRowFacts } from './search-row-facts';
+import { isPastedSpot, searchRowFacts } from './search-row-facts';
 
 interface StudioSearchResultsProps {
   /** The listbox's id: the field's aria-controls names it, and each option's id starts with it. */
@@ -81,6 +81,7 @@ export function StudioSearchResults({
                   facts={searchRowFacts(row)}
                   typed={typed}
                   isActive={rowIndex === activeIndex}
+                  isNext={isPastedSpot(row)}
                   onPick={() => onPick(row)}
                 />
               );
