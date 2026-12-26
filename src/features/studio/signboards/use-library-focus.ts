@@ -5,8 +5,8 @@ import type { LibraryScreen, OpenLibrary } from './use-signboard-library';
 
 /**
  * The keyboard's place as the library's screens change: a screen opened takes the focus itself
- * (ReadingSheet's);
- * gone back from a signboard, its row in the list does; and the library closed, what opened it.
+ * (ReadingSheet); gone back from a signboard, its row in the list does; and the library closed,
+ * what opened it.
  */
 export function useLibraryFocus(
   panel: RefObject<HTMLElement | null>,
