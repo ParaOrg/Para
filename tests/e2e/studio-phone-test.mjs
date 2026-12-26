@@ -598,6 +598,9 @@ check(
     await route.fallback();
   };
   await page.route(held, handler);
+  // Opening a point's card moves the map when it has to, to keep the point in sight. The road's
+  // spots are counted from the middle, so the map goes back there first, or one lands on a point.
+  await recentre();
   const [qx, qy] = (await roadPixels(6, 70))[3] ?? [W / 2, 250];
   await tap(qx, qy);
   await page.waitForTimeout(200);
@@ -649,6 +652,7 @@ await page.waitForTimeout(300);
 
 // --------------------------------------------------------------- Snap | Draw
 const snapDraw = page.getByTestId('snap-draw');
+await recentre();
 const [nx, ny] = (await roadPixels(6, 70))[4] ?? [W / 2, 200];
 await snapDraw.getByRole('button', { name: 'Draw' }).tap();
 await tap(nx, ny);

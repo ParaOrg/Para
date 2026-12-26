@@ -216,10 +216,12 @@ check(
 );
 /**
  * Where to press on stretch `gap` and nothing else: its spot nearest the middle that the map gives
- * to that stretch, with no point's mark over it. The marks are as large as their numbers, and two
- * stretches run close to each other beside the point they share.
+ * to that stretch, out of every point's reach. A Shift+click just off a point's mark still picks
+ * the point, and two stretches run close to each other beside the point they share.
  */
+const OUT_OF_REACH_PX = 18;
 const clearOn = async (coordinates, gap) => {
+  const points = await Promise.all((await cp()).map(proj));
   const spots = coordinates.flatMap((a, i) => {
     const b = coordinates[i + 1] ?? a;
     return [0, 0.25, 0.5, 0.75].map((k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
@@ -235,7 +237,10 @@ const clearOn = async (coordinates, gap) => {
           .map((f) => (f.layer.id === 'draw-line-hit' ? f.properties.index : 'point')),
       at,
     );
-    if (under[0] === gap) return { at: spots[i], px: at };
+    const isOutOfReach = points.every(
+      ([x, y]) => Math.hypot(at[0] - x, at[1] - y) >= OUT_OF_REACH_PX,
+    );
+    if (under[0] === gap && isOutOfReach) return { at: spots[i], px: at };
   }
   throw new Error(`stretch ${gap} has no spot clear of the points`);
 };
