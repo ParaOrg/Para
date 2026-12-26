@@ -108,7 +108,7 @@ check(
 const signboardBefore = tables.route.find((r) => r.id === outRoute?.id)?.signboard ?? null;
 check(
   '  the panel says the change is to both directions',
-  /a change here is a change to both directions/.test(await body()),
+  /a change here changes both its directions/.test(await body()),
 );
 n = log.length;
 const backId = directionsOf(outRoute?.id).find((v) => v.id !== outV?.id)?.id;

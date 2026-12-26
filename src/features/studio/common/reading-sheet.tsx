@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 
 import { IconButton } from '@/design-system/primitives/icon-button';
 import { useEscape } from '@/shared/hooks/use-escape';
@@ -26,6 +26,10 @@ interface ReadingSheetProps {
   /** Kept but not shown, behind the card opened from it. */
   hidden?: boolean;
   height?: SheetHeight;
+  /** Where a phone's sheet first stands, when it keeps its own height: Low by default. */
+  opensAt?: SheetHeight['snap'];
+  /** Off where a pull down would lose what is being typed: its arrow and Escape still leave it. */
+  closesOnPull?: boolean;
   ref?: Ref<HTMLDivElement>;
   /** Buttons that stay in sight at the foot, whatever the height and however far it is scrolled. */
   foot?: ReactNode;
@@ -46,12 +50,15 @@ export function ReadingSheet({
   onBack,
   menu,
   hidden = false,
+  opensAt = 'low',
   height,
+  closesOnPull,
   ref,
   foot,
   children,
 }: ReadingSheetProps) {
   const { isFolded, topPx, tabRef, fold, unfold } = useFold();
+  const [ownSnap, setOwnSnap] = useState(opensAt);
   const isWaiting = isFolded && !hidden;
   // Folded, the sheet is out of the way and hears no Escape of its own.
   useEscape(() => {
@@ -65,7 +72,8 @@ export function ReadingSheet({
         label={label}
         floats="card"
         hidden={hidden || isFolded}
-        height={height}
+        height={height ?? { snap: ownSnap, onSnap: setOwnSnap }}
+        closesOnPull={closesOnPull}
         onClose={onBack}
         header={
           <div className="flex items-center gap-2 px-4 pt-3 pb-1 font-sn-pro @wide:pt-4 @float:px-5 @float:pt-5">

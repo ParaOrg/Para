@@ -1,9 +1,9 @@
 import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
 import { NO_PICKS, type ModePicks } from '@/features/routes/model/mode-filter';
 
-import { RouteListLoading } from './route-list-loading';
 import { noneWords } from './route-list-words';
 import { PanelEmpty } from '../common/panel-empty';
+import { RowsLoading } from '../common/rows-loading';
 import { SearchIcon } from '../osm-routes/osm-table-icons';
 
 interface RouteListEmptyProps {
@@ -35,7 +35,7 @@ export function RouteListEmpty({
       />
     );
   }
-  if (isLoading) return <RouteListLoading />;
+  if (isLoading) return <RowsLoading words="Reading the saved routes…" rows={3} />;
   if (!hasFailed) return null;
   return (
     <PanelEmpty

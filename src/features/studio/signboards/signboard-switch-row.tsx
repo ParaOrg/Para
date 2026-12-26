@@ -14,6 +14,8 @@ interface SignboardSwitchRowProps {
   /** Under the name: where it is offered, or why it has nowhere. */
   detail: string;
   isOn: boolean;
+  /** Another editor holds the route: its switch is seen, not used. */
+  isLocked?: boolean;
   onSwitch: () => void;
   /** Pointed at or holding the focus, or no longer: the map shows its board over its hotspot. */
   onPoint: (isPointed: boolean) => void;
@@ -24,13 +26,14 @@ interface SignboardSwitchRowProps {
   isDragged?: boolean;
 }
 
-/** One signboard on the route card (Figma 5485:10213): its picture, name, places and switch. */
+/** One signboard on the route panel (Figma 69:7): its picture, name, places and switch. */
 export function SignboardSwitchRow({
   id,
   src,
   name,
   detail,
   isOn,
+  isLocked = false,
   onSwitch,
   onPoint,
   handle,
@@ -48,19 +51,26 @@ export function SignboardSwitchRow({
       onBlur={() => onPoint(false)}
       style={offset ? { transform: `translateY(${offset}px)` } : undefined}
       className={cn(
-        'flex h-13.5 w-full items-center gap-3 rounded-lg hover:bg-bg-surface-secondary',
-        isDragged && 'relative z-10 bg-bg-surface-secondary shadow-large',
+        'flex w-full items-center gap-3 rounded-xl p-2',
+        isDragged
+          ? 'relative z-10 bg-para-surface-default shadow-large'
+          : 'hover:bg-para-surface-hover',
       )}
     >
-      <span className="flex w-2 shrink-0 justify-center">{handle}</span>
+      <span className="flex w-4 shrink-0 justify-center">{handle}</span>
       <SignboardPicture src={src} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span id={nameId} className="truncate text-sm/5 font-semibold text-text-primary">
+      <span className="flex min-w-0 flex-1 flex-col text-sm/5 break-words">
+        <span id={nameId} className="font-semibold text-para-text-primary">
           {name}
         </span>
-        <span className="truncate text-xs/4 text-text-tertiary">{detail}</span>
+        <span className="text-para-text-secondary">{detail}</span>
       </span>
-      <Switch state={isOn ? 'on' : 'rest'} labelledBy={nameId} onClick={onSwitch} />
+      <Switch
+        state={isOn ? 'on' : 'rest'}
+        labelledBy={nameId}
+        disabled={isLocked}
+        onClick={onSwitch}
+      />
     </li>
   );
 }

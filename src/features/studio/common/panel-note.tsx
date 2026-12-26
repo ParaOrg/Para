@@ -7,12 +7,15 @@ import { cn } from '@/shared/utils/cn';
 import { BusySpinner } from './busy-spinner';
 import { StudioIcon } from './studio-icon';
 
-type NoteTone = 'problem' | 'locked' | 'busy' | 'warning' | 'passed' | 'info' | 'tap' | 'offline';
+type NoteTone =
+  'problem' | 'locked' | 'busy' | 'warning' | 'passed' | 'info' | 'mind' | 'tap' | 'offline';
 
 const SIGN = {
   problem: AlertCircleIcon,
   warning: () => <StudioIcon sign="warning" />,
   info: InformationIcon,
+  // An i in the warning's colour: nothing is wrong, but it decides what to do next.
+  mind: InformationIcon,
   tap: () => <StudioIcon sign="tap" />,
   locked: () => <StudioIcon sign="lock" />,
   passed: () => <StudioIcon sign="passed" />,
@@ -24,6 +27,7 @@ const COLOUR = {
   problem: 'text-para-icon-danger',
   warning: 'text-para-icon-warning',
   info: 'text-para-text-info',
+  mind: 'text-para-icon-warning',
   tap: 'text-para-text-action',
   locked: 'text-para-icon-secondary',
   passed: 'text-para-icon-success',
