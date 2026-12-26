@@ -13,11 +13,11 @@ const LINE = 'line-preview-line';
 const LINE_PX = 5;
 const CASING_PX = 8;
 
-function showLine(map: MapLibreMap, line: readonly LngLat[]): void {
+function showLines(map: MapLibreMap, lines: readonly (readonly LngLat[])[]): void {
   const data = {
     type: 'Feature' as const,
     properties: {},
-    geometry: { type: 'LineString' as const, coordinates: [...line] },
+    geometry: { type: 'MultiLineString' as const, coordinates: lines.map((line) => [...line]) },
   };
   const source = map.getSource<GeoJSONSource>(SOURCE);
   if (source) {
@@ -38,22 +38,26 @@ function showLine(map: MapLibreMap, line: readonly LngLat[]): void {
   layer(LINE, STUDIO_PAINT['Paint/draw-line'], LINE_PX);
 }
 
-function hideLine(map: MapLibreMap): void {
+function hideLines(map: MapLibreMap): void {
   for (const id of [LINE, CASING]) if (map.getLayer(id)) map.removeLayer(id);
   if (map.getSource(SOURCE)) map.removeSource(SOURCE);
 }
 
 /**
- * A line looked at before anything is drawn from it, in a drawn line's blue over everything on the
- * map; gone when null, or when the caller goes. One at a time.
+ * A route's lines looked at before anything is drawn from them or published, in a drawn line's blue
+ * over everything on the map; gone with none, or when the caller goes. One route at a time.
+ * `lines` keeps its identity while they are the same.
  */
-export function useLineOnMap(map: MapLibreMap | null, line: readonly LngLat[] | null): void {
+export function useLinesOnMap(
+  map: MapLibreMap | null,
+  lines: readonly (readonly LngLat[])[],
+): void {
   useEffect(() => {
-    if (!map || !line || line.length < 2) return;
-    const stop = drawOnEachStyle(map, () => showLine(map, line));
+    if (!map || !lines.some((line) => line.length > 1)) return;
+    const stop = drawOnEachStyle(map, () => showLines(map, lines));
     return () => {
       stop();
-      onceStyled(map, () => hideLine(map));
+      onceStyled(map, () => hideLines(map));
     };
-  }, [map, line]);
+  }, [map, lines]);
 }

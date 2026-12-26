@@ -1,10 +1,11 @@
 import type { MapLibreMap } from 'maplibre-gl';
+import { useMemo } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useMapMarker, useMarkerElement } from '@/features/routes/map/use-map-marker';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { useLineOnMap } from './use-line-on-map';
+import { useLinesOnMap } from './use-lines-on-map';
 import { PointMark } from '../drawing/point-mark';
 
 interface LinePreviewProps {
@@ -18,7 +19,8 @@ interface LinePreviewProps {
 
 /** A route on the map before a drawing starts from it (Figma 72:531): its line, and A and B on its ends. */
 export function LinePreview({ map, line, start, end }: LinePreviewProps) {
-  useLineOnMap(map, line);
+  const lines = useMemo(() => (line ? [line] : []), [line]);
+  useLinesOnMap(map, lines);
   return (
     <>
       {start && <PreviewEnd map={map} at={start} label="A" />}

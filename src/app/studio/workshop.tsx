@@ -78,7 +78,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // stay behind the one map and its state, so a switch keeps the camera, the
   // basemap and a half-drawn line.
   const studioView = useStudioMap();
-  const { studioMap, isCovered, chooseSwitchOption } = studioView;
+  const { studioMap, isCovered, isLooking, chooseSwitchOption } = studioView;
   // On a computer the wheel pans and Ctrl/⌘+wheel zooms, as in Figma.
   useWheelNavigation(map);
   const isPlayground = studioMap === 'playground';
@@ -268,7 +268,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             className="group/map @container relative min-h-0 min-w-0 flex-1 overflow-clip"
           >
             {/* Inert on the other maps, so a keyboard cannot pan the camera that waits there. */}
-            <div inert={!isPlayground && !isContributors} className="contents">
+            <div inert={!isPlayground && !isContributors && !isLooking} className="contents">
               <MemoizedMapView
                 onReady={setMap}
                 onLoadedChange={setIsMapLoaded}
@@ -308,16 +308,16 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             />
 
             <OtherMaps
-              studioMap={studioMap}
+              studioView={studioView}
               isContributors={isContributors}
               map={map}
               hotspots={hotspots.hotspots}
+              directions={saved.directions}
               leftPanel={contributorsPanel}
               userId={session?.user.id}
               isSignedIn={isSignedIn}
               hasLine={draw.drawing}
               onSignIn={auth.openSignIn}
-              chooseSwitchOption={chooseSwitchOption}
               onContributionStart={handleContributionStart}
             />
 

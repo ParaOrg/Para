@@ -10,6 +10,7 @@ import { reviewKeys } from '../data/review-keys';
 
 const STATE: PublicationState = {
   publishedAt: '2026-11-10T04:00:00Z',
+  published: { directions: [], hotspots: [] },
   subjects: [
     {
       id: 'r2',
