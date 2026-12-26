@@ -16,6 +16,8 @@ export const FOOT_ROOM = '--dock-foot';
 const PANEL_WIDTH = '--draw-panel-width';
 /** A phone's sheet over its summary, with the strip over it. */
 const PHONE_FOOT_PX = 236;
+/** The same with the card of what came from a recording in the sheet. */
+export const CARD_FOOT_PX = 460;
 
 /** MapLibre's fit padding, a side at a time. */
 interface FitPadding {
@@ -34,8 +36,15 @@ export const panelRoom = (map: MapLibreMap): number => pxOf(map, PANEL_ROOM);
 /** How much of the map's foot something stands over, in pixels. */
 export const footRoom = (map: MapLibreMap): number => pxOf(map, FOOT_ROOM);
 
-/** Room for a drawn line whole, `margin` clear of the map's edges and of the drawing's panel. */
-export function drawingPadding(map: MapLibreMap, margin: number): FitPadding {
+/**
+ * Room for a drawn line whole, `margin` clear of the map's edges and of the drawing's panel. A
+ * phone's sheet that opens taller than its summary says how tall, with the strip over it.
+ */
+export function drawingPadding(
+  map: MapLibreMap,
+  margin: number,
+  phoneFootPx = PHONE_FOOT_PX,
+): FitPadding {
   const { clientWidth, clientHeight } = map.getContainer();
   const width = pxOf(map, PANEL_WIDTH);
   // Its own width where it is not on the page yet: the camera moves as the drawing begins.
@@ -48,6 +57,8 @@ export function drawingPadding(map: MapLibreMap, margin: number): FitPadding {
     top: margin,
     right: margin,
     left: Math.min(margin + panel, Math.max(margin, clientWidth - 2 * margin)),
-    bottom: isPhone ? Math.min(PHONE_FOOT_PX, Math.max(margin, clientHeight / 2)) : margin,
+    bottom: isPhone
+      ? Math.min(phoneFootPx, Math.max(margin, clientHeight / 2, clientHeight - 3 * margin))
+      : margin,
   };
 }
