@@ -463,7 +463,7 @@ check(
   );
 }
 
-// ---- 2c. The map's ⓘ: at the map's bottom left, opening Map Data Source
+// ---- 2c. The map's ⓘ: at the map's bottom left, opening Map data sources
 {
   check(
     'the top bar has no Drafts button: drafts open from the map',
@@ -471,7 +471,7 @@ check(
   );
 
   const info = page.getByRole('button', { name: 'Map data sources' });
-  const sheet = page.getByRole('dialog', { name: 'Map Data Source' });
+  const sheet = page.getByRole('dialog', { name: 'Map data sources' });
   const infoBox = await info.boundingBox();
   const mapBox = await page.locator('[data-map-box]').boundingBox();
   const scaleBox = await page.locator('.maplibregl-ctrl-scale').boundingBox();
@@ -493,7 +493,7 @@ check(
   await info.click();
   await sheet.waitFor();
   check(
-    '  it opens Map Data Source over the studio, the map and the switch out of reach under it',
+    '  it opens Map data sources over the studio, the map and the switch out of reach under it',
     (await page.evaluate(() => !!document.querySelector('[data-map-box]')?.closest('[inert]'))) &&
       (await page.evaluate(
         () => !!document.querySelector('[role=radiogroup]')?.closest('[inert]'),
@@ -508,6 +508,51 @@ check(
     )) &&
       !(await page.evaluate(() => !!document.querySelector('[data-map-box]')?.closest('[inert]'))),
   );
+}
+
+// ---- 2d. Settings, from the account menu: kept on this device as they are made
+{
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  const openSettings = async () => {
+    await page.getByRole('button', { name: /^Account, / }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await settings.waitFor();
+  };
+  const vehicle = settings.getByRole('combobox', { name: 'Vehicle for new routes' });
+  const stored = () =>
+    page.evaluate(() => localStorage.getItem('para.studio.drawing-defaults.v1') ?? '');
+  await openSettings();
+  await settings.getByText('Straight line').click();
+  await vehicle.selectOption({ label: 'Bus' });
+  check(
+    'Settings keeps how a new route begins on this device as it is chosen, and says so',
+    (await settings.getByText('Saved on this device').isVisible()) &&
+      (await stored()) === JSON.stringify({ line: 'straight', mode: 'bus' }),
+    await stored(),
+  );
+  await page.keyboard.press('Escape');
+  await settings.waitFor({ state: 'detached' });
+  check(
+    '  Escape closes it, focus back on the account button',
+    await page
+      .getByRole('button', { name: /^Account, / })
+      .evaluate((el) => el === document.activeElement),
+  );
+  await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByTestId('sidebar').waitFor();
+  check(
+    '  the next new route begins in Draw, as a bus, with nothing on it to lose',
+    (await page.getByRole('button', { name: 'Draw', exact: true }).getAttribute('aria-pressed')) ===
+      'true' && (await page.getByLabel('Transportation mode').inputValue()) === 'bus',
+  );
+  await page.getByTestId('sidebar').getByRole('button', { name: 'Exit' }).click();
+  await page.getByTestId('sidebar').waitFor({ state: 'detached' });
+  await openSettings();
+  await settings.getByText('Follow streets').click();
+  await vehicle.selectOption({ label: 'Jeepney' });
+  await page.keyboard.press('Escape');
+  await settings.waitFor({ state: 'detached' });
 }
 
 // ---- 3a. On a computer, the route's form stands beside the map while the line is drawn
