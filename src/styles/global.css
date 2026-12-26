@@ -1,9 +1,10 @@
 @import 'tailwindcss';
 /* PalimosPoDesignSystem: the tokens, mirrored from the Figma variables. */
 @import '../design-system/foundation/tokens.css';
-/* The colours the commuter and the studio designs share, then the commuter's own. */
+/* The colours the commuter and the studio designs share, then each one's own. */
 @import '../design-system/foundation/para-colours.css';
 @import '../design-system/foundation/commuter-colours.css';
+@import '../design-system/foundation/studio-colours.css';
 @import '../design-system/foundation/fonts.css';
 /* The page and the map's corners, shared with the contribute page's stylesheet. */
 @import './map-frame.css';
