@@ -17,9 +17,7 @@ interface CardActionsProps {
  * passes nothing.
  *
  * The design system's Button in three voices: Edit Primary, Extend Secondary,
- * Delete Error, each a pill at its word's width as the Button set draws them,
- * Base size, 40 px tall, on phones too: touch targets are the size Figma
- * draws them.
+ * Delete Error, each at its word's width, Base size, on phones too.
  */
 export function CardActions({
   editLabel,

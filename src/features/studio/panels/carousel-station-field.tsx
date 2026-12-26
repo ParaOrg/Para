@@ -14,16 +14,16 @@ interface CarouselStationFieldProps {
 export function CarouselStationField({ line, onChange }: CarouselStationFieldProps) {
   if (line !== null && line !== CAROUSEL_LINE) return null;
   return (
-    <label className="mb-4 flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
+    <label className="mb-4 flex cursor-pointer items-center gap-2 text-sm text-para-text-primary">
       <input
         type="checkbox"
         checked={line === CAROUSEL_LINE}
         onChange={(e) => onChange(e.target.checked ? CAROUSEL_LINE : null)}
-        className="h-4 w-4 accent-neutral-900"
+        className="h-4 w-4 accent-para-action-primary"
       />
       <span>
         EDSA Carousel station{' '}
-        <span className="text-neutral-400">— only the Carousel stops here</span>
+        <span className="text-para-text-secondary">— only the Carousel stops here</span>
       </span>
     </label>
   );

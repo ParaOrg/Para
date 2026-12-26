@@ -153,6 +153,14 @@ await signInAsEditor(page);
 const db = await fakeStudioDb(page, seed);
 const { tables, log } = db;
 await page.route(/\/storage\/v1\/object\//, storage);
+// The reads of who holds a draft, still on their way: an open card offers only what cannot clash
+// with another editor's draft until they are answered.
+const draftReads = new Set();
+page.on('request', (r) => {
+  if (r.method() === 'GET' && /\/rest\/v1\/draft\?/.test(r.url())) draftReads.add(r);
+});
+page.on('requestfinished', (r) => draftReads.delete(r));
+page.on('requestfailed', (r) => draftReads.delete(r));
 await fakeTurnstile(page);
 await page.route(/router\.project-osrm\.org|routing\.openstreetmap\.de/, (r) =>
   r.fulfill({
@@ -487,9 +495,12 @@ const closeByBadge = async () => {
 const addRoute = () =>
   page.getByTestId('route-line-detail').getByRole('button', { name: '+ Add route' });
 
+const moreButton = () =>
+  page.getByTestId('route-line-detail').getByRole('button', { name: 'More' });
+
 /** The open trip's Delete, in the route line detail's ⋮ menu. */
 async function pressDelete() {
-  await page.getByTestId('route-line-detail').getByRole('button', { name: 'More' }).click();
+  await moreButton().click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
 }
 
@@ -497,6 +508,7 @@ async function pressDelete() {
 const slotId = draftDirections.find((v) => v.shape === null)?.id;
 const BACK_MID = at(0, -0.0015);
 await openCard(OUT[1]);
+await waitFor(() => addRoute().isVisible());
 check(
   'the outbound\'s detail offers "+ Add route" on the way back\'s tab while it is a slot',
   await addRoute().isVisible(),
@@ -800,6 +812,10 @@ await load();
 
 // ---- 4a2. Another editor's draft still refuses the delete
 await openCard(OUT[1]);
+// The draft begins after the card has read that there is none: read later, it would lock the card,
+// and there would be no Delete to refuse.
+await moreButton().waitFor({ timeout: 10000 });
+await waitFor(() => draftReads.size === 0);
 tables.draft.push({
   ...ownDraft,
   id: 'other-editors-draft',

@@ -88,6 +88,8 @@ export function IconButton({
         {...rest}
         type={type}
         aria-label={label}
+        data-icon-button={variant}
+        data-size={size}
         className={
           'inline-flex shrink-0 items-center justify-center rounded-full disabled:opacity-60 aria-disabled:opacity-60 ' +
           VARIANT[variant] +

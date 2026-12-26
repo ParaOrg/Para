@@ -1,0 +1,31 @@
+/*
+ * What only the studio colours: the rest of the studio Figma file's "Studio color" collection,
+ * beside what it shares with the commuter page (para-colours.css). Light only, as the studio is.
+ * Figma's action/danger is --studio-action-danger here, and the utilities bg-studio-action-danger
+ * and so on.
+ *
+ * Figma's map, route, hotspot, point and record groups are not here: the map's own paint keeps
+ * its colours (map-colours.ts, studio-map-colours.ts).
+ */
+:root {
+  /* What deletes or throws away. */
+  --studio-action-danger: var(--color-red-10);
+  --studio-action-danger-hover: var(--color-red-11);
+  --studio-action-danger-pressed: var(--color-red-13);
+
+  /* The outline of a message, and of a field that is wrong. */
+  --studio-border-success: var(--color-green-5);
+  --studio-border-warning: var(--color-amber-6);
+  --studio-border-danger: var(--color-red-9);
+  --studio-border-info: var(--color-blue-5);
+}
+
+@theme inline {
+  --color-studio-action-danger: var(--studio-action-danger);
+  --color-studio-action-danger-hover: var(--studio-action-danger-hover);
+  --color-studio-action-danger-pressed: var(--studio-action-danger-pressed);
+  --color-studio-border-success: var(--studio-border-success);
+  --color-studio-border-warning: var(--studio-border-warning);
+  --color-studio-border-danger: var(--studio-border-danger);
+  --color-studio-border-info: var(--studio-border-info);
+}

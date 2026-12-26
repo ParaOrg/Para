@@ -70,6 +70,7 @@ export function FieldFrame({
         {label}
       </label>
       <div
+        data-field={state}
         className={
           'relative flex w-full rounded-xl border ' +
           HEIGHT[isMultiline ? 'multiline' : 'single'] +

@@ -1,5 +1,6 @@
 import { Button } from '@/design-system/primitives/button';
 
+import { BusyButton } from '../common/busy-button';
 import { discardWaitMessage, type OtherDiscard } from '../data/draft-discard';
 import { lockMessage, type DraftLock } from '../data/draft-lock';
 
@@ -45,7 +46,8 @@ export function DraftLockNotice({
         <Button variant="secondary" label="Try again" onClick={onRetry} />
       )}
       {lock.state === 'other' && onApprove && (
-        <Button
+        <BusyButton
+          isBusy={isApproving}
           variant="secondary"
           size="small"
           label={isApproving ? 'Approving…' : 'Approve'}
@@ -57,7 +59,8 @@ export function DraftLockNotice({
         <p className="text-sm text-content-secondary">{discardWaitMessage(otherDiscard.from)}</p>
       )}
       {lock.state === 'other' && otherDiscard?.state === 'ready' && onDiscard && (
-        <Button
+        <BusyButton
+          isBusy={isDiscarding}
           variant="plain"
           tone="error"
           size="small"

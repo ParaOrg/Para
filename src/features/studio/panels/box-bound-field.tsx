@@ -76,7 +76,7 @@ function BoundChoice({ name, label, isChosen, onChoose }: BoundChoiceProps) {
   return (
     <label
       className={cn(
-        'relative flex cursor-pointer items-center gap-1.5 rounded-full border py-2 pr-3.5 text-sm/5 has-focus-visible:ring-2 has-focus-visible:ring-brand-surface has-focus-visible:ring-offset-2',
+        'relative flex cursor-pointer items-center gap-1.5 rounded-full border py-2 pr-3.5 text-sm/5 has-focus-visible:ring-2 has-focus-visible:ring-para-border-focus has-focus-visible:ring-offset-2',
         isChosen
           ? 'border-brand-surface bg-brand-surface-pale pl-2.5 font-semibold text-brand-surface inset-ring inset-ring-brand-surface'
           : 'border-stroke-quaternary bg-bg-surface pl-3.5 text-text-primary',

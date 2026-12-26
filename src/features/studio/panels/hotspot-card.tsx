@@ -8,9 +8,11 @@ import type { Livery } from '@/features/routes/model/liveries';
 import { siblingsOf } from '@/features/routes/model/places';
 import type { Direction } from '@/features/routes/model/routes';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
+import { cn } from '@/shared/utils/cn';
 
 import { placeSummary } from './place-summary';
 import { SheetHeader } from './sheet-header';
+import { statusClasses } from '../common/status-look';
 
 interface Props {
   hotspot: Hotspot;
@@ -114,13 +116,10 @@ export function HotspotCard({
           <>
             <p className="truncate text-base font-semibold text-content-primary">{label}</p>
             {label !== hotspot.name && (
-              <p className="truncate text-xs text-neutral-500">{hotspot.name}</p>
+              <p className="truncate text-xs text-para-text-secondary">{hotspot.name}</p>
             )}
             <span
-              className={
-                'mt-1 inline-block rounded-full px-2 py-0.5 text-xs ' +
-                (isTerminal ? 'bg-sky-50 text-sky-700' : 'bg-orange-50 text-orange-700')
-              }
+              className={cn('mt-1 inline-block', statusClasses(isTerminal ? 'info' : 'success'))}
             >
               {isTerminal ? 'Terminal · routes start here' : 'Hintuan · wait and board here'}
             </span>
@@ -136,7 +135,10 @@ export function HotspotCard({
             sibling is one tap away — a rider at a hintuan looking for the
             terminal. */}
         {siblings.length > 0 && (
-          <div data-testid="card-place" className="mt-3 rounded-lg bg-neutral-50 px-3 py-2">
+          <div
+            data-testid="card-place"
+            className="mt-3 rounded-lg bg-para-surface-sunken px-3 py-2"
+          >
             <p className="text-xs font-medium text-content-quaternary">
               Part of {label} · {placeSummary([hotspot, ...siblings])}
             </p>
@@ -149,13 +151,10 @@ export function HotspotCard({
                     onClick={() => onPickSibling?.(s.id)}
                     disabled={!onPickSibling}
                     title="Show this box on the map"
-                    className={
-                      'rounded-full px-2.5 py-1 text-xs ' +
-                      (s.kind === 'terminal'
-                        ? 'bg-sky-50 text-sky-800'
-                        : 'bg-orange-50 text-orange-800') +
-                      (onPickSibling ? ' hover:bg-neutral-900 hover:text-content-inverse' : '')
-                    }
+                    className={cn(
+                      statusClasses(s.kind === 'terminal' ? 'info' : 'success'),
+                      onPickSibling && 'hover:underline',
+                    )}
                   >
                     {s.name}
                   </button>
@@ -166,7 +165,7 @@ export function HotspotCard({
         )}
 
         <div className="mt-3 flex items-center gap-2">
-          <p className="min-w-0 flex-1 text-xs font-medium text-neutral-500">
+          <p className="min-w-0 flex-1 text-xs font-medium text-para-text-secondary">
             {isTerminal ? 'Routes that stage here' : 'Routes that pass through'}
           </p>
           {there && backToo && (
@@ -180,14 +179,14 @@ export function HotspotCard({
               }}
               aria-label={flipLabel}
               title={flipLabel}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-content-tertiary hover:bg-surface-secondary"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-content-tertiary hover:bg-surface-secondary"
             >
               <SwitchIcon />
             </button>
           )}
         </div>
         {none ? (
-          <p className="mt-1 text-sm text-neutral-500">
+          <p className="mt-1 text-sm text-para-text-secondary">
             {isTerminal ? 'None recorded yet.' : 'No saved route passes through here yet.'}
           </p>
         ) : (

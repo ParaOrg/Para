@@ -27,7 +27,7 @@ export function SaveTimeline({ isLoop, loopPlacesCount, preview }: SaveTimelineP
       aria-labelledby={headingId}
       className="flex flex-col gap-3"
     >
-      <h3 id={headingId} className="text-xl/7 font-semibold text-content-primary">
+      <h3 id={headingId} className="text-xl/7 font-bold text-content-primary">
         Route line
       </h3>
       <RouteLine timeline={preview} />

@@ -2,6 +2,7 @@ import { useId, type KeyboardEvent } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
+import { SEGMENTS, segmentClasses } from '../common/segment-look';
 import { boundWord } from '../drawing/entry-point-words';
 import {
   boundsOffered,
@@ -26,19 +27,10 @@ interface EntryPointWayProps {
 export function EntryPointWay({ line, bound, label, onChange, onKeyDown }: EntryPointWayProps) {
   const name = useId();
   return (
-    <fieldset className="flex min-w-0 flex-wrap gap-0.5 rounded-3xl border border-stroke-quaternary bg-bg-surface p-0.75">
+    <fieldset className={cn(SEGMENTS, 'min-w-0 flex-wrap gap-0.5')}>
       <legend className="sr-only">{label}</legend>
       {boundsOffered(line).map((offered) => (
-        <label
-          key={offered}
-          className={cn(
-            'flex-1 cursor-pointer rounded-full px-2 py-1.5 text-center text-sm/5 font-medium whitespace-nowrap has-focus-visible:ring-2 has-focus-visible:ring-brand-surface has-focus-visible:ring-offset-2',
-            offered === bound
-              ? 'border border-brand-surface bg-brand-surface-pale text-brand-surface'
-              : // In place of the edge, so no way moves as another is chosen.
-                'm-px text-text-tertiary',
-          )}
-        >
+        <label key={offered} className={cn('flex-1 px-2', segmentClasses(offered === bound))}>
           <input
             type="radio"
             name={name}

@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 
+import { BusyButton } from '../common/busy-button';
+
 interface DraftAlertProps {
   /** Why the last press did nothing, in the editor's words; null when nothing failed. */
   error: string | null;
@@ -47,7 +49,8 @@ export function DraftAlert({
         </p>
       )}
       {error && onKeep && (
-        <Button
+        <BusyButton
+          isBusy={isKeeping}
           variant="secondary"
           size="small"
           label={isKeeping ? 'Keeping…' : 'Keep my draft'}

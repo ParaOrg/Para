@@ -45,8 +45,8 @@ export function StudioApp() {
   // Still restoring a saved session: show nothing rather than flash the door.
   if (screen === 'loading') {
     return (
-      <div className="grid h-full place-items-center bg-neutral-100">
-        <p className="text-sm text-neutral-500">Loading…</p>
+      <div className="grid h-full place-items-center bg-para-surface-page">
+        <p className="text-sm text-para-text-secondary">Loading…</p>
       </div>
     );
   }

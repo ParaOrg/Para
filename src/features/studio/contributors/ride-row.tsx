@@ -42,7 +42,9 @@ export function RideRow({
       onBlur={dim}
       className={cn(
         'flex h-11 items-center gap-2 rounded-xl border pr-1.5 pl-2.5',
-        isLit ? 'border-parabrand-11 bg-parabrand-3' : 'border-transparent bg-bg-surface-secondary',
+        isLit
+          ? 'border-para-border-selected bg-para-surface-selected'
+          : 'border-transparent bg-bg-surface-secondary',
       )}
     >
       <span className="size-5 shrink-0 text-text-primary *:size-full">

@@ -24,7 +24,7 @@ export function SearchOpener({ ref, isSpread, onOpen }: SearchOpenerProps) {
       title="Search places"
       onClick={onOpen}
       className={cn(
-        'size-8 shrink-0 rounded-full bg-surface-secondary p-1.5 text-content-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface',
+        'size-8 shrink-0 rounded-xl bg-para-surface-sunken p-1.5 text-content-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-para-border-focus',
         // On a phone 8 from the account, which the bar sets 12 from what comes before it.
         isSpread
           ? 'hidden'

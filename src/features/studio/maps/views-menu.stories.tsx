@@ -64,12 +64,12 @@ export const Open: Story = {
       'aria-checked',
       'true',
     );
-    // Not by colour alone: the current view in semibold, the others regular.
+    // Not by colour alone: the current view in semibold, the others medium.
     await expect(items.map((item) => getComputedStyle(item).fontWeight)).toEqual([
-      '400',
+      '500',
       '600',
-      '400',
-      '400',
+      '500',
+      '500',
     ]);
     await waitFor(() => expect(items[0]).toHaveFocus());
   },

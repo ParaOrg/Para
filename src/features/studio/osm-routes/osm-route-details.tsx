@@ -40,7 +40,7 @@ export function OsmRouteDetails({ summary, route, drawnState }: OsmRouteDetailsP
           href={`https://www.openstreetmap.org/relation/${summary.id}`}
           target="_blank"
           rel="noreferrer"
-          className="text-parabrand-11 underline"
+          className="text-para-text-action underline"
         >
           {summary.id}
         </a>

@@ -37,9 +37,9 @@ export const Playground: Story = {
       getComputedStyle(canvas.getByRole('radio', { name }).closest('label') ?? canvasElement);
     await expect(look('Playground').backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     await expect(look('Public').backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    // Not by colour alone: the current one's words are semibold, the others regular.
+    // Not by colour alone: the current one's words are semibold, the others medium.
     await expect(look('Playground').fontWeight).toBe('600');
-    await expect(look('Public').fontWeight).toBe('400');
+    await expect(look('Public').fontWeight).toBe('500');
     // One mark each, the current one too: no check beside it.
     for (const label of canvasElement.querySelectorAll('label')) {
       await expect(label.querySelectorAll('svg')).toHaveLength(1);

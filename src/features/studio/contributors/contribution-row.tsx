@@ -40,7 +40,7 @@ export function ContributionRow({ contribution: c, onOpen, onPoint }: Contributi
       onBlur={handleLeave}
       className={cn(
         'flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-bg-surface-secondary',
-        'focus-visible:bg-bg-surface-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-content-primary',
+        'focus-visible:bg-bg-surface-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-para-border-focus',
       )}
     >
       <span className="size-6 shrink-0 text-text-primary *:size-full">

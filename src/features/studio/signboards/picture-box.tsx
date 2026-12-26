@@ -17,7 +17,7 @@ export function PictureBox({ src, isDropTarget = false, children }: PictureBoxPr
     <div
       className={cn(
         'flex w-full shrink-0 flex-col items-center gap-3 rounded-xl bg-bg-surface-secondary p-4',
-        isDropTarget && 'outline-2 -outline-offset-2 outline-parabrand-11 outline-dashed',
+        isDropTarget && 'outline-2 -outline-offset-2 outline-para-border-focus outline-dashed',
       )}
     >
       {src && (

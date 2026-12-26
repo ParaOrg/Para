@@ -23,7 +23,7 @@ type StudioSearchFieldProps = Omit<
  */
 export function StudioSearchField({ value, onClear, ref, ...input }: StudioSearchFieldProps) {
   return (
-    <div className="flex h-10 w-full items-center gap-2 rounded-full border border-transparent bg-bg-fill-secondary pr-2 pl-3.5 focus-within:border-brand-surface focus-within:bg-bg-surface">
+    <div className="flex h-10 w-full items-center gap-2 rounded-xl border border-transparent bg-para-surface-sunken pr-2 pl-3.5 focus-within:border-para-border-focus focus-within:bg-para-surface-default focus-within:inset-ring focus-within:inset-ring-para-border-focus">
       <span aria-hidden className="block size-5 shrink-0 text-text-primary *:size-full">
         <MagnifierIcon />
       </span>
@@ -47,7 +47,7 @@ export function StudioSearchField({ value, onClear, ref, ...input }: StudioSearc
           title="Clear search"
           onMouseDown={(event) => event.preventDefault()}
           onClick={onClear}
-          className="block size-8 shrink-0 rounded-full p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface"
+          className="block size-8 shrink-0 rounded-lg p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-para-border-focus"
         >
           <CrossIcon />
         </button>

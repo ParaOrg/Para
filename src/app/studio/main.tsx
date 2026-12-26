@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '@/styles/global.css';
+import './studio.css';
 import { setBeside } from '@/features/routes/model/beside-slot';
 import { besideReader } from '@/features/routes/model/beside-source';
 import { besideStops } from '@/features/routes/model/stops-along';

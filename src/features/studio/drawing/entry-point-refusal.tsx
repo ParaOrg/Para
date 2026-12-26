@@ -1,6 +1,8 @@
 import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
+import { cn } from '@/shared/utils/cn';
 
 import { refusalNext, refusalWords, type Refusal } from './entry-point-words';
+import { noticeClasses } from '../common/status-look';
 
 interface EntryPointRefusalProps {
   refusal: Refusal;
@@ -15,7 +17,7 @@ export function EntryPointRefusal({ refusal, isOnMap = false }: EntryPointRefusa
       role="alert"
       className="flex flex-col gap-2.5 rounded-xl border border-stroke-secondary bg-bg-surface p-3 text-sm/5"
     >
-      <p className="flex items-start gap-2 rounded-xl-lower bg-surface-error px-3 py-2.5 text-text-error">
+      <p className={cn('flex items-start gap-2', noticeClasses('danger'))}>
         <span aria-hidden className="size-4.5 shrink-0 *:size-full">
           <AlertCircleIcon />
         </span>

@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
-
 import { Button } from '@/design-system/primitives/button';
 
 import type { LineStatus } from './line-detail';
+import { SaveButtons } from './save-buttons';
 import type { SaveIntent } from './save-intent';
-import { FOOTER, FOOTER_BESIDE } from './sheet';
+import { FOOTER, FOOTER_BESIDE, FOOTER_MAIN } from './sheet';
+import { BusyButton } from '../common/busy-button';
 import type { ReviewAction } from '../data/review-commands';
 
 interface SaveFooterProps {
@@ -75,7 +75,8 @@ export function SaveFooter({
         />
       )}
       {onDiscard && (
-        <Button
+        <BusyButton
+          isBusy={draftBusy === 'discard'}
           variant="plain"
           tone="error"
           size="small"
@@ -85,18 +86,20 @@ export function SaveFooter({
         />
       )}
       {status === 'published' && onUnpublish && !hasDraft ? (
-        <Grow>
-          <Button
+        <div className={FOOTER_MAIN}>
+          <BusyButton
+            isBusy={isUnpublishing}
             variant="secondary"
             size="small"
             label={isUnpublishing ? 'Unpublishing…' : 'Unpublish'}
             onClick={onUnpublish}
             disabled={isBusy}
           />
-        </Grow>
+        </div>
       ) : (
         <SaveButtons
           busyIntent={busyIntent}
+          isPublishing={isPublishing}
           publishLabel={publishLabel(hasDraft, isPublishing)}
           isDisabled={isBusy || saveBlocked !== null}
           blockedTitle={saveBlocked ?? undefined}
@@ -111,50 +114,4 @@ export function SaveFooter({
 function publishLabel(hasDraft: boolean, isPublishing: boolean): string {
   if (hasDraft) return isPublishing ? 'Approving…' : 'Approve';
   return isPublishing ? 'Publishing…' : 'Publish';
-}
-
-interface SaveButtonsProps {
-  busyIntent: SaveIntent | null;
-  publishLabel: string;
-  isDisabled: boolean;
-  blockedTitle: string | undefined;
-  onPublish: () => void;
-}
-
-/** A draft's two saves: Publish (or Approve), and Save as draft, the form's submit. */
-function SaveButtons({
-  busyIntent,
-  publishLabel,
-  isDisabled,
-  blockedTitle,
-  onPublish,
-}: SaveButtonsProps) {
-  return (
-    <>
-      <Button
-        variant="secondary"
-        size="small"
-        type="button"
-        label={publishLabel}
-        onClick={onPublish}
-        disabled={isDisabled}
-        title={blockedTitle}
-      />
-      <Grow>
-        <Button
-          variant="primary"
-          size="small"
-          type="submit"
-          label={busyIntent === 'draft' ? 'Saving…' : 'Save as draft'}
-          disabled={isDisabled}
-          title={blockedTitle}
-        />
-      </Grow>
-    </>
-  );
-}
-
-/** The footer's main button takes the room the others leave, as Figma's Save as draft does. */
-function Grow({ children }: { children: ReactNode }) {
-  return <div className="flex flex-1 *:w-full *:whitespace-nowrap">{children}</div>;
 }

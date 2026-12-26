@@ -99,7 +99,7 @@ export const OwnHintuan: Story = {
     const card = within(canvasElement);
     await waitFor(() => expect(card.getByRole('heading', { name: 'Lagro Kanto' })).toHaveFocus());
     await expect(card.getByText('Hintuan')).toBeVisible();
-    await expect(card.getByText('Draft')).toHaveClass('text-text-error');
+    await expect(card.getByText('Draft')).toHaveClass('text-para-text-warning');
     await userEvent.click(card.getByRole('button', { name: 'Edit hintuan' }));
     await expect(args.onEdit).toHaveBeenCalled();
     await userEvent.keyboard('{Escape}');
