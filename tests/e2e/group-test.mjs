@@ -158,6 +158,22 @@ const tap = async (x, y) => {
     ],
     [x, y],
   );
+  // The mouse resting there, before any press: the route's name, and how many more run there.
+  {
+    const canvas = await page.locator('canvas.maplibregl-canvas').boundingBox();
+    await page.mouse.move(canvas.x + x - 2, canvas.y + y - 2);
+    await page.mouse.move(canvas.x + x, canvas.y + y);
+    const hint = page.getByTestId('route-name-hint');
+    const said = await hint.innerText({ timeout: 3000 }).catch(() => 'nothing');
+    check(
+      'pointing where routes share a road names the topmost, and says how many more',
+      /^.+ to .+ and \d+ more$/.test(said.trim()),
+      said,
+    );
+    await page.mouse.move(canvas.x + canvas.width / 2, 20);
+    await page.waitForTimeout(200);
+    check('  the name goes as the mouse leaves the map', (await hint.count()) === 0);
+  }
   await tap(x, y);
   await page.waitForTimeout(700);
 
