@@ -388,7 +388,9 @@ for (const [name, kind] of Object.entries(KINDS)) {
       await visit(on, '');
     }
     await kind.open(on);
-    await button(who ? 'Discard…' : 'Discard', on)
+    // Its own editor's: "Discard draft" in a hotspot's form, whose box step has a Discard of its own.
+    await on
+      .getByRole('button', { name: who ? /^Discard…$/ : /^Discard( draft)?$/ })
       .first()
       .click();
     await answerQuestion(on, 'Discard');
