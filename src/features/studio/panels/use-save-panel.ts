@@ -2,12 +2,13 @@ import { useState } from 'react';
 
 import { coarsePointer } from '@/features/routes/map/tap';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
-import type { RouteRow, TransportMode, DirectionRow } from '@/features/routes/model/routes';
+import type { RouteRow, DirectionRow } from '@/features/routes/model/routes';
 
 import { isIkotLine } from './line-ends';
 import { returnTripNotes } from './return-trip-notes';
 import { loopSaveRefusal, saveRefusal } from './save-checks';
 import type { SaveIntent } from './save-intent';
+import { useRouteMode } from './use-route-mode';
 import { useRouteSave } from './use-route-save';
 import { useSaveEnds, type LineWithEnds } from './use-save-ends';
 import { useSaveFacts } from './use-save-facts';
@@ -77,7 +78,7 @@ export function useSavePanel({
   const { hotspots, headId, tailId, head, tail, headPlace, tailPlace } = ends;
 
   const [signboard, setSignboard] = useState(parent?.signboard ?? '');
-  const [mode, setMode] = useState<TransportMode>(parent?.mode ?? 'jeepney');
+  const routeMode = useRouteMode(parent);
   // Kept as the route has it: the form no longer asks for one.
   const fareNote = parent?.fareNote ?? '';
   const [via, setVia] = useState(parent?.via ?? '');
@@ -95,7 +96,7 @@ export function useSavePanel({
     headId,
     tailId,
     via,
-    mode,
+    mode: routeMode.mode,
     isLoop,
     signboard,
   });
@@ -141,7 +142,7 @@ export function useSavePanel({
         directionId: existing?.id ?? null,
         writeRoute: !!existing,
         signboard,
-        mode,
+        mode: routeMode.mode,
         fareNote,
         headHotspotId: isLoop ? null : headId,
         tailHotspotId: isLoop ? null : tailId,
@@ -157,8 +158,7 @@ export function useSavePanel({
     ends,
     signboard,
     setSignboard,
-    mode,
-    setMode,
+    ...routeMode,
     via,
     setVia,
     isLoop,

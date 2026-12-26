@@ -15,6 +15,7 @@ const ACCOUNT_ARGS = {
   hotspots: 194,
   onSignIn: fn(),
   onChangePassword: fn(),
+  onOpenSettings: fn(),
   onSignOut: fn(),
 };
 

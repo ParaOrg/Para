@@ -41,6 +41,7 @@ import { useRestCursor } from './use-rest-cursor';
 import { useSelection } from './use-selection';
 import { useSnapPreview } from './use-snap-preview';
 import { useStation } from './use-station';
+import { readDrawingDefaults } from '../common/drawing-defaults';
 
 /**
  * The drawing tool: a route's control points and the road between them, or a
@@ -350,10 +351,7 @@ export function useDrawing(
     clearHistory();
   }, [writePoints, writeSegments, writeStation, clearPointBar, clearEnds, clearHistory]);
 
-  /**
-   * Every way a drawing begins: the last one cleared, snapping on, then what
-   * it starts with (DrawingStart).
-   */
+  /** Every way a drawing begins: the last one cleared, then what it starts with (DrawingStart). */
   const begin = useCallback(
     ({
       area: nextArea = null,
@@ -362,6 +360,7 @@ export function useDrawing(
       segments: nextSegments,
       picking: nextPicking = null,
       moving: isMoving = false,
+      isStraight = false,
       uploadId,
       station: nextStation = null,
     }: DrawingStart) => {
@@ -370,7 +369,7 @@ export function useDrawing(
       if (points) writePoints(points);
       if (nextSegments) writeSegments(nextSegments);
       writeStation(nextStation);
-      setFreehandState(false);
+      setFreehandState(isStraight);
       setMovingState(isMoving);
       setArea(nextArea);
       areaRef.current = nextArea;
@@ -384,11 +383,12 @@ export function useDrawing(
     [reset, writePoints, writeSegments, writeStation],
   );
 
-  /** Begin a new direction — of an existing route when routeId is given. */
+  /** Begin a new direction — of an existing route when routeId is given, else as Settings has it. */
   const start = useCallback(
     (routeId?: string | null) =>
       begin({
         target: { routeId: typeof routeId === 'string' ? routeId : null, directionId: null },
+        isStraight: !routeId && readDrawingDefaults().line === 'straight',
       }),
     [begin],
   );

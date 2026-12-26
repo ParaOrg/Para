@@ -73,6 +73,8 @@ export interface DrawingStart {
   picking?: Picking | null;
   /** Begin in Move, where clicks select and drag but add nothing: a saved line opened to edit. */
   moving?: boolean;
+  /** Begin in Draw, straight from point to point, instead of Snap. */
+  isStraight?: boolean;
   /** The upload the drawing begins from. */
   uploadId?: string | null;
   /** The entry points of the station whose box it is. */

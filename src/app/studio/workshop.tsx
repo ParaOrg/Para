@@ -4,7 +4,6 @@ import { useState } from 'react';
 
 import { useGazeHush } from '@/features/locator';
 import { isChoosing } from '@/features/routes/cards/card-stack';
-import { MapCreditsSheet } from '@/features/routes/map/map-credits-sheet';
 import { useMapCredits } from '@/features/routes/map/use-map-credits';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
@@ -378,8 +377,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
           </div>
         </div>
       </div>
-      <MapCreditsSheet credits={credits} />
-      <AccountDialogs session={session} auth={auth} recovery={recovery} />
+      <AccountDialogs {...{ session, auth, recovery, map, draw, credits, setNotice }} />
     </div>
   );
 }
