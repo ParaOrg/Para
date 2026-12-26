@@ -535,8 +535,8 @@ export const ExtendWithoutEnds: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('keep-start')).toHaveTextContent('Keep the start → here');
-    await expect(canvas.getByTestId('keep-end')).toHaveTextContent('Keep here → the end');
+    await expect(canvas.getByTestId('keep-start')).toHaveTextContent('Keep the start to here');
+    await expect(canvas.getByTestId('keep-end')).toHaveTextContent('Keep here to the end');
   },
 };
 
@@ -549,10 +549,10 @@ export const ExtendKeepAPart: Story = {
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
       },
     }),
-    ends: { from: 'Tala', to: 'SM Fairview', backwards: false },
+    ends: { from: 'Tala', to: 'SM Fairview', backwards: false, metres: 2600, mode: 'Jeepney' },
   },
   play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: /Keep Tala → here/ }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: /Keep Tala to here/ }));
     await expect(args.draw.keep).toHaveBeenCalledWith('start');
   },
 };
@@ -566,11 +566,11 @@ export const ExtendKeepAPartBackwards: Story = {
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
       },
     }),
-    ends: { from: 'SM Fairview', to: 'Tala', backwards: true },
+    ends: { from: 'SM Fairview', to: 'Tala', backwards: true, metres: 2600, mode: 'Jeepney' },
   },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(
-      within(canvasElement).getByRole('button', { name: /Keep SM Fairview → here/ }),
+      within(canvasElement).getByRole('button', { name: /Keep SM Fairview to here/ }),
     );
     await expect(args.draw.keep).toHaveBeenCalledWith('end');
   },
@@ -589,6 +589,8 @@ export const ExtendLongNames: Story = {
       from: 'SM City Fairview Public Transport Terminal',
       to: 'Quezon City Hall Interim Terminal',
       backwards: false,
+      metres: 12_400,
+      mode: 'Jeepney',
     },
   },
 };

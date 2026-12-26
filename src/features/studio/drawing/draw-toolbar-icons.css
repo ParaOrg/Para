@@ -40,7 +40,3 @@
 .draw-icon-delete {
   mask-image: url('./delete-icon.svg');
 }
-
-.draw-icon-osm-route {
-  mask-image: url('./osm-route-icon.svg');
-}

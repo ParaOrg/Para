@@ -663,6 +663,7 @@ await page.close();
       (await detail.locator('img[src*="signboards"]').count()) === 2,
   );
   await detail.getByRole('button', { name: 'Edit route' }).click();
+  await page.getByRole('button', { name: 'Next: details' }).click();
   const add = page.getByTestId('sidebar').getByRole('button', { name: /signboard/i });
   await add.first().waitFor({ timeout: 10000 });
   check('and Edit route adds them, as before', (await add.count()) >= 1);
@@ -1021,6 +1022,7 @@ await page.close();
   await settled(async () => drafted(db), switched);
   await page.getByRole('button', { name: 'Edit route' }).click();
   const form = page.getByTestId('route-panel');
+  await form.getByRole('button', { name: 'Next: details' }).click();
   await form.getByRole('button', { name: 'Approve', exact: true }).click({ timeout: 10000 });
   await waitFor(() => db.tables.draft.length === 0, 5000);
   check(

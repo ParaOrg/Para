@@ -887,6 +887,7 @@ async function keepDraft({ isNew, lat, via }) {
   if (isNew) return;
   await approveAll();
   await openToEdit(page, lat);
+  await done();
   await page.getByLabel('Via (if applicable)').fill(via);
   await saveButton().click();
   await drafted();
@@ -924,8 +925,17 @@ async function openToEdit(p, lat) {
   await waitFor(async () => (await pointsOn(p)) > 0);
   await p.waitForTimeout(600);
 }
+/** On a phone, from the route's details back to its line, its list of points open. */
+async function openPoints(p) {
+  await p.getByRole('button', { name: 'Back to map' }).tap();
+  await p.getByRole('button', { name: 'Show the points' }).first().tap();
+  await p.getByRole('button', { name: /^Point 2:/ }).waitFor({ timeout: 5000 });
+}
 /** Approve on the page's form; the route as it is published then, and its line. */
 async function approveOn(p, via) {
+  // On a computer the line comes first, the form with Approve after its Next.
+  const next = p.getByRole('button', { name: 'Next: details' });
+  if (await next.isVisible()) await next.click();
   await p.getByRole('button', { name: 'Approve', exact: true }).press('Enter');
   const routeNow = () => tables.route.find((r) => r.via === via && r.status === 'approved');
   await waitFor(async () => !!routeNow() && !subjectDraft('route', routeNow().id));
@@ -947,7 +957,14 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   await waitFor(async () => (await pointsOn(page)) === 3);
   await page.reload({ waitUntil: 'load' });
   await waitFor(async () => (await pointsOn(page)) === 3);
-  await waitFor(async () => (await saveButton().count()) > 0);
+  check(
+    `${name}, the page reloaded: the drawing is back, and the panel says how old it is`,
+    /^Your unsaved drawing is back\. You last changed it (just now|.+ ago)\.$/.test(
+      await page.getByTestId('draw-brought-back').innerText(),
+    ),
+    await page.getByTestId('draw-brought-back').innerText(),
+  );
+  await page.getByRole('button', { name: 'Next: details' }).waitFor();
   const { line } = await approveOn(page, via);
   check(
     `${name}, a point deleted and the page reloaded: Approve publishes the line without it`,
@@ -987,8 +1004,9 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
     o.includes('Stand-in Phase'),
   );
   await arrivesAt.selectOption({ label: other });
+  await openPoints(handset);
   await handset.getByRole('button', { name: /^Point 2:/ }).tap();
-  await arrivesAt.waitFor({ state: 'hidden' });
+  await handset.getByTestId('point-bar').waitFor({ timeout: 5000 });
   await handset.getByRole('button', { name: /Done/ }).tap();
   const { route } = await approveOn(handset, via);
   check(
@@ -1015,7 +1033,7 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   const form = handset.getByTestId('route-panel');
   const showForm = async () => {
     await handset.getByRole('button', { name: /Done/ }).tap();
-    await form.waitFor({ timeout: 5000 });
+    await handset.getByLabel('Via (if applicable)').waitFor({ timeout: 5000 });
   };
   await showForm();
   await handset.getByTestId('save-loop-toggle').check();
@@ -1030,9 +1048,12 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
       await handset.getByLabel('Transportation mode').inputValue(),
     ]);
   const before = await typed();
+  const row = form.getByRole('button', { name: /^Point 2:/ });
   for (const name of [/^Point 2:/, 'Show on route']) {
+    await openPoints(handset);
+    if (name === 'Show on route') await form.getByRole('button', { name: 'Hide on route' }).tap();
     await form.getByRole('button', { name }).tap();
-    await form.waitFor({ state: 'hidden', timeout: 5000 });
+    await row.waitFor({ state: 'hidden', timeout: 5000 });
     await showForm();
     check(
       `phone: ${name === 'Show on route' ? name : 'a point of the list'} shows the map, and Done brings the form back as it was filled in`,
@@ -1040,9 +1061,10 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
       `${before} then ${await typed()}`,
     );
   }
-  // By the keyboard, the row picked goes out of sight with the form: the map has the focus.
-  await form.getByRole('button', { name: /^Point 2:/ }).press('Enter');
-  await form.waitFor({ state: 'hidden', timeout: 5000 });
+  // By the keyboard, the row picked goes out of sight with the list: the map has the focus.
+  await openPoints(handset);
+  await row.press('Enter');
+  await row.waitFor({ state: 'hidden', timeout: 5000 });
   await waitFor(async () => handset.getByTestId('point-bar').isVisible());
   const holder = await handset.evaluate(() => document.activeElement?.getAttribute('aria-label'));
   check(
@@ -1081,6 +1103,7 @@ for (const isPhone of [true, false]) {
   const editor = isPhone ? await open(true, '/studio/', true) : page;
   await openToEdit(editor, lat);
   if (isPhone) await editor.getByRole('button', { name: /Done/ }).tap();
+  else await done();
   const via = editor.getByLabel('Via (if applicable)');
   await via.fill('Typed Road');
   stub.fault = (method, table, url) =>

@@ -42,6 +42,7 @@ export function HotspotFormHeader({
         variant="plain"
         size="small"
         label={backLabel}
+        data-draw-close={isPhone || undefined}
         tooltip={isPhone ? undefined : 'top'}
         icon={<BackArrow />}
         onClick={onBack}

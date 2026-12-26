@@ -4,8 +4,9 @@
  * paints until Figma names it, as MAP_PAINT's do.
  */
 export const STUDIO_PAINT = {
-  'Paint/draw-line': '#155dfc', // color/blue/9: the line being drawn and its points' rims
-  'Paint/draw-line-halo': '#8ec5ff', // color/blue/6: round a selected point of the line
+  'Paint/draw-line': '#155dfc', // color/blue/9: the line being drawn
+  'Paint/draw-point': '#1d1816', // color/taupe/13: the edge and the number of the line's points
+  'Paint/draw-point-selected': '#5d00f1', // color/parabrand/10: the ring round a selected point of the line
   'Paint/draw-by-hand': '#ca3500', // color/orange/10: the stretches drawn by hand, while they are shown on the route
   'Paint/draw-outline': '#4900be', // parabrand/800: a hotspot's outline being drawn, its points' rims and its fill
   'Paint/draw-hintuan': '#008236', // color/green/10: a hintuan's box being drawn (the studio's Figma, G1)
@@ -14,10 +15,12 @@ export const STUDIO_PAINT = {
   'Paint/draw-terminal-halo': '#8ec5ff', // color/blue/6: round a selected corner of it
   'Paint/draw-outline-halo': '#c1bfff', // parabrand/300: round a selected point of the outline
   'Paint/draw-select-box': '#4900be', // parabrand/800: the box points are picked with
-  'Paint/draw-handle-arm': '#ff6467', // red/400: a curve's handle line
-  'Paint/draw-handle-dot': '#e7000b', // red/600: the dot at a handle's end, what a drag holds
+  'Paint/draw-handle-arm': '#5d00f1', // color/parabrand/10: a curve's handle line
+  'Paint/draw-handle-dot': '#5d00f1', // color/parabrand/10: the diamond at a handle's end, what a drag holds
   'Paint/draw-uturn': '#f59e0b', // amber/500: a join that turns back
-  'Paint/draw-borrow': '#c1bfff', // parabrand/300: the stretch an Extend borrows
+  'Paint/draw-other-way': '#abab9c', // color/olive/7: the route's other way, faint under a return trip
+  'Paint/draw-gap': '#f59e0b', // amber/500: from where that way ends to where the return trip starts, dotted
+  'Paint/draw-borrow': '#4900be', // color/parabrand/11: the line an Extend borrows from
   'Paint/recording-label-border': '#d4d4d4', // neutral/300: a ride's name on its line
   'Paint/recording-ride-halo': '#c1bfff', // parabrand/300: under the ride whose row is pointed at
   'Paint/recording-cut': '#fef3c6', // color/amber/3: where a recording may have been cut

@@ -1,11 +1,11 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { DirectionDrawing } from '@/features/routes/model/routes';
 import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 
 import { curveSegment, keptFirstHandle, mirror, outHandle } from './curves';
-import { clearDraft, readDraft, restoredState, useDraftSaving } from './draft';
+import { clearDraft } from './draft';
 import { useDrawArrows } from './draw-arrows';
 import type { DrawActions } from './draw-context';
 import { useDrawLayers } from './draw-layers';
@@ -31,6 +31,7 @@ import { useFinish } from './use-finish';
 import { useGapResolver } from './use-gap-resolver';
 import { useGhostDot } from './use-ghost-dot';
 import { useHistory } from './use-history';
+import { useKeptDrawing } from './use-kept-drawing';
 import { useLineBorrowing } from './use-line-borrowing';
 import { useLineReads } from './use-line-reads';
 import { useLineTurns } from './use-line-turns';
@@ -86,8 +87,8 @@ export function useDrawing(
   const [upload, setUpload] = useState<DrawnUpload | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
-  /** Show on route: the stretches drawn by hand are marked on the map. */
-  const [isByHandShown, setIsByHandShown] = useState(false);
+  /** The stretches drawn by hand are marked on the map, until Hide on route. */
+  const [isByHandShown, setIsByHandShown] = useState(true);
 
   // Map event handlers are registered once and must always see current state,
   // so every mutator updates these refs synchronously.
@@ -346,7 +347,7 @@ export function useDrawing(
     pickingRef.current = null;
     joinRef.current = null;
     clearEnds();
-    setIsByHandShown(false);
+    setIsByHandShown(true);
     writeStation(null);
     clearHistory();
   }, [writePoints, writeSegments, writeStation, clearPointBar, clearEnds, clearHistory]);
@@ -428,8 +429,7 @@ export function useDrawing(
     [begin],
   );
 
-  // Extend's keep of one side of the picked spot, and a right-click's join.
-  const { keep, joinGate, connect } = useLineBorrowing(drawRefs, {
+  const { keep, showPart, joinGate, connect } = useLineBorrowing(drawRefs, {
     writePoints,
     writeSegments,
     resolveGaps,
@@ -481,38 +481,23 @@ export function useDrawing(
 
   // ------------------------------------------------------------------ draft
 
-  // Once per page: StrictMode runs effects twice in development, asking for every pending gap twice.
-  const restoredRef = useRef(false);
-
-  useEffect(() => {
-    if (restoredRef.current) return;
-    restoredRef.current = true;
-    const d = readDraft();
-    if (!d) return;
-    const restored = restoredState(d);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the draft is read from storage once per page, together with the router requests for its pending gaps below; lazy initial state would split the two and change useDraftSaving's first run
-    setArea(restored.area);
-    areaRef.current = restored.area;
-    writePoints(restored.controlPoints);
-    writeSegments(restored.segments);
-    setTarget(restored.target);
-    setBorrow(restored.borrow);
-    setUpload(restored.upload);
-    writeStation(restored.station);
-    joinRef.current = restored.join;
-    setDrawing(true);
-
-    // Gaps still waiting for the router when the page went away: their answers
-    // went with it, so ask again, adjacent ones in one request.
-    for (const [from, to] of restored.pendingRuns) {
-      void resolveGaps(from, new Array<SnapMode>(to - from + 1).fill('snapped'));
-    }
-  }, [writePoints, writeSegments, writeStation, resolveGaps]);
-
-  useDraftSaving(
-    { drawing, controlPoints, segments, target, area, borrow, upload, station },
-    joinRef,
-    isStandIn,
+  const broughtBack = useKeptDrawing(
+    drawRefs,
+    { drawing, controlPoints, segments, target, area, borrow, upload, station, freehand, moving },
+    {
+      setDrawing,
+      setTarget,
+      setArea,
+      setBorrow,
+      setUpload,
+      setFreehandState,
+      setMovingState,
+      writePoints,
+      writeSegments,
+      writeStation,
+      resolveGaps,
+      isStandIn,
+    },
   );
 
   // ------------------------------------------------------ layers and events
@@ -533,9 +518,7 @@ export function useDrawing(
       writeSegments,
       markStandIn,
       isStandIn,
-      select,
-      toggleSelect: selection.toggleSelect,
-      selectAlso: selection.selectAlso,
+      ...selection.picks,
       snapshot: history.snapshot,
       record,
       hold: history.hold,
@@ -554,9 +537,7 @@ export function useDrawing(
       writeSegments,
       markStandIn,
       isStandIn,
-      select,
-      selection.toggleSelect,
-      selection.selectAlso,
+      selection.picks,
       history.snapshot,
       record,
       history.hold,
@@ -584,10 +565,11 @@ export function useDrawing(
     handlesAt,
     // In Move as in Draw a curve is shaped by its handles; Snap shows none.
     isFreehand: freehand || moving,
+    isStandIn,
     pendingOut: pendingOutRef,
   });
   useDrawArrows(map, segments, area, isStandIn);
-  useByHandMarks(map, isByHandShown);
+  useByHandMarks(map, isByHandShown && !area);
   useCursorLine(
     map,
     drawing,
@@ -621,11 +603,14 @@ export function useDrawing(
     /** Set once part of a saved direction has been taken over (Extend). */
     borrow,
     upload,
+    /** Brought back from this device, and not changed since (use-kept-drawing.ts). */
+    broughtBack,
     denyUpload: useCallback(() => setUpload((was) => was && { ...was, isDenied: true }), []),
     /** Set while choosing where a new route leaves a saved direction. */
     picking,
     startExtend,
     keep,
+    showPart,
     joinGate,
     connect,
     /** What the line is, read off it (use-line-reads.ts). */
@@ -661,7 +646,9 @@ export function useDrawing(
     /** The points selected, ascending; their card is selection-card.tsx. */
     selected,
     select,
-    toggleSelect: selection.toggleSelect,
+    toggleSelect: selection.picks.toggleSelect,
+    /** A finger has held a point: its taps on others add them (use-selection.ts). */
+    isAddingPoints: selection.isAddingPoints,
     /** A station's entry points, while its box is open (use-entry-points.ts). */
     entryPoints,
     /** Hides the selected point's handles: Escape, with select(null) (use-draw-keys.ts). */

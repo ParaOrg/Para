@@ -35,6 +35,7 @@ import { toBoxDetails } from './lib/box-form.mjs';
 import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, bareStyle, harness, waitFor } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
+import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
 const { check, tally } = harness();
@@ -536,9 +537,7 @@ check(
   /Start: Cubao/.test(turnedHint) && /End: SM Fairview/.test(turnedHint),
   turnedHint.replace(/\s+/g, ' '),
 );
-// On a computer the route's form already stands beside the map; narrower, Done opens it.
-if (!(await page.getByTestId('sidebar').isVisible()))
-  await page.getByRole('button', { name: /Done/ }).click();
+await openDetails(page);
 await page.getByTestId('save-head').waitFor({ timeout: 10000 });
 await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
 await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
@@ -1618,6 +1617,8 @@ db.tables.draft.length = db.tables.contribution_use.length = 0;
 await back();
 await open('Bahay to Opisina');
 await page.getByRole('button', { name: /^Use this line/ }).click();
+await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
+await openDetails(page);
 await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
 await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
 const form = page.getByTestId('sidebar');

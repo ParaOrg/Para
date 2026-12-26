@@ -8,7 +8,7 @@ import type { RouteRow, DirectionRow } from '@/features/routes/model/routes';
 import { createQueryClient } from '@/shared/lib/query-client';
 import { M_PER_DEG, type LngLat, type Segment } from '@/shared/utils/geo';
 
-import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
+import { RouteFormFrame } from './route-form-frame';
 import { SavePanel } from './save-panel';
 import { reviewKeys } from '../data/review-keys';
 import type { DraftRow } from '../data/review-schema';
@@ -122,8 +122,8 @@ const saveButton = (canvas: ReturnType<typeof within>) =>
 const meta = {
   title: 'Features/Studio/SavePanel',
   component: SavePanel,
-  // The panel covers the map it sits over, so give it a map-sized box. The
-  // `beside` parameter stands it left of the map instead, as on a computer.
+  // The panel covers the map it sits over, as on a phone, so give it a map-sized box. The
+  // `beside` parameter floats it over the map's side instead, as on a computer.
   // Publish asks the review queries, so the panel sits under a query client of its own. The
   // `storedDraft` parameter puts a draft of the route in it, as Edit route's read leaves one.
   decorators: [
@@ -134,24 +134,16 @@ const meta = {
         <Story />
       </QueryClientProvider>
     ),
-    (Story, ctx) =>
-      ctx.parameters.beside ? (
-        <div className="flex h-176 bg-neutral-200">
-          <SaveBesideFrame>
-            <Story />
-          </SaveBesideFrame>
-          <div className="flex-1" />
-        </div>
-      ) : (
-        <div className="relative h-176 bg-neutral-200">
-          <SaveSheetFrame>
-            <Story />
-          </SaveSheetFrame>
-        </div>
-      ),
+    (Story, ctx) => (
+      <div data-draw-host className="relative h-176 overflow-clip bg-neutral-200">
+        <RouteFormFrame step={ctx.args.step ?? 'details'} isPhone={!ctx.parameters.beside}>
+          <Story />
+        </RouteFormFrame>
+      </div>
+    ),
   ],
   parameters: { layout: 'fullscreen' },
-  render: (args) => <PanelOverDrawing {...args} />,
+  render: (args, ctx) => <PanelOverDrawing {...args} isPhone={!ctx.parameters.beside} />,
   args: {
     draw: drawing([
       routed([{ name: 'Sinai Street', metres: 160 }]),
@@ -163,7 +155,8 @@ const meta = {
     existing: null,
     route: null,
     hotspots,
-    onCancel: fn(),
+    onNext: fn(),
+    onBack: fn(),
   },
 } satisfies Meta<typeof SavePanel>;
 
@@ -389,7 +382,7 @@ export const EditRoute: Story = {
  */
 export const EditRoutePublished: Story = {
   parameters: { beside: true, noDraftOf: 'sample-route' },
-  args: { ...EditRoute.args, isPublished: true, onCancel: undefined, saveBlocked: null },
+  args: { ...EditRoute.args, isPublished: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('line-detail')).toHaveTextContent('StatusPublished');
@@ -406,7 +399,7 @@ export const EditRoutePublished: Story = {
  */
 export const EditRouteSignboards: Story = {
   parameters: { beside: true, noDraftOf: 'sample-route' },
-  args: { ...EditRoute.args, onCancel: undefined, saveBlocked: null },
+  args: { ...EditRoute.args },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const editor = canvas.getByTestId('signboard-editor');
@@ -438,7 +431,7 @@ export const EditRouteWithDraft: Story = {
       submitted_at: null,
     } satisfies DraftRow,
   },
-  args: { ...EditRoute.args, onCancel: undefined, saveBlocked: null },
+  args: { ...EditRoute.args },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Draft', { selector: 'span' })).toBeVisible();
@@ -454,7 +447,7 @@ export const EditRouteWithDraft: Story = {
  */
 export const EditRoutePublishedUnpublishRefused: Story = {
   parameters: { beside: true, noDraftOf: 'sample-route' },
-  args: { ...EditRoute.args, isPublished: true, onCancel: undefined, saveBlocked: null },
+  args: { ...EditRoute.args, isPublished: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Unpublish' }));
@@ -615,7 +608,6 @@ export const Phone: Story = {
 /** Beside the map on a computer: Exit in Back to map's place, and the footer's saves are Done. */
 export const BesideTheMap: Story = {
   parameters: { beside: true },
-  args: { onCancel: undefined, saveBlocked: null },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Exit' })).toBeVisible();
@@ -627,7 +619,7 @@ export const BesideTheMap: Story = {
 /** An ikot beside the map: Ikot name in Origin and Destination's place, then Via and the mode. */
 export const BesideTheMapIkot: Story = {
   parameters: { beside: true },
-  args: { onCancel: undefined, saveBlocked: null, existing: null },
+  args: { existing: null },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('checkbox', { name: /Ikot: goes round, no ends/ }));
@@ -649,7 +641,6 @@ export const BesideTheMapTooShort: Story = {
       line: [[121.043326, 14.742006]],
       metres: 0,
     },
-    onCancel: undefined,
     saveBlocked: 'Add at least 2 points',
   },
   play: async ({ canvasElement }) => {
@@ -657,5 +648,77 @@ export const BesideTheMapTooShort: Story = {
     await expect(saveButton(canvas)).toBeDisabled();
     await expect(canvas.getByText('Add at least 2 points')).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Back to map' })).toBeNull();
+  },
+};
+
+/** The first step with nothing drawn: where the first click goes, and the other ways to start. */
+export const DrawingNothingYet: Story = {
+  parameters: { beside: true },
+  args: {
+    step: 'drawing',
+    draw: { ...drawing([]), controlPoints: [], line: [], metres: 0 },
+    onStartFrom: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'New route' })).toBeVisible();
+    await expect(canvas.getByText('Or start from')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Next: details' })).toBeNull();
+  },
+};
+
+/** The first step with a line: its points and its numbers, a point's ✕, and the way on. */
+export const DrawingALine: Story = {
+  parameters: { beside: true },
+  args: { step: 'drawing' },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('draw-facts')).toHaveTextContent('Points3');
+    // The ✕ comes with the row pointed at.
+    await userEvent.hover(canvas.getByRole('button', { name: /^Point 2/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^Remove point 2/ }));
+    await expect(args.draw.deleteSelected).toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Next: details' }));
+    await expect(args.onNext).toHaveBeenCalled();
+  },
+};
+
+/** The first step once some of the line is drawn by hand: how it runs, in its numbers' place. */
+export const DrawingByHand: Story = {
+  parameters: { beside: true },
+  args: { ...WithAStraightStretch.args, step: 'drawing' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('line-runs')).toHaveTextContent('Drawn by hand');
+    await expect(canvas.queryByTestId('draw-facts')).toBeNull();
+  },
+};
+
+/** The panel folded away by the tab at its edge, and back. */
+export const FoldedAway: Story = {
+  parameters: { beside: true },
+  args: { step: 'drawing' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Fold the panel away' }));
+    await expect(canvas.getByTestId('points-list')).not.toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Show the panel' }));
+    await expect(canvas.getByTestId('points-list')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Fold the panel away' }));
+  },
+};
+
+/** A phone's sheet while drawing: the line in two rows, opened on its points by the handle. */
+export const PhoneDrawing: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  args: { step: 'drawing' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('3 points')).toBeVisible();
+    await expect(canvas.queryByTestId('points-list')).toBeNull();
+    const [handle] = canvas.getAllByRole('button', { name: 'Show the points' });
+    await userEvent.click(handle);
+    await expect(canvas.getByTestId('points-list')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Hide the points' }));
   },
 };

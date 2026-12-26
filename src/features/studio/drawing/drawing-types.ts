@@ -50,6 +50,8 @@ export interface Borrow {
 export interface Picking {
   direction: DirectionDrawing;
   spot: LineSpot | null;
+  /** The part whose Keep button is pointed at: shown apart from the rest of the line. */
+  shownPart?: BorrowPart | null;
 }
 
 /** The upload a drawing began from, whose contributor may yet withdraw their consent. */

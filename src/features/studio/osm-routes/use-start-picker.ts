@@ -5,7 +5,7 @@ import { roomBeside } from '@/features/routes/map/sheet-room';
 import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { fitToLine } from './fit-to-line';
+import { fitToLine } from '../common/fit-to-line';
 
 /** A phone's sheet opens on the search and its first rows, with the map in sight over it. */
 const OPENS_AT = 0.7;
@@ -41,7 +41,10 @@ export function useStartPicker<TRoute>(
     setPointed,
     chosen,
     choose: (id: string, route: TRoute, line: readonly LngLat[]) => {
-      if (map) fitToLine(map, line, roomBeside(map.getContainer(), sheetRef.current, CHOSEN_AT));
+      if (map)
+        fitToLine(map, line, {
+          padding: roomBeside(map.getContainer(), sheetRef.current, CHOSEN_AT),
+        });
       setSnap(CHOSEN_AT);
       setPointed(null);
       setReturnTo(id);

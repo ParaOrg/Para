@@ -43,8 +43,3 @@ export function ReverseIcon() {
 export function DeleteIcon() {
   return <span aria-hidden className="draw-icon draw-icon-delete size-5" />;
 }
-
-/** A route's line between its two ends: the start from an OSM route. */
-export function OsmRouteIcon() {
-  return <span aria-hidden className="draw-icon draw-icon-osm-route size-5.5" />;
-}

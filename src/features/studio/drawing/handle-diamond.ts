@@ -1,25 +1,27 @@
 import type { ExpressionSpecification } from 'maplibre-gl';
 
 /*
- * A curve's handle while it is held, as a pen tool draws it: its dot, a
- * circle at rest, is a diamond under the press and back to a circle when let
- * go. The diamond is an image the map draws (diamondImage, pure, so
- * tests/unit/handle-diamond-test.mjs can hold it). Which handle is held is in
- * the handle source's data (held-handle.ts), and the two layers pick it by
- * fixed filters: a filter never changes, as changing one makes the map lay
- * the source's tiles out again from the data they already hold, which can
- * race a setData and leave a dot drawn where it no longer is.
+ * A curve's handles as a pen tool draws them: a diamond at each arm's end, white at rest and
+ * filled under the press that holds it. The diamonds are images the map draws (diamondImage, pure,
+ * so tests/unit/handle-diamond-test.mjs can hold it). Which handle is held is in the handle
+ * source's data (held-handle.ts), and the layers pick it by fixed filters: a filter never changes,
+ * as changing one makes the map lay the source's tiles out again from the data they already hold,
+ * which can race a setData and leave a diamond drawn where it no longer is.
  */
 /** The image the held handle's layer draws. */
 export const DIAMOND_IMAGE = 'draw-handle-diamond';
+/** The image of a handle at rest. */
+export const REST_DIAMOND_IMAGE = 'draw-handle-diamond-rest';
 
-/** The held handle's layer: its dot drawn as a diamond. */
+/** The held handle's layer: its diamond filled. */
 export const HANDLE_HELD_LAYER = 'draw-handle-held';
+/** The other handles' layer: their diamonds white. */
+export const HANDLE_REST_LAYER = 'draw-handle-rest';
 
-/** Corner to corner, in CSS pixels: a little wider than the dot's 8 px, as a diamond's points need. */
+/** Corner to corner, in CSS pixels. */
 const DIAMOND_PX = 12;
 
-/** The white rim round it, in CSS pixels, as the dot's. */
+/** The rim round it, in CSS pixels. */
 const RIM_PX = 1;
 
 /** Samples per pixel along each side, for soft edges. */
@@ -39,13 +41,18 @@ export function rgbOf(hex: string): [number, number, number] {
 }
 
 /**
- * A diamond in `fill` with a `rim` round it, `DIAMOND_PX` across, drawn at
+ * A diamond in `fill` with a `rim` round it, `rimPx` thick, `DIAMOND_PX` across, drawn at
  * `pixelRatio` so it stays sharp on a dense screen.
  */
-export function diamondImage(fill: string, rim: string, pixelRatio: number): RgbaImage {
+export function diamondImage(
+  fill: string,
+  rim: string,
+  pixelRatio: number,
+  rimPx = RIM_PX,
+): RgbaImage {
   const size = Math.round(DIAMOND_PX * pixelRatio);
   const half = size / 2;
-  const inner = half - RIM_PX * pixelRatio;
+  const inner = half - rimPx * pixelRatio;
   const [fr, fg, fb] = rgbOf(fill);
   const [rr, rg, rb] = rgbOf(rim);
   const data = new Uint8Array(size * size * 4);

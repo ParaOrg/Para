@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readDraft, restoredState } from '../../src/features/studio/drawing/draft.ts';
+import { changedAgo, readDraftAbout } from '../../src/features/studio/drawing/draft-about.ts';
 import { entryPointsToSave } from '../../src/features/studio/drawing/station-entry-points.ts';
 import { toStored } from '../../src/features/studio/drawing/stored-draft.ts';
 
@@ -186,4 +187,23 @@ test('what is stored of a station has no id of the drawing’s own', () => {
     opened: [],
     isSaid: true,
   });
+});
+
+test('what is kept beside a drawing: when it was last changed, and nothing for an older one', () => {
+  stored(null);
+  assert.equal(readDraftAbout(), null);
+  globalThis.localStorage.setItem('para.draft.about.v1', '{"savedAt":5,"tool":"move"}');
+  assert.deepEqual(readDraftAbout(), { savedAt: 5, tool: 'move' });
+  globalThis.localStorage.setItem('para.draft.about.v1', '{"savedAt":"soon"}');
+  assert.equal(readDraftAbout(), null);
+  const minutes = (n) => changedAgo(0, n * 60_000);
+  assert.deepEqual([0, 1, 5, 60, 180, 60 * 24, 60 * 72].map(minutes), [
+    'just now',
+    'a minute ago',
+    '5 minutes ago',
+    'an hour ago',
+    '3 hours ago',
+    'a day ago',
+    '3 days ago',
+  ]);
 });

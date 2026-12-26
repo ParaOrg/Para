@@ -54,6 +54,7 @@ export function HotspotFormFrame({
   return (
     <div
       ref={frameRef}
+      data-fold-host
       data-testid={isPhone ? undefined : 'sidebar'}
       className={isPhone ? cn(SHEET, height) : cn(FLOATING, isFolded && 'left-0! w-0!')}
     >

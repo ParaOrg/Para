@@ -22,13 +22,15 @@ interface LineOrder {
   isBackward: boolean;
   /** The last point stands where the line ends, so it is B. */
   isEndReached: boolean;
+  /** An ikot's line has no ends: all its points have numbers. */
+  isLoop?: boolean;
 }
 
 /** The line's points in the order its jeeps pass them: A, 2, 3 and so on, and B at the end. */
 export function pointFacts(
   points: readonly LngLat[],
   segments: readonly (Segment | undefined)[],
-  { isBackward, isEndReached }: LineOrder,
+  { isBackward, isEndReached, isLoop = false }: LineOrder,
 ): PointFacts[] {
   const places = pointPlaces(points, segments);
   const total = places.at(-1)?.metres ?? 0;
@@ -37,7 +39,7 @@ export function pointFacts(
     const along = isBackward ? total - metres : metres;
     return {
       index,
-      label: labelOf(number, places.length, isEndReached),
+      label: isLoop ? number : labelOf(number, places.length, isEndReached),
       number,
       name: street ?? 'Finding the street…',
       metres: along,

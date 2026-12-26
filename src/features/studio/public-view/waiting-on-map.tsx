@@ -9,9 +9,9 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { WaitingPlace } from './waiting-place';
+import { fitToLine } from '../common/fit-to-line';
 import { HotspotIcon } from '../common/hotspot-icon';
 import { useLinesOnMap } from '../maps/use-lines-on-map';
-import { fitToLine } from '../osm-routes/fit-to-line';
 
 const NO_LINES: LngLat[][] = [];
 
@@ -47,7 +47,7 @@ export function WaitingOnMap({ map, place, panelRef, snap, onLook }: WaitingOnMa
 
   useEffect(() => {
     const points = place.kind === 'route' ? place.lines.flat() : [place.hotspot.point.coordinates];
-    fitToLine(map, points, roomBeside(map.getContainer(), panelRef.current, snap));
+    fitToLine(map, points, { padding: roomBeside(map.getContainer(), panelRef.current, snap) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the camera goes to a place as it is chosen; a sheet moved after leaves it alone
   }, [map, place]);
 
