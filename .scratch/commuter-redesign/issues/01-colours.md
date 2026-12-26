@@ -1,6 +1,6 @@
 # 01: The colours, light and dark
 
-Status: claimed
+Status: resolved
 
 Figma: the "Commuter color" collection of `0U3mSMkDgwYQTWS7V2dpGw`, in its Para theme.
 

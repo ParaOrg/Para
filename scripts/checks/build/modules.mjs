@@ -83,7 +83,8 @@ export function proveModules(build, check) {
 
   // Go here's search, its list, its fares and a way's trip wait for the first "Go here" on a place's
   // card, and what its rows share with place search's for either: the commuter who only looks at the
-  // map never loads them.
+  // map never loads them. How a distance is said (walk-words.ts) is not among them: the cards of
+  // the routes near say theirs.
   const GO_HERE_ON_NEED = [
     'src/features/routes/cards/go-here-body.tsx',
     'src/features/routes/cards/go-here-trip.tsx',
@@ -91,7 +92,6 @@ export function proveModules(build, check) {
     'src/features/routes/cards/start-from-ask.tsx',
     'src/features/routes/map/go-here-way-map.tsx',
     'src/features/routes/model/one-ride-options.ts',
-    'src/features/routes/model/walk-words.ts',
     'src/features/routes/search/box-kind.ts',
     'src/features/routes/search/search-icons.tsx',
     'src/features/routes/search/use-start-search.ts',

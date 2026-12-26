@@ -1,14 +1,15 @@
 // The routes a commuter can catch near a point (src/features/routes/model/routes-nearby.ts, with
 // where each is boarded, boarding-places.ts) and which point the idle sheet offers them near
 // (nearby-from.ts): within 400 m only, a place or, for a route that stops anywhere, its line;
-// nearest first, each route once, by the direction boarded
-// nearest, its own start included and never a box of the place it goes to; every route near; the
-// map's mode filter; when the point has moved enough to look again; and which point is listed
+// nearest first, each route once with both its ways where both are caught, each from its own place
+// and with its own distance and ride, its own start included and never a box of the place it goes
+// to; what its card says of them (near-route-words.ts); the map's mode filter; when the point has moved enough to look again; and which point is listed
 // from: the commuter, or the middle of the map in sight once they moved it, at any zoom.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/routes-nearby-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { nearRouteWords } from '../../src/features/routes/cards/near-route-words.ts';
 import { hasMovedEnough, routesNearby } from '../../src/features/routes/model/routes-nearby.ts';
 import { nearbyFrom } from '../../src/features/routes/model/nearby-from.ts';
 
@@ -66,24 +67,28 @@ const dir = (
 const passes = (directionId, ids) =>
   ids.map((hotspotId, sequence) => ({ directionId, hotspotId, sequence }));
 
-const ids = (place) => place.directions.map((v) => v.id);
-const listing = (places) => places.map((p) => [p.hotspot.id, ids(p)]);
+/** Each route near as its ways, each by its direction and the place its trip opens from. */
+const listing = (routes) => routes.map((r) => r.ways.map((w) => [w.direction.id, w.board.id]));
+/** About this many metres east of AT, at its latitude. */
+const east = (m) => [121.0 + m / (111_195 * Math.cos((14.6 * Math.PI) / 180)), 14.6];
+/** A line running north–south `m` metres east of AT, 1.1 km each way. */
+const lineEast = (m) => [
+  [east(m)[0], 14.59],
+  [east(m)[0], 14.61],
+];
+/** A bus boarded at its places alone, as p2p is: what the places' rule is tested with. */
+const p2p = (id, options) => dir(id, { mode: 'p2p', ...options });
 
-test('places within 400 m, nearest first, each with the routes boarded there', () => {
-  const hotspots = [spot('far', 350), spot('near', 100), spot('end', 600)];
+test('routes boarded within 400 m, nearest first, each once at its nearest place', () => {
+  const hotspots = [spot('far', 350), spot('near', 100), spot('end', 1100)];
   const links = [...passes('a', ['near', 'far', 'end']), ...passes('b', ['far', 'end'])];
-  const directions = [dir('a', { tail: 'end' }), dir('b', { tail: 'end' })];
-  assert.deepEqual(listing(routesNearby(AT, hotspots, links, directions)), [
-    ['near', ['a']],
-    ['far', ['b']],
-  ]);
-});
-
-test('a direction is offered once, at its nearest place to board', () => {
-  const hotspots = [spot('one', 50), spot('two', 200), spot('x', 3000)];
-  const links = passes('a', ['two', 'one', 'x']);
-  const result = routesNearby(AT, hotspots, links, [dir('a', { tail: 'x' })]);
-  assert.deepEqual(listing(result), [['one', ['a']]]);
+  const directions = [p2p('b', { tail: 'end' }), p2p('a', { tail: 'end' })];
+  const near = routesNearby(AT, hotspots, links, directions);
+  assert.deepEqual(listing(near), [[['a', 'near']], [['b', 'far']]]);
+  assert.deepEqual(
+    near.map((r) => Math.round(r.ways[0].distanceM)),
+    [100, 350],
+  );
 });
 
 test('never at its destination, nor a direction still a slot; a loop boards anywhere', () => {
@@ -94,54 +99,72 @@ test('never at its destination, nor a direction still a slot; a loop boards anyw
     ...passes('loop', ['mid', 'tail']),
   ];
   const directions = [
-    dir('ends', { tail: 'tail' }),
-    dir('slot', { tail: 'z', drawn: false }),
-    dir('loop', { loop: true }),
+    p2p('ends', { tail: 'tail' }),
+    p2p('slot', { tail: 'z', drawn: false }),
+    p2p('loop', { loop: true }),
   ];
   assert.deepEqual(listing(routesNearby(AT, hotspots, links, directions)), [
-    ['tail', ['loop']],
-    ['mid', ['ends']],
+    [['loop', 'tail']],
+    [['ends', 'mid']],
   ]);
 });
 
-test('a route is offered once, by the direction boarded nearest', () => {
+test('both ways on one card, each from its own place, the nearer first', () => {
   const hotspots = [spot('one', 50), spot('two', 200), spot('x', 3000), spot('y', 3000)];
   const links = [...passes('out', ['two', 'x']), ...passes('back', ['one', 'y'])];
   const directions = [
-    dir('out', { route: 'r', tail: 'x' }),
-    dir('back', { route: 'r', tail: 'y', reversed: true }),
+    p2p('out', { route: 'r', tail: 'x' }),
+    p2p('back', { route: 'r', tail: 'y', reversed: true }),
   ];
-  assert.deepEqual(listing(routesNearby(AT, hotspots, links, directions)), [['one', ['back']]]);
+  assert.deepEqual(listing(routesNearby(AT, hotspots, links, directions)), [
+    [
+      ['back', 'one'],
+      ['out', 'two'],
+    ],
+  ]);
 });
 
-test('both ways boarded at one hintuan: the one the way rule has as its default', () => {
+test('a way boarded beyond 400 m is left off its card', () => {
+  const hotspots = [spot('one', 50), spot('two', 600), spot('x', 3000), spot('y', 3000)];
+  const links = [...passes('out', ['two', 'x']), ...passes('back', ['one', 'y'])];
+  const directions = [
+    p2p('out', { route: 'r', tail: 'x' }),
+    p2p('back', { route: 'r', tail: 'y', reversed: true }),
+  ];
+  assert.deepEqual(listing(routesNearby(AT, hotspots, links, directions)), [[['back', 'one']]]);
+});
+
+test('both ways as near as each other: the one the way rule has as its default goes first', () => {
   const hotspots = [spot('both', 50), spot('x', 3000), spot('y', 3000)];
   const links = [...passes('out', ['both', 'x']), ...passes('back', ['both', 'y'])];
   const directions = [
-    dir('out', { route: 'r', tail: 'x' }),
-    dir('back', { route: 'r', tail: 'y', reversed: true }),
+    p2p('out', { route: 'r', tail: 'x' }),
+    p2p('back', { route: 'r', tail: 'y', reversed: true }),
   ];
+  const firstOf = (way) =>
+    routesNearby(AT, hotspots, links, directions, undefined, way)[0].ways[0].direction.id;
   // A WayRule says whether a direction is the turned one: here the outbound is.
-  const backFirst = (v) => !v.reversed;
-  const offered = (way) => listing(routesNearby(AT, hotspots, links, directions, undefined, way));
-  assert.deepEqual(offered(backFirst), [['both', ['back']]]);
-  assert.deepEqual(offered(undefined), [['both', ['out']]]);
+  assert.equal(
+    firstOf((v) => !v.reversed),
+    'back',
+  );
+  assert.equal(firstOf(undefined), 'out');
 });
 
 test('its last link is boarded when its tail terminal is not linked', () => {
   // S. Palay → PITX: the hintuan rule links hintuans only, so MOA is its last link, not its end.
   const hotspots = [spot('moa', 60), spot('palay', 900), spot('pitx', 5000, { kind: 'terminal' })];
   const links = passes('sp', ['palay', 'moa']);
-  const result = routesNearby(AT, hotspots, links, [dir('sp', { head: 'palay', tail: 'pitx' })]);
-  assert.deepEqual(listing(result), [['moa', ['sp']]]);
+  const result = routesNearby(AT, hotspots, links, [p2p('sp', { head: 'palay', tail: 'pitx' })]);
+  assert.deepEqual(listing(result), [[['sp', 'moa']]]);
 });
 
 test('a line drawn from its far end: boarded where it leaves, not where it goes', () => {
   // Its links run from the destination: the highest sequence is where it starts.
   const hotspots = [spot('from', 50), spot('to', 120)];
   const links = passes('d', ['to', 'from']);
-  const result = routesNearby(AT, hotspots, links, [dir('d', { head: 'from', tail: 'to' })]);
-  assert.deepEqual(listing(result), [['from', ['d']]]);
+  const result = routesNearby(AT, hotspots, links, [p2p('d', { head: 'from', tail: 'to' })]);
+  assert.deepEqual(listing(result), [[['d', 'from']]]);
 });
 
 test('no box of the place it goes to boards it, and the way back reads its ends turned', () => {
@@ -152,19 +175,19 @@ test('no box of the place it goes to boards it, and the way back reads its ends 
   ];
   const links = [...passes('out', ['mid', 'dest-hintuan']), ...passes('back', ['dest-hintuan'])];
   const directions = [
-    dir('out', { head: 'o', tail: 'dest-terminal' }),
-    dir('back', { head: 'o', tail: 'dest-terminal', reversed: true }),
+    p2p('out', { head: 'o', tail: 'dest-terminal' }),
+    p2p('back', { head: 'o', tail: 'dest-terminal', reversed: true }),
   ];
   assert.deepEqual(listing(routesNearby(AT, hotspots, links, directions)), [
-    ['dest-hintuan', ['back']],
-    ['mid', ['out']],
+    [['back', 'dest-hintuan']],
+    [['out', 'mid']],
   ]);
 });
 
 test('its own start boards it, linked or not: a terminal', () => {
   const hotspots = [spot('terminal', 80, { kind: 'terminal' }), spot('t', 4000)];
-  const result = routesNearby(AT, hotspots, [], [dir('a', { head: 'terminal', tail: 't' })]);
-  assert.deepEqual(listing(result), [['terminal', ['a']]]);
+  const result = routesNearby(AT, hotspots, [], [p2p('a', { head: 'terminal', tail: 't' })]);
+  assert.deepEqual(listing(result), [[['a', 'terminal']]]);
 });
 
 test('a start its line comes nowhere near does not board it', () => {
@@ -176,10 +199,10 @@ test('a start its line comes nowhere near does not board it', () => {
 
 test("the map's mode filter: only the rides it keeps", () => {
   const hotspots = [spot('h', 30)];
-  const bus = { ...dir('bus'), route: { ...dir('bus').route, mode: 'bus' } };
+  const directions = [dir('jeep'), dir('bus', { mode: 'bus' })];
   const keepBus = (v) => v.route.mode === 'bus';
-  const result = routesNearby(AT, hotspots, [], [dir('jeep'), bus], keepBus);
-  assert.deepEqual(listing(result), [['h', ['bus']]]);
+  const result = routesNearby(AT, hotspots, [], directions, keepBus);
+  assert.deepEqual(listing(result), [[['bus', 'h']]]);
 });
 
 test('nothing within 400 m, no place and no line: nothing offered', () => {
@@ -189,18 +212,25 @@ test('nothing within 400 m, no place and no line: nothing offered', () => {
   assert.deepEqual(routesNearby(AT, hotspots, [], directions), []);
 });
 
-/** About this many metres east of AT, at its latitude. */
-const east = (m) => [121.0 + m / (111_195 * Math.cos((14.6 * Math.PI) / 180)), 14.6];
-/** A line running north–south `m` metres east of AT. */
-const lineEast = (m) => [
-  [east(m)[0], 14.59],
-  [east(m)[0], 14.61],
-];
-
-test('a jeepney whose line passes 100 m away is offered, though its nearest place is 600 m off', () => {
+test('a jeepney is boarded on the road where its line passes, however far its nearest place', () => {
   const hotspots = [spot('s600', 600)];
-  const jeep = dir('jeep', { head: 's600', line: lineEast(100) });
-  assert.deepEqual(listing(routesNearby(AT, hotspots, [], [jeep])), [['s600', ['jeep']]]);
+  const [near] = routesNearby(
+    AT,
+    hotspots,
+    [],
+    [dir('jeep', { head: 's600', line: lineEast(100) })],
+  );
+  assert.deepEqual(listing([near]), [[['jeep', 's600']]]);
+  assert.equal(Math.round(near.ways[0].distanceM), 100);
+  assert.equal(near.ways[0].place, null, 'no place 600 m off is named');
+});
+
+test('a jeepney flagged down beside its place is said to be boarded there', () => {
+  const hotspots = [spot('corner', 60)];
+  const jeep = dir('jeep', { head: 'corner', line: lineEast(40) });
+  const [near] = routesNearby(AT, hotspots, [], [jeep]);
+  assert.equal(Math.round(near.ways[0].distanceM), 40);
+  assert.equal(near.ways[0].place?.id, 'corner');
 });
 
 test('a route boarded only at its places is not offered by its line', () => {
@@ -209,21 +239,6 @@ test('a route boarded only at its places is not offered by its line', () => {
     const v = dir(`v-${mode}`, { head: 's600', line: lineEast(100), mode });
     assert.deepEqual(routesNearby(AT, hotspots, [], [v]), [], mode);
   }
-});
-
-test('a route offered by its line goes in order of how near its line passes', () => {
-  const hotspots = [spot('s50', 50), spot('s300', 300), spot('s600', 600)];
-  const line = [north(-900), north(-600)];
-  const directions = [
-    dir('at50', { head: 's50', line }),
-    dir('at300', { head: 's300', line }),
-    dir('jeep', { head: 's600', line: lineEast(150) }),
-  ];
-  assert.deepEqual(listing(routesNearby(AT, hotspots, [], directions)), [
-    ['s50', ['at50']],
-    ['s600', ['jeep']],
-    ['s300', ['at300']],
-  ]);
 });
 
 test('a line passing beyond 400 m, or a mode the map hides, is not offered', () => {
@@ -237,29 +252,75 @@ test('a line passing beyond 400 m, or a mode the map hides, is not offered', () 
   );
 });
 
-test('a busy corner offers every route near, each once, nearest first', () => {
-  const hotspots = [spot('c', 300), spot('a', 20), spot('b', 150)];
-  const directions = [
-    ...['a1', 'a2', 'a3'].map((id) => dir(id, { head: 'a' })),
-    dir('b1', { head: 'b' }),
-    dir('c1', { head: 'c' }),
-  ];
-  const offered = routesNearby(AT, hotspots, [], directions);
-  assert.deepEqual(listing(offered), [
-    ['a', ['a1', 'a2', 'a3']],
-    ['b', ['b1']],
-    ['c', ['c1']],
-  ]);
-  const spread = routesNearby(
-    AT,
-    hotspots,
-    [],
-    [dir('c1', { head: 'c' }), dir('b1', { head: 'b' })],
+test('a jeep is offered by the way that leaves from near, not the one that ends there', () => {
+  // A route running between 1 km south and here: one way it ends here, the other starts here.
+  const hotspots = [spot('south', -1000), spot('mid', -300), spot('here', 20)];
+  const ends = { route: 'r', head: 'south', tail: 'here' };
+  const there = dir('there', { ...ends, line: [north(-1000), AT] });
+  const back = dir('back', { ...ends, reversed: true, line: [AT, north(-1000)] });
+  const links = [...passes('there', ['south', 'mid']), ...passes('back', ['here', 'mid'])];
+  const offered = (directions) => listing(routesNearby(AT, hotspots, links, directions));
+  assert.deepEqual(offered([there, back]), [[['back', 'here']]]);
+  // Alone, the way that ends here is still caught, further back.
+  assert.deepEqual(offered([there]), [[['there', 'mid']]]);
+});
+
+test("a way's ride runs from where it is boarded to its end, on the full line's length", () => {
+  const hotspots = [spot('h', 0)];
+  const jeep = { ...dir('jeep', { line: lineEast(0) }), metres: 4000 };
+  const [near] = routesNearby(AT, hotspots, [], [jeep]);
+  // Boarded halfway along a line the index says is 4 km in full.
+  assert.ok(Math.abs(near.ways[0].rideM - 2000) < 10, `${near.ways[0].rideM}`);
+});
+
+/** A way as routesNearby hands it over, for its words. */
+const near = (id, name, metres, place, options) => ({
+  direction: { ...dir(id, options), name },
+  board: spot(place, 0),
+  place: spot(place, 0),
+  distanceM: metres,
+  rideM: 3000,
+});
+const words = (...ways) => nearRouteWords({ routeId: 'r', ways }, false);
+
+test('a card says its distance once where both ways are boarded at one spot, else each its own', () => {
+  const one = words(near('a', 'X → Y', 51, 'Philcoa'), near('b', 'Y → X', 49, 'Philcoa'));
+  assert.equal(one.distance, '50 m from you');
+  assert.equal(one.place, 'Philcoa');
+  assert.deepEqual(
+    one.ways.map((w) => [w.end, w.note, /^₱\d+$/.test(w.distanceAndFare)]),
+    [
+      ['Y', null, true],
+      ['X', null, true],
+    ],
   );
-  assert.deepEqual(listing(spread), [
-    ['b', ['b1']],
-    ['c', ['c1']],
-  ]);
+  const two = words(near('a', 'X → Y', 50, 'Philcoa'), near('b', 'Y → X', 140, 'Uncle Johns'));
+  assert.deepEqual(
+    two.ways.map((w) => [w.distanceAndFare.split(' · ')[0], w.note]),
+    [
+      ['50 m', null],
+      ['140 m', 'Board at Uncle Johns'],
+    ],
+  );
+});
+
+test('a card with no fare rule says so once; from the middle it says the middle', () => {
+  const bus = { ...near('a', 'X → Y', 50, 'Philcoa', { mode: 'bus' }) };
+  assert.equal(words(bus).distance, '50 m from you · No fare yet');
+  assert.equal(words(bus).ways[0].distanceAndFare, null);
+  const middle = nearRouteWords({ routeId: 'r', ways: [bus] }, true);
+  assert.equal(middle.distance, '50 m from the middle · No fare yet');
+});
+
+test("a train's card has its station's code and each way's bound; the ferry's is free", () => {
+  const train = near('t', 'Recto → Antipolo', 300, 'Araneta Center - Cubao', { mode: 'lrt' });
+  train.direction.route.routeCode = 'LRT-2';
+  const said = words(train);
+  assert.equal(said.stationCode, 'PL08');
+  assert.equal(said.ways[0].note, 'Eastbound');
+  assert.match(said.ways[0].distanceAndFare, /^₱/);
+  const ferry = words(near('f', 'Guadalupe → Escolta', 300, 'Guadalupe', { mode: 'ferry' }));
+  assert.equal(ferry.ways[0].distanceAndFare, 'Free');
 });
 
 test('the routes are looked for again after 50 m, or as location goes on or off', () => {
@@ -277,24 +338,4 @@ test('near the commuter while the camera is on them; else where the map was move
   assert.equal(nearbyFrom({ ...on, isOnCommuter: false, hasMovedMap: false }), 'commuter');
   assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: true }), 'middle');
   assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: false }), null);
-});
-
-test('a jeep is offered by the direction that leaves from near, not the one that ends there', () => {
-  // A route running between 1 km south and 600 m north, its line passing through AT: one way it
-  // ends here, the other starts here.
-  const hotspots = [spot('south', -1000), spot('north', 600)];
-  const there = dir('there', {
-    route: 'r',
-    head: 'south',
-    tail: 'north',
-    line: [north(-1000), AT],
-  });
-  const back = dir('back', {
-    route: 'r',
-    head: 'south',
-    tail: 'north',
-    reversed: true,
-    line: [AT, north(-1000)],
-  });
-  assert.deepEqual(listing(routesNearby(AT, hotspots, [], [there, back])), [['north', ['back']]]);
 });

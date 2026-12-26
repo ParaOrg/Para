@@ -29,7 +29,7 @@ import { copiesFor, readPublished, shift } from './lib/big-map.mjs';
 import { BASE, bareStyle, harness } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
-import { countLongTasks, startProfile, whereItWent } from './lib/profile.mjs';
+import { busyReader, countLongTasks, startProfile, whereItWent } from './lib/profile.mjs';
 
 /** Seconds from the navigation to the first route line on the screen. */
 const LINES_WITHIN_S = 15;
@@ -42,12 +42,11 @@ const CONTRIBUTORS_WITHIN_S = 15;
 /** Seconds from choosing another period or Show hidden to the list and map agreeing on it. */
 const FILTER_WITHIN_S = 5;
 /**
- * How many times the bare map's pan the same pan may cost with the uploads on
- * it, and the seconds of slack on top. A runner draws a map in software, so
- * the bare pan is slow on its own: the budget is for what the uploads add.
+ * How many times as long as the bare map's pan the same pan may keep the main
+ * thread busy with the uploads on it. A runner draws a map in software, so the
+ * bare pan is slow on its own: the budget is for what the uploads add.
  */
 const PAN_COST_FACTOR = 2;
-const PAN_SLACK_S = 1;
 /** Metres between points on a stored line, about what the router gives. */
 const POINT_EVERY_M = 20;
 
@@ -675,9 +674,10 @@ check(
   );
 
   // Panning across the lot, a step at a time: with the uploads, then with their layers hidden.
+  const busySoFar = await busyReader(cpage);
   const pan = async () => {
     await cpage.waitForTimeout(500);
-    const before = await cpage.evaluate(() => window.__long);
+    const before = await busySoFar();
     for (let i = 0; i < 20; i++) {
       await cpage.evaluate((k) => {
         window.__map.jumpTo({
@@ -688,8 +688,10 @@ check(
       await cpage.waitForTimeout(40);
     }
     await cpage.waitForTimeout(500);
-    return (await cpage.evaluate(() => window.__long)) - before;
+    return (await busySoFar()) - before;
   };
+  // The first pan isn't counted: it loads and draws what the later ones find ready.
+  await pan();
   const withUploads = await pan();
   await cpage.evaluate(() => {
     for (const layer of window.__map.getStyle().layers)
@@ -698,8 +700,8 @@ check(
   });
   const bare = await pan();
   check(
-    `panning and zooming across 500 drawn uploads costs under ${PAN_COST_FACTOR}× the bare map's pan, plus ${PAN_SLACK_S} s of long tasks`,
-    withUploads < bare * PAN_COST_FACTOR + PAN_SLACK_S * 1000,
+    `panning and zooming across 500 drawn uploads keeps the page busy under ${PAN_COST_FACTOR}× as long as the bare map's pan`,
+    withUploads < bare * PAN_COST_FACTOR,
     `${Math.round(withUploads)} ms with them, ${Math.round(bare)} ms without`,
   );
   await ctx.close();

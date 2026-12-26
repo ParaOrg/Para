@@ -34,8 +34,8 @@ interface RouteCardProps {
   selection?: { state: 'rest' | 'selected'; onSelect: () => void };
   /** A row was tapped: open that direction. */
   onPick: (id: string) => void;
-  /** The suites' name — `<testId>-origin`, `-select`, `-item` — in the list, a hotspot's card or nearby. */
-  testId: 'chooser' | 'card' | 'near';
+  /** The suites' name — `<testId>-origin`, `-select`, `-item` — in the list or a hotspot's card. */
+  testId: 'chooser' | 'card';
 }
 
 /**
