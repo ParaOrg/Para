@@ -339,12 +339,44 @@ await placeCard.waitFor({ timeout: 10000 });
 check(
   "a tap on a new hintuan's draft opens its card, named, marked Draft, not the editor",
   /Stand-in Head/.test(await placeCard.innerText()) &&
-    /\bDraft\s+Changed .+, by you/.test(await placeCard.innerText()) &&
+    /Draft, not published\s+Changed\s+.+, by you/.test(await placeCard.innerText()) &&
     (await page.getByTestId('hotspot-panel').count()) === 0,
 );
 await page.keyboard.press('Escape');
 await placeCard.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
 check('  Escape closes it', (await placeCard.count()) === 0);
+{
+  // By name, from the Drafts panel: the same card, the list behind it.
+  const list = page.getByTestId('drafts-panel');
+  await page.getByRole('button', { name: 'Drafts · 2' }).click();
+  const yours = list.getByRole('list', { name: 'Yours' });
+  await yours.waitFor({ timeout: 10000 });
+  check("Drafts lists the editor's own by name", (await yours.getByRole('button').count()) === 2);
+  await yours.getByRole('button', { name: /Stand-in Head/ }).click();
+  await placeCard.waitFor({ timeout: 10000 });
+  const isBehind = !(await yours.isVisible());
+  await placeCard.getByRole('button', { name: 'Close' }).click();
+  check(
+    '  one pressed opens its card in the list’s place, and Close goes back to the list',
+    isBehind && (await placeCard.count()) === 0 && (await yours.isVisible()),
+  );
+  await page.keyboard.press('Escape');
+  await list.waitFor({ state: 'detached' });
+}
+{
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go(P1, 17);
+  await clickAt(P1, 700);
+  check(
+    'on a phone a tap on it opens the same card, with Edit hintuan, not the editor',
+    (await placeCard.getByRole('button', { name: 'Edit hintuan' }).isEnabled()) &&
+      (await page.getByTestId('hotspot-panel').count()) === 0,
+  );
+  await page.keyboard.press('Escape');
+  await placeCard.waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await go(P1, 17);
+}
 await clickAt(P1, 700);
 await placeCard.getByRole('button', { name: 'Edit hintuan' }).click();
 const hotspotPanel = await toBoxDetails(page);
