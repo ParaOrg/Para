@@ -55,31 +55,31 @@ export function Toast({ message, onDismiss }: ToastProps) {
       >
         {TONE_ICON[tone]}
       </span>
-      <div className="flex min-w-0 flex-1 flex-wrap gap-x-3 pr-2">
-        <span className="min-w-0 font-medium">{text}</span>
+      <div className="flex min-w-0 flex-1 flex-col pr-1">
+        <span className="font-medium">{text}</span>
         {detail && (
           <span
             className={cn(
-              'w-full text-sm/5 whitespace-pre-line',
+              'text-sm/5 whitespace-pre-line',
               tone === 'note' && 'text-para-text-secondary',
             )}
           >
             {detail}
           </span>
         )}
-        {action && (
-          <button
-            type="button"
-            onClick={action.onAction}
-            className={cn(
-              'rounded-sm font-bold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus',
-              isProblem && 'text-para-text-danger',
-            )}
-          >
-            {action.label}
-          </button>
-        )}
       </div>
+      {action && (
+        <button
+          type="button"
+          onClick={action.onAction}
+          className={cn(
+            'mr-1 shrink-0 rounded-sm font-bold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-para-border-focus',
+            isProblem && 'text-para-text-danger',
+          )}
+        >
+          {action.label}
+        </button>
+      )}
       {tone !== 'busy' && (
         <button
           type="button"
