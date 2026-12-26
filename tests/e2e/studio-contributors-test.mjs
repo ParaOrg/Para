@@ -1655,7 +1655,10 @@ check(
 await shot('use-not-recorded');
 check(
   '  one refused at the last step has its recording recorded, against the line its draft holds',
-  (await publishRefused('publish_draft', /refused on purpose/)) &&
+  (await publishRefused(
+    'publish_draft',
+    /could not say whether it was published\. Check the map/,
+  )) &&
     db.tables.draft.length === 1 &&
     isRecordedOnce(db.tables.draft[0].payload.directions),
   JSON.stringify(db.tables.contribution_use),
