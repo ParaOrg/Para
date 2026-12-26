@@ -47,8 +47,13 @@ export function StudioPages({ children }: StudioPagesProps) {
   useEffect(() => {
     if (wasPageOpen.current === isPageOpen) return;
     wasPageOpen.current = isPageOpen;
-    if (!isFocusKept(document.activeElement, barRef.current, pageRef.current))
-      focusStudioView(barRef.current);
+    // A moment later: the workshop hears of the move by itself, and until it has drawn again its
+    // drawing's card is still out of reach.
+    const timer = window.setTimeout(() => {
+      if (!isFocusKept(document.activeElement, barRef.current, pageRef.current))
+        focusStudioView(barRef.current);
+    });
+    return () => window.clearTimeout(timer);
   }, [isPageOpen]);
 
   return (
