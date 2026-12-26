@@ -1,5 +1,5 @@
 import { STATUS_LABEL, type LineStatus } from './line-detail';
-import { statusClasses, type StatusTone } from './status-look';
+import { statusClasses, type StatusTone } from '../common/status-look';
 
 const TONE = {
   draft: 'warning',

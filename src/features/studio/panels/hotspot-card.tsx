@@ -12,7 +12,7 @@ import { cn } from '@/shared/utils/cn';
 
 import { placeSummary } from './place-summary';
 import { SheetHeader } from './sheet-header';
-import { statusClasses } from './status-look';
+import { statusClasses } from '../common/status-look';
 
 interface Props {
   hotspot: Hotspot;

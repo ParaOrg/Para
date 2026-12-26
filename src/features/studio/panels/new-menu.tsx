@@ -3,10 +3,10 @@ import { useId } from 'react';
 import { IconButton } from '@/design-system/primitives/icon-button';
 import { cn } from '@/shared/utils/cn';
 
-import { MENU } from './menu-look';
 import { CHOICES, type NewChoice } from './new-menu-choices';
 import { AddIcon } from './new-menu-icons';
 import { useNewMenu } from './use-new-menu';
+import { MENU } from '../common/menu-look';
 import type { HotspotKind } from '../drawing/drawing-types';
 
 /**

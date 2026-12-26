@@ -4,7 +4,7 @@ import { Button } from '@/design-system/primitives/button';
 import { TextAreaField } from '@/design-system/primitives/text-area-field';
 import { useModalDialog } from '@/shared/hooks/use-modal-dialog';
 
-import { BusyButton } from '../../panels/busy-button';
+import { BusyButton } from '../../common/busy-button';
 
 /** The longest note the database keeps. */
 const NOTE_LENGTH = 500;

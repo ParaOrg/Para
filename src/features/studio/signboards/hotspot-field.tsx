@@ -4,8 +4,8 @@ import { cn } from '@/shared/utils/cn';
 
 import { HotspotDisc } from './hotspot-disc';
 import { matchingPlaces } from './signboard-places';
+import { FIELD_BOX } from '../common/field-look';
 import { SearchIcon } from '../osm-routes/osm-table-icons';
-import { FIELD_BOX } from '../panels/field-look';
 import type { Place } from '../panels/places';
 
 interface HotspotFieldProps {

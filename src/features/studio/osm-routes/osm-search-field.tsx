@@ -1,7 +1,7 @@
 import { cn } from '@/shared/utils/cn';
 
 import { SearchIcon } from './osm-table-icons';
-import { FIELD_BOX } from '../panels/field-look';
+import { FIELD_BOX } from '../common/field-look';
 
 interface OsmSearchFieldProps {
   value: string;

@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import type { StretchMode } from './point-card-words';
-import { SEGMENTS, segmentClasses } from '../panels/segment-look';
+import { SEGMENTS, segmentClasses } from '../common/segment-look';
 
 interface StretchSwitchProps {
   /** Which stretch, or stretches: "Stretch from point 4". */

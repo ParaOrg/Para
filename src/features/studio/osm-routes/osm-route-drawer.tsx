@@ -15,7 +15,7 @@ import { MODE_LABELS, OsmModeIcon } from './osm-route-modes';
 import type { OsmRouteSummary } from './osm-route-schema';
 import { needsWorkOf } from './osm-table-filter';
 import { useOsmRouteQuery } from './use-osm-route-query';
-import { statusClasses } from '../panels/status-look';
+import { statusClasses } from '../common/status-look';
 
 interface OsmRouteDrawerProps {
   summary: OsmRouteSummary;

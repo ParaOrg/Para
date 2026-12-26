@@ -1,7 +1,7 @@
 import { cn } from '@/shared/utils/cn';
 
 import { CONTRIBUTION_TABS, type ContributionTab } from './contribution-tabs';
-import { SEGMENTS, segmentClasses } from '../panels/segment-look';
+import { SEGMENTS, segmentClasses } from '../common/segment-look';
 
 const LABEL: Record<ContributionTab, string> = { waiting: 'Waiting', used: 'Used', all: 'All' };
 

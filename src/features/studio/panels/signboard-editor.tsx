@@ -4,10 +4,10 @@ import { VICE_VERSA, wayWord } from '@/features/routes/model/departures';
 import type { Direction } from '@/features/routes/model/routes';
 import { cn } from '@/shared/utils/cn';
 
-import { BusyButton } from './busy-button';
 import { pickSvgs } from './signboard-files';
 import { SignboardItem } from './signboard-item';
 import { useSignboardDrop } from './use-signboard-drop';
+import { BusyButton } from '../common/busy-button';
 import * as live from '../data/signboards';
 
 /** What the editor does with the bucket and the row; the live ones unless a story passes its own. */

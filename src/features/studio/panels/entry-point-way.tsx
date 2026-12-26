@@ -2,7 +2,7 @@ import { useId, type KeyboardEvent } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
-import { SEGMENTS, segmentClasses } from './segment-look';
+import { SEGMENTS, segmentClasses } from '../common/segment-look';
 import { boundWord } from '../drawing/entry-point-words';
 import {
   boundsOffered,

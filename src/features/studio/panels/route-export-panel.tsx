@@ -4,8 +4,8 @@ import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Direction } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { BusyButton } from './busy-button';
 import { useRouteExport, type RouteExportCalls } from './use-route-export';
+import { BusyButton } from '../common/busy-button';
 import { EXPORT_FORMATS } from '../data/route-export';
 
 export type { RouteExportCalls };

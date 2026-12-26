@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import type { LibraryFilter } from './signboard-places';
-import { SEGMENTS, segmentClasses } from '../panels/segment-look';
+import { SEGMENTS, segmentClasses } from '../common/segment-look';
 
 interface LibraryFilterTabsProps {
   value: LibraryFilter;

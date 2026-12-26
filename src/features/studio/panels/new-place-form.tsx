@@ -6,10 +6,10 @@ import type { HotspotKind, HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { BusyButton } from './busy-button';
 import { NEW_PLACE_SIDE_M, squareBox } from './new-place';
 import { NewPlaceKindField } from './new-place-kind-field';
 import { useNewPlaceSave } from './use-new-place-save';
+import { BusyButton } from '../common/busy-button';
 
 interface NewPlaceFormProps {
   /** 'Head' or 'Tail': which end this place is for. */

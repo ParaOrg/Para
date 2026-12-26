@@ -2,7 +2,7 @@ import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
 import { cn } from '@/shared/utils/cn';
 
 import { refusalNext, refusalWords, type Refusal } from './entry-point-words';
-import { noticeClasses } from '../panels/status-look';
+import { noticeClasses } from '../common/status-look';
 
 interface EntryPointRefusalProps {
   refusal: Refusal;

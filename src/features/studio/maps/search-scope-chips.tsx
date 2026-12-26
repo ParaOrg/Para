@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import { SEARCH_SCOPES, type SearchScope } from './search-groups';
-import { chipClasses } from '../panels/chip-look';
+import { chipClasses } from '../common/chip-look';
 
 interface SearchScopeChipsProps {
   scope: SearchScope;

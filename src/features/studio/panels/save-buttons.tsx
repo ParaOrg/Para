@@ -1,6 +1,6 @@
-import { BusyButton } from './busy-button';
 import type { SaveIntent } from './save-intent';
 import { FOOTER_MAIN } from './sheet';
+import { BusyButton } from '../common/busy-button';
 
 interface SaveButtonsProps {
   busyIntent: SaveIntent | null;

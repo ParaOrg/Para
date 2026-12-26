@@ -6,7 +6,7 @@ import { DeleteIcon } from '@/shared/ui/delete-icon';
 import { CloseIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
-import { MENU, MENU_ITEM, MENU_WORDS } from '../../panels/menu-look';
+import { MENU, MENU_ITEM, MENU_WORDS } from '../../common/menu-look';
 import { MoreIcon } from '../../panels/route-line-icons';
 import { useNewMenu } from '../../panels/use-new-menu';
 import { phoneItem, type PhoneAction, type PhoneRead } from '../phone-words';

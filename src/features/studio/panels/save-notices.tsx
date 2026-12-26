@@ -1,7 +1,7 @@
 import type { DirectionRow } from '@/features/routes/model/routes';
 import { cn } from '@/shared/utils/cn';
 
-import { noticeClasses } from './status-look';
+import { noticeClasses } from '../common/status-look';
 import { routeStreets } from '../drawing/streets';
 import type { Drawing } from '../drawing/use-drawing';
 

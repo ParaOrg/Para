@@ -2,7 +2,7 @@ import type { KeyboardEvent, Ref } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
-import { MENU, MENU_ITEM, MENU_WORDS } from './menu-look';
+import { MENU, MENU_ITEM, MENU_WORDS } from '../common/menu-look';
 
 /** One choice in a menu. */
 export interface MenuChoice {

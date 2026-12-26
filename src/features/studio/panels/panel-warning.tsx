@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
 import { cn } from '@/shared/utils/cn';
 
-import { noticeClasses } from './status-look';
+import { noticeClasses } from '../common/status-look';
 
 interface PanelWarningProps {
   text: string;

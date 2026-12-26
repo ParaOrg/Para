@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 
-import { BusyButton } from './busy-button';
+import { BusyButton } from '../common/busy-button';
 
 interface DraftAlertProps {
   /** Why the last press did nothing, in the editor's words; null when nothing failed. */

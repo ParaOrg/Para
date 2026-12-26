@@ -4,7 +4,7 @@ import { cn } from '@/shared/utils/cn';
 
 import { SWITCH_LABELS, SWITCH_OPTIONS, type SwitchOption } from './studio-map';
 import { StudioViewIcon } from './studio-view-icon';
-import { SEGMENTS, segmentClasses } from '../panels/segment-look';
+import { SEGMENTS, segmentClasses } from '../common/segment-look';
 
 interface MapSwitchProps {
   /** The map shown, or the OSM routes page while it covers the map. */

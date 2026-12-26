@@ -2,7 +2,7 @@ import { cn } from '@/shared/utils/cn';
 
 import { InParaCheckIcon } from './osm-table-icons';
 import type { InPara } from './osm-table-query';
-import { statusClasses, type StatusTone } from '../panels/status-look';
+import { statusClasses, type StatusTone } from '../common/status-look';
 
 interface OsmInParaBadgeProps {
   /** Figma's "In Para" property: Yes or No. */

@@ -5,7 +5,7 @@ import { cn } from '@/shared/utils/cn';
 
 import { SWITCH_LABELS, SWITCH_OPTIONS, type SwitchOption } from './studio-map';
 import { StudioViewIcon } from './studio-view-icon';
-import { MENU } from '../panels/menu-look';
+import { MENU } from '../common/menu-look';
 import { useNewMenu } from '../panels/use-new-menu';
 
 interface ViewsMenuProps {

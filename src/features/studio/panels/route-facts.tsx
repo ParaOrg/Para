@@ -5,7 +5,7 @@ import { peso, pesoRange } from '@/features/routes/model/peso';
 import { isLoop, LOOP_WORD, type Direction } from '@/features/routes/model/routes';
 
 import { MODES } from './mode-labels';
-import { statusClasses } from './status-look';
+import { statusClasses } from '../common/status-look';
 
 /**
  * What only the editor sees of a direction, under the trip card the public

@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import { CalendarIcon } from './osm-table-icons';
-import { FIELD_BOX } from '../panels/field-look';
+import { FIELD_BOX } from '../common/field-look';
 
 interface OsmRangeFieldProps {
   label: string;

@@ -1,7 +1,7 @@
 import { cn } from '@/shared/utils/cn';
 
+import { statusClasses, type StatusTone } from '../common/status-look';
 import type { Contribution } from '../data/contributions-read';
-import { statusClasses, type StatusTone } from '../panels/status-look';
 
 type RecordingState = 'waiting' | 'used' | 'withdrawn';
 

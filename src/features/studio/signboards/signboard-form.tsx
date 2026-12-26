@@ -9,8 +9,8 @@ import { SignboardHotspots } from './signboard-hotspots';
 import { SignboardNameField } from './signboard-name-field';
 import { hotspotsOf, withPlaceToggled } from './signboard-places';
 import { useHotspotPicking } from './use-hotspot-picking';
+import { BusyButton } from '../common/busy-button';
 import type { SignboardFacts, SignboardToSave } from '../data/signboard-library-write';
-import { BusyButton } from '../panels/busy-button';
 import { groupPlaces, placeOfBox } from '../panels/places';
 
 interface SignboardFormProps {

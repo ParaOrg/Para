@@ -1,10 +1,10 @@
 import { Button } from '@/design-system/primitives/button';
 
-import { BusyButton } from './busy-button';
 import type { LineStatus } from './line-detail';
 import { SaveButtons } from './save-buttons';
 import type { SaveIntent } from './save-intent';
 import { FOOTER, FOOTER_BESIDE, FOOTER_MAIN } from './sheet';
+import { BusyButton } from '../common/busy-button';
 import type { ReviewAction } from '../data/review-commands';
 
 interface SaveFooterProps {

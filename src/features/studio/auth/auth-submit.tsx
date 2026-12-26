@@ -1,4 +1,4 @@
-import { BusyButton } from '../panels/busy-button';
+import { BusyButton } from '../common/busy-button';
 
 interface AuthSubmitProps {
   label: string;

@@ -1,6 +1,6 @@
 import { Button } from '@/design-system/primitives/button';
 
-import { BusyButton } from './busy-button';
+import { BusyButton } from '../common/busy-button';
 import { discardWaitMessage, type OtherDiscard } from '../data/draft-discard';
 import { lockMessage, type DraftLock } from '../data/draft-lock';
 

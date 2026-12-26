@@ -2,7 +2,7 @@ import { useId, type KeyboardEvent, type Ref } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
-import { MENU_ITEM, MENU_WORDS } from './menu-look';
+import { MENU_ITEM, MENU_WORDS } from '../common/menu-look';
 
 interface AccountMenuListProps {
   ref: Ref<HTMLDivElement>;
