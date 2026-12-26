@@ -4,6 +4,7 @@ import { lngLatSchema } from '@/features/routes/model/geojson-schema';
 import type { LngLat, Segment, StreetRun } from '@/shared/utils/geo';
 
 import { askRouter, askRouterForPreview, type RouterReply } from './router-fetch';
+import { missedSegment, RouterRefusal } from './router-misses';
 
 /**
  * FOSSGIS public OSRM. No API key, and it sends
@@ -21,26 +22,14 @@ const OSRM = 'https://router.project-osrm.org/route/v1/driving';
  * Without a limit the router silently takes the nearest road however far away
  * it is: a click in the La Mesa watershed snapped to Quirino Highway 1.2 km
  * off and looked like success. With the limit the router refuses, and a
- * refused gap is drawn straight, and the toolbar counts it, where it can be
- * seen and fixed.
+ * refused gap is drawn straight, and the toolbar counts it and says why
+ * (router-misses.ts), where it can be seen and fixed.
  */
 const SNAP_RADIUS_M = 25;
 
 /** A straight line: correct topology, wrong geometry, always editable. */
 export function straightSegment(from: LngLat, to: LngLat): Segment {
   return { snap: 'freehand', coordinates: [from, to] };
-}
-
-/** The router answered, and said no. `coordinate` is the point it could not place, when it says. */
-class RouterRefusal extends Error {
-  code: string;
-  coordinate: number | null;
-  constructor(code: string, message: string) {
-    super(`${code}: ${message}`);
-    this.code = code;
-    const m = /coordinate (\d+)/.exec(message);
-    this.coordinate = m ? Number(m[1]) : null;
-  }
 }
 
 const isAbort = (err: unknown) => err instanceof Error && err.name === 'AbortError';
@@ -148,26 +137,26 @@ function streetRuns(steps: OsrmStep[]): StreetRun[] {
  * Only an abort throws: nobody is waiting for the answer any more.
  */
 export async function snapSegments(points: LngLat[], signal?: AbortSignal): Promise<Segment[]> {
-  const straight = (i: number) => straightSegment(points[i], points[i + 1]);
+  const straight = (i: number, why: unknown) => missedSegment(points[i], points[i + 1], why);
   try {
     return await route(points, signal);
   } catch (err) {
     if (isAbort(err)) throw err;
     if (!(err instanceof RouterRefusal) || points.length === 2) {
-      return points.slice(1).map((_, i) => straight(i));
+      return points.slice(1).map((_, i) => straight(i, err));
     }
 
     const out: Segment[] = [];
     for (let i = 0; i < points.length - 1; i++) {
       if (i === err.coordinate || i + 1 === err.coordinate) {
-        out.push(straight(i));
+        out.push(straight(i, err));
         continue;
       }
       try {
         out.push(...(await route([points[i], points[i + 1]], signal)));
       } catch (e) {
         if (isAbort(e)) throw e;
-        out.push(straight(i));
+        out.push(straight(i, e));
       }
     }
     return out;

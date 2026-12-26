@@ -508,6 +508,39 @@ check(
   freehandDash === undefined,
   JSON.stringify(freehandDash),
 );
+const note = page.getByTestId('router-note');
+const noted = await note.innerText().catch(() => 'nothing');
+check(
+  'far click: the strip says why it is straight, with nothing to try again',
+  noted === 'Drawn straight: too far from a road.',
+  noted,
+);
+await discard();
+
+// A router that can't be reached: the stretch is straight, said so, and Try again routes it.
+console.log('== No answer from the router (Sinai Street)');
+const noRouter = (route) => route.abort();
+const ROUTER_URL = /router\.project-osrm\.org|routing\.openstreetmap\.de/;
+await page.route(ROUTER_URL, noRouter);
+// The view Append takes below, so the retry asks for the very stretch recorded there.
+await view([A, B, C, D, E]);
+await drawRoute([A, B]);
+const unanswered = snapModes(await segs());
+const unansweredNote = await note.innerText().catch(() => 'nothing');
+check(
+  'no answer: the stretch is drawn straight, and the strip says the router did not answer',
+  unanswered === 'freehand' && /^Drawn straight: no answer from the router\./.test(unansweredNote),
+  `gaps ${unanswered}, said ${unansweredNote.replace(/\s+/g, ' ')}`,
+);
+await page.unroute(ROUTER_URL, noRouter);
+await note.getByRole('button', { name: 'Try again' }).click();
+await settle();
+s = await segs();
+check(
+  'no answer: Try again asks for it once more, and the road takes its place and the note goes',
+  allSnapped(s, 2) && (await note.count()) === 0,
+  `gaps ${snapModes(s)}, notes ${await note.count()}`,
+);
 await discard();
 
 console.log('== Append (Sinai Street, Novaliches)');
