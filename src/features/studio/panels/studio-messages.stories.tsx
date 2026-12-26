@@ -85,6 +85,7 @@ const boxesLeft = (why: 'draft' | 'failed') =>
       again: { check: [name], place: [name] },
     })),
     isUpdated: false,
+    isRetrying: false,
     onRetry,
   });
 
@@ -97,9 +98,31 @@ export const BoxesLeft: Story = {
   },
 };
 
+/** Try again pressed: said until it is known whether it worked. */
+export const BoxesBeingChecked: Story = {
+  args: {
+    message: boxesLeftMessage({
+      left: [
+        {
+          id: 'philcoa',
+          name: 'Philcoa',
+          why: 'unchecked',
+          again: { check: ['philcoa'], place: ['philcoa'] },
+        },
+      ],
+      isUpdated: false,
+      isRetrying: true,
+      onRetry,
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Checking the boxes of Philcoa…')).toBeVisible();
+  },
+};
+
 /** Try again worked. */
 export const BoxesChecked: Story = {
-  args: { message: boxesLeftMessage({ left: [], isUpdated: true, onRetry }) },
+  args: { message: boxesLeftMessage({ left: [], isUpdated: true, isRetrying: false, onRetry }) },
 };
 
 /** The newest alone; closed, a problem still true is said again. */
