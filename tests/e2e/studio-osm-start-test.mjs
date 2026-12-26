@@ -575,11 +575,12 @@ const selectedPoints = async () =>
         .map((f) => f.properties.index),
     ),
   );
-// Added in Draw, so no router is asked, a little below the map's middle: the camera fits the
-// route with its last point near the edge, so a point past it could land off the map.
+// Added in Draw, so no router is asked, under the map's right half: the hint stands over the middle,
+// and the camera fits the route with its last point near the edge, so a point past it could land off
+// the map.
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
 const canvasBox = await page.locator('canvas.maplibregl-canvas').boundingBox();
-await page.mouse.click(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2 + 90);
+await page.mouse.click(canvasBox.x + canvasBox.width * 0.75, canvasBox.y + canvasBox.height * 0.8);
 await page.waitForTimeout(600);
 await idle();
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
@@ -638,7 +639,7 @@ check(
   'back on the page, the focus off the map (the drawer or the bar), Ctrl+Z, Delete and D leave the map as it was',
   isOsmCheckedOnBack &&
     isFocusOffTheMap &&
-    (await page.getByRole('button', { name: 'Studio view, Playground' }).count()) === 1 &&
+    (await page.getByRole('heading', { name: 'New route' }).isVisible()) &&
     (await pointsShown()) === pointsBefore &&
     (await selectedPoints()) === selectedBefore &&
     (await tool('Snap')) === 'true' &&
@@ -646,15 +647,17 @@ check(
     (await page.locator('dialog[open]').count()) === 0,
   `${await pointsShown()} points, selected ${await selectedPoints()}, focus off the map ${isFocusOffTheMap} (${focusOnBack})`,
 );
-// Forward leaves the focus on the bar's view control, at a phone's width its views menu: the
-// shortcuts work there at once.
-const isOnSwitch = await isFocused(page.getByRole('button', { name: 'Studio view, Playground' }));
+// Forward leaves the focus on what stands at the top: a phone hides the bar while a line is drawn, so
+// on the way out of the card in its place. The shortcuts work there at once.
+const isOnCard = await isFocused(
+  page.getByTestId('route-panel').getByRole('button', { name: 'Close' }).first(),
+);
 await page.keyboard.press('Control+z');
 await page.waitForTimeout(600);
 check(
-  '  on the map again, Ctrl+Z undoes the added point at once, the focus on the views menu: the keys rested',
-  isOnSwitch && (await pointsShown()) === pointsBefore - 1,
-  `${await pointsShown()} points, focus on the views menu ${isOnSwitch}`,
+  '  on the map again, Ctrl+Z undoes the added point at once, the focus on the drawing’s card: the keys rested',
+  isOnCard && (await pointsShown()) === pointsBefore - 1,
+  `${await pointsShown()} points, focus on the card ${isOnCard}`,
 );
 await page.setViewportSize({ width: 1280, height: 800 });
 // The studio learns of the wider window a frame later (a media query's change): done() presses the

@@ -34,6 +34,7 @@ export function DrawHeader({
         <button
           type="button"
           aria-label="Close"
+          data-draw-close
           onClick={onClose}
           className="grid size-11 shrink-0 place-items-center rounded-lg text-para-icon-primary hover:bg-para-surface-hover"
         >
