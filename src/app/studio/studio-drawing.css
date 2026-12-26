@@ -45,7 +45,7 @@
 
 /*
  * The credits' ⓘ and the scale beside it stay in sight: right of the panel, over a phone's sheet,
- * and over the strip where it stands along the foot, with a box's hint, which always shows.
+ * and over the strip and its hint where they stand along the foot.
  */
 [data-app='studio'] [data-clear-of-drawing] {
   bottom: calc(var(--dock-foot, 0px) + var(--strip-at-foot, 0px));
@@ -56,10 +56,7 @@
   left: calc(env(safe-area-inset-left) + var(--panel-room, 0px) + 3rem);
 }
 @media (width < 48rem) {
-  [data-app='studio'] [data-route-drawing] {
-    --strip-at-foot: 4rem;
-  }
-  [data-app='studio'] [data-hotspot-drawing='drawing'] {
+  [data-app='studio'] :is([data-route-drawing], [data-hotspot-drawing='drawing']) {
     --strip-at-foot: 7.25rem;
   }
 }
