@@ -38,7 +38,8 @@
  */
 @media (width < 40rem) {
   [data-app='studio'] [data-hotspot-drawing] {
-    --hint-drop: 3.75rem;
+    --draw-head-room: 3.75rem;
+    --hint-drop: var(--draw-head-room);
   }
 }
 @media (width >= 40rem) {
