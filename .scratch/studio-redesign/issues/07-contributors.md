@@ -35,7 +35,7 @@ A recording's place still leaves the map at once on any no. A withdrawal takes t
 
 ## Left out, for the owner
 
-- **"Choose one" as the mode** when a recording does not say its ride: a save without a mode is not possible today, and what a save needs is not this step's to change.
+- **"Choose one" as the mode** when a recording does not say its ride: left out at first, built after the owner's yes (2026-12-27). Nothing is saved until a vehicle is chosen, also after a reload, when the recording's ride is no longer known.
 - **A round R for Routes on the map**: the studio's own route sign stands there.
 
 ## Left for later steps

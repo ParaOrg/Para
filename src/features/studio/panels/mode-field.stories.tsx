@@ -33,6 +33,20 @@ export const Jeepney: Story = {
   },
 };
 
+/** Drawn from a recording that does not say its ride: none is taken for it, and one is asked for. */
+export const ToChoose: Story = {
+  args: { mode: null, hint: 'The recording does not say. Choose the one you know.' },
+  play: async ({ args, canvasElement }) => {
+    const mode = within(canvasElement).getByRole('combobox', { name: 'Vehicle' });
+    await expect(mode).toHaveDisplayValue('Choose one');
+    await expect(mode).toHaveAccessibleDescription(
+      'The recording does not say. Choose the one you know.',
+    );
+    await userEvent.selectOptions(mode, 'Jeepney');
+    await expect(args.onChange).toHaveBeenCalledWith('jeepney');
+  },
+};
+
 /** A route saved as P2P before it was retired: its mode shows, and Bus is there to switch to. */
 export const SavedAsP2P: Story = {
   args: { mode: 'p2p' },

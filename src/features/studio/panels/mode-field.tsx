@@ -3,11 +3,13 @@ import { useId } from 'react';
 import { SelectField } from '@/design-system/primitives/select-field';
 import { lineOfMode } from '@/features/routes/model/busway';
 import { isLineMode, type TransportMode } from '@/features/routes/model/routes';
+import { cn } from '@/shared/utils/cn';
 
 import { modeChoices } from './mode-choices';
 
 interface ModeFieldProps {
-  mode: TransportMode;
+  /** Null while none is chosen: the field asks for one. */
+  mode: TransportMode | null;
   /**
    * The route's facts belong to the route: locked for a return trip and a retried new route, and
    * a saved line's mode for good.
@@ -30,14 +32,24 @@ export function ModeField({ mode, isLocked, onChange, hint }: ModeFieldProps) {
     if (picked) onChange(picked.value);
   };
   return (
-    <div className="flex flex-col gap-1.5">
+    <div
+      className={cn(
+        'flex flex-col gap-1.5',
+        mode === null && '[&_select]:text-para-text-secondary',
+      )}
+    >
       <SelectField
         label="Vehicle"
-        disabled={isLocked || (isLineMode(mode) && lineOfMode(mode) === null)}
-        value={mode}
+        disabled={isLocked || (mode !== null && isLineMode(mode) && lineOfMode(mode) === null)}
+        value={mode ?? ''}
         aria-describedby={hint ? hintId : undefined}
         onChange={(e) => handleChange(e.target.value)}
       >
+        {mode === null && (
+          <option value="" disabled hidden>
+            Choose one
+          </option>
+        )}
         {choices.map((m) => (
           <option key={m.value} value={m.value}>
             {m.label}

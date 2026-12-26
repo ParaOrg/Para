@@ -17,7 +17,8 @@
 // drawing whose ends are changed onto another route after a publish that failed leaves two drafts,
 // both refused; so is the one left behind by a request that failed, once the other is published. A
 // line turned round whose save failed is in its draft one way, with that way's use. A publish that
-// was made and never answered has the map read again, and stores no second draft.
+// was made and never answered has the map read again, and stores no second draft. A route from a
+// recording that does not say its ride is not saved until its vehicle is chosen.
 import { chromium } from 'playwright';
 
 import { answerQuestion } from './lib/answer-question.mjs';
@@ -513,6 +514,37 @@ check(
   ),
   `${state(route)}, ${await said()}`,
 );
+
+// ------------------------------------------------ a recording that does not say its ride
+const vehicle = page.getByLabel('Vehicle', { exact: true });
+const CHOOSE = 'Choose the vehicle to save this route.';
+const areSavesOff = async () =>
+  (await vehicle.inputValue()) === '' &&
+  (await text()).includes(CHOOSE) &&
+  (await button('Save as draft').isDisabled()) &&
+  (await button('Publish', sidebar()).isDisabled());
+ride.vehicle = 'other';
+await begin(route);
+check(
+  'from a recording that does not say its ride, no vehicle is taken for it, and nothing can be saved',
+  (await areSavesOff()) &&
+    (await text()).includes('The recording does not say. Choose the one you know.') &&
+    db.tables.draft.length === 0,
+  await text(),
+);
+await page.reload({ waitUntil: 'load' });
+await drawing();
+await openDetails(page);
+check('  nor after a reload', await areSavesOff(), await text());
+await vehicle.selectOption('uv_express');
+await waitFor(() => button('Save as draft').isEnabled());
+await button('Save as draft').click();
+check(
+  '  and the one chosen is the one saved',
+  await waitFor(() => db.tables.draft[0]?.payload.route?.mode === 'uv_express'),
+  `${JSON.stringify(db.tables.draft[0]?.payload.route)}, ${await said()}`,
+);
+ride.vehicle = 'jeep';
 
 // ------------------------------------------------ ends changed onto another route between two presses
 // Another route between the same ends, told apart by its via, with neither way drawn yet.
