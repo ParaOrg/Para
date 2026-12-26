@@ -17,13 +17,13 @@ answered by stand-ins (`lib/stand-ins.mjs`):
   suites draw with, from their source repositories, over one made-up tile (`fixtures/basemap/`,
   its README for sources and licences);
 - the database (the address in `.env.local`): the studio's reads of its route tables, built at
-  run time from the published map in `public/data/` (`fixtures/route-tables.mjs`, its header for
-  what is copied and what is made up) and answered strictly (`lib/route-tables-stand-in.mjs`):
-  anything else sent there fails the suite, naming it. Since the drawing suites click the
-  published lines, centred on a fixed vertex of the drawn-on line (`SUBJECT_CENTRE`,
-  `lib/subject-line.mjs`) rather than its middle, which moves with any vertex a publish adds or
-  drops, a publish that reshapes the line near that vertex, or removes it, may leave the
-  router's recorded answers short: a miss names its request, and re-recording fixes it;
+  run time from one published map kept beside the router's answers (`fixtures/frozen-map.mjs`;
+  `fixtures/route-tables.mjs`, its header for what is copied and what is made up) and answered
+  strictly (`lib/route-tables-stand-in.mjs`): anything else sent there fails the suite, naming it.
+  The drawing suites click that map's lines, centred on a fixed vertex of the drawn-on line
+  (`SUBJECT_CENTRE`, `lib/subject-line.mjs`), and the recorded answers fit those clicks. A publish
+  changes `public/data/` at any hour and does not reach them; the live runs below draw on the
+  live tables;
 - Turnstile (challenges.cloudflare.com): Cloudflare's script, as the always-passing stand-in of
   `lib/fake-turnstile.mjs`, so a page showing the check (the studio's sign-in) gets its token
   without Cloudflare; a suite that tests the check keeps its own (`fakeTurnstile`);
@@ -44,6 +44,7 @@ it merges.
 
     PARA_LIVE_SERVICES=1 node tests/e2e/snap-test.mjs        # a suite against the live services
     node scripts/research/record-osrm.mjs                    # re-record the router's answers
+    node scripts/research/freeze-published-map.mjs           # keep today's published map instead, then re-record
 
 **A local script that opens a browser** (a one-off harness, a measurement, a screenshot run)
 gets the same rule from its first run: it routes every request that is not to its own local
@@ -168,7 +169,7 @@ failure banner. Back online it delays the map file past the worker's 3 s and
 expects "Not refreshed · map as of <date>", gone by itself a few seconds later, then changes a byte of the built
 worker and expects "Update Para!" to appear, wait, and work.
 
-The tests read what the map holds today (the published map for `/`, the live tables for the studio) and assert on that, so adding
+The tests read what the map holds today (the published map for `/`; for the studio the live tables, or the kept map on a run with the stand-ins) and assert on that, so adding
 routes and hotspots does not break them. commuter-test's count grows with the
 data (some sixteen checks for a hotspot with routes through it, a few for
 one without); a check the data cannot support prints `SKIP`. commuter-test and

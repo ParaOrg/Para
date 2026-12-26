@@ -1,5 +1,5 @@
 // The database's stand-in for the studio's reads of its route tables: route, route_variant,
-// route_stop and stop, answered from fixtures/route-tables.mjs (built from the published map) the
+// route_stop and stop, answered from fixtures/route-tables.mjs (built from the kept map) the
 // way PostgREST answers them. It is strict: a table, a column, a filter, an order, a header or a
 // method it does not know is refused and named, never answered as if it were understood. A write
 // is refused the same way. lib/stand-ins.mjs applies it to the database's own address.

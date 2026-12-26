@@ -1,8 +1,9 @@
 // A road route also stops at a hintuan beside its line (ADR 0013): a box within
 // 20 m of the line, on the right of travel, the line alongside for 15 m at least
 // and turning no more than 45° where it comes nearest, at a place none of whose
-// boxes the line passes, and not of the route's own ends' places. Measured on the
-// published map of 2026-11-30, whose cases are held here
+// boxes the line passes, and not of the route's own ends' places. Its named cases
+// are read on a kept map (tests/e2e/fixtures/frozen-map.mjs), which no publish
+// changes; what must hold for every route is asked of today's published map
 // (src/features/routes/geo/beside.ts, src/features/routes/model/stops-along.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/beside-test.mjs
@@ -12,6 +13,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { frozenMap, publishedMap } from '../e2e/fixtures/frozen-map.mjs';
 import { besideAt } from '../../src/features/routes/geo/beside.ts';
 import { passIndex } from '../../src/features/routes/geo/pass.ts';
 import { passStretches } from '../../src/features/routes/geo/pass-runs.ts';
@@ -58,29 +60,30 @@ const besideStretches = (v, hotspots) => besideStretchesBy(besideStops, v, hotsp
 before(() => setBeside(besideReader(besideStops)));
 after(() => setBeside(null));
 
-/** A committed file under public/data/, as JSON. */
-const publicData = (path) =>
-  JSON.parse(readFileSync(new URL(`../../public/data/${path}`, import.meta.url), 'utf8'));
-
-/** The committed map as the app reads it, each drawn direction with its full line. */
-const map = (() => {
-  const index = readIndexFile(publicData('index.v6.json'), 'index.v6.json');
+/** A map as the app reads it, each drawn direction with its full line. */
+const asRead = ({ index: file, lines }) => {
+  const index = readIndexFile(file, 'index.v6.json');
+  const lineFiles = new Map(lines.map((line) => [line.id, line]));
   const directions = index.directions
     .filter((v) => v.shape)
-    .map((v) => ({ ...v, shape: readLineFile(publicData(`lines/${v.id}.json`), v.id) }))
+    .map((v) => ({ ...v, shape: readLineFile(lineFiles.get(v.id), v.id) }))
     .filter((v) => v.shape);
   return { ...index, directions };
-})();
+};
+/** The kept map, for the cases that name a route or a place. */
+const map = asRead(frozenMap());
+/** Today's published map, for what must hold for every route. */
+const published = asRead(publishedMap());
 
 const direction = (route, name) => {
   const v = map.directions.find((x) => x.route?.name === route && x.name === name);
-  assert.ok(v, `${route} · ${name} is on the published map`);
+  assert.ok(v, `${route} · ${name} is on the kept map`);
   return v;
 };
 /** A direction by its id, which a renamed place leaves as it is; `name` says which, for the message. */
 const directionById = (id, name) => {
   const v = map.directions.find((x) => x.id === id);
-  assert.ok(v, `${name} (${id}) is on the published map`);
+  assert.ok(v, `${name} (${id}) is on the kept map`);
   return v;
 };
 const boxesNamed = (name) => map.hotspots.filter((s) => s.name === name);
@@ -205,8 +208,8 @@ test('the route’s own ends are the 5 m rule’s alone: no beside box of their 
   const ids = stopsOf(v);
   assert.ok(!ids.includes('SM Fairview Main'), 'SM Fairview Main, 12 m off, is the End’s place');
   // The Start and the End sit only on boxes the 5 m rule passes (end-boxes.ts): a beside box never moves them.
-  for (const x of map.directions.filter((d) => d.route && !d.route.isLoop)) {
-    const ends = directionEndBoxes(x, map.hotspots, travelLine(x, map.hotspots));
+  for (const x of published.directions.filter((d) => d.route && !d.route.isLoop)) {
+    const ends = directionEndBoxes(x, published.hotspots, travelLine(x, published.hotspots));
     for (const p of [ends.headPass, ends.tailPass].filter(Boolean))
       assert.ok(passes(x, p.hotspot), `${x.id}: ${p.hotspot.name} is passed`);
   }
@@ -251,12 +254,17 @@ test('the green stretch runs beside the box, and the line file lists it; a line 
 
 test('the hotspot side links what the route side links: every published direction, every hintuan', () => {
   let beside = 0;
-  for (const v of map.directions.filter((x) => x.route)) {
+  for (const v of published.directions.filter((x) => x.route)) {
     const line = directionLine(v);
-    const along = hintuansAlong(line, map.hotspots, v.route, travelEndsOf(v, map.hotspots));
-    for (const s of map.hotspots.filter((h) => h.kind === 'hintuan' && h.area)) {
+    const along = hintuansAlong(
+      line,
+      published.hotspots,
+      v.route,
+      travelEndsOf(v, published.hotspots),
+    );
+    for (const s of published.hotspots.filter((h) => h.kind === 'hintuan' && h.area)) {
       // The box's own bound with it, as a save passes it (hotspot-save-input.ts).
-      const boxes = { box: s, hotspots: map.hotspots };
+      const boxes = { box: s, hotspots: published.hotspots };
       const fromBox = linksThrough(hotspotRing(s), [v], s.line ?? null, boxes, s.bound ?? null);
       const fromLine = along.find((a) => a.hotspot.id === s.id);
       assert.equal(fromBox.length === 1, !!fromLine, `${v.id} · ${s.name}`);
@@ -270,9 +278,14 @@ test('the hotspot side links what the route side links: every published directio
 });
 
 test('a train, the ferry and the Carousel stop only where they pass', () => {
-  for (const v of map.directions.filter((x) => x.route && isLineMode(x.route.mode))) {
+  for (const v of published.directions.filter((x) => x.route && isLineMode(x.route.mode))) {
     const line = directionLine(v);
-    for (const a of hintuansAlong(line, map.hotspots, v.route, travelEndsOf(v, map.hotspots)))
+    for (const a of hintuansAlong(
+      line,
+      published.hotspots,
+      v.route,
+      travelEndsOf(v, published.hotspots),
+    ))
       assert.ok(passes(v, a.hotspot), `${v.id}: ${a.hotspot.name}`);
   }
 });

@@ -18,7 +18,7 @@
 // port instead (serveBasemapOverHttps), with the same answers.
 //
 // The database (the address the dev server's build is configured with): the studio's reads of its
-// route tables, answered from the published map (route-tables-stand-in.mjs). Anything else sent
+// route tables, answered from the kept map (route-tables-stand-in.mjs). Anything else sent
 // to /rest/v1/, a write included, fails the suite, naming it. A suite with its own page.route for
 // the database (fake-studio-db, save-studio) keeps it: a page's route is asked first.
 //
