@@ -12,13 +12,14 @@
 /* Button. A Primary filled with a card's colours, as a timeline's own is, keeps them: only one in the
    brand's is the studio's. */
 [data-app='studio'] [data-button] {
-  min-height: var(--studio-control-height);
   gap: 0.5rem;
   border-radius: var(--radius-xl);
 }
+[data-app='studio'] [data-button][data-size='base'] {
+  padding-block: var(--studio-control-block);
+}
 [data-app='studio'] [data-button][data-size='small'] {
-  min-height: var(--studio-control-small-height);
-  padding-inline: 1rem;
+  padding: var(--studio-control-small-block) 1rem;
   white-space: nowrap;
 }
 
