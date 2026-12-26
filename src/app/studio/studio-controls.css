@@ -18,9 +18,16 @@
 [data-app='studio'] [data-button][data-size='base'] {
   padding-block: var(--studio-control-block);
 }
+/* Below 384 px three of these share a footer: there they stand closer in and may break their words,
+   so none runs off the screen. */
 [data-app='studio'] [data-button][data-size='small'] {
-  padding: var(--studio-control-small-block) 1rem;
-  white-space: nowrap;
+  padding: var(--studio-control-small-block) 0.75rem;
+}
+@media (width >= 24rem) {
+  [data-app='studio'] [data-button][data-size='small'] {
+    padding-inline: 1rem;
+    white-space: nowrap;
+  }
 }
 
 [data-app='studio'] [data-button='primary'].bg-brand-surface {
