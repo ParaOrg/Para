@@ -1616,6 +1616,8 @@ db.tables.draft.length = db.tables.contribution_use.length = 0;
 await back();
 await open('Bahay to Opisina');
 await page.getByRole('button', { name: /^Use this line/ }).click();
+await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
+await openDetails(page);
 await page.getByTestId('save-head').selectOption({ label: 'Fairview Terminal' });
 await page.getByTestId('save-tail').selectOption({ label: 'Cubao Terminal' });
 const form = page.getByTestId('sidebar');

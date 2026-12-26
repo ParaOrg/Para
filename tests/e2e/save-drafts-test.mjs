@@ -582,10 +582,12 @@ check(
   (await pointsShown()) === OUT.length,
   `${await pointsShown()} points`,
 );
+await done();
 check(
   '  a published route with no draft opens as Published',
   /Status\s+Published/.test(await page.getByTestId('line-detail').innerText()),
 );
+await page.getByRole('button', { name: 'Back to the line' }).click();
 // Edit route opens in Move, where a click adds nothing: Snap, to add.
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
 await go(at(0, 0), 15);
@@ -1230,7 +1232,12 @@ check(
   await done();
   await page.getByTestId('save-head').selectOption({ label: 'Turned Head' });
   await page.getByTestId('save-tail').selectOption({ label: 'Turned Tail' });
-  const reverse = () => page.getByRole('button', { name: 'Reverse' }).click();
+  /** The line turned round, back on it, and its details again. */
+  const reverse = async () => {
+    await page.getByRole('button', { name: 'Back to the line' }).click();
+    await page.getByRole('button', { name: 'Reverse' }).click();
+    await done();
+  };
   await reverse();
   db.fault = (_method, table) => table === 'publish_draft';
   await publishButton().click();

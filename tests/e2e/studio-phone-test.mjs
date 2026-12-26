@@ -516,8 +516,10 @@ check(
 {
   const [first, second] = await Promise.all((await cp()).slice(0, 2).map(proj));
   await touch('touchStart', [finger(...first)]);
-  await page.waitForTimeout(650);
-  const said = await page.getByText('Tap more points to add them.').count();
+  const hint = page.getByText('Tap more points to add them.');
+  // Held until it is taken for a hold, which a slow page draws late.
+  await hint.waitFor({ timeout: 5000 }).catch(() => undefined);
+  const said = await hint.count();
   await touch('touchEnd', []);
   await page.waitForTimeout(300);
   const held = await selectedPoints();
