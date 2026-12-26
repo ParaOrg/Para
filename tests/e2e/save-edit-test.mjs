@@ -927,7 +927,7 @@ async function openToEdit(p, lat) {
 }
 /** On a phone, from the route's details back to its line, its list of points open. */
 async function openPoints(p) {
-  await p.getByRole('button', { name: 'Back to the line' }).tap();
+  await p.getByRole('button', { name: 'Back to map' }).tap();
   await p.getByRole('button', { name: 'Show the points' }).first().tap();
   await p.getByRole('button', { name: /^Point 2:/ }).waitFor({ timeout: 5000 });
 }
@@ -1074,7 +1074,7 @@ for (const { isNew, name, lat } of DRAFT_KINDS) {
   );
   await showForm();
   // The next line's form is a new one.
-  await form.getByRole('button', { name: 'Back to the line' }).tap();
+  await form.getByRole('button', { name: 'Back to map' }).tap();
   await discardDrawing(handset);
   await handset.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
   await handset.getByRole('menuitem', { name: /^Route(?! from)/ }).tap();
