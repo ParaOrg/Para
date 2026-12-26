@@ -1,22 +1,32 @@
-// The commuter redesign's colours (src/design-system/foundation/commuter-colours.css): each one has
-// a light and a dark value that resolves, a utility of its own, and words that can be read on
-// what they stand on, in both.
+// The commuter redesign's colours: those it shares with the studio (para-colours.css) and its own
+// (commuter-colours.css). Each one has a light and a dark value that resolves, a utility of its
+// own, and words that can be read on what they stand on, in both.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const css = read('../../src/design-system/foundation/commuter-colours.css');
+const FILES = [
+  ['para', read('../../src/design-system/foundation/para-colours.css')],
+  ['commuter', read('../../src/design-system/foundation/commuter-colours.css')],
+];
 const tokens = read('../../src/design-system/foundation/tokens.css');
 
-/** The custom properties a block sets, by name without the --commuter- prefix. */
-function declared(selector) {
+/** The custom properties a file's block sets, by name without the file's prefix. */
+function declaredIn([prefix, css], selector) {
   const start = css.indexOf(selector + ' {');
-  assert.ok(start >= 0, `no ${selector} block`);
+  assert.ok(start >= 0, `no ${selector} block in ${prefix}-colours.css`);
   const body = css.slice(start, css.indexOf('\n}', start));
-  return new Map(
-    [...body.matchAll(/^\s*--commuter-([a-z0-9-]+):\s*([^;]+);/gm)].map((m) => [m[1], m[2]]),
-  );
+  const declarations = new RegExp(`^\\s*--${prefix}-([a-z0-9-]+):\\s*([^;]+);`, 'gm');
+  return [...body.matchAll(declarations)].map((m) => [m[1], m[2]]);
+}
+
+/** Both files' colours, which share no name. */
+function declared(selector) {
+  const all = FILES.flatMap((file) => declaredIn(file, selector));
+  const byName = new Map(all);
+  assert.equal(byName.size, all.length, 'a colour is in both files');
+  return byName;
 }
 
 const LIGHT = declared("[data-appearance='light']");
@@ -53,9 +63,10 @@ test('every colour has a light and a dark value, in one order, and each resolves
 });
 
 test('every colour is a utility', () => {
-  const utilities = [
-    ...css.matchAll(/^\s*--color-commuter-([a-z0-9-]+): var\(--commuter-([a-z0-9-]+)\);/gm),
-  ];
+  const utilities = FILES.flatMap(([prefix, css]) => {
+    const line = `^\\s*--color-${prefix}-([a-z0-9-]+): var\\(--${prefix}-([a-z0-9-]+)\\);`;
+    return [...css.matchAll(new RegExp(line, 'gm'))];
+  });
   assert.ok(utilities.every((m) => m[1] === m[2]));
   assert.deepEqual(
     utilities.map((m) => m[1]),
@@ -94,7 +105,7 @@ for (const [appearance, colours] of [
   test(`words are at least 4.5 to 1 on their ground, in ${appearance}`, () => {
     const faint = WORDS_ON.map(([words, ground]) => {
       const pair = [words, ground].map((name) => {
-        assert.ok(colours.has(name), `no --commuter-${name}`);
+        assert.ok(colours.has(name), `no colour named ${name}`);
         return hexOf(colours.get(name));
       });
       return [`${words} on ${ground}`, contrast(...pair)];

@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 /**
- * The commuter redesign's colours (commuter-colours.css), light beside dark. Each swatch wears the
- * utility class printed under it, so a drift from the commuter Figma file's "Commuter color"
- * collection shows here.
+ * The commuter redesign's colours, light beside dark: those it shares with the studio
+ * (para-colours.css) and its own (commuter-colours.css). Each swatch wears the utility class printed
+ * under it, so a drift from the commuter Figma file's "Commuter color" collection shows here.
  */
 
 interface Colour {
@@ -25,17 +25,17 @@ const GROUPS: readonly ColourGroup[] = [
   {
     title: 'Surface',
     colours: [
-      { figma: 'surface/page', kind: 'bg', cls: 'bg-commuter-surface-page' },
-      { figma: 'surface/default', kind: 'bg', cls: 'bg-commuter-surface-default' },
-      { figma: 'surface/raised', kind: 'bg', cls: 'bg-commuter-surface-raised' },
-      { figma: 'surface/sunken', kind: 'bg', cls: 'bg-commuter-surface-sunken' },
-      { figma: 'surface/hover', kind: 'bg', cls: 'bg-commuter-surface-hover' },
-      { figma: 'surface/pressed', kind: 'bg', cls: 'bg-commuter-surface-pressed' },
-      { figma: 'surface/selected', kind: 'bg', cls: 'bg-commuter-surface-selected' },
-      { figma: 'surface/selected-hover', kind: 'bg', cls: 'bg-commuter-surface-selected-hover' },
-      { figma: 'surface/disabled', kind: 'bg', cls: 'bg-commuter-surface-disabled' },
-      { figma: 'surface/inverse', kind: 'bg', cls: 'bg-commuter-surface-inverse' },
-      { figma: 'surface/scrim', kind: 'bg', cls: 'bg-commuter-surface-scrim' },
+      { figma: 'surface/page', kind: 'bg', cls: 'bg-para-surface-page' },
+      { figma: 'surface/default', kind: 'bg', cls: 'bg-para-surface-default' },
+      { figma: 'surface/raised', kind: 'bg', cls: 'bg-para-surface-raised' },
+      { figma: 'surface/sunken', kind: 'bg', cls: 'bg-para-surface-sunken' },
+      { figma: 'surface/hover', kind: 'bg', cls: 'bg-para-surface-hover' },
+      { figma: 'surface/pressed', kind: 'bg', cls: 'bg-para-surface-pressed' },
+      { figma: 'surface/selected', kind: 'bg', cls: 'bg-para-surface-selected' },
+      { figma: 'surface/selected-hover', kind: 'bg', cls: 'bg-para-surface-selected-hover' },
+      { figma: 'surface/disabled', kind: 'bg', cls: 'bg-para-surface-disabled' },
+      { figma: 'surface/inverse', kind: 'bg', cls: 'bg-para-surface-inverse' },
+      { figma: 'surface/scrim', kind: 'bg', cls: 'bg-para-surface-scrim' },
       { figma: 'surface/note', kind: 'bg', cls: 'bg-commuter-surface-note' },
       { figma: 'surface/edge', kind: 'border', cls: 'border-commuter-surface-edge' },
     ],
@@ -43,88 +43,88 @@ const GROUPS: readonly ColourGroup[] = [
   {
     title: 'Action',
     colours: [
-      { figma: 'action/primary', kind: 'bg', cls: 'bg-commuter-action-primary' },
-      { figma: 'action/primary-hover', kind: 'bg', cls: 'bg-commuter-action-primary-hover' },
-      { figma: 'action/primary-pressed', kind: 'bg', cls: 'bg-commuter-action-primary-pressed' },
-      { figma: 'action/secondary', kind: 'bg', cls: 'bg-commuter-action-secondary' },
-      { figma: 'action/secondary-hover', kind: 'bg', cls: 'bg-commuter-action-secondary-hover' },
+      { figma: 'action/primary', kind: 'bg', cls: 'bg-para-action-primary' },
+      { figma: 'action/primary-hover', kind: 'bg', cls: 'bg-para-action-primary-hover' },
+      { figma: 'action/primary-pressed', kind: 'bg', cls: 'bg-para-action-primary-pressed' },
+      { figma: 'action/secondary', kind: 'bg', cls: 'bg-para-action-secondary' },
+      { figma: 'action/secondary-hover', kind: 'bg', cls: 'bg-para-action-secondary-hover' },
       {
         figma: 'action/secondary-pressed',
         kind: 'bg',
-        cls: 'bg-commuter-action-secondary-pressed',
+        cls: 'bg-para-action-secondary-pressed',
       },
-      { figma: 'action/disabled', kind: 'bg', cls: 'bg-commuter-action-disabled' },
+      { figma: 'action/disabled', kind: 'bg', cls: 'bg-para-action-disabled' },
     ],
   },
   {
     title: 'Status',
     colours: [
-      { figma: 'status/success', kind: 'bg', cls: 'bg-commuter-status-success' },
-      { figma: 'status/warning', kind: 'bg', cls: 'bg-commuter-status-warning' },
-      { figma: 'status/danger', kind: 'bg', cls: 'bg-commuter-status-danger' },
-      { figma: 'status/info', kind: 'bg', cls: 'bg-commuter-status-info' },
+      { figma: 'status/success', kind: 'bg', cls: 'bg-para-status-success' },
+      { figma: 'status/warning', kind: 'bg', cls: 'bg-para-status-warning' },
+      { figma: 'status/danger', kind: 'bg', cls: 'bg-para-status-danger' },
+      { figma: 'status/info', kind: 'bg', cls: 'bg-para-status-info' },
     ],
   },
   {
     title: 'Text',
     colours: [
-      { figma: 'text/primary', kind: 'text', cls: 'text-commuter-text-primary' },
-      { figma: 'text/secondary', kind: 'text', cls: 'text-commuter-text-secondary' },
-      { figma: 'text/tertiary', kind: 'text', cls: 'text-commuter-text-tertiary' },
-      { figma: 'text/disabled', kind: 'text', cls: 'text-commuter-text-disabled' },
+      { figma: 'text/primary', kind: 'text', cls: 'text-para-text-primary' },
+      { figma: 'text/secondary', kind: 'text', cls: 'text-para-text-secondary' },
+      { figma: 'text/tertiary', kind: 'text', cls: 'text-para-text-tertiary' },
+      { figma: 'text/disabled', kind: 'text', cls: 'text-para-text-disabled' },
       {
         figma: 'text/inverse',
         kind: 'text',
-        cls: 'text-commuter-text-inverse',
-        ground: 'bg-commuter-surface-inverse',
+        cls: 'text-para-text-inverse',
+        ground: 'bg-para-surface-inverse',
       },
       {
         figma: 'text/on-action',
         kind: 'text',
-        cls: 'text-commuter-text-on-action',
-        ground: 'bg-commuter-action-primary',
+        cls: 'text-para-text-on-action',
+        ground: 'bg-para-action-primary',
       },
-      { figma: 'text/action', kind: 'text', cls: 'text-commuter-text-action' },
-      { figma: 'text/success', kind: 'text', cls: 'text-commuter-text-success' },
-      { figma: 'text/warning', kind: 'text', cls: 'text-commuter-text-warning' },
-      { figma: 'text/danger', kind: 'text', cls: 'text-commuter-text-danger' },
-      { figma: 'text/info', kind: 'text', cls: 'text-commuter-text-info' },
+      { figma: 'text/action', kind: 'text', cls: 'text-para-text-action' },
+      { figma: 'text/success', kind: 'text', cls: 'text-para-text-success' },
+      { figma: 'text/warning', kind: 'text', cls: 'text-para-text-warning' },
+      { figma: 'text/danger', kind: 'text', cls: 'text-para-text-danger' },
+      { figma: 'text/info', kind: 'text', cls: 'text-para-text-info' },
     ],
   },
   {
     title: 'Icon',
     colours: [
-      { figma: 'icon/primary', kind: 'text', cls: 'text-commuter-icon-primary' },
-      { figma: 'icon/secondary', kind: 'text', cls: 'text-commuter-icon-secondary' },
-      { figma: 'icon/disabled', kind: 'text', cls: 'text-commuter-icon-disabled' },
+      { figma: 'icon/primary', kind: 'text', cls: 'text-para-icon-primary' },
+      { figma: 'icon/secondary', kind: 'text', cls: 'text-para-icon-secondary' },
+      { figma: 'icon/disabled', kind: 'text', cls: 'text-para-icon-disabled' },
       {
         figma: 'icon/inverse',
         kind: 'text',
-        cls: 'text-commuter-icon-inverse',
-        ground: 'bg-commuter-surface-inverse',
+        cls: 'text-para-icon-inverse',
+        ground: 'bg-para-surface-inverse',
       },
       {
         figma: 'icon/on-action',
         kind: 'text',
-        cls: 'text-commuter-icon-on-action',
-        ground: 'bg-commuter-action-primary',
+        cls: 'text-para-icon-on-action',
+        ground: 'bg-para-action-primary',
       },
-      { figma: 'icon/action', kind: 'text', cls: 'text-commuter-icon-action' },
-      { figma: 'icon/success', kind: 'text', cls: 'text-commuter-icon-success' },
-      { figma: 'icon/warning', kind: 'text', cls: 'text-commuter-icon-warning' },
-      { figma: 'icon/danger', kind: 'text', cls: 'text-commuter-icon-danger' },
-      { figma: 'icon/info', kind: 'text', cls: 'text-commuter-icon-info' },
+      { figma: 'icon/action', kind: 'text', cls: 'text-para-icon-action' },
+      { figma: 'icon/success', kind: 'text', cls: 'text-para-icon-success' },
+      { figma: 'icon/warning', kind: 'text', cls: 'text-para-icon-warning' },
+      { figma: 'icon/danger', kind: 'text', cls: 'text-para-icon-danger' },
+      { figma: 'icon/info', kind: 'text', cls: 'text-para-icon-info' },
     ],
   },
   {
     title: 'Border',
     colours: [
-      { figma: 'border/subtle', kind: 'border', cls: 'border-commuter-border-subtle' },
-      { figma: 'border/default', kind: 'border', cls: 'border-commuter-border-default' },
-      { figma: 'border/strong', kind: 'border', cls: 'border-commuter-border-strong' },
-      { figma: 'border/control', kind: 'border', cls: 'border-commuter-border-control' },
-      { figma: 'border/focus', kind: 'border', cls: 'border-commuter-border-focus' },
-      { figma: 'border/selected', kind: 'border', cls: 'border-commuter-border-selected' },
+      { figma: 'border/subtle', kind: 'border', cls: 'border-para-border-subtle' },
+      { figma: 'border/default', kind: 'border', cls: 'border-para-border-default' },
+      { figma: 'border/strong', kind: 'border', cls: 'border-para-border-strong' },
+      { figma: 'border/control', kind: 'border', cls: 'border-para-border-control' },
+      { figma: 'border/focus', kind: 'border', cls: 'border-para-border-focus' },
+      { figma: 'border/selected', kind: 'border', cls: 'border-para-border-selected' },
     ],
   },
   {
@@ -279,7 +279,7 @@ function Swatch({ figma, kind, cls, ground = '' }: Colour) {
       <div
         className={
           'grid h-12 place-items-center rounded-lg border ' +
-          (kind === 'border' ? 'border-4 ' : 'border-commuter-border-default ') +
+          (kind === 'border' ? 'border-4 ' : 'border-para-border-default ') +
           cls +
           ' ' +
           ground
@@ -287,8 +287,8 @@ function Swatch({ figma, kind, cls, ground = '' }: Colour) {
       >
         {kind === 'text' && <span className="text-lg font-semibold">Aa</span>}
       </div>
-      <p className="mt-1.5 text-xs font-medium break-all text-commuter-text-primary">{figma}</p>
-      <p className="text-xs break-all text-commuter-text-secondary">{cls}</p>
+      <p className="mt-1.5 text-xs font-medium break-all text-para-text-primary">{figma}</p>
+      <p className="text-xs break-all text-para-text-secondary">{cls}</p>
     </div>
   );
 }
@@ -299,13 +299,13 @@ interface PanelProps {
 
 function Panel({ appearance }: PanelProps) {
   return (
-    <div data-appearance={appearance} className="flex-1 bg-commuter-surface-default p-6">
-      <h1 className="mb-6 text-xl font-bold text-commuter-text-primary">
+    <div data-appearance={appearance} className="flex-1 bg-para-surface-default p-6">
+      <h1 className="mb-6 text-xl font-bold text-para-text-primary">
         {appearance === 'light' ? 'Light' : 'Dark'}
       </h1>
       {GROUPS.map(({ title, colours }) => (
         <section key={title} className="mb-8">
-          <h2 className="mb-3 text-sm font-semibold text-commuter-text-primary">{title}</h2>
+          <h2 className="mb-3 text-sm font-semibold text-para-text-primary">{title}</h2>
           <div className="flex flex-wrap gap-4">
             {colours.map((colour) => (
               <Swatch key={colour.figma} {...colour} />

@@ -1,0 +1,181 @@
+/*
+ * The colours both of Para's designs share, light and dark: the groups the commuter Figma file's
+ * "Commuter color" and the studio Figma file's "Studio color" collections name alike and give the
+ * same light values. Figma's surface/page is --para-surface-page here, and the utilities
+ * bg-para-surface-page, text-para-text-primary and so on.
+ *
+ * Each is an alias of a 15-step primitive (tokens.css). Light is the page's own; dark is what an
+ * element marked data-appearance="dark" holds, and nothing on the site is marked yet: the switch
+ * comes with the commuter page's dark mode, and the studio is light only. New and restyled
+ * components use these, and what only one design has is in a file of that design's own
+ * (commuter-colours.css).
+ */
+:root,
+[data-appearance='light'] {
+  /* What things stand on. `scrim` is laid at half strength behind a question
+     (`bg-para-surface-scrim/50`). */
+  --para-surface-page: var(--color-taupe-3);
+  --para-surface-default: var(--color-white);
+  --para-surface-raised: var(--color-white);
+  --para-surface-sunken: var(--color-taupe-3);
+  --para-surface-hover: var(--color-taupe-3);
+  --para-surface-pressed: var(--color-taupe-4);
+  --para-surface-selected: var(--color-parabrand-3);
+  --para-surface-selected-hover: var(--color-parabrand-4);
+  --para-surface-disabled: var(--color-taupe-4);
+  --para-surface-inverse: var(--color-taupe-13);
+  --para-surface-scrim: var(--color-black);
+
+  /* What is pressed. */
+  --para-action-primary: var(--color-parabrand-10);
+  --para-action-primary-hover: var(--color-parabrand-11);
+  --para-action-primary-pressed: var(--color-parabrand-13);
+  --para-action-secondary: var(--color-taupe-3);
+  --para-action-secondary-hover: var(--color-taupe-4);
+  --para-action-secondary-pressed: var(--color-taupe-5);
+  --para-action-disabled: var(--color-taupe-4);
+
+  /* The ground under a message. */
+  --para-status-success: var(--color-green-3);
+  --para-status-warning: var(--color-amber-3);
+  --para-status-danger: var(--color-red-3);
+  --para-status-info: var(--color-blue-3);
+
+  /* What is written. */
+  --para-text-primary: var(--color-taupe-13);
+  --para-text-secondary: var(--color-taupe-9);
+  --para-text-tertiary: var(--color-taupe-8);
+  --para-text-disabled: var(--color-taupe-7);
+  --para-text-inverse: var(--color-white);
+  --para-text-on-action: var(--color-white);
+  --para-text-action: var(--color-parabrand-10);
+  --para-text-success: var(--color-green-11);
+  --para-text-warning: var(--color-amber-11);
+  --para-text-danger: var(--color-red-10);
+  --para-text-info: var(--color-blue-10);
+
+  /* What is drawn beside words. */
+  --para-icon-primary: var(--color-taupe-11);
+  --para-icon-secondary: var(--color-taupe-8);
+  --para-icon-disabled: var(--color-taupe-6);
+  --para-icon-inverse: var(--color-white);
+  --para-icon-on-action: var(--color-white);
+  --para-icon-action: var(--color-parabrand-10);
+  --para-icon-success: var(--color-green-10);
+  --para-icon-warning: var(--color-amber-10);
+  --para-icon-danger: var(--color-red-9);
+  --para-icon-info: var(--color-blue-9);
+
+  /* Lines and outlines. */
+  --para-border-subtle: var(--color-taupe-4);
+  --para-border-default: var(--color-taupe-5);
+  --para-border-strong: var(--color-taupe-6);
+  --para-border-control: var(--color-taupe-8);
+  --para-border-focus: var(--color-parabrand-9);
+  --para-border-selected: var(--color-parabrand-10);
+}
+
+/* In the light block's order. */
+[data-appearance='dark'] {
+  --para-surface-page: var(--color-taupe-14);
+  --para-surface-default: var(--color-taupe-12);
+  --para-surface-raised: var(--color-taupe-11);
+  --para-surface-sunken: var(--color-taupe-13);
+  --para-surface-hover: var(--color-taupe-11);
+  --para-surface-pressed: var(--color-taupe-10);
+  --para-surface-selected: var(--color-parabrand-14);
+  --para-surface-selected-hover: var(--color-parabrand-13);
+  --para-surface-disabled: var(--color-taupe-11);
+  --para-surface-inverse: var(--color-taupe-3);
+  --para-surface-scrim: var(--color-black);
+  --para-action-primary: var(--color-parabrand-9);
+  --para-action-primary-hover: var(--color-parabrand-10);
+  --para-action-primary-pressed: var(--color-parabrand-11);
+  --para-action-secondary: var(--color-taupe-11);
+  --para-action-secondary-hover: var(--color-taupe-10);
+  --para-action-secondary-pressed: var(--color-taupe-9);
+  --para-action-disabled: var(--color-taupe-11);
+  --para-status-success: var(--color-green-14);
+  --para-status-warning: var(--color-amber-14);
+  --para-status-danger: var(--color-red-14);
+  --para-status-info: var(--color-blue-14);
+  --para-text-primary: var(--color-taupe-2);
+  --para-text-secondary: var(--color-taupe-6);
+  --para-text-tertiary: var(--color-taupe-7);
+  --para-text-disabled: var(--color-taupe-8);
+  --para-text-inverse: var(--color-taupe-13);
+  --para-text-on-action: var(--color-white);
+  --para-text-action: var(--color-parabrand-7);
+  --para-text-success: var(--color-green-6);
+  --para-text-warning: var(--color-amber-6);
+  --para-text-danger: var(--color-red-6);
+  --para-text-info: var(--color-blue-6);
+  --para-icon-primary: var(--color-taupe-3);
+  --para-icon-secondary: var(--color-taupe-7);
+  --para-icon-disabled: var(--color-taupe-9);
+  --para-icon-inverse: var(--color-taupe-13);
+  --para-icon-on-action: var(--color-white);
+  --para-icon-action: var(--color-parabrand-7);
+  --para-icon-success: var(--color-green-7);
+  --para-icon-warning: var(--color-amber-7);
+  --para-icon-danger: var(--color-red-7);
+  --para-icon-info: var(--color-blue-7);
+  --para-border-subtle: var(--color-taupe-11);
+  --para-border-default: var(--color-taupe-10);
+  --para-border-strong: var(--color-taupe-9);
+  --para-border-control: var(--color-taupe-7);
+  --para-border-focus: var(--color-parabrand-7);
+  --para-border-selected: var(--color-parabrand-7);
+}
+
+@theme inline {
+  --color-para-surface-page: var(--para-surface-page);
+  --color-para-surface-default: var(--para-surface-default);
+  --color-para-surface-raised: var(--para-surface-raised);
+  --color-para-surface-sunken: var(--para-surface-sunken);
+  --color-para-surface-hover: var(--para-surface-hover);
+  --color-para-surface-pressed: var(--para-surface-pressed);
+  --color-para-surface-selected: var(--para-surface-selected);
+  --color-para-surface-selected-hover: var(--para-surface-selected-hover);
+  --color-para-surface-disabled: var(--para-surface-disabled);
+  --color-para-surface-inverse: var(--para-surface-inverse);
+  --color-para-surface-scrim: var(--para-surface-scrim);
+  --color-para-action-primary: var(--para-action-primary);
+  --color-para-action-primary-hover: var(--para-action-primary-hover);
+  --color-para-action-primary-pressed: var(--para-action-primary-pressed);
+  --color-para-action-secondary: var(--para-action-secondary);
+  --color-para-action-secondary-hover: var(--para-action-secondary-hover);
+  --color-para-action-secondary-pressed: var(--para-action-secondary-pressed);
+  --color-para-action-disabled: var(--para-action-disabled);
+  --color-para-status-success: var(--para-status-success);
+  --color-para-status-warning: var(--para-status-warning);
+  --color-para-status-danger: var(--para-status-danger);
+  --color-para-status-info: var(--para-status-info);
+  --color-para-text-primary: var(--para-text-primary);
+  --color-para-text-secondary: var(--para-text-secondary);
+  --color-para-text-tertiary: var(--para-text-tertiary);
+  --color-para-text-disabled: var(--para-text-disabled);
+  --color-para-text-inverse: var(--para-text-inverse);
+  --color-para-text-on-action: var(--para-text-on-action);
+  --color-para-text-action: var(--para-text-action);
+  --color-para-text-success: var(--para-text-success);
+  --color-para-text-warning: var(--para-text-warning);
+  --color-para-text-danger: var(--para-text-danger);
+  --color-para-text-info: var(--para-text-info);
+  --color-para-icon-primary: var(--para-icon-primary);
+  --color-para-icon-secondary: var(--para-icon-secondary);
+  --color-para-icon-disabled: var(--para-icon-disabled);
+  --color-para-icon-inverse: var(--para-icon-inverse);
+  --color-para-icon-on-action: var(--para-icon-on-action);
+  --color-para-icon-action: var(--para-icon-action);
+  --color-para-icon-success: var(--para-icon-success);
+  --color-para-icon-warning: var(--para-icon-warning);
+  --color-para-icon-danger: var(--para-icon-danger);
+  --color-para-icon-info: var(--para-icon-info);
+  --color-para-border-subtle: var(--para-border-subtle);
+  --color-para-border-default: var(--para-border-default);
+  --color-para-border-strong: var(--para-border-strong);
+  --color-para-border-control: var(--para-border-control);
+  --color-para-border-focus: var(--para-border-focus);
+  --color-para-border-selected: var(--para-border-selected);
+}
