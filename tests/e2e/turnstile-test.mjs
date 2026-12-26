@@ -316,9 +316,31 @@ await page.evaluate(
   [STUDIO_KEY, session(EDITOR_ID)],
 );
 await page.reload({ waitUntil: 'load' });
-await page.getByRole('button', { name: /^Account, / }).click({ timeout: 20000 });
+const account = page.getByRole('button', { name: /^Account, / });
+const lastLogout = () => auth.filter((a) => a.path.startsWith('/auth/v1/logout')).at(-1)?.path;
+await account.click({ timeout: 20000 });
+await page.getByRole('menuitem', { name: 'Settings' }).click();
+await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+await page.getByRole('button', { name: 'Sign out everywhere' }).click();
+await account.waitFor({ state: 'detached', timeout: 20000 });
+check(
+  "Settings' Sign out on all devices ends every session (scope global)",
+  !!lastLogout()?.includes('scope=global'),
+  lastLogout(),
+);
+await page.evaluate(
+  ([key, s]) => localStorage.setItem(key, JSON.stringify(s)),
+  [STUDIO_KEY, session(EDITOR_ID)],
+);
+await page.reload({ waitUntil: 'load' });
+await account.click({ timeout: 20000 });
 await page.getByRole('menuitem', { name: 'Sign out' }).click();
 await page.getByRole('button', { name: 'Sign in', exact: true }).click({ timeout: 20000 });
+check(
+  "the account menu's Sign out ends this device's session alone (scope local)",
+  !!lastLogout()?.includes('scope=local'),
+  lastLogout(),
+);
 const dialogSubmit = page.locator('form button[type="submit"]');
 await page.getByRole('textbox', { name: 'Email', exact: true }).fill(CONTRIBUTOR_EMAIL);
 await page.getByLabel('Password', { exact: true }).fill('right');

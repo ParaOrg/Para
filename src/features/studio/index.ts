@@ -14,7 +14,7 @@ export { useEditorSession } from './auth/use-editor-session';
 export { pickBasemap, setLabelsShown, useMapLook } from './common/map-look';
 export { loadHotspotsFromSupabase } from './data/hotspots-read';
 export { lineOf, listDirections } from './data/live';
-export { signOutEverywhere } from './data/sign-out';
+export { signOutEverywhere, signOutOfStudio } from './data/sign-out';
 export { MapSourcesWindow } from './settings/map-sources-window';
 export { SettingsWindow } from './settings/settings-window';
 export { getSupabase, setSupabase, supabaseConfig, supabaseConfigError } from './data/supabase';
