@@ -165,7 +165,10 @@ const openAt = async (at, on) => {
     return opened.isVisible();
   }, 15_000);
   if (!isOpen) throw new Error(`nothing opened at ${at}: ${await text(on)}`);
-  if (!(await button('Approve', on).count())) await edit.click();
+  if (await button('Approve', on).count()) return;
+  await edit.click();
+  // A hotspot's form opens on its box: Approve is with its details.
+  if (at === HINTO) await toBoxDetails(on);
 };
 const drawing = () => page.getByTestId('draw-toolbar').waitFor({ timeout: 10_000 });
 

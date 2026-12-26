@@ -34,8 +34,13 @@
 
 /*
  * A recording's hint stands clear of the tab that folds the panel, and under the strip on a laptop,
- * where the panel leaves no room for both side by side.
+ * where the panel leaves no room for both side by side. On a phone it is under the form's header.
  */
+@media (width < 40rem) {
+  [data-app='studio'] [data-hotspot-drawing] {
+    --hint-drop: 3.75rem;
+  }
+}
 @media (width >= 40rem) {
   [data-app='studio'] [data-hotspot-drawing] {
     --hint-gap: 2.5rem;
