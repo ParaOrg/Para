@@ -8,6 +8,7 @@ import { TextField } from '@/design-system/primitives/text-field';
 import { coarse } from '@/features/routes/map/map-view';
 
 import { AuthCard } from './auth-card';
+import { AuthSubmit } from './auth-submit';
 import { CheckEmailCard } from './check-email-card';
 import type { Captcha } from './use-captcha';
 import type { SignInMode } from './use-sign-in';
@@ -46,10 +47,9 @@ interface SignInCardProps {
 }
 
 /**
- * The sign-in card (Figma 4618:10356, its error state 4618:10526): email and
- * password, Turnstile, Sign in, the way out and Forgot password. Its Forgot
- * password asks for the email a reset link goes to (4618:10369, in the link
- * flow's words), then says to check it.
+ * The sign-in card (Figma 4618:10356, its error state 4618:10526): email and password, Turnstile,
+ * Sign in, the way out and Forgot password. Its Forgot password asks for the email a reset link
+ * goes to (4618:10369, in the link flow's words), then says to check it.
  */
 export function SignInCard({
   title,
@@ -104,11 +104,11 @@ export function SignInCard({
         onSubmit={onSubmit}
         actions={
           <>
-            <Button
-              type="submit"
-              variant="primary"
-              label={isBusy ? 'Sending…' : 'Send reset link'}
-              disabled={isBusy || !captcha.isReady}
+            <AuthSubmit
+              isBusy={isBusy}
+              isReady={captcha.isReady}
+              label="Send reset link"
+              busyLabel="Sending…"
             />
             {leave}
             <Button variant="plain" label="Sign in" onClick={() => onModeChange('signin')} />
@@ -146,11 +146,11 @@ export function SignInCard({
       onSubmit={onSubmit}
       actions={
         <>
-          <Button
-            type="submit"
-            variant="primary"
-            label={isBusy ? 'Signing in…' : 'Sign in'}
-            disabled={isBusy || !captcha.isReady}
+          <AuthSubmit
+            isBusy={isBusy}
+            isReady={captcha.isReady}
+            label="Sign in"
+            busyLabel="Signing in…"
           />
           {leave}
           <Button variant="plain" label="Forgot password" onClick={() => onModeChange('forgot')} />

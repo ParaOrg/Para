@@ -11,8 +11,8 @@ type AuthDialogLook = 'panel' | 'card';
 
 const LOOK = {
   panel:
-    'm-auto w-[calc(100%-3rem)] max-w-sm rounded-xl bg-white p-6 shadow-xl outline-none backdrop:bg-black/30',
-  card: 'm-auto w-[calc(100%-2rem)] max-w-112 overflow-clip rounded-3xl bg-surface font-sn-pro text-content-primary outline-none backdrop:bg-surface-transparent',
+    'm-auto w-[calc(100%-3rem)] max-w-112 rounded-2xl bg-para-surface-raised p-6 font-sn-pro shadow-large outline-none backdrop:bg-para-surface-scrim/45',
+  card: 'm-auto w-[calc(100%-2rem)] max-w-112 overflow-clip rounded-2xl bg-surface font-sn-pro text-content-primary outline-none backdrop:bg-para-surface-scrim/45',
 } satisfies Record<AuthDialogLook, string>;
 
 interface AuthDialogProps {
