@@ -546,7 +546,7 @@ check(
       .evaluate((el) => el === document.activeElement),
   );
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   const newPanel = page.getByTestId('sidebar');
   await newPanel.waitFor();
   const beginsInDraw = await page

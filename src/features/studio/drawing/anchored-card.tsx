@@ -21,15 +21,20 @@ const ROOM = {
 
 /** The sides of its point a card is tried on, in turn. */
 const SIDES = {
-  drawing: ['below', 'above', 'right', 'left'],
+  drawing: ['left', 'right', 'below', 'above'],
   recording: ['above', 'below', 'right', 'left'],
 } as const satisfies Record<keyof typeof ROOM, readonly CardSide[]>;
+
+/** As wide as each is drawn: a drawing's beside its point, a recording's over it with a corner on it. */
+const WIDTH = { drawing: 'w-72', recording: 'w-76' } satisfies Record<keyof typeof ROOM, string>;
 
 interface AnchoredCardProps {
   map: MapLibreMap;
   /** The point it stands on. */
   at: LngLat;
   room?: keyof typeof ROOM;
+  /** The camera stays where it is with the point out of sight: the card waits at the edge. */
+  isCameraLeft?: boolean;
   children: ReactNode;
 }
 
@@ -43,29 +48,35 @@ const POINTER_EDGE = {
 
 /**
  * A card that stands on a point of the map and follows it, in the room between the drawing's strip
- * and the map's edges (Figma 5448:3365). A point out of sight, as one picked on the points list
+ * and the map's edges, beside it where there is room (the studio's Figma, D3). A point out of sight, as one picked on the points list
  * can be, is brought to the room's middle first; a recording's room is far smaller, and its point
  * is kept inside it.
  */
-export function AnchoredCard({ map, at, room = 'drawing', children }: AnchoredCardProps) {
+export function AnchoredCard({
+  map,
+  at,
+  room = 'drawing',
+  isCameraLeft = false,
+  children,
+}: AnchoredCardProps) {
   const { roomRef, cardRef, place } = useCardPlace(map, at, SIDES[room]);
   const [lng, lat] = at;
 
   useEffect(() => {
-    if (!roomRef.current) return;
+    if (isCameraLeft || !roomRef.current) return;
     if (room === 'recording' || isOutOfSight(map, [lng, lat]))
       bringIntoRoom(map, [lng, lat], roomRef.current);
-  }, [map, lng, lat, room, roomRef]);
+  }, [map, lng, lat, room, isCameraLeft, roomRef]);
 
   return (
     <div ref={roomRef} className={`pointer-events-none absolute z-10 ${ROOM[room]}`}>
       <div
         ref={cardRef}
-        className="pointer-events-auto absolute w-76 max-w-full rounded-2xl bg-bg-surface shadow-large"
+        className={`pointer-events-auto absolute ${WIDTH[room]} max-w-full rounded-2xl bg-bg-surface shadow-large`}
         // Until it has its place only see-through: hidden, it could not take the focus as it opens.
         style={place ? { left: place.left, top: place.top } : { opacity: 0 }}
       >
-        {place && <Pointer place={place} />}
+        {place && room === 'recording' && <Pointer place={place} />}
         <div className="relative rounded-2xl bg-bg-surface">{children}</div>
       </div>
     </div>

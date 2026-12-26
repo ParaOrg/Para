@@ -56,7 +56,8 @@ export function DrawingStep({
   const { isLoop, ends, signboard } = panel;
   const points = draw.controlPoints.length;
   // With nothing drawn the points are the other ways to start: the sheet opens on them.
-  const isOpen = openChoice ?? points === 0;
+  // A phone's card of what is selected stands over the sheet, which is low under it.
+  const isOpen = (openChoice ?? points === 0) && !(isPhone && draw.selected.length > 0);
   const isListShown = !isPhone || isOpen;
   const facts = useLinePoints(draw, ends);
   const start = ends.start.place?.label ?? facts.at(0)?.name ?? null;

@@ -2,7 +2,7 @@ import type { PointFacts } from './point-rows';
 import type { Drawing } from './use-drawing';
 
 /**
- * What the cards of the selected points say (Figma 5448:3365 and 5448:3641): pure, so
+ * What the cards of the selected points say (the studio's Figma, D3 and D4): pure, so
  * tests/unit/point-card-test.mjs can hold it.
  */
 

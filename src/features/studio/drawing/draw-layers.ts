@@ -6,7 +6,7 @@ import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import { LAYERS } from '@/features/routes/map/layers';
 
 import { POINT_SRC, addPointLayers } from './draw-point-layers';
-import { DIAMOND_IMAGE, HANDLE_FILTERS, HANDLE_HELD_LAYER, diamondImage } from './handle-diamond';
+import { HANDLE_SRC, addHandleLayers } from './handle-layers';
 
 /**
  * What the drawing paints on the map: its sources and layers, laid once
@@ -21,10 +21,6 @@ export const LINE_SRC = 'draw-line';
 export const AREA_SRC = 'draw-area';
 export const UTURN_SRC = 'draw-uturns';
 export const BORROW_SRC = 'draw-borrow';
-/** A curve's handles: each an arm from its point and a dot at its end. */
-export const HANDLE_SRC = 'draw-handles';
-/** A handle's dot: what a drag takes hold of (draw-handle-drag.ts). */
-export const HANDLE_DOT_LAYER = 'draw-handle-dots';
 /** The wide invisible line a click finds: one of the events' layers. */
 export const HIT_LAYER = 'draw-line-hit';
 export const AREA_FILL_LAYER = 'draw-area-fill';
@@ -32,8 +28,6 @@ export const AREA_FILL_LAYER = 'draw-area-fill';
 export const ROUTE_COLOUR = STUDIO_PAINT['Paint/draw-line'];
 /** The line's width in pixels: its chevrons (draw-arrows.ts) are cut to it. */
 export const DRAW_LINE_WIDTH = 4;
-/** A curve's handle arm's width, and the line to the cursor's (use-cursor-line.ts): thin, as a pen tool's guides are. */
-export const HANDLE_ARM_WIDTH = 1.5;
 
 /** Whether a source the drawing looked up is a GeoJSON one it can set data on. */
 export const isGeoJSON = (source: Source | undefined): source is GeoJSONSource =>
@@ -146,48 +140,7 @@ export function useDrawLayers(map: MapLibreMap | null): void {
         'circle-stroke-width': 3,
       },
     });
-    // A curve's handles, under its points: thin arms and small dots, in red as a pen tool's are, apart from the line.
-    map.addLayer({
-      id: 'draw-handle-arms',
-      type: 'line',
-      source: HANDLE_SRC,
-      filter: ['==', ['geometry-type'], 'LineString'],
-      paint: {
-        'line-color': STUDIO_PAINT['Paint/draw-handle-arm'],
-        'line-width': HANDLE_ARM_WIDTH,
-      },
-    });
-    map.addLayer({
-      id: HANDLE_DOT_LAYER,
-      type: 'circle',
-      source: HANDLE_SRC,
-      filter: HANDLE_FILTERS.dot,
-      paint: {
-        'circle-radius': 4,
-        'circle-color': STUDIO_PAINT['Paint/draw-handle-dot'],
-        'circle-stroke-color': MAP_PAINT['Paint/casing'],
-        'circle-stroke-width': 1,
-      },
-    });
-    // The handle held, while a press drags it: its dot a diamond (handle-diamond.ts).
-    const pixelRatio = Math.max(1, Math.round(window.devicePixelRatio || 1));
-    if (!map.hasImage(DIAMOND_IMAGE))
-      map.addImage(
-        DIAMOND_IMAGE,
-        diamondImage(STUDIO_PAINT['Paint/draw-handle-dot'], MAP_PAINT['Paint/casing'], pixelRatio),
-        { pixelRatio },
-      );
-    map.addLayer({
-      id: HANDLE_HELD_LAYER,
-      type: 'symbol',
-      source: HANDLE_SRC,
-      filter: HANDLE_FILTERS.held,
-      layout: {
-        'icon-image': DIAMOND_IMAGE,
-        'icon-allow-overlap': true,
-        'icon-ignore-placement': true,
-      },
-    });
+    addHandleLayers(map);
     addPointLayers(map);
   }, [map]);
 }

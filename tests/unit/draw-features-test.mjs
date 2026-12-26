@@ -10,12 +10,12 @@ import assert from 'node:assert/strict';
 import {
   areaFeatures,
   borrowFeatures,
-  handleFeatures,
-  handlePoints,
   lineFeatures,
   pointFeatures,
   uTurnFeatures,
 } from '../../src/features/studio/drawing/draw-features.ts';
+import { handleFeatures, handlePoints } from '../../src/features/studio/drawing/handle-features.ts';
+import { NUMBERED_POINTS } from '../../src/features/studio/drawing/draw-point-layers.ts';
 import { CLOSING } from '../../src/features/studio/drawing/draw-layers.ts';
 
 const A = [121.0, 14.7];
@@ -46,9 +46,9 @@ test('each point by its index, only the selected ones marked', () => {
   assert.deepEqual(
     features.map((f) => f.properties),
     [
-      { index: 0, selected: false },
-      { index: 1, selected: true },
-      { index: 2, selected: false },
+      { index: 0, selected: false, isNumbered: true },
+      { index: 1, selected: true, isNumbered: true },
+      { index: 2, selected: false, isNumbered: true },
     ],
   );
   assert.ok(pointFeatures([A], []).features.every((f) => !f.properties.selected));
@@ -56,6 +56,15 @@ test('each point by its index, only the selected ones marked', () => {
   assert.deepEqual(
     pointFeatures([A, B, C], [0, 2]).features.map((f) => f.properties.selected),
     [true, false, true],
+  );
+});
+
+test('too many points to number are small, but for the ones selected', () => {
+  const many = Array.from({ length: NUMBERED_POINTS + 1 }, () => A);
+  const large = pointFeatures(many, [3]).features.filter((f) => f.properties.isNumbered);
+  assert.deepEqual(
+    large.map((f) => f.properties.index),
+    [3],
   );
 });
 

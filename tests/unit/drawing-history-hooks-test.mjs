@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
 
 import { curveSegment } from '../../src/features/studio/drawing/curves.ts';
-import { handleFeatures } from '../../src/features/studio/drawing/draw-features.ts';
+import { handleFeatures } from '../../src/features/studio/drawing/handle-features.ts';
 import { handleDragHandlers } from '../../src/features/studio/drawing/draw-handle-drag.ts';
 import { lineBendHandlers } from '../../src/features/studio/drawing/draw-line-bend.ts';
 import { penHandlers } from '../../src/features/studio/drawing/draw-pen.ts';

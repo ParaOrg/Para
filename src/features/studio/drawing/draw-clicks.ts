@@ -6,9 +6,10 @@ import type { LngLat } from '@/shared/utils/geo';
 import { nearestSpot } from './borrow';
 import { fromFinger, isEcho, type DrawContext, type IndexedFeature } from './draw-context';
 import { featureIds } from './draw-gestures';
-import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER } from './draw-layers';
+import { CLOSING, HIT_LAYER } from './draw-layers';
 import { POINT_LAYER, SELECTED_LAYER } from './draw-point-layers';
 import { drawnGap, drawnPoint } from './drawn-index';
+import { HANDLE_DOT_LAYER } from './handle-layers';
 import { mapClickAction } from './map-click';
 import { hasSelection, isToggleKey } from './selection';
 import { insertedAt, placedAt } from './tap-point';
@@ -22,11 +23,10 @@ const PICK_PX = 40;
  * (shift: straightens that stretch), inside a box at its centre when the stretch to it is snapped
  * (tap-point.ts); a right-click on a point deletes it and on a saved line asks to follow it; while
  * picking where an Extend leaves a line, a tap near it picks the spot. A mouse's click on a point
- * selects it, for the point bar; with Shift or Ctrl/⌘ held, adds it to the selection or takes it
- * out, and with points selected a miss keeps them, neither straightening nor inserting. A tap
- * that adds a point on a saved line offers to follow that line instead, which is the right-click's
- * job on a desktop; with the point bar open, the next click or tap on the map only closes it. A
- * click by the closing point ends the line on it, whatever is under (map-click.ts).
+ * selects it, for its card; with Shift or Ctrl/⌘ held, adds it to the selection or takes it out,
+ * and with points selected a miss keeps them, neither straightening nor inserting. A click that
+ * adds a point on a saved line offers to follow that line instead; with the card open, the next
+ * click only closes it. A click by the closing point ends the line on it, whatever is under.
  */
 export function clickHandlers(ctx: DrawContext) {
   const { map, refs } = ctx;

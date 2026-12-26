@@ -815,11 +815,11 @@ const showsHandlesOf = async (i) =>
   );
 const handleColours = await page.evaluate(() => [
   window.__map.getPaintProperty('draw-handle-arms', 'line-color'),
-  window.__map.getPaintProperty('draw-handle-dots', 'circle-color'),
+  window.__map.getLayoutProperty('draw-handle-rest', 'icon-image'),
 ]);
 check(
-  'handles: the arm red/400, the dot red/600',
-  handleColours[0] === '#ff6467' && handleColours[1] === '#e7000b',
+  'handles: the arm in the brand violet, a white diamond at its end',
+  handleColours[0] === '#5d00f1' && handleColours[1] === 'draw-handle-diamond-rest',
   JSON.stringify(handleColours),
 );
 check(
@@ -942,7 +942,7 @@ const across = (h1, h2) => {
   return Math.abs(a[0] * b[1] - a[1] * b[0]) / (Math.hypot(...a) * Math.hypot(...b));
 };
 const unbent = await drafted();
-// Held, a handle's dot is a diamond; let go, a circle again.
+// Held, a handle's diamond is filled; let go, white again.
 const heldCount = () =>
   page.evaluate(() => window.__map.queryRenderedFeatures({ layers: ['draw-handle-held'] }).length);
 const [hx, hy] = await proj(await dotOf(0, 1));
@@ -971,7 +971,7 @@ for (let i = 0; i < 40 && heldAfter > 0; i++) {
   heldAfter = await heldCount();
 }
 check(
-  'handles: a handle held is a diamond, and a circle again once let go',
+  'handles: a handle held is a filled diamond, and a white one again once let go',
   heldWhilePressed === 1 && heldAfter === 0,
   `${heldWhilePressed} held, then ${heldAfter}; pressed: cursor ${pressedWith.cursor}, filter ${pressedWith.filter}`,
 );

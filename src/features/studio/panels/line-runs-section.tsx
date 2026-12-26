@@ -14,12 +14,12 @@ interface LineRunsSectionProps {
 }
 
 /** Drawn by hand, in the bar and its key, as the map marks it. */
-const BY_HAND = 'bg-orange-9';
+const BY_HAND = 'bg-orange-10';
 
 /**
  * How much of the line follows the streets and how much is drawn by hand (the studio's Figma, D5): a bar,
- * and the kilometres and share of each. Show on route marks the stretches drawn by hand on the
- * map, while there are any.
+ * and the kilometres and share of each. Hide on route takes the marks off the stretches drawn by hand
+ * on the map, while there are any.
  */
 export function LineRunsSection({ segments, isShown, onShownChange }: LineRunsSectionProps) {
   const headingId = useId();

@@ -18,7 +18,8 @@ interface StripNoteProps {
 
 /**
  * The one thing said beside the strip: what an entry point waits for, over a phone's map; else
- * what the last Delete took, to put back; else the offer to follow a saved line; else how to move
+ * what the last Delete took, to put back; else, once a finger has held a point, that a tap adds
+ * more; else the offer to follow a saved line; else how to move
  * the entry point selected; else why the router left a stretch straight; else the hint for the
  * picked tool, when it has one.
  */
@@ -27,6 +28,7 @@ export function StripNote({ draw, isBeside = false }: StripNoteProps) {
   const isFinger = coarsePointer();
   if ((isPlacing || refusal) && !isBeside) return <EntryPointNote entryPoints={draw.entryPoints} />;
   if (draw.canPutBack) return <PutBack draw={draw} />;
+  if (draw.isAddingPoints) return <DrawHint text="Tap more points to add them." />;
   if (draw.followOffer) return <FollowChip draw={draw} />;
   if (selectedId !== null) return isFinger || isPlacing ? null : <MoveHint id={selectedId} />;
   const note = routerNote(draw);

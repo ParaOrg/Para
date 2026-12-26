@@ -7,16 +7,10 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { cursorLength } from './cursor-length';
 import { penStretch } from './curves';
-import {
-  EMPTY,
-  HANDLE_ARM_WIDTH,
-  HANDLE_DOT_LAYER,
-  HIT_LAYER,
-  ROUTE_COLOUR,
-  isGeoJSON,
-} from './draw-layers';
+import { EMPTY, HIT_LAYER, ROUTE_COLOUR, isGeoJSON } from './draw-layers';
 import { POINT_LAYER } from './draw-point-layers';
 import type { AreaTarget, PendingOut, Picking } from './drawing-types';
+import { HANDLE_ARM_WIDTH, HANDLE_DOT_LAYER } from './handle-layers';
 import { hoverSource } from './hover-source';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 import { previewFrom } from './use-snap-preview';

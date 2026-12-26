@@ -10,16 +10,25 @@ export function pointMarkColour(label: PointLabel): string {
   return 'border-2 border-para-surface-inverse bg-para-surface-default text-para-text-primary';
 }
 
+interface PointMarkProps {
+  label: PointLabel;
+  /** Its row's, or as large as it stands on the map. */
+  size?: keyof typeof SIZE;
+}
+
+const SIZE = { list: 'size-6 text-xs/4', map: 'size-7 text-sm/none' } as const;
+
 /**
  * A point's mark in the points list (the studio's Figma, D2): A green, B orange, the points between
  * them white in a dark ring. The letter or number says it too.
  */
-export function PointMark({ label }: { label: PointLabel }) {
+export function PointMark({ label, size = 'list' }: PointMarkProps) {
   return (
     <span
       aria-hidden
       className={cn(
-        'flex size-6 shrink-0 items-center justify-center rounded-full font-sn-pro text-xs/4 font-bold',
+        'flex shrink-0 items-center justify-center rounded-full font-sn-pro font-bold',
+        SIZE[size],
         pointMarkColour(label),
       )}
     >

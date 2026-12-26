@@ -1,24 +1,23 @@
 import type { ReactNode } from 'react';
 
-import { SearchKeycap } from '@/features/routes/search/search-keycap';
 import { cn } from '@/shared/utils/cn';
 
 interface CardActionProps {
   icon: ReactNode;
   label: string;
-  /** Its key, as a keycap at the right; none under a finger. */
-  keycap: string;
+  /** Its key, at the right; none under a finger. */
+  keyLabel: string;
   /** The keys as a screen reader is told them (aria-keyshortcuts). */
   shortcuts: string;
   isDestructive?: boolean;
   onClick: () => void;
 }
 
-/** An action on the selected points' card: its icon, its words, and its key at the right. */
+/** An action on the selected points' card (the studio's Figma, D3): its icon, its words, and its key at the right. */
 export function CardAction({
   icon,
   label,
-  keycap,
+  keyLabel,
   shortcuts,
   isDestructive = false,
   onClick,
@@ -29,16 +28,19 @@ export function CardAction({
       aria-keyshortcuts={shortcuts}
       onClick={onClick}
       className={cn(
-        'flex h-5 w-full items-center gap-2 rounded-md text-left text-sm/5',
-        isDestructive ? 'font-medium text-para-text-danger' : 'font-medium text-text-primary',
+        'flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-sm/5 font-medium hover:bg-para-surface-hover max-sm:h-11',
+        isDestructive ? 'text-para-text-danger' : 'text-para-text-primary',
       )}
     >
-      <span aria-hidden className="flex size-5 shrink-0 items-center justify-center *:size-full">
+      <span aria-hidden className="flex size-4.5 shrink-0 items-center justify-center *:size-full">
         {icon}
       </span>
       <span className="flex-1">{label}</span>
-      <span className="pointer-coarse:hidden">
-        <SearchKeycap label={keycap} />
+      <span
+        aria-hidden
+        className={cn('pointer-coarse:hidden', !isDestructive && 'text-para-text-secondary')}
+      >
+        {keyLabel}
       </span>
     </button>
   );

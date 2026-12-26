@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import { CardAction } from './card-action';
 import { CardHeading } from './card-heading';
+import { CARD } from './card-look';
 import { DeleteIcon } from './draw-toolbar-icons';
 import { canDeleteFrom } from './drawing-edits';
 import { pointDetail } from './point-card-words';
@@ -20,7 +21,7 @@ interface PointCardProps {
 }
 
 /**
- * What the selected point's card holds (Figma 5448:3365): which it is and where, the stretch on
+ * What the selected point's card holds (the studio's Figma, D3): which it is and where, the stretch on
  * each side of it to follow the streets or go straight, and Delete. A corner of a hotspot's
  * outline has no stretches, and stays while the outline has only the three it needs.
  */
@@ -35,12 +36,7 @@ export function PointCard({ draw, point, before, after, count }: PointCardProps)
       ].filter((s) => s !== undefined);
 
   return (
-    <div
-      role="group"
-      aria-labelledby={headingId}
-      data-testid="point-bar"
-      className="flex flex-col gap-3.5 p-4 font-sn-pro"
-    >
+    <div role="group" aria-labelledby={headingId} data-testid="point-bar" className={CARD}>
       <CardHeading
         id={headingId}
         title={`${noun} ${point.number} of ${count}`}
@@ -60,18 +56,17 @@ export function PointCard({ draw, point, before, after, count }: PointCardProps)
           />
         );
       })}
-      <hr className="border-border-secondary" />
       {canDeleteFrom(!!draw.area, count) ? (
         <CardAction
           icon={<DeleteIcon />}
           label={`Delete this ${noun.toLowerCase()}`}
-          keycap="Del"
+          keyLabel="Del"
           shortcuts="Delete Backspace"
           isDestructive
           onClick={draw.deleteSelected}
         />
       ) : (
-        <p className="text-sm/5 text-text-tertiary">A hotspot needs 3 corners</p>
+        <p className="text-sm/5 text-para-text-secondary">A hotspot needs 3 corners</p>
       )}
     </div>
   );

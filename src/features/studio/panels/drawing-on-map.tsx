@@ -14,9 +14,12 @@ import type { SaveTarget } from './use-save-target';
 import { useRouteToEditQuery } from '../data/use-route-to-edit-query';
 import { EndMark, type EndMarkKind } from '../drawing/end-mark';
 import { EntryPointMarks } from '../drawing/entry-point-marks';
+import { LitPointMark } from '../drawing/lit-point-mark';
+import { pointNumbers } from '../drawing/point-numbers';
 import { pointFacts } from '../drawing/point-rows';
 import { SelectionCard } from '../drawing/selection-card';
 import type { Drawing } from '../drawing/use-drawing';
+import { usePointNumbers } from '../drawing/use-point-numbers';
 
 interface DrawingOnMapProps {
   map: MapLibreMap | null;
@@ -85,8 +88,28 @@ function LineOnMap({
     () => pointFacts(controlPoints, segments, { isBackward, isEndReached }),
     [controlPoints, segments, isBackward, isEndReached],
   );
+  // A and B have their letter where they stand; every other point its number.
+  const startIndex = start ? points.at(0)?.index : undefined;
+  const endIndex = end ? points.at(-1)?.index : undefined;
+  const lettered = useMemo(
+    () => [startIndex, endIndex].filter((index) => index !== undefined),
+    [startIndex, endIndex],
+  );
+  const { selected } = draw;
+  const numbers = useMemo(
+    () => pointNumbers({ facts: points, points: controlPoints, selected, lettered }),
+    [points, controlPoints, selected, lettered],
+  );
+  usePointNumbers(map, numbers);
   return (
     <>
+      <LitPointMark
+        map={map}
+        lit={draw.lit}
+        points={points}
+        controlPoints={controlPoints}
+        lettered={lettered}
+      />
       {start && <EndMarker map={map} kind="start" end={start} />}
       {end && <EndMarker map={map} kind="end" end={end} />}
       <SelectionCard map={map} draw={draw} points={points} />

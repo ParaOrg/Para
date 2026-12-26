@@ -5,12 +5,14 @@ import { cn } from '@/shared/utils/cn';
 
 import type { DrawStep } from './draw-step';
 import { OVERLAY, PANEL } from './sheet';
-import { useDrawRoom } from './use-draw-room';
+import { useDrawRoom } from '../common/use-draw-room';
 
 interface RouteFormFrameProps {
   step: DrawStep;
   /** A phone, where the panel is a sheet along the foot and the details cover the map. */
   isPhone: boolean;
+  /** A phone's card of the selected points stands over the sheet: out of reach until it goes. */
+  isUnderCard?: boolean;
   children: ReactNode;
 }
 
@@ -32,7 +34,12 @@ const SHEET_CARD =
  * step to the next and as the window changes. It stands before the map in the page, as it is read,
  * and is no dialog: the map beside it stays live, so it traps no focus.
  */
-export function RouteFormFrame({ step, isPhone, children }: RouteFormFrameProps) {
+export function RouteFormFrame({
+  step,
+  isPhone,
+  isUnderCard = false,
+  children,
+}: RouteFormFrameProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const tabRef = useRef<HTMLButtonElement>(null);
   /** The step folded away at, and how far down its tab stood: the other step opens unfolded. */
@@ -48,6 +55,7 @@ export function RouteFormFrame({ step, isPhone, children }: RouteFormFrameProps)
     <div
       ref={frameRef}
       data-testid={isPhone ? undefined : 'sidebar'}
+      inert={isUnderCard}
       className={isOverMap ? OVERLAY : isPhone ? SHEET : cn(FLOATING, isFolded && 'left-0! w-0!')}
     >
       <div hidden={isFolded} className={isOverMap ? PANEL : isPhone ? SHEET_CARD : FLOATING_CARD}>

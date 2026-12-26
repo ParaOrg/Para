@@ -67,7 +67,7 @@ export function StudioSaveSheets({
   onDiscarded,
   draftHotspots = [],
 }: StudioSaveSheetsProps) {
-  const { step, isPhone, hasRoutePanel, hasHotspotPanel, onDone, onBack } = panels;
+  const { step, isPhone, isUnderCard, hasRoutePanel, hasHotspotPanel, onDone, onBack } = panels;
   // The hotspot being edited, when the area trace came from a saved one, or from a draft only.
   const approvedHotspot = draw.area?.hotspotId
     ? ([...hotspots.hotspots, ...draftHotspots].find((s) => s.id === draw.area?.hotspotId) ?? null)
@@ -180,7 +180,7 @@ export function StudioSaveSheets({
       )}
 
       {hasRoutePanel && (
-        <RouteFormFrame step={step} isPhone={isPhone}>
+        <RouteFormFrame step={step} isPhone={isPhone} isUnderCard={isUnderCard}>
           <SavePanel
             // A new line is a new form: what was typed for the last one doesn't carry over. The
             // form takes the route's facts once, so it starts again when the draft is read (Edit

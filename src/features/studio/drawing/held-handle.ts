@@ -1,8 +1,10 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
 import type { HandleRef } from './curve-handles';
-import type { FeatureCollection, HandleFeature } from './draw-features';
-import { HANDLE_SRC, isGeoJSON } from './draw-layers';
+import type { FeatureCollection } from './draw-features';
+import { isGeoJSON } from './draw-layers';
+import type { HandleFeature } from './handle-features';
+import { HANDLE_SRC } from './handle-layers';
 
 /*
  * Which curve handle a mouse's press holds, kept in the handle source's own

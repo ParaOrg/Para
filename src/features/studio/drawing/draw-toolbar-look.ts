@@ -14,7 +14,7 @@ export const STRIP_PLACE =
   'md:top-[calc(0.75rem+var(--map-safe-top))] md:right-4 md:bottom-auto md:left-[calc(1rem+var(--panel-room,0px))] md:flex-col ' +
   'lg:top-[calc(1rem+var(--map-safe-top))]';
 
-const TOOL = 'flex h-11 w-11 min-w-8 items-center justify-center rounded-lg lg:size-10 *:size-5';
+const TOOL = 'flex h-11 w-11 min-w-0 items-center justify-center rounded-lg lg:size-10 *:size-5';
 
 /** An icon alone in the strip: Undo, Redo and the ✕. */
 export const ICON_TOOL = `${TOOL} text-para-icon-primary hover:bg-para-surface-hover disabled:cursor-not-allowed disabled:bg-transparent disabled:text-para-icon-disabled`;

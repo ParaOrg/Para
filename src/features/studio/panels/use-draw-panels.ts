@@ -1,12 +1,20 @@
 import type { DrawStep } from './draw-step';
-import { useIsPhoneScreen } from './use-is-phone-screen';
 import { useIsWideScreen } from './use-is-wide-screen';
+import { useIsPhoneScreen } from '../common/use-is-phone-screen';
 import type { Drawing } from '../drawing/use-drawing';
 
 interface UseDrawPanelsOptions {
   draw: Pick<
     Drawing,
-    'drawing' | 'picking' | 'area' | 'entryPoints' | 'moving' | 'select' | 'finish' | 'focusMap'
+    | 'drawing'
+    | 'picking'
+    | 'area'
+    | 'entryPoints'
+    | 'moving'
+    | 'selected'
+    | 'select'
+    | 'finish'
+    | 'focusMap'
   >;
   isSignedIn: boolean;
   /** Done or Next has opened what is saved: a route's details, or a hotspot's form over the map. */
@@ -61,6 +69,8 @@ export function useDrawPanels({
     hasHotspotPanel,
     /** What of the map a route's form stands over: a phone, which takes the whole screen for it, gives it the foot. */
     routeOver: hasRoutePanel ? (isPhone ? ('foot' as const) : ('side' as const)) : undefined,
+    /** A phone's card of the selected points stands over the sheet: out of reach until it goes. */
+    isUnderCard: isPhone && !isSaving && draw.selected.length > 0,
     /** The form is up while the line is drawn, and its ✕ is the way out: the strip has none. */
     hasPanel,
     /** The form covers the map, which is out of reach; aside for an entry point's tap. */

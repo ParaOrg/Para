@@ -86,8 +86,8 @@ export function useDrawing(
   const [upload, setUpload] = useState<DrawnUpload | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
-  /** Show on route: the stretches drawn by hand are marked on the map. */
-  const [isByHandShown, setIsByHandShown] = useState(false);
+  /** The stretches drawn by hand are marked on the map, until Hide on route. */
+  const [isByHandShown, setIsByHandShown] = useState(true);
 
   // Map event handlers are registered once and must always see current state,
   // so every mutator updates these refs synchronously.
@@ -346,7 +346,7 @@ export function useDrawing(
     pickingRef.current = null;
     joinRef.current = null;
     clearEnds();
-    setIsByHandShown(false);
+    setIsByHandShown(true);
     writeStation(null);
     clearHistory();
   }, [writePoints, writeSegments, writeStation, clearPointBar, clearEnds, clearHistory]);
@@ -533,9 +533,7 @@ export function useDrawing(
       writeSegments,
       markStandIn,
       isStandIn,
-      select,
-      toggleSelect: selection.toggleSelect,
-      selectAlso: selection.selectAlso,
+      ...selection.picks,
       snapshot: history.snapshot,
       record,
       hold: history.hold,
@@ -554,9 +552,7 @@ export function useDrawing(
       writeSegments,
       markStandIn,
       isStandIn,
-      select,
-      selection.toggleSelect,
-      selection.selectAlso,
+      selection.picks,
       history.snapshot,
       record,
       history.hold,
@@ -587,7 +583,7 @@ export function useDrawing(
     pendingOut: pendingOutRef,
   });
   useDrawArrows(map, segments, area, isStandIn);
-  useByHandMarks(map, isByHandShown);
+  useByHandMarks(map, isByHandShown && !area);
   useCursorLine(
     map,
     drawing,
@@ -661,7 +657,9 @@ export function useDrawing(
     /** The points selected, ascending; their card is selection-card.tsx. */
     selected,
     select,
-    toggleSelect: selection.toggleSelect,
+    toggleSelect: selection.picks.toggleSelect,
+    /** A finger has held a point: its taps on others add them (use-selection.ts). */
+    isAddingPoints: selection.isAddingPoints,
     /** A station's entry points, while its box is open (use-entry-points.ts). */
     entryPoints,
     /** Hides the selected point's handles: Escape, with select(null) (use-draw-keys.ts). */

@@ -6,8 +6,6 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 import {
   areaFeatures,
   borrowFeatures,
-  handleFeatures,
-  handlePoints,
   lineFeatures,
   pointFeatures,
   uTurnFeatures,
@@ -15,6 +13,7 @@ import {
 import { AREA_SRC, BORROW_SRC, LINE_SRC, UTURN_SRC, isGeoJSON } from './draw-layers';
 import { POINT_SRC } from './draw-point-layers';
 import type { AreaTarget, PendingOut, Picking } from './drawing-types';
+import { handleFeatures, handlePoints } from './handle-features';
 import { drawHandles } from './held-handle';
 import { useDrawColours } from './use-draw-colours';
 import type { UTurn } from './uturns';
