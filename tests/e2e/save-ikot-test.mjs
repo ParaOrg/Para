@@ -1,7 +1,7 @@
 // The studio's save flows, signed in, against a stand-in for the database
 // (lib/save-studio.mjs): an ikot, and the refusals and failures around a
-// route. One of three parts, each a CI job of its own; save-test and
-// save-edit-test are the others. It starts from two hintuans and a route
+// route. One of four parts, each a CI job of its own; save-test,
+// save-edit-test and save-approve-test are the others. It starts from two hintuans and a route
 // between them drawn both ways, made as save-test makes them.
 //
 //   npm run dev                          (in another terminal)
