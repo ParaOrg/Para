@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
-import { SignboardHotspots } from './signboard-hotspots';
+import { SignboardAreas } from './signboard-areas';
 import { SignboardNameField } from './signboard-name-field';
 import type { SignboardForm } from './use-signboard-form';
 
@@ -15,7 +15,7 @@ interface SignboardFieldsProps {
   children?: ReactNode;
 }
 
-/** A signboard's name and hotspots (Figma 69:1312, 69:1690). Its Save is SignboardFormFoot's. */
+/** A signboard's name and hintuan areas (Figma 69:1312, 171:2434). Its Save is SignboardFormFoot's. */
 export function SignboardFields({ form, hotspots, hasMap, children }: SignboardFieldsProps) {
   return (
     <form
@@ -29,7 +29,7 @@ export function SignboardFields({ form, hotspots, hasMap, children }: SignboardF
         error={form.isNameMissing ? 'Give the signboard a name.' : null}
         onChange={form.setName}
       />
-      <SignboardHotspots
+      <SignboardAreas
         hotspots={hotspots}
         chosenIds={form.hotspotIds}
         hasMap={hasMap}

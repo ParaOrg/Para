@@ -32,5 +32,6 @@ export const STUDIO_PAINT = {
   'Paint/recording-lit-ground': '#ececff', // color/parabrand/3: inside that ring
   'Paint/recording-lost': '#e7000b', // color/red/9: where the phone lost its place
   'Paint/recording-left-out': '#abab9c', // color/olive/7: what of a ride the part taken leaves out
+  'Paint/signboard-area': '#5d00f1', // color/parabrand/10: round a hintuan area a signboard is on, and its fill at 10%
   'Paint/draw-preview': '#155dfc', // color/blue/9: Snap's road from the last point to the resting cursor, dotted
 } as const satisfies Record<`Paint/${string}`, `#${string}`>;

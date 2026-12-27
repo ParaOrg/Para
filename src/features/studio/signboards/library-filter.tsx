@@ -14,11 +14,11 @@ interface LibraryFilterTabsProps {
 
 const FILTERS: readonly { filter: LibraryFilter; label: string }[] = [
   { filter: 'all', label: 'All' },
-  { filter: 'no-hotspot', label: 'No hotspot yet' },
+  { filter: 'no-area', label: 'No area yet' },
 ];
 
 /**
- * All signboards, or those with no hotspot yet, each with its count (Figma 69:765): tabs to look
+ * All signboards, or those with no area yet, each with its count (Figma 69:765): tabs to look
  * at, a radio group to use. Tab reaches it once and the arrow keys move between the two.
  */
 export function LibraryFilterTabs({ value, counts, onChange }: LibraryFilterTabsProps) {

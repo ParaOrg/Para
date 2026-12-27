@@ -36,6 +36,7 @@ The card's switches, the library and its signboard pages are in `src/features/st
 Where the frames were silent:
 
 - A signboard is offered, and its hotspots picked, by place: every hotspot people call by one name counts as one.
+  The studio calls that place an area (studio redesign, ticket 13).
 - The list puts first the signboards most routes show, then goes by name.
 - From the library, a board is switched on for the open way on its own page.
 - Edit route's upload goes once the library is in place: a picture is added to the library first.

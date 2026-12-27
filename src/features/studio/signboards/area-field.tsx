@@ -6,9 +6,10 @@ import { cn } from '@/shared/utils/cn';
 import { HotspotDisc } from './hotspot-disc';
 import { kindOfPlace, matchingPlaces } from './signboard-places';
 import { FIELD_BOX } from '../common/field-look';
+import { placeSummary } from '../panels/place-summary';
 import type { Place } from '../panels/places';
 
-interface HotspotFieldProps {
+interface AreaFieldProps {
   places: readonly Place[];
   chosenIds: readonly string[];
   onAdd: (place: Place) => void;
@@ -18,10 +19,10 @@ interface HotspotFieldProps {
 const MOST_PLACES = 6;
 
 /**
- * Finds a hotspot to add by name (Figma 69:1690): a combobox, its matches listed under it as it
+ * Finds a hintuan area to add by name (Figma 69:1690, 171:2740): a combobox, its matches listed under it as it
  * is typed in. The arrow keys move, Enter adds and Escape empties it.
  */
-export function HotspotField({ places, chosenIds, onAdd }: HotspotFieldProps) {
+export function AreaField({ places, chosenIds, onAdd }: AreaFieldProps) {
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
@@ -57,20 +58,20 @@ export function HotspotField({ places, chosenIds, onAdd }: HotspotFieldProps) {
         <input
           ref={input}
           role="combobox"
-          aria-label="Add a hotspot"
+          aria-label="Add a hintuan area"
           aria-expanded={isOpen}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={isOpen && matches.length > 0 ? optionId(active) : undefined}
           autoComplete="off"
-          placeholder="Add a hotspot"
+          placeholder="Add a hintuan area"
           value={search}
           onChange={(event) => type(event.target.value)}
           onKeyDown={handleKeyDown}
           className="min-w-0 flex-1 bg-transparent text-base/6 font-medium text-para-text-primary outline-none placeholder:text-para-text-secondary"
         />
       </div>
-      <ul id={listId} role="listbox" aria-label="Hotspots found" className="px-1 not-empty:pb-1">
+      <ul id={listId} role="listbox" aria-label="Areas found" className="px-1 not-empty:pb-1">
         {matches.map((place, index) => (
           // The field keeps the focus and the keys (aria-activedescendant); a press picks.
           // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- its keys are the field's
@@ -87,12 +88,15 @@ export function HotspotField({ places, chosenIds, onAdd }: HotspotFieldProps) {
             )}
           >
             <HotspotDisc kind={kindOfPlace(place)} />
-            <span className="min-w-0 truncate">{place.label}</span>
+            <span className="min-w-0 flex-1 break-words">{place.label}</span>
+            <span className="max-w-1/2 shrink-0 text-right text-para-text-secondary">
+              {placeSummary(place.boxes)}
+            </span>
           </li>
         ))}
       </ul>
       <p role="status" className="px-3 pb-2.5 text-sm/5 text-para-text-secondary empty:hidden">
-        {isOpen && matches.length === 0 && 'No hotspot by that name.'}
+        {isOpen && matches.length === 0 && 'No area by that name.'}
       </p>
     </div>
   );

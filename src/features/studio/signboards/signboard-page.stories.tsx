@@ -9,7 +9,7 @@ import { routesListing } from './signboard-routes';
 import { SAMPLE_DIRECTIONS, SAMPLE_HOTSPOTS, SAMPLE_SIGNBOARDS } from './signboard-story-data';
 import { StoryMapBox } from './story-map-box';
 
-const [FAIRVIEW, , LITEX] = SAMPLE_SIGNBOARDS;
+const [FAIRVIEW, , LITEX, , CUBAO] = SAMPLE_SIGNBOARDS;
 
 const meta = {
   title: 'Features/Studio/SignboardPage',
@@ -53,6 +53,18 @@ export const NoRouteShowsIt: Story = {
   },
 };
 
+/** On one hintuan of an area, it is on the whole of it; the arrow says what that is. */
+export const WholeArea: Story = {
+  args: { signboard: CUBAO, routes: [] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Whole area · 1 terminal, 2 hintuans')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Show what is in Cubao' }));
+    const list = canvas.getByRole('list', { name: 'In Cubao' });
+    await expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+  },
+};
+
 /** Another editor holds the route's draft: the switch is off limits, and says why. */
 export const RouteHeldByAnother: Story = {
   args: {
@@ -70,12 +82,12 @@ export const RouteHeldByAnother: Story = {
   },
 };
 
-/** A hotspot found by typing and added by the keyboard, and one taken off. */
-export const HotspotsChanged: Story = {
+/** An area found by typing and added by the keyboard, and one taken off. */
+export const AreasChanged: Story = {
   args: { signboard: LITEX, routes: [] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByRole('combobox', { name: /hotspot/i }), 'quia{Enter}');
+    await userEvent.type(canvas.getByRole('combobox', { name: /hintuan area/i }), 'quia{Enter}');
     await userEvent.click(canvas.getByRole('button', { name: /Litex/ }));
     await expect(canvas.getByRole('button', { name: /Quiapo/ })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: /Litex/ })).toBeNull();

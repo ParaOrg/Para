@@ -11,6 +11,7 @@ import { routeCount, type SignboardRoute } from './signboard-routes';
 import { SignboardRoutesList } from './signboard-routes-list';
 import { SignboardWaySwitch, type WaySwitch } from './signboard-way-switch';
 import { TakeOutDialog } from './take-out-dialog';
+import { useAreaRings } from './use-area-rings';
 import { useSignboardForm } from './use-signboard-form';
 import { ReadingSheet } from '../common/reading-sheet';
 import type { Signboard } from '../data/signboard-library-read';
@@ -64,6 +65,7 @@ export function SignboardPage({
     onSave: (facts) =>
       save.mutate({ id: signboard.id, picture: null, ...facts }, { onSuccess: onDone }),
   });
+  useAreaRings(map, form.hotspotIds, hotspots);
   return (
     <>
       <ReadingSheet
