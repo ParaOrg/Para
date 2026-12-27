@@ -41,8 +41,9 @@ Each was decided in its own step: the map's scale bar and credits, which Figma l
 - Arrows along a recording are larger than Figma's.
 - The amber dashes over a gap on the drawn line (K4).
 - Reordering points by dragging their rows, and the "…" menu on a return trip.
+- The arrow in a select field is 24 px, where Figma draws it 20 (`design-system/primitives/select-field.tsx`).
 - A recording's hint in a card over the map (step 7).
-- Marks of drafts close together cover each other when the map is far out (step 5).
+- Marks of drafts close together cover each other when the map is far out (step 5), a little more on a phone now that they keep clear of its tools.
 - At 360x740 with a tall sheet, the strip's note stands over the map's Overview button, and the map's scale can stand over a point.
 - "Close the ikot" follows the line's start, so it goes under the top card when that start is at a phone's top edge.
 
