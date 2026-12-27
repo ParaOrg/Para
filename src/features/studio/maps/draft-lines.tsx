@@ -21,15 +21,17 @@ const DRAFT_DASH = [2, 2];
 interface DraftLinesProps {
   map: MapLibreMap | null;
   drafts: DraftRow[];
+  /** The draft that is open, by its id: its line in the chosen route's colour. */
+  chosenId: string | null;
   /** The draft tapped, and the direction whose line was tapped when the draft names it. */
   onReview: (id: string, directionId?: string) => void;
 }
 
 /**
  * The drafts' drawn ways on the map, in the saved routes' colour and width but
- * dashed. A tap on one hands its draft, and the direction tapped, to `onReview`.
+ * dashed, the open one's darker. A tap on one hands its draft, and the direction tapped, to `onReview`.
  */
-export function DraftLines({ map, drafts, onReview }: DraftLinesProps) {
+export function DraftLines({ map, drafts, chosenId, onReview }: DraftLinesProps) {
   useEffect(() => {
     if (!map) return;
     // Under the basemap's labels, as the saved routes are.
@@ -71,6 +73,16 @@ export function DraftLines({ map, drafts, onReview }: DraftLinesProps) {
   useEffect(() => {
     map?.getSource<GeoJSONSource>(SRC)?.setData(draftLinesData(drafts));
   }, [map, drafts]);
+
+  useEffect(() => {
+    if (!map?.getLayer(LINE)) return;
+    map.setPaintProperty(LINE, 'line-color', [
+      'case',
+      ['==', ['get', 'draftId'], chosenId ?? ''],
+      MAP_COLOURS['Map/RouteLine/surface-selected'],
+      MAP_COLOURS['Map/RouteLine/surface-default'],
+    ]);
+  }, [map, chosenId]);
 
   useEffect(() => {
     if (!map) return;

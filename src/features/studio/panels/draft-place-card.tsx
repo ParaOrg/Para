@@ -1,20 +1,25 @@
+import type { MapLibreMap } from 'maplibre-gl';
 import { useState } from 'react';
 
+import { Button } from '@/design-system/primitives/button';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
-import { HotspotActions } from './hotspot-actions';
+import { DraftPlaceFacts } from './draft-place-facts';
 import { LockedDraft } from './locked-draft';
-import { KIND_WORD } from './place-summary';
 import { RouteStatusPill } from './route-status-pill';
 import { useDraftRowLock } from './use-draft-lock';
 import { ReadingSheet } from '../common/reading-sheet';
 import type { DraftRow } from '../data/review-schema';
+import { useBoxOnMap } from '../maps/use-box-on-map';
 
-/** A phone's sheet opens on the whole of it: its name, a line, and what can be done. */
+/** A phone's sheet opens on the whole of it: its name, its facts, and what can be done. */
 const OPENS_AT = 0.36;
+/** Taller where it also says who is changing it, with what may be done about theirs. */
+const HELD_OPENS_AT = 0.6;
 
 interface DraftPlaceCardProps {
+  map: MapLibreMap | null;
   /** The draft of a place with no approved row yet: a new terminal or hintuan. */
   draft: DraftRow;
   /** The place as its draft has it (useDraftOnly). */
@@ -27,34 +32,45 @@ interface DraftPlaceCardProps {
 }
 
 /**
- * A place that is a draft only, read before it is edited (Figma G5, "You have a draft of it"): its
- * name, when it was changed, and Edit; another editor's says who is changing it, with Approve.
- * No Take down: nothing of it is on the map yet.
+ * A place that is a draft only, read before it is edited (Figma I3): its box on the map, what it
+ * is, when it was changed, and Edit; another editor's says who is changing it, with Approve. No
+ * Take down: nothing of it is on the map yet.
  */
 export function DraftPlaceCard({
+  map,
   draft,
   hotspot,
   onEdit,
   onApproved,
   onClose,
 }: DraftPlaceCardProps) {
-  const { lock, changed, retry } = useDraftRowLock(draft);
-  const [snap, onSnap] = useState<SheetHeight['snap']>(OPENS_AT);
+  const { lock, retry } = useDraftRowLock(draft);
+  const [snap, onSnap] = useState<SheetHeight['snap']>(lock ? HELD_OPENS_AT : OPENS_AT);
+  useBoxOnMap(map, hotspot);
   return (
     <div data-testid="draft-place-card" data-map-foot-card className="contents">
       <ReadingSheet
         testId="card"
         label={hotspot.name}
         title={hotspot.name}
-        backLabel="Close"
+        backLabel="Back"
         onBack={onClose}
         height={{ snap, onSnap }}
-        foot={!lock && <HotspotActions kind={hotspot.kind} onEdit={onEdit} />}
+        foot={
+          <div className="flex w-full gap-2 *:flex-1">
+            <Button variant="secondary" label="Close" onClick={onClose} />
+            <Button
+              variant="primary"
+              label={`Edit ${hotspot.kind}`}
+              disabled={!!lock}
+              onClick={onEdit}
+            />
+          </div>
+        }
       >
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm/5 text-para-text-secondary">
+        <div className="flex">
           <RouteStatusPill status="draft" />
-          {changed ?? KIND_WORD[hotspot.kind]}
-        </p>
+        </div>
         {lock && (
           <LockedDraft
             kind="hotspot"
@@ -67,6 +83,7 @@ export function DraftPlaceCard({
             }}
           />
         )}
+        <DraftPlaceFacts draft={draft} kind={hotspot.kind} isOwn={!lock} />
       </ReadingSheet>
     </div>
   );
