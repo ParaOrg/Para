@@ -16,8 +16,11 @@ export const FOOT_ROOM = '--dock-foot';
 const PANEL_WIDTH = '--draw-panel-width';
 /** A phone's sheet over its summary, with the strip over it. */
 const PHONE_FOOT_PX = 236;
-/** The same with the sheet open, or with the card of what came from a recording in it. */
-const PHONE_OPEN_FOOT_PX = 460;
+/**
+ * The same with the sheet open, or with the card of what came from a recording in it, and the
+ * strip's note over the strip, which takes two lines on the narrowest phone.
+ */
+const PHONE_OPEN_FOOT_PX = 524;
 /** What a phone's screen keeps at its top, where the map runs under it while something is drawn. */
 const SCREEN_TOP = '--screen-top-inset';
 /** How far the map's tools reach in from a phone's right edge, down from the map's top. */
