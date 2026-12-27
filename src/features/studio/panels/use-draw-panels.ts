@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 import type { DrawStep } from './draw-step';
 import { useIsPhoneScreen } from '../common/use-is-phone-screen';
 import type { Drawing } from '../drawing/use-drawing';
@@ -44,6 +46,17 @@ export function useDrawPanels({
   const hasPanel = hasRoutePanel || hasHotspotPanel || isExtending;
   const isOverRoute = hasRoutePanel || isExtending;
   const step: DrawStep = isSaving ? 'details' : 'drawing';
+
+  // What a drawing was opened from, a card's Edit or New, goes as it opens: the map has the focus
+  // then, not the page, once every card has given back what it held.
+  const { drawing: isDrawing, focusMap } = draw;
+  useEffect(() => {
+    if (!isDrawing) return;
+    queueMicrotask(() => {
+      if (document.activeElement === document.body) focusMap();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only as a drawing opens; focusMap is new every render
+  }, [isDrawing]);
 
   const handleDone = () => {
     draw.entryPoints.stopPlacing();
