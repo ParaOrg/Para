@@ -3,6 +3,7 @@ import { lineLength, type LngLat } from '@/shared/utils/geo';
 
 import { MODES } from './mode-labels';
 import { kmWords, sizeWords } from '../common/direction-words';
+import type { Ride } from '../common/ride-tones';
 import type { RouteDraftDirection } from '../data/drafts';
 import { reviewDraftOf } from '../data/review-label';
 import type { DraftRow } from '../data/review-schema';
@@ -18,6 +19,7 @@ export interface DraftedRoute {
   destination: string | null;
   via: string | null;
   vehicle: string;
+  ride: Ride;
   /** "4 points · 2.6 km", of the way it draws first; null with no line. */
   size: string | null;
   /** Where that way leaves the Origin and reaches the Destination; an ikot has only the first. */
@@ -36,6 +38,7 @@ export function draftedRouteOf(
   const nameOf = (id: string | null) => (id && places.get(id)) || null;
   const origin = nameOf(route.head_stop_id);
   const destination = nameOf(route.tail_stop_id);
+  const mode = MODES.find(({ value }) => value === route.mode);
   const drawn = directions.map(lineOf).find((way) => way !== null) ?? null;
   // A way back is drawn from the Destination to the Origin.
   const ends = drawn && (drawn.isReversed ? [drawn.last, drawn.first] : [drawn.first, drawn.last]);
@@ -46,7 +49,8 @@ export function draftedRouteOf(
     origin,
     destination,
     via: route.via?.trim() || null,
-    vehicle: MODES.find((mode) => mode.value === route.mode)?.label ?? route.mode,
+    vehicle: mode?.label ?? route.mode,
+    ride: { mode: mode?.value ?? null, routeCode: state.routeCode },
     size: drawn?.size ?? null,
     start: ends?.[0] ?? null,
     end: route.is_loop ? null : (ends?.[1] ?? null),

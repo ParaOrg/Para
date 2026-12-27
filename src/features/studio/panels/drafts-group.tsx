@@ -1,10 +1,10 @@
 import { useId } from 'react';
 
-import { BusIcon } from '@/shared/ui/route-icons';
-
 import type { DraftEntry } from './draft-entries';
 import { RouteRow } from './route-row';
 import { HotspotIcon } from '../common/hotspot-icon';
+import { RideIcon } from '../common/ride-icon';
+import { rideTone } from '../common/ride-tones';
 
 interface DraftsGroupProps {
   title: string;
@@ -25,8 +25,9 @@ export function DraftsGroup({ title, entries, onOpen }: DraftsGroupProps) {
         {entries.map(({ id, name, sign, detail }) => (
           <li key={id}>
             <RouteRow
-              tone={sign}
-              icon={sign === 'vehicle' ? <BusIcon /> : <HotspotIcon kind={sign} />}
+              {...(typeof sign === 'string'
+                ? { tone: sign, icon: <HotspotIcon kind={sign} /> }
+                : { tone: rideTone(sign), icon: <RideIcon mode={sign?.mode} /> })}
               name={name}
               detail={detail}
               onClick={() => onOpen(id)}

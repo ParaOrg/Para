@@ -1,6 +1,10 @@
 import { useId } from 'react';
 
+import { cn } from '@/shared/utils/cn';
+
 import { routeCount, type SignboardRoute } from './signboard-routes';
+import { RideIcon } from '../common/ride-icon';
+import { RIDE_TILE, rideTone } from '../common/ride-tones';
 
 /** The routes that list a signboard, and which way round (Figma 69:1690). */
 export function SignboardRoutesList({ routes }: { routes: readonly SignboardRoute[] }) {
@@ -13,7 +17,20 @@ export function SignboardRoutesList({ routes }: { routes: readonly SignboardRout
       {routes.length > 0 && (
         <ul aria-labelledby={headingId} className="flex flex-col gap-2">
           {routes.map((route) => (
-            <li key={route.routeId} data-testid="signboard-route" className="flex gap-3">
+            <li
+              key={route.routeId}
+              data-testid="signboard-route"
+              className="flex items-center gap-3"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'grid size-8 shrink-0 place-items-center rounded-lg *:size-5',
+                  RIDE_TILE[rideTone(route.ride)],
+                )}
+              >
+                <RideIcon mode={route.ride?.mode} />
+              </span>
               <span className="min-w-0 flex-1 break-words text-para-text-primary">
                 {route.name}
               </span>

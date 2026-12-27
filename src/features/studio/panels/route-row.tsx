@@ -1,25 +1,27 @@
 import type { ComponentProps, ReactNode } from 'react';
 
+import type { HotspotKind } from '@/features/routes/model/hotspots';
 import { cn } from '@/shared/utils/cn';
 
-type RouteRowTone = 'vehicle' | 'terminal' | 'hintuan';
+import { RIDE_TILE, type RideTone } from '../common/ride-tones';
 
 const TILE = {
-  vehicle: 'bg-blue-10',
-  terminal: 'bg-blue-10',
-  hintuan: 'bg-green-10',
-} satisfies Record<RouteRowTone, string>;
+  ...RIDE_TILE,
+  terminal: 'bg-blue-10 text-para-icon-on-action',
+  hintuan: 'bg-green-10 text-para-icon-on-action',
+} satisfies Record<RideTone | HotspotKind, string>;
 
 type RouteRowProps = Omit<ComponentProps<'button'>, 'children' | 'className' | 'title' | 'type'> & {
-  /** Its sign, white on the tile's colour; the words beside it say it too. */
+  /** Its sign, on the tile; the words beside it say it too. */
   icon: ReactNode;
-  tone?: RouteRowTone;
+  /** The tile's colour: a ride's (rideTone), or a kind of hotspot's. */
+  tone: RideTone | HotspotKind;
   name: string;
   detail: string;
 };
 
 /** One thing to open from a list (Figma 50:8): its sign on a tile, its name whole, and a line about it. */
-export function RouteRow({ icon, tone = 'vehicle', name, detail, ...button }: RouteRowProps) {
+export function RouteRow({ icon, tone, name, detail, ...button }: RouteRowProps) {
   return (
     <button
       {...button}
@@ -28,10 +30,7 @@ export function RouteRow({ icon, tone = 'vehicle', name, detail, ...button }: Ro
     >
       <span
         aria-hidden
-        className={cn(
-          'grid size-10 shrink-0 place-items-center rounded-xl text-para-icon-on-action *:size-6',
-          TILE[tone],
-        )}
+        className={cn('grid size-10 shrink-0 place-items-center rounded-xl *:size-6', TILE[tone])}
       >
         {icon}
       </span>

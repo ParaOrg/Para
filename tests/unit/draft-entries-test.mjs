@@ -61,7 +61,7 @@ test("the editor's own drafts stand apart, and another's says whose, never by an
     {
       id: 'd',
       name: 'Tala to SM Fairview',
-      sign: 'vehicle',
+      sign: { mode: 'jeepney', routeCode: null },
       detail: 'Via Zabarte · changed 2 hours ago',
     },
   ]);

@@ -1,6 +1,7 @@
 import { isLoop, LOOP_WORD, type Direction } from '@/features/routes/model/routes';
 
 import { directionTitle } from '../common/direction-title';
+import type { Ride } from '../common/ride-tones';
 import type { Signboard } from '../data/signboard-library-read';
 import { directionTabs } from '../panels/direction-tabs';
 
@@ -11,6 +12,7 @@ export interface SignboardRoute {
   name: string;
   /** Its way's name on its tab, "Both ways", or Ikot. */
   ways: string;
+  ride: Ride | null;
 }
 
 const lists = (direction: Direction, signboard: Pick<Signboard, 'fileNames'>) =>
@@ -34,6 +36,7 @@ export function routesListing(
         routeId,
         name: directionTitle(first),
         ways: !isLoop(first) && listing.length > 1 ? 'Both ways' : own,
+        ride: first.route && { mode: first.route.mode, routeCode: first.route.routeCode },
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
