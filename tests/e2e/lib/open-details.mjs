@@ -6,12 +6,14 @@ import { toBoxDetails } from './box-form.mjs';
  * for the sign-in.
  */
 export async function openDetails(page) {
-  if (await page.getByTestId('hotspot-panel').isVisible()) {
-    await toBoxDetails(page);
-    return;
-  }
+  const boxForm = page.getByTestId('hotspot-panel');
   const next = page.getByRole('button', { name: 'Next: details' });
-  if (await next.isVisible()) await next.click();
-  else if (!(await page.getByTestId('sidebar').isVisible()))
-    await page.getByRole('button', { name: /Done/ }).click();
+  const sidebar = page.getByTestId('sidebar');
+  const finish = page.getByRole('button', { name: /Done/ });
+  // A route's drawing opens once its draft is read. Asked one by one before that, Next is not there
+  // yet and the panel a moment later is, which reads as the details with nothing left to press.
+  await boxForm.or(next).or(sidebar).or(finish).first().waitFor();
+  if (await boxForm.isVisible()) await toBoxDetails(page);
+  else if (await next.isVisible()) await next.click();
+  else if (!(await sidebar.isVisible())) await finish.click();
 }
