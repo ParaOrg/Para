@@ -2,7 +2,7 @@ import type { MapLibreMap, PaddingOptions } from 'maplibre-gl';
 
 import { bboxOf, type LngLat } from '@/shared/utils/geo';
 
-import { drawingPadding } from './draw-room';
+import { clearOfTools, drawingPadding } from './draw-room';
 
 interface FitOptions {
   maxZoom?: number;
@@ -27,6 +27,10 @@ export function fitToLine(
       [west, south],
       [east, north],
     ],
-    { padding: padding ?? drawingPadding(map, 80, isSheetOpen), maxZoom, duration },
+    {
+      padding: padding ? clearOfTools(map, padding) : drawingPadding(map, 80, isSheetOpen),
+      maxZoom,
+      duration,
+    },
   );
 }

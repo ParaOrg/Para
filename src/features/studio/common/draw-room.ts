@@ -1,4 +1,4 @@
-import type { MapLibreMap } from 'maplibre-gl';
+import type { MapLibreMap, PaddingOptions } from 'maplibre-gl';
 
 /*
  * The room a drawing's panel leaves on the map, as the page measures it: the floating panel stands
@@ -22,6 +22,8 @@ const PHONE_OPEN_FOOT_PX = 460;
 const SCREEN_TOP = '--screen-top-inset';
 /** How far the map's tools reach in from a phone's right edge, down from the map's top. */
 const PHONE_TOOLS_PX = 60;
+/** Half the round mark at a line's end, which stands over the line it ends. */
+const END_MARK_PX = 16;
 
 /** MapLibre's fit padding, a side at a time. */
 interface FitPadding {
@@ -33,6 +35,8 @@ interface FitPadding {
 
 const pxOf = (map: MapLibreMap, name: string): number =>
   parseFloat(getComputedStyle(map.getContainer()).getPropertyValue(name)) || 0;
+
+const isPhoneMap = (map: MapLibreMap): boolean => pxOf(map, PANEL_WIDTH) === 0;
 
 /** How much of the map's left the drawing's panel stands over, in pixels. */
 export const panelRoom = (map: MapLibreMap): number => pxOf(map, PANEL_ROOM);
@@ -58,7 +62,7 @@ export function drawingPadding(map: MapLibreMap, margin: number, isSheetOpen = f
   const isMeasured =
     getComputedStyle(map.getContainer()).getPropertyValue(PANEL_ROOM).trim() !== '';
   const panel = isMeasured ? panelRoom(map) : width;
-  const isPhone = width === 0;
+  const isPhone = isPhoneMap(map);
   // A map too small for the panel and the margins would not be fitted at all.
   return {
     top: isPhone ? margin + pxOf(map, SCREEN_TOP) : margin,
@@ -74,7 +78,13 @@ export function drawingPadding(map: MapLibreMap, margin: number, isSheetOpen = f
  * tools, which stand beside it.
  */
 export function readingPadding(map: MapLibreMap, margin: number, sheetShare: number): FitPadding {
-  if (pxOf(map, PANEL_WIDTH) > 0) return drawingPadding(map, margin);
+  if (!isPhoneMap(map)) return drawingPadding(map, margin);
   const sheet = map.getContainer().clientHeight * sheetShare;
   return { top: margin, right: margin + PHONE_TOOLS_PX, left: margin, bottom: sheet + margin / 2 };
+}
+
+/** This room, with what it shows left of a phone's map tools too. */
+export function clearOfTools(map: MapLibreMap, room: PaddingOptions): PaddingOptions {
+  if (!isPhoneMap(map)) return room;
+  return { ...room, right: Math.max(room.right ?? 0, PHONE_TOOLS_PX + END_MARK_PX) };
 }
