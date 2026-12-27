@@ -13,6 +13,11 @@
   height: 0.25rem;
   background: var(--para-border-strong);
 }
+/* As wide as its sheet, which clips a ring drawn around it to one line across. */
+[data-app='studio'] [data-testid='dock-handle']:focus-visible {
+  border-radius: var(--radius-3xl) var(--radius-3xl) 0 0;
+  outline-offset: -4px;
+}
 
 @container (width >= 40rem) {
   [data-app='studio'] [data-floats='card'] {
