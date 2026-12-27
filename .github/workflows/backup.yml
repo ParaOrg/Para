@@ -13,9 +13,9 @@
 #
 # Covers: contributor, contributor_consent, contribution, point_batch (and its
 # monthly pieces), hinto, contribution_use, route, route_variant, stop,
-# stop_entry_point, route_stop, draft, takedown, gps_session. Not
-# private.editor, not editor_name. A table added here must be one the role may
-# read first (setup step 4), or the whole dump fails.
+# stop_entry_point, route_stop, draft, takedown, gps_session, signboard,
+# signboard_stop. Not private.editor, not editor_name. A table added here must
+# be one the role may read first (setup step 4), or the whole dump fails.
 #
 # ---------------------------------------------------------------------------
 # THE OWNER'S SETUP, in this order (nothing below has been done yet)
@@ -195,6 +195,7 @@ jobs:
             --table='public.route_stop' \
             --table='public.draft' --table='public.takedown' \
             --table='public.gps_session' \
+            --table='public.signboard' --table='public.signboard_stop' \
             | gzip -9 \
             | gpg --batch --yes --trust-model always --recipient "$recipient" --output "$out" --encrypt
 
@@ -218,7 +219,7 @@ jobs:
 
           # Counts only, never rows.
           for table in contributor contributor_consent contribution hinto contribution_use \
-            route route_variant stop stop_entry_point route_stop; do
+            route route_variant stop stop_entry_point route_stop signboard signboard_stop; do
             count="$("$pg_bin/psql" "$BACKUP_DATABASE_URL" -Atc "select count(*) from public.$table")"
             echo "$table: $count rows"
           done
