@@ -28,7 +28,7 @@ export function EndOfferList({
       <h3 id={id} className="text-sm/5 font-semibold text-para-text-primary">
         {heading}
       </h3>
-      <ul className="-mx-2 flex flex-col">
+      <ul className="flex flex-col">
         {offers.map((offer) => (
           <EndOfferRow
             key={offer.value}

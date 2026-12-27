@@ -22,14 +22,17 @@ export function NewPlaceKindField({ value, onChange }: NewPlaceKindFieldProps) {
   const name = useId();
   return (
     <fieldset className="mt-3">
-      <legend className="text-xs font-medium text-para-text-primary">Kind</legend>
-      <div className="mt-1 flex gap-4">
+      <legend className="sr-only">Kind</legend>
+      <div className="flex gap-4">
         {KINDS.map(({ kind, label }) => (
-          <label key={kind} className="flex items-center gap-1.5 text-sm text-para-text-primary">
+          <label
+            key={kind}
+            className="flex items-center gap-2 text-base/6 font-medium text-para-text-primary"
+          >
             <input
               type="radio"
               name={name}
-              className="size-4 accent-para-action-primary"
+              className="size-5 accent-para-action-primary"
               checked={value === kind}
               onChange={() => onChange(kind)}
             />

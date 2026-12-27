@@ -33,7 +33,7 @@ export function RoutesFromHere<V extends Direction>({
       <h3 id={heading} className="text-base/6 font-bold text-para-text-primary">
         Other routes from here
       </h3>
-      <ul className="-mx-2 flex flex-col gap-1">
+      <ul className="flex flex-col gap-1">
         {shown.map(({ direction, isBothWays }) => (
           <li key={direction.id}>
             <DirectionRow
