@@ -34,5 +34,5 @@ Figma: screens C1 to C6 of page `2:210` of `uycUbCF0hKb8ORnzUCIZlm`, with their 
 ## Left for later steps
 
 - Choosing a route's end by search (step 4).
-- The public map's own outline is not always drawn: an outline read while the map's tiles are still coming waits for something that never happens (`useAreaOutline`). The studio waits for the tiles first (`maps/use-drawable-outline.ts`); the shared rule was left as it is.
+- The public map's own outline was not always drawn: fixed on 2026-12-27, at the owner's ask. Both maps now draw an outline as soon as the map has a style (`routes/map/on-style.ts`), so the studio's own wait for the tiles is gone.
 - Signs drawn here by hand: a folded map and a crosshair (`maps/search-glyphs.tsx`).

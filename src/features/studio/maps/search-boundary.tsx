@@ -6,7 +6,6 @@ import type { Boundary } from '@/features/routes/search/use-area-boundary';
 import { cn } from '@/shared/utils/cn';
 
 import { boundaryWords } from './boundary-words';
-import { useDrawableOutline } from './use-drawable-outline';
 
 interface SearchBoundaryProps {
   map: MapLibreMap | null;
@@ -32,7 +31,7 @@ export function SearchBoundary({
   onHide,
 }: SearchBoundaryProps) {
   const outline = typeof boundary?.outline === 'object' ? boundary.outline : null;
-  useAreaOutline(map, useDrawableOutline(map, outline));
+  useAreaOutline(map, outline);
   const isShown = boundary !== null && boundary.outline !== 'failed';
 
   return (
