@@ -2,7 +2,7 @@
 // against the save suites' stand-in for the database (lib/save-studio.mjs): the + menu's "Route
 // from old Para", the picker's search by Para ID and by name, a route with a line seeded as the
 // OSM start seeds one (its one gap to check), its save a draft that publishes nothing, then, once
-// approved, "+ Add route" → "Start from an old Para route" filling its empty slot, then a route
+// approved, the undrawn way's tab → Start from an old Para route filling its empty slot, then a route
 // with no line, its start placed and its end marked. The old Para route files are the
 // suite's own: one route from Philcoa to UP - Ikot with an 82 m gap, and one with no line. The
 // router has no roads here, so the line between the seeded points is drawn straight.
@@ -90,7 +90,7 @@ await page.route(/\/data\/old-para-routes\/v1\//, (route) => {
 const openPicker = async () => {
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
   await page.getByRole('menuitem', { name: /Route from old Para/ }).click();
-  const picker = page.getByRole('region', { name: 'Start from an old Para route' });
+  const picker = page.getByRole('dialog', { name: 'Start from an old Para route' });
   await picker.waitFor();
   return picker;
 };
@@ -98,8 +98,10 @@ const openPicker = async () => {
 // ---- 1. The picker
 const picker = await openPicker();
 check(
-  '"Route from old Para" opens the picker, marked as a placeholder, reading the index once',
-  (await picker.getByText('Placeholder look').isVisible()) &&
+  '"Route from old Para" opens the picker, its search ready to type in, reading the index once',
+  (await picker
+    .getByLabel('Name, place or Para ID')
+    .evaluate((input) => input === document.activeElement)) &&
     asked.filter((n) => n === 'index.json').length === 1,
 );
 const field = picker.getByLabel('Name, place or Para ID');
@@ -109,7 +111,7 @@ await result.first().waitFor();
 check(
   '  the Para ID finds the route, with its mode and whether it was verified',
   (await result.count()) === 1 &&
-    (await result.first().innerText()).includes('Jeepney · PARA-9001 · Unverified'),
+    (await result.first().innerText()).includes('Jeep · PARA-9001 · Unverified'),
 );
 await field.fill('Katipunan');
 check(
@@ -123,6 +125,11 @@ await field.fill('Philcoa');
 await result.first().click();
 await picker.getByRole('button', { name: 'Start drawing' }).waitFor();
 check('the card reads the route’s own file', asked.includes('para-9001.json'));
+check(
+  '  and the chosen route shows its line on the map before the start',
+  ((await page.evaluate(() => window.__src('line-preview')))?.geometry?.coordinates.flat().length ??
+    0) > 1,
+);
 const beforeDrawing = log.length;
 await picker.getByRole('button', { name: 'Start drawing' }).click();
 const hint = page.getByRole('region', { name: 'From an old Para route' });
@@ -155,7 +162,7 @@ check(
   writes.map((w) => `${w.method} ${w.table}`).join(', '),
 );
 
-// ---- 3b. "+ Add route" fills that route's empty slot from an old Para route: PARA-9002 has no
+// ---- 3b. The undrawn way's tab fills that route's empty slot from an old Para route: PARA-9002 has no
 // line, but runs from UP - Ikot to Philcoa, the other way round, so nothing is said of its way.
 const newRouteId = tables.draft.find((d) => d.kind === 'route' && d.is_new === true)?.subject_id;
 await approveAll();
@@ -165,12 +172,12 @@ await go(LINE[1], 16);
 await clickAt([(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2], 700);
 const detail = page.getByTestId('route-line-detail');
 await detail.waitFor();
-await detail.getByRole('button', { name: '+ Add route' }).click();
-await page.getByRole('menuitem', { name: 'Start from an old Para route' }).click();
-const forSlot = page.getByRole('region', { name: 'Start from an old Para route' });
+await detail.getByRole('tab', { name: /^To / }).click();
+await detail.getByRole('button', { name: 'Start from an old Para route' }).click();
+const forSlot = page.getByRole('dialog', { name: 'Start from an old Para route' });
 await forSlot.waitFor();
 check(
-  '"+ Add route" → "Start from an old Para route" opens the same picker, the detail closed',
+  "the undrawn way's tab → Start from an old Para route opens the same picker, the detail closed",
   !!slotId && !(await detail.isVisible()),
 );
 await forSlot.getByLabel('Name, place or Para ID').fill('PARA-9002');
@@ -184,7 +191,7 @@ check(
     (await page.getByTestId('old-para-end').count()) === 1 &&
     (await page.evaluate(() => window.__src('draw-outbound')))?.features.length === 3 &&
     (await page.getByText('Draw the return trip').count()) > 0 &&
-    !(await page.getByTestId('toast').allInnerTexts()).join(' ').includes('same way'),
+    (await page.getByTestId('draw-same-way').count()) === 0,
   `${await pointsShown()} points`,
 );
 // A second point, by hand, on the way back: south of the drawn line.

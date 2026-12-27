@@ -1,4 +1,4 @@
-// The studio's Transportation mode picker (src/features/studio/panels/mode-choices.ts): no new
+// The studio's Vehicle picker (src/features/studio/panels/mode-choices.ts): no new
 // route is made P2P, lines come in by their import, and a route that already has either keeps it.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/mode-choices-test.mjs

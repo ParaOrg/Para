@@ -19,7 +19,12 @@ for (const draft of drafts) {
       if (!isDeepStrictEqual(JSON.parse(JSON.stringify(rebuilt)), draft.payload))
         failures.push(`route ${draft.subject_id}: the studio builds a different payload from it`);
     } else {
-      const { linkedDirectionIds } = hotspotToEdit({ id: draft.subject_id }, draft);
+      // As its own editor opens it: another's draft opens as the approved hotspot.
+      const { linkedDirectionIds } = hotspotToEdit(
+        { id: draft.subject_id },
+        draft,
+        draft.editor_id,
+      );
       const expected = draft.payload.links.map((l) => l.route_variant_id);
       if (!isDeepStrictEqual(linkedDirectionIds, expected))
         failures.push(`hotspot ${draft.subject_id}: Edit opens other links`);

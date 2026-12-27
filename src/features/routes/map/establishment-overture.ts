@@ -22,7 +22,7 @@ import type { OvertureCell, OvertureKind } from '../published/overture-file-sche
  * names OSM's have (the owner's answer 3), under them, so OSM's win where both would show. Their
  * credit, "© Overture Maps Foundation", rides on the source, so MapLibre's attribution control
  * shows it in the map's corner while the layer is drawn; where the corner steps aside for a page's
- * own ⓘ, the Map Data Source sheet names it (data-source-credits.ts).
+ * own credits, the Map Data Source sheet names it (data-source-credits.ts).
  */
 
 export const OVERTURE_SOURCE = 'establishments-overture';
@@ -45,8 +45,12 @@ export const OVERTURE_KIND_GLYPH: Record<OvertureKind, EstablishmentGlyph> = {
   lodging: 'lodging',
 };
 
-/** The small places to stay (kind lodging, overture.mjs's lodgingKindOf): a zoom after the rest. */
-export const SMALL_LODGING_ZOOM = ESTABLISHMENT_FILL_ZOOM + 1;
+/**
+ * The small places to stay (kind lodging, overture.mjs's lodgingKindOf): from the first whole zoom
+ * after the rest. The layer's filter takes it, and MapLibre reads the zoom in a filter by its
+ * tiles' whole zooms, so a fraction would act as the whole zoom above it.
+ */
+export const SMALL_LODGING_ZOOM = Math.ceil(ESTABLISHMENT_FILL_ZOOM);
 
 /** A cell's places as map points, by kind and name. */
 export function overtureFeatures(cell: OvertureCell): CellFeature[] {

@@ -26,6 +26,7 @@ import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { harness, until } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { checkPolicies, watchPolicies } from './lib/policy.mjs';
+import { finishRecording, saveRecording } from './lib/save-form.mjs';
 import { applyStandIns } from './lib/stand-ins.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
@@ -226,7 +227,7 @@ try {
   // the build's pill glided for 0.39 ms, a jump with no spring. Only a build shows it.
   {
     const navigation = first.getByRole('navigation', { name: 'Screens' });
-    await navigation.getByRole('button', { name: 'History' }).click();
+    await navigation.getByRole('button', { name: 'Account' }).click();
     const glide = await first
       .waitForFunction(
         () => {
@@ -251,7 +252,7 @@ try {
       .then((handle) => handle.jsonValue())
       .catch(() => null);
     check(
-      'on the built page the toolbar pill glides to History for 390 ms on its --ease-pill spring',
+      'on the built page the toolbar pill glides to Account for 390 ms on its --ease-pill spring',
       !!glide &&
         Math.abs(glide.duration - 390) < 1 &&
         // The same curve, however each writes its numbers (.34 in the build, 0.34 in WAAPI).
@@ -405,10 +406,8 @@ try {
   );
 
   // Pause and Finish by hand, saved with no details, then the update takes over.
-  await page.getByRole('button', { name: 'Pause', exact: true }).click();
-  await page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor({ timeout: 10000 });
+  await finishRecording(page);
+  await saveRecording(page);
   await page.waitForTimeout(500);
   const reloaded = page.waitForEvent('load', { timeout: 20000 }).then(
     () => true,

@@ -1,7 +1,7 @@
 import type { GeoJSONSource, MapLibreMap } from 'maplibre-gl';
 import { useEffect, useMemo } from 'react';
 
-import { bboxOf, bboxesOverlap, lineBounds } from '@/shared/utils/geo';
+import { bboxOf, bboxesOverlap, lineBounds, sliceLine } from '@/shared/utils/geo';
 
 import { HOTSPOT_COLOUR } from './colours';
 import { LAYERS, useLayerReady } from './layers';
@@ -10,6 +10,7 @@ import { ringToPolygon, type Ring } from '../geo/ring';
 import { hotspotRing, type Hotspot } from '../model/hotspots';
 import { travelLine } from '../model/ride';
 import { isLineMode, type Direction } from '../model/routes';
+import { skipsBox, stopPasses } from '../model/skips-box';
 import { inPassingOrder, listedAlong, passedAt } from '../model/timeline';
 
 /**
@@ -100,8 +101,7 @@ export function useBabaanSides(
  * the line's box misses is crossed by none of the line, nor by a carry, which
  * starts at an end inside the box; a box listed but not cut was dropped
  * either way; and the sort is stable, as hintuansAlong's is. babaan-side-test
- * holds the two against each other, word for word, on the committed map and
- * on made-up directions.
+ * holds which boxes have a side, each one's half and their order.
  */
 export function babaanSideFeatures(chosen: Direction | null, hotspots: readonly Hotspot[]) {
   if (!chosen || isLineMode(chosen.route?.mode)) return [];
@@ -109,10 +109,12 @@ export function babaanSideFeatures(chosen: Direction | null, hotspots: readonly 
   const reach = lineBounds(line);
   const cut: { hotspot: Hotspot; side: Ring; index: number; at: number }[] = [];
   for (const hotspot of hotspots) {
-    if (hotspot.line || !listedAlong(hotspot, chosen.route)) continue;
+    if (hotspot.line || !listedAlong(hotspot, chosen.route) || skipsBox(hotspot, chosen)) continue;
     const ring = hotspotRing(hotspot);
     if (!bboxesOverlap(reach, bboxOf(ring, 1))) continue;
-    const side = rightOfLine(ring, line);
+    // Of a line that passes a bounded box both ways, the half it stops at.
+    const [pass] = hotspot.bound ? stopPasses(line, hotspot, chosen) : [];
+    const side = rightOfLine(ring, pass ? sliceLine(line, pass.from, pass.to) : line);
     const where = side && passedAt(line, ring, hotspot);
     if (side && where) cut.push({ hotspot, side, ...where });
   }

@@ -1,17 +1,18 @@
+import { MENU_ITEM, MENU_WORDS } from '../common/menu-look';
+
 /*
- * Looks the OSM routes page's pieces share (Figma 4995:2708). The popovers' 14px corners and
- * their 0 8 12 shadow are bound to no Figma variable or effect style, so the nearest tokens stand
- * in: rounded-xl (12px) and shadow-large.
+ * Looks the OSM routes page's pieces share (Figma K1, 71:815).
  */
 
-/** A popover's panel: the filter menu, the date popover, the sort menu. */
+/** A popover's card: the filters, a filter's own editor, the sorts. No wider than a phone. */
 export const POPOVER_PANEL =
-  'absolute top-full left-0 z-30 mt-1 overflow-clip rounded-xl border border-stroke-secondary bg-bg-surface shadow-large focus:outline-none';
+  'absolute top-full left-0 z-30 mt-1 max-w-[calc(100vw-2rem)] rounded-2xl bg-para-surface-raised p-3 shadow-large focus:outline-none';
 
-/** A row in a popover's list: a preset, a facet, a sort. */
-export const MENU_ROW =
-  'flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-sm/5 font-medium text-text-primary hover:bg-bg-fill-secondary focus-visible:outline-2 focus-visible:outline-stroke-dark';
+/** How wide a filter's card is. */
+export const FILTER_PANEL = 'w-86';
 
-/** The chosen row: Figma's color/parabrand/2 fill and color/parabrand/11 words. */
-export const MENU_ROW_CHOSEN =
-  'bg-parabrand-2 font-semibold text-parabrand-11 hover:bg-parabrand-2';
+/** A row in a popover's list. */
+export const MENU_ROW = `${MENU_ITEM} ${MENU_WORDS.default}`;
+
+/** The chosen row. */
+export const MENU_ROW_CHOSEN = `${MENU_ITEM} bg-para-surface-selected text-para-text-action`;

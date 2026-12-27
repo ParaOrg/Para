@@ -1,9 +1,17 @@
 import * as z from 'zod/mini';
 
-import type { LngLat } from '@/shared/utils/geo';
-
 import { marksOf, partsOf, type ContributionPart } from './contribution-events';
+import {
+  AVAILABLE_COLUMNS,
+  contributionRowSchema,
+  newestFirst,
+  WITHDRAWN_COLUMNS,
+  type ContributionRow,
+} from './contribution-rows';
+import { BATCH_COLUMNS, batchSchema, decodeTrail, lngLat, type TrailPoint } from './point-batches';
 import { requireSupabase } from './supabase';
+import type { Tell } from './unavailable-recordings';
+import { isUploadAvailable } from './upload-available';
 
 /** How far back the Contributors map looks, in days. */
 export const CONTRIBUTION_PERIODS = [7, 30, 90] as const;
@@ -12,151 +20,54 @@ export type ContributionPeriod = (typeof CONTRIBUTION_PERIODS)[number];
 /** The newest this many in a period: the map never asks for a whole table. */
 export const CONTRIBUTION_LIMIT = 500;
 
-const lngLat = (lng: number, lat: number): LngLat => [lng, lat];
-
-const lineSchema = z.object({
-  type: z.literal('LineString'),
-  coordinates: z.array(z.tuple([z.number(), z.number()])),
-});
-
-const contributionRowSchema = z.pipe(
-  z.object({
-    id: z.string(),
-    contributor_id: z.nullable(z.string()),
-    started_at: z.string(),
-    ended_at: z.string(),
-    received_at: z.string(),
-    vehicle: z.nullable(z.string()),
-    start_name: z.nullable(z.string()),
-    end_name: z.nullable(z.string()),
-    description: z.nullable(z.string()),
-    distance_m: z.number(),
-    moving_s: z.number(),
-    standing_s: z.number(),
-    lost_s: z.number(),
-    point_count: z.number(),
-    line: z.nullable(lineSchema),
-    west: z.nullable(z.number()),
-    south: z.nullable(z.number()),
-    east: z.nullable(z.number()),
-    north: z.nullable(z.number()),
-    hidden_at: z.nullable(z.string()),
-    hidden_note: z.nullable(z.string()),
-  }),
-  z.transform((row) => ({
-    id: row.id,
-    /** The phone's whole identity: for blocking it, never shown. */
-    contributorId: row.contributor_id,
-    /** The phone, as the studio shows it: the first six characters of its identity, never more. */
-    phoneCode: row.contributor_id?.slice(0, 6) ?? null,
-    startedAt: Date.parse(row.started_at),
-    endedAt: Date.parse(row.ended_at),
-    receivedAt: Date.parse(row.received_at),
-    vehicle: row.vehicle,
-    startName: row.start_name ?? '',
-    endName: row.end_name ?? '',
-    description: row.description ?? '',
-    distanceM: row.distance_m,
-    movingSeconds: row.moving_s,
-    standingSeconds: row.standing_s,
-    lostSeconds: row.lost_s,
-    pointCount: row.point_count,
-    line: row.line?.coordinates ?? null,
-    box:
-      row.west === null || row.south === null || row.east === null || row.north === null
-        ? null
-        : ([row.west, row.south, row.east, row.north] as const),
-    /** When an editor hid it; hidden is not deleted, and Show again undoes it. */
-    hiddenAt: row.hidden_at === null ? null : Date.parse(row.hidden_at),
-    hiddenNote: row.hidden_note ?? '',
-  })),
-);
-type ContributionRow = z.infer<typeof contributionRowSchema>;
-
-export interface Contribution extends ContributionRow {
-  /** The account's name, read from the contributor row; never the number or the email. */
-  contributorName: string | null;
-}
-
-const LIST_COLUMNS =
-  'id, contributor_id, started_at, ended_at, received_at, vehicle, start_name, end_name, description, distance_m, moving_s, standing_s, lost_s, point_count, line, west, south, east, north, hidden_at, hidden_note';
-
-const NAME_BATCH = 100;
-
-const contributorNamesSchema = z.array(z.object({ id: z.string(), name: z.nullable(z.string()) }));
-
-/**
- * The names of the accounts behind some uploads: name only, the number and email are never asked
- * for. A failed read leaves the uploads unnamed rather than failing the list.
- */
-async function fetchContributorNames(ids: string[]): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
-  // In pieces: a request line holding hundreds of ids is longer than the server reads.
-  for (let start = 0; start < ids.length; start += NAME_BATCH) {
-    const { data, error } = await requireSupabase()
-      .from('contributor')
-      .select('id, name')
-      .in('id', ids.slice(start, start + NAME_BATCH));
-    if (error) {
-      console.warn(`Contributor names could not be read: ${error.message}`);
-      return new Map();
-    }
-    for (const { id, name } of contributorNamesSchema.parse(data)) {
-      if (name) names.set(id, name);
-    }
-  }
-  return names;
-}
+/** One recording, as the list reads it: its phone's six characters, never a name. */
+export type Contribution = ContributionRow;
 
 export interface ContributionList {
   contributions: Contribution[];
+  /** The earliest it holds, by when Para received it. */
+  since: number;
   /** Whether the period held more than the newest CONTRIBUTION_LIMIT. */
   isCut: boolean;
 }
 
+const idsSchema = z.array(z.object({ id: z.string() }));
+
 /**
- * The uploads received in the last `days`, newest first, the hidden ones only
+ * The recordings received in the last `days`, newest first, the hidden ones only
  * when asked for. Editors only: anyone else reads none.
+ *
+ * Asked in two requests, so the line of a ride whose contributor withdrew their consent is never
+ * asked for: those rides without where they are, beside all the others with it.
  */
 export async function fetchContributions(
   days: ContributionPeriod,
   showHidden: boolean,
+  tell: Tell,
   now = Date.now(),
 ): Promise<ContributionList> {
-  const since = new Date(now - days * 86_400_000).toISOString();
-  const query = requireSupabase()
-    .from('contribution')
-    .select(LIST_COLUMNS)
-    .gte('received_at', since);
-  const { data, error } = await (showHidden ? query : query.is('hidden_at', null))
-    .order('received_at', { ascending: false })
-    .order('id')
-    .limit(CONTRIBUTION_LIMIT + 1);
-  if (error) throw new Error(`Uploads could not be read: ${error.message}`);
-  const allRows = z.array(contributionRowSchema).parse(data);
-  const rows = allRows.slice(0, CONTRIBUTION_LIMIT);
-  const ids = [...new Set(rows.flatMap((row) => (row.contributorId ? [row.contributorId] : [])))];
-  const names = await fetchContributorNames(ids);
-  return {
-    contributions: rows.map((row) => ({
-      ...row,
-      contributorName: (row.contributorId && names.get(row.contributorId)) || null,
-    })),
-    isCut: allRows.length > CONTRIBUTION_LIMIT,
+  const since = now - days * 86_400_000;
+  const newest = async (isWithdrawn: boolean) => {
+    const all = requireSupabase()
+      .from('contribution')
+      .select(isWithdrawn ? WITHDRAWN_COLUMNS : AVAILABLE_COLUMNS)
+      .gte('received_at', new Date(since).toISOString());
+    const half = isWithdrawn
+      ? all.not('consent_withdrawn_at', 'is', null)
+      : all.is('consent_withdrawn_at', null);
+    const { data, error } = await (showHidden ? half : half.is('hidden_at', null))
+      .order('received_at', { ascending: false })
+      .order('id')
+      .limit(CONTRIBUTION_LIMIT + 1);
+    if (error) throw new Error(`The recordings could not be read: ${error.message}`);
+    const ids = idsSchema.parse(data).map(({ id }) => id);
+    tell(isWithdrawn ? { withdrawn: ids } : { available: ids });
+    return z.array(contributionRowSchema).parse(data);
   };
+  const allRows = newestFirst(...(await Promise.all([newest(false), newest(true)])));
+  const contributions = allRows.slice(0, CONTRIBUTION_LIMIT);
+  return { contributions, since, isCut: allRows.length > CONTRIBUTION_LIMIT };
 }
-
-const batchSchema = z.object({
-  seq: z.number(),
-  first_at: z.string(),
-  first_lat: z.number(),
-  first_lng: z.number(),
-  dt_ms: z.array(z.number()),
-  dlat: z.array(z.number()),
-  dlng: z.array(z.number()),
-  accuracy_m: z.array(z.number()),
-});
-type Batch = z.infer<typeof batchSchema>;
 
 const hintoSchema = z.pipe(
   z.object({
@@ -175,40 +86,12 @@ const hintoSchema = z.pipe(
 );
 export type ContributionHinto = z.infer<typeof hintoSchema>;
 
-export interface TrailPoint {
-  time: number;
-  at: LngLat;
-  /** The phone's own estimate of the fix's error, in metres. */
-  accuracyM: number;
-}
-
-/** The points the phone sent, back in degrees and milliseconds: each batch starts absolute, the rest are steps. */
-export function decodeTrail(batches: readonly Batch[]): TrailPoint[] {
-  return [...batches]
-    .sort((a, b) => a.seq - b.seq)
-    .flatMap((batch) => {
-      let time = Date.parse(batch.first_at);
-      let lat = batch.first_lat;
-      let lng = batch.first_lng;
-      return batch.dt_ms.map((dt, i) => {
-        if (i > 0) {
-          time += dt;
-          lat += batch.dlat[i] ?? 0;
-          lng += batch.dlng[i] ?? 0;
-        }
-        // A fix with no accuracy is not trusted; the database never stores one.
-        const accuracyM = batch.accuracy_m[i] ?? Infinity;
-        return { time, at: lngLat(lng / 1e6, lat / 1e6), accuracyM };
-      });
-    });
-}
-
 export interface ContributionDetail {
   trail: TrailPoint[];
   hintos: ContributionHinto[];
   /** The stops flagged, oldest first, with their notes; each is placed on the trail by its time. */
   marks: ReturnType<typeof marksOf>;
-  /** Its walk and ride parts, in time order; an upload sent before Lakad and Sakay is one ride. */
+  /** Its walk and ride parts, in time order; one sent before Lakad and Sakay is one ride. */
   parts: ContributionPart[];
 }
 
@@ -218,15 +101,18 @@ const eventsRowSchema = z.object({
   ended_at: z.string(),
 });
 
-/** One upload's whole trail, its hintos, its marks and its walk and ride parts. */
-export async function fetchContributionDetail(id: string): Promise<ContributionDetail> {
+/**
+ * One recording's whole trail, its hintos, its marks and its walk and ride parts. Whether it may still
+ * be drawn from is asked first, so a withdrawn ride's points are never asked for: null.
+ */
+export async function fetchContributionDetail(
+  id: string,
+  tell: Tell,
+): Promise<ContributionDetail | null> {
+  if (!(await isUploadAvailable(id, tell))) return null;
   const client = requireSupabase();
   const [batches, hintos, events] = await Promise.all([
-    client
-      .from('point_batch')
-      .select('seq, first_at, first_lat, first_lng, dt_ms, dlat, dlng, accuracy_m')
-      .eq('contribution_id', id)
-      .order('seq'),
+    client.from('point_batch').select(BATCH_COLUMNS).eq('contribution_id', id).order('seq'),
     client
       .from('hinto')
       .select('seq, started_at, seconds, lat, lng')

@@ -1,5 +1,7 @@
--- The reads the nightly publish makes with the publishable key, as anon: the same columns, filters
--- and order scripts/publish/read-database.mjs asks PostgREST for (tables() and takedowns()).
+-- The reads the nightly publish makes with the publishable key, as anon: the columns, filters and
+-- order scripts/publish/read-database.mjs asks PostgREST for (tables() and takedowns()), but for
+-- stop.bound and stop_entry_point, which not every database this runs on has;
+-- box_bound_and_entry_points' own check reads the entry points as anon.
 -- drop-inert-write-policies.sh runs this before and after its migration and compares the output:
 -- a change to the tables' policies must not change one row the publish is given.
 set role anon;

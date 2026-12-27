@@ -13,6 +13,7 @@ import {
   roundGeometry,
   sourceRevisionsOf,
 } from '../../scripts/publish/assemble.mjs';
+import { databaseReader } from '../../scripts/publish/read-database.mjs';
 import { boardsNamed, sortBoards } from '../../scripts/publish/signboard-files.mjs';
 
 const BOARD_A = '11111111-1111-4111-8111-111111111111.svg';
@@ -85,7 +86,7 @@ const HOTSPOTS = [
 const LINKS = [{ route_variant_id: 'v1', stop_id: 's1', stop_sequence: 1, extra: 'dropped' }];
 
 test("a direction is named from its ends' labels, thinned, and keeps the file's key order", () => {
-  const { variants, overviews, stats } = assembleMap([direction()], HOTSPOTS, LINKS);
+  const { variants, overviews, stats } = assembleMap([direction()], HOTSPOTS, LINKS, []);
   const [v] = variants;
   assert.deepEqual(Object.keys(v), [
     'id',
@@ -112,12 +113,17 @@ test("a direction is named from its ends' labels, thinned, and keeps the file's 
 });
 
 test('a reversed direction runs from its tail to its head', () => {
-  const { variants } = assembleMap([direction({ reversed: true })], HOTSPOTS, LINKS);
+  const { variants } = assembleMap([direction({ reversed: true })], HOTSPOTS, LINKS, []);
   assert.equal(variants[0].direction_name, 'Tala → SM Fairview');
 });
 
 test('a direction with no line yet is published with shape null and no overview', () => {
-  const { variants, overviews, stats } = assembleMap([direction({ shape: null })], HOTSPOTS, []);
+  const { variants, overviews, stats } = assembleMap(
+    [direction({ shape: null })],
+    HOTSPOTS,
+    [],
+    [],
+  );
   assert.equal(variants[0].shape, null);
   assert.equal(overviews.size, 0);
   assert.equal(stats.length, 0);
@@ -128,15 +134,16 @@ test("a train's line carries its code; a jeep's code is not published", () => {
     [direction({ route: route({ mode: 'lrt', route_code: 'LRT-1' }) })],
     HOTSPOTS,
     [],
+    [],
   );
   assert.equal(train.variants[0].route.route_code, 'LRT-1');
-  const jeep = assembleMap([direction({ route: route({ route_code: 'J-1' }) })], HOTSPOTS, []);
+  const jeep = assembleMap([direction({ route: route({ route_code: 'J-1' }) })], HOTSPOTS, [], []);
   assert.ok(!('route_code' in jeep.variants[0].route));
 });
 
 test('a loop is called by its signboard and marked last', () => {
   const loop = route({ is_loop: true, head_stop_id: null, tail_stop_id: null, signboard: 'Cubao' });
-  const { variants } = assembleMap([direction({ route: loop })], HOTSPOTS, []);
+  const { variants } = assembleMap([direction({ route: loop })], HOTSPOTS, [], []);
   assert.equal(variants[0].route.name, 'Cubao');
   assert.equal(variants[0].direction_name, 'Cubao');
   assert.equal(Object.keys(variants[0].route).at(-1), 'is_loop');
@@ -145,7 +152,7 @@ test('a loop is called by its signboard and marked last', () => {
 test('rows that cannot be published are refused with why', () => {
   const refused = (rows, hotspots, pattern) =>
     assert.throws(
-      () => assembleMap(rows, hotspots, []),
+      () => assembleMap(rows, hotspots, [], []),
       (e) => e instanceof AssembleError && pattern.test(e.message),
     );
   refused([direction({ route: null })], HOTSPOTS, /came without its route/);
@@ -163,7 +170,7 @@ test('rows that cannot be published are refused with why', () => {
 });
 
 test("a hotspot's point is rounded to 6 decimals and its blanks filled", () => {
-  const { stops } = assembleMap([], HOTSPOTS, []);
+  const { stops } = assembleMap([], HOTSPOTS, [], []);
   assert.deepEqual(stops[0].point.coordinates, [121.123457, 14.987654]);
   assert.deepEqual(stops[0].aliases, []);
   assert.ok(!('line' in stops[0]), 'a line only on a station');
@@ -181,8 +188,60 @@ test("a hotspot's point is rounded to 6 decimals and its blanks filled", () => {
   ]);
 });
 
+test("a box's bound and a station's entrances are written last, and only where there are any", () => {
+  const entry = (bound, coordinates) => ({
+    stop_id: 's2',
+    bound,
+    point: { type: 'Point', coordinates },
+  });
+  const entries = [
+    { ...entry('Southbound', [121.0000014, 14.6]), position: 1 },
+    { ...entry('Both', [121.1, 14.7]), position: 2 },
+    { ...entry('Both', [121.2, 14.8]), position: 1, stop_id: 'not read' },
+  ];
+  const { stops } = assembleMap(
+    [],
+    [
+      { ...HOTSPOTS[0], bound: 'Northbound' },
+      { ...HOTSPOTS[1], bound: null },
+    ],
+    [],
+    entries,
+  );
+  assert.deepEqual(Object.keys(stops[0]).slice(-2), ['created_at', 'bound']);
+  assert.equal(stops[0].bound, 'Northbound');
+  assert.deepEqual(Object.keys(stops[1]).slice(-2), ['line', 'entry_points']);
+  assert.equal(
+    JSON.stringify(stops[1].entry_points),
+    '[{"bound":"Southbound","at":[121.000001,14.6]},{"bound":"Both","at":[121.1,14.7]}]',
+  );
+  // With neither, the text is what it was before there were any.
+  const none = HOTSPOTS.map((s) => ({ ...s, bound: null }));
+  assert.equal(
+    JSON.stringify(assembleMap([], none, [], []).stops),
+    JSON.stringify(assembleMap([], HOTSPOTS, [], []).stops),
+  );
+});
+
+test('the publish reads the bounds and the entrances with the publishable key alone', async (t) => {
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (url, { headers }) => {
+    const { pathname, searchParams } = new URL(url);
+    const table = pathname.split('/').at(-1);
+    asked.push({ table, key: headers.apikey, as: headers.Authorization, searchParams });
+    return Response.json(table === 'stop_entry_point' ? [{ stop_id: 's2' }] : []);
+  });
+  const read = await databaseReader({ url: 'https://db.example', key: 'pk' }).tables();
+  assert.deepEqual(read.entryRows, [{ stop_id: 's2' }]);
+  assert.ok(asked.every(({ key, as }) => key === 'pk' && as === 'Bearer pk'));
+  const of = (table) => asked.find((a) => a.table === table).searchParams;
+  assert.ok(of('stop').get('select').split(',').includes('bound'));
+  assert.equal(of('stop_entry_point').get('select'), 'stop_id,position,bound,point');
+  assert.equal(of('stop_entry_point').get('order'), 'stop_id.asc,position.asc');
+});
+
 test('a link keeps only its three columns', () => {
-  const { links } = assembleMap([], HOTSPOTS, LINKS);
+  const { links } = assembleMap([], HOTSPOTS, LINKS, []);
   assert.deepEqual(links, [{ route_variant_id: 'v1', stop_id: 's1', stop_sequence: 1 }]);
 });
 

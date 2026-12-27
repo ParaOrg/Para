@@ -34,6 +34,7 @@ test('every private table is asked about', async () => {
   assert.deepEqual(asked.sort(), [...PRIVATE_TABLES].sort());
   for (const t of [
     'contributor',
+    'contributor_consent',
     'contribution',
     'point_batch',
     'hinto',

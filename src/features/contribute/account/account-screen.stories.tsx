@@ -38,6 +38,7 @@ const meta = {
     unsentCount: 0,
     isLoggingOut: false,
     error: null,
+    onOpenHistory: fn(),
     onOpenSettings: fn(),
     onLogout: fn(),
     onLogoutAsked: fn(),
@@ -48,7 +49,7 @@ const meta = {
         <Story />
         {/* The page's toolbar over its foot, as contribute-page.tsx stands it. */}
         <div className={TOOLBAR_PLACE}>
-          <BottomToolbar current="account" onOpenRecord={fn()} onOpenHistory={fn()} />
+          <BottomToolbar current="account" onOpenRecord={fn()} />
         </div>
       </div>
     ),
@@ -71,6 +72,14 @@ export const LongName: Story = {
   args: {
     name: 'Juan Protacio Emmanuel dela Cruz y Santos de la Rosa del Rosario',
     email: 'juan.dela.cruz.the.third.of.quezon.city@example-long-domain.com',
+  },
+};
+
+/** Your recordings opens History, which lives inside Account. */
+export const OpensYourRecordings: Story = {
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Your recordings' }));
+    await expect(args.onOpenHistory).toHaveBeenCalledOnce();
   },
 };
 

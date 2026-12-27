@@ -38,6 +38,8 @@ on:
       # route-draft-edits.ts and hotspot-draft-state.ts (studio/data, above), which read routes/model.
       - 'src/features/routes/model/**'
       - 'scripts/preview/**'
+      # review-publication-test runs the real publisher, both ways it can read the map.
+      - 'scripts/publish/**'
       - 'tests/e2e/review-test.mjs'
       - 'tests/e2e/review-publication-test.mjs'
       - 'tests/e2e/contributions-preview-test.mjs'
@@ -101,11 +103,12 @@ jobs:
       # browser suite shares (the action's own comments).
       - uses: ./.github/actions/prepare-browser-suite
       # Step 1 of scripts/preview/README.md: Postgres 17 as para-review-db on a
-      # private network, no port published, checked by run.sh first.
+      # private network, checked by run.sh first. Its port is on this machine's
+      # loopback address only, where the publisher signs in as publish_reader.
       - name: Start the disposable database
         run: |
           docker network create para-review
-          docker run -d --name para-review-db --network para-review -e POSTGRES_PASSWORD=preview-only postgres:17
+          docker run -d --name para-review-db --network para-review -p 127.0.0.1:4192:5432 -e POSTGRES_PASSWORD=preview-only postgres:17
           # On first start the image runs a temporary server on the Unix socket only, to run its
           # init scripts, then stops it and starts the real one. A check over the socket can pass
           # against the temporary one just before it stops ("psql: no such socket" in the next

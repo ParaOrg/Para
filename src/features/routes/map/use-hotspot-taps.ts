@@ -1,6 +1,7 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, type RefObject } from 'react';
 
+import { areTapsHeld } from './held-taps';
 import { setHotspotsTappable } from './hotspot-tappable';
 import { featuresUnder } from './hover-query';
 import {
@@ -50,7 +51,7 @@ export function useHotspotTaps<S extends Hotspot>(
     // inside a box is the hotspot's alone, a route through it or not
     // (tapTargets); the routes hook reads the same tap and keeps its half.
     const onMapClick = (e: MapMouseEvent) => {
-      if (drawing.current) return;
+      if (drawing.current || areTapsHeld(map)) return;
       const out = resolveTap(tapTargets(map, e.point, e.originalEvent));
       if (out.kind === 'hotspot') {
         setSelectedId(out.hotspotId);
@@ -74,7 +75,9 @@ export function useHotspotTaps<S extends Hotspot>(
     // The hand over a box, its pin or its dot only where a pointer can hover,
     // and from when one can, as over a line (use-route-taps.ts; bindHover).
     const unhovers = isTappable
-      ? HOTSPOT_TAP_LAYERS.map((layer) => bindHover(map, layer, enter, leave))
+      ? HOTSPOT_TAP_LAYERS.map((layer) =>
+          bindHover(map, layer, enter, leave, () => !areTapsHeld(map)),
+        )
       : [];
     return () => {
       map.off('click', onMapClick);

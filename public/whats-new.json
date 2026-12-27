@@ -1,0 +1,91 @@
+{
+  "releases": [
+    {
+      "release": "2026-12-17",
+      "date": "2026-12-17",
+      "time": "10:45",
+      "updates": [
+        "Every name on the map is in Livvic, Para's own typeface: cities a little bolder, streets and places easier to read."
+      ],
+      "changes": [
+        "Street, barangay and small place names are darker, so they stand out from the gray ground.",
+        "A route's signboards sit in a neat row of three, each the same width."
+      ],
+      "fixes": [
+        "The map uses less memory on phones with very sharp screens, so it runs smoother on budget phones."
+      ]
+    },
+    {
+      "release": "2026-12-16",
+      "date": "2026-12-16",
+      "time": "10:13",
+      "updates": [
+        "On a computer, your location dot's eyes follow your mouse. The dot is a little bigger too, and stays awake."
+      ],
+      "changes": [
+        "The map has a cleaner look: white streets on a soft gray ground, wider main roads and darker street names.",
+        "Buildings and small places like shops, banks and eateries appear once you zoom in close, so the map stays calm further out."
+      ],
+      "fixes": [
+        "The map's scale now sits under the route cards instead of covering them.",
+        "On a laptop trackpad, pinching zooms the map again, and the map no longer goes blank afterwards."
+      ]
+    },
+    {
+      "release": "2026-12-15d",
+      "date": "2026-12-15",
+      "time": "21:00",
+      "updates": [
+        "Every update to Para is listed in What's new, with its date and time. Open it from the ⓘ button, or from See all changes on the update card.",
+        "A purple jeepney rides along while the map opens."
+      ],
+      "changes": [
+        "Routes are listed from the end nearer you, or from the north or east end when Para doesn't know where you are. The button that turns them round now says Vice Versa."
+      ],
+      "fixes": [
+        "On a slow connection, the map says it's still loading instead of saying it failed. If it really can't open, Try again reloads it."
+      ]
+    },
+    {
+      "release": "2026-12-15c",
+      "date": "2026-12-15",
+      "time": "14:12",
+      "changes": [
+        "Place names come in sizes: cities and big landmarks like malls and hospitals stand out from far away, and smaller places appear as you zoom in.",
+        "Under a trip, more destinations lists every route with an end in the same place, whichever box of it the route uses."
+      ]
+    },
+    {
+      "release": "2026-12-15b",
+      "date": "2026-12-15",
+      "time": "10:56",
+      "fixes": ["On a laptop, swipe with two fingers to move the map and pinch to zoom."]
+    },
+    {
+      "release": "2026-12-15",
+      "date": "2026-12-15",
+      "time": "01:21",
+      "updates": [
+        "When a new Para is ready, a card at the top of the map tells you, and shows what's new before you update."
+      ],
+      "fixes": [
+        "On a computer, the map's buttons sit in one neat stack above locate me, and none covers another."
+      ]
+    },
+    {
+      "release": "2026-12-11",
+      "date": "2026-12-11",
+      "time": "14:08",
+      "updates": [
+        "Para is open to everyone: the map is here, in place of Coming soon.",
+        "The map opens on the busiest hotspot, or on you if your browser already shares your location.",
+        "Pick which rides to see, like jeeps, buses or trains, with the filter button above locate me."
+      ],
+      "changes": [
+        "Each route is drawn one way round, the way that heads into the city from where you are. Tap it to see both ways.",
+        "Hintuans and terminals show up as soon as you zoom in close.",
+        "Old Para links and the posters' QR codes now open the map."
+      ]
+    }
+  ]
+}

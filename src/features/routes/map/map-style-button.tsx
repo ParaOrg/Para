@@ -1,4 +1,6 @@
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithRef } from 'react';
+
+import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
 
 import { LayersIcon } from './layers-icon';
 
@@ -14,7 +16,7 @@ const CORNERS = {
 } satisfies Record<MapStyleButtonCorners, string>;
 
 interface MapStyleButtonProps extends Omit<
-  ComponentPropsWithoutRef<'button'>,
+  ComponentPropsWithRef<'button'>,
   | 'children'
   | 'className'
   | 'style'
@@ -56,8 +58,7 @@ export function MapStyleButton({ corners = 'all', currentLabel, ...rest }: MapSt
       <span
         aria-hidden
         className={
-          'pointer-events-none absolute inset-0 shadow-special-button-rest group-active:shadow-special-button-pressed ' +
-          CORNERS[corners]
+          'pointer-events-none absolute inset-0 ' + SPECIAL_SHADOW_LAYER + ' ' + CORNERS[corners]
         }
       />
     </button>

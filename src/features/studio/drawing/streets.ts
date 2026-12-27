@@ -1,14 +1,30 @@
 import type { Segment, StreetRun } from '@/shared/utils/geo';
 
 /** Streets followed for less than this are left out of the street list. */
-const MIN_STREET_M = 25;
+export const MIN_STREET_M = 25;
+
+/**
+ * A routed segment's street runs. Stored with the line and read back as it comes: each run is
+ * checked, not trusted, and one that is not `{ name, metres }` is left out.
+ */
+export function runsOf(segment: Segment | undefined): StreetRun[] {
+  const stored: unknown = segment?.streets;
+  if (!Array.isArray(stored)) return [];
+  return stored.flatMap((run: unknown) => {
+    if (!run || typeof run !== 'object') return [];
+    const name = 'name' in run ? run.name : undefined;
+    const metres = 'metres' in run ? run.metres : undefined;
+    const isRun = typeof name === 'string' && typeof metres === 'number' && Number.isFinite(metres);
+    return isRun ? [{ name, metres }] : [];
+  });
+}
 
 /**
  * The streets a whole route follows, for the save panel: named runs of at
  * least MIN_STREET_M, in order, with a street that runs across a join named
  * once. `missing` counts routed segments with no streets recorded (saved
  * before they were, until routed again); `straight` counts freehand segments,
- * which follow no street. Runs that are not `{ name, metres }` are skipped.
+ * which follow no street.
  */
 export function routeStreets(segments: Segment[]): {
   names: string[];
@@ -28,14 +44,7 @@ export function routeStreets(segments: Segment[]): {
       missing++;
       continue;
     }
-    // Stored with the line and read back as it comes: each run is checked, not trusted.
-    const stored: unknown[] = s.streets;
-    for (const r of stored) {
-      if (!r || typeof r !== 'object') continue;
-      const name = 'name' in r ? r.name : undefined;
-      const metres = 'metres' in r ? r.metres : undefined;
-      if (typeof name !== 'string' || typeof metres !== 'number' || !Number.isFinite(metres))
-        continue;
+    for (const { name, metres } of runsOf(s)) {
       const last = runs[runs.length - 1];
       if (last && last.name === name) last.metres += metres;
       else runs.push({ name, metres });

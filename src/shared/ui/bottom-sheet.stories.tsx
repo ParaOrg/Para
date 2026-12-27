@@ -48,8 +48,8 @@ function Keeping({ startsAt, ...props }: ComponentProps<typeof BottomSheet> & { 
 }
 
 /**
- * A card's header, what was tapped and ✕, with SheetHeader's own classes. It stands in for the
- * studio's SheetHeader (studio/panels) because a shared story may not import a feature: keep it.
+ * A card's header, what was tapped and ✕, laid out as the studio's was. It stands in for the
+ * studio's ReadingSheet (studio/common) because a shared story may not import a feature: keep it.
  */
 function SampleHeader({ children }: { children: ReactNode }) {
   return (
@@ -86,7 +86,7 @@ const meta = {
             : ctx.parameters.phone
               ? '@container relative h-[700px] w-[390px] overflow-clip bg-surface-quaternary'
               : '@container relative h-[40rem] w-[1024px] overflow-clip bg-surface-quaternary',
-          ctx.parameters.underSearch && '[--sheet-float-top:7.375rem]',
+          ctx.parameters.underSearch && '[--sheet-float-top:4.5rem]',
         )}
       >
         <Story />
@@ -257,6 +257,25 @@ export const Hidden: Story = {
   },
 };
 
+/**
+ * Resting on the map (the public map's routes near): no dialog, so it takes no focus as it comes;
+ * Escape and a pull down from Low leave it where it is.
+ */
+export const Resting: Story = {
+  render: (args) => <Keeping {...args} startsAt="low" />,
+  args: { isResting: true, height: { snap: 'low', onSnap: fn() } },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const sheet = canvas.getByTestId('card');
+    await expect(sheet).toHaveAttribute('role', 'region');
+    await expect(sheet).not.toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    pullDown(canvas.getByTestId('dock-handle'), 200);
+    await waitFor(() => expect(sheet).toHaveAttribute('data-snap', 'low'));
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
 /** A wide map: the route list's and a trip's panel, flush in the top-left corner, 384 wide. */
 export const Corner: Story = { parameters: { phone: false } };
 
@@ -273,7 +292,7 @@ const sheetEdges = (canvasElement: HTMLElement) => {
 };
 
 /**
- * The corner panel under the public map's place search (`--sheet-float-top`, 118 = 7.375rem):
+ * The corner panel under the public map's place search (`--sheet-float-top`, 72 = 4.5rem):
  * it starts there, and a long body still ends inside the map.
  */
 export const CornerUnderSearch: Story = {
@@ -281,7 +300,7 @@ export const CornerUnderSearch: Story = {
   parameters: { phone: false, underSearch: true },
   play: async ({ canvasElement }) => {
     const { top, bottomGap } = sheetEdges(canvasElement);
-    await expect(top).toBe(118);
+    await expect(top).toBe(72);
     await expect(bottomGap).toBeGreaterThanOrEqual(0);
   },
 };
@@ -361,13 +380,13 @@ export const HandleHidden: Story = {
   },
 };
 
-/** The docked list under the public map's place search: from 118 down to the map's bottom. */
+/** The docked list under the public map's place search: from 72 down to the map's bottom. */
 export const DockUnderSearch: Story = {
   args: { floats: 'dock', header: null, handle: 'hidden', children: <Rows count={30} /> },
   parameters: { phone: false, underSearch: true },
   play: async ({ canvasElement }) => {
     const { top, bottomGap } = sheetEdges(canvasElement);
-    await expect(top).toBe(118);
+    await expect(top).toBe(72);
     await expect(bottomGap).toBe(0);
   },
 };

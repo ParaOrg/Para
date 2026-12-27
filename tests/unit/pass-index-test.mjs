@@ -1,109 +1,68 @@
-// The one rule for "this direction passes this hotspot" (src/features/routes/geo/pass.ts
-// passIndex, on firstNearIndex and ring.ts's firstTouchIndex) with the bounds
-// checks of 2026-09-25 (future-proofing stage 2), against the same walks
-// without them.
+// The one rule for "this direction passes this hotspot" (src/features/routes/geo/pass.ts,
+// passIndex, on firstNearIndex and ring.ts's firstTouchIndex): the first point or segment of the
+// line in the box or within five metres of it.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/pass-index-test.mjs
 //
-// Why this exists: saving one hotspot asks this of every direction, saving
-// one direction asks it of every hotspot, and with 1,000 directions each
-// answer cost a second of measuring every segment against every box edge.
-// The walks now ask the cheap question first — does this line's box, this
-// segment's box, reach this box at all — and this proves the answer is the
-// same for every direction past every box in the committed map, where the
-// line is stored, and for a line that touches, one that comes near, and
-// one that stays away.
+// The walks ask a cheap question first: does this line's box, this run's, this segment's, reach the
+// box at all. So they are held to a slow walk that measures every segment against every edge, on
+// made-up lines and boxes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PASS_WITHIN_M, passIndex } from '../../src/features/routes/geo/pass.ts';
-import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
+import { PASS_WITHIN_M, firstNearIndex, passIndex } from '../../src/features/routes/geo/pass.ts';
 import {
   firstTouchIndex,
   pointInRing,
   segmentsIntersect,
 } from '../../src/features/routes/geo/ring.ts';
 import { entryDistance } from '../../src/features/studio/data/hotspot-ring.ts';
-import { lineBounds } from '../../src/shared/utils/geo.ts';
-import { fileURLToPath } from 'node:url';
-import { readPublished } from '../../scripts/checks/check-map-data.mjs';
+import { lineBounds, pointToSegmentM } from '../../src/shared/utils/geo.ts';
+import { madeUpPairs } from './fixtures/made-up-walks.mjs';
 
-/** The committed map, every line in full: the index and its lines/ (check-map-data.mjs). */
-const published = () =>
-  readPublished(fileURLToPath(new URL('../../public/data/index.v4.json', import.meta.url))).file;
+/** The ring's edges, the last one back to its first corner. */
+const edgesOf = (ring) => ring.map((c, j) => [c, ring[(j + 1) % ring.length]]);
 
-const file = published();
-const lines = file.directions
-  .filter((v) => v.shape)
-  .map((v) => ({ id: v.id, line: v.shape.coordinates }));
-const rings = file.hotspots.filter((s) => s.area).map((s) => ({ id: s.id, ring: hotspotRing(s) }));
-
-// ---------------------------------------------------- the walks as they were
+/** The rule for a touch, every point and segment asked: a point inside, or a segment across an edge. */
 function slowTouch(line, ring) {
-  if (ring.length < 3 || line.length === 0) return -1;
-  const n = ring.length;
   for (let i = 0; i < line.length; i++) {
     if (pointInRing(line[i], ring)) return i;
-    if (i === 0) continue;
-    for (let j = 0; j < n; j++) {
-      if (segmentsIntersect(line[i - 1], line[i], ring[j], ring[(j + 1) % n])) return i - 1;
-    }
+    if (i > 0 && edgesOf(ring).some(([c, d]) => segmentsIntersect(line[i - 1], line[i], c, d)))
+      return i - 1;
   }
   return -1;
 }
-const toRad = (d) => (d * Math.PI) / 180;
-function pointToSegmentM(p, a, b) {
-  const k = Math.cos(toRad(a[1]));
-  const [px, py] = [(p[0] - a[0]) * k, p[1] - a[1]];
-  const [bx, by] = [(b[0] - a[0]) * k, b[1] - a[1]];
-  const l2 = bx * bx + by * by;
-  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, (px * bx + py * by) / l2));
-  const [dx, dy] = [px - t * bx, py - t * by];
-  return Math.sqrt(dx * dx + dy * dy) * 111_000;
-}
+
+/** The rule for a pass, every segment measured against every edge: the first near, or the touch if sooner. */
 function slowNear(line, ring, withinM) {
   const touch = slowTouch(line, ring);
-  const n = ring.length;
-  if (n < 3 || line.length === 0) return -1;
-  for (let i = 1; i < line.length; i++) {
-    if (touch >= 0 && i - 1 >= touch) return touch;
-    const [a, b] = [line[i - 1], line[i]];
-    for (let j = 0; j < n; j++) {
-      const [c, d] = [ring[j], ring[(j + 1) % n]];
-      if (
+  const near = line.slice(1).findIndex((b, i) => {
+    const a = line[i];
+    return edgesOf(ring).some(
+      ([c, d]) =>
         Math.min(
           pointToSegmentM(a, c, d),
           pointToSegmentM(b, c, d),
           pointToSegmentM(c, a, b),
           pointToSegmentM(d, a, b),
-        ) <= withinM
-      )
-        return i - 1;
-    }
-  }
-  return touch;
+        ) <= withinM,
+    );
+  });
+  return near >= 0 && (touch < 0 || near < touch) ? near : touch;
 }
 
-test('the committed map has lines and boxes to check against', () => {
-  assert.ok(lines.length >= 2, `${lines.length} line(s)`);
-  assert.ok(rings.length >= 10, `${rings.length} box(es)`);
-});
-
-test('every direction past every box: the same pass index with the bounds checks as without', () => {
-  let passes = 0;
-  for (const { id, line } of lines) {
-    for (const { id: box, ring } of rings) {
-      const fast = passIndex(line, ring);
-      assert.equal(fast, slowNear(line, ring, PASS_WITHIN_M), `direction ${id} past box ${box}`);
-      assert.equal(
-        firstTouchIndex(line, ring),
-        slowTouch(line, ring),
-        `direction ${id} into box ${box}`,
-      );
-      if (fast >= 0) passes++;
-    }
+test('made-up lines past made-up boxes: the pass and the touch are where measuring every segment finds them', () => {
+  const found = { touches: 0, nearOnly: 0, none: 0 };
+  for (const { line, ring } of madeUpPairs({ seed: 20261222, lines: 150, boxes: 8 })) {
+    const what = JSON.stringify({ line, ring });
+    const touch = slowTouch(line, ring);
+    const pass = slowNear(line, ring, PASS_WITHIN_M);
+    assert.equal(firstTouchIndex(line, ring), touch, what);
+    assert.equal(passIndex(line, ring), pass, what);
+    assert.equal(firstNearIndex(line, ring, 20), slowNear(line, ring, 20), what);
+    found[touch >= 0 ? 'touches' : pass >= 0 ? 'nearOnly' : 'none']++;
   }
-  assert.ok(passes > 0, 'no direction passes any box in the committed map');
-  console.log(`  ${lines.length * rings.length} pairs, ${passes} pass(es), identical`);
+  // Enough of each, so the comparison is not of empty walks.
+  assert.ok(Math.min(...Object.values(found)) > 100, JSON.stringify(found));
 });
 
 test('a line through a box, one 3 m beside it, and one 100 m away', () => {
@@ -131,13 +90,14 @@ test('a line through a box, one 3 m beside it, and one 100 m away', () => {
 });
 
 test('a line keeps its box: asked twice, the same box comes back without a second walk', () => {
-  const line = lines[0].line;
+  const line = [
+    [121.04, 14.7],
+    [121.041, 14.701],
+  ];
   assert.equal(lineBounds(line), lineBounds(line));
   assert.notEqual(lineBounds(line), lineBounds([...line]));
 });
 
-// Review of 2026-10-03: a first vertex inside, reached from outside, was
-// measured to that vertex and not to where the line crossed into the box.
 test('the entry is where the line crosses into the box, not its first vertex inside', () => {
   const sq = [
     [0, 0],

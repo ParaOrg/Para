@@ -6,18 +6,25 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
 import { basemapCacheRules } from './scripts/node/basemap-offline.ts';
+import { buildId } from './scripts/node/build-id.ts';
 import { contributeWorker } from './scripts/node/contribute-worker.ts';
 import { mapFileConstants } from './scripts/node/map-file-constants.ts';
 import { offlineWorker } from './scripts/node/offline-worker.ts';
 import { basemapPreconnect } from './scripts/node/vite-plugins/basemap-preconnect.ts';
-import { basemapStyleEarly } from './scripts/node/vite-plugins/basemap-style-early.ts';
+import {
+  basemapStyleEarly,
+  dressingsPreload,
+} from './scripts/node/vite-plugins/basemap-style-early.ts';
 import { chunkModules } from './scripts/node/vite-plugins/chunk-modules.ts';
 import { mapFileEarly } from './scripts/node/vite-plugins/map-file-early.ts';
+import { mapLoaderInPage } from './scripts/node/vite-plugins/map-loader.ts';
 import { maplibreWorkerWithThePage } from './scripts/node/vite-plugins/maplibre-worker.ts';
 import { onlyTheMapHasAManifest } from './scripts/node/vite-plugins/only-the-map-has-a-manifest.ts';
 import { previewPolicies } from './scripts/node/vite-plugins/preview-policies.ts';
 import { servedSource } from './scripts/node/vite-plugins/served-source.ts';
 import { stylesheetsFirst } from './scripts/node/vite-plugins/stylesheets-first.ts';
+import { releaseMoment } from './src/features/published-map/release-day.ts';
+import { whatsNewSchema } from './src/features/published-map/whats-new-schema.ts';
 import { parseBasemapHost } from './src/shared/config/basemap-host.ts';
 
 // The map file's address and the early request's name, read from map-file.ts's
@@ -28,11 +35,29 @@ const { MAP_FILE_URL, EARLY_MAP_FILE } = mapFileConstants(
   readFileSync(new URL('./src/features/routes/published/map-file.ts', import.meta.url), 'utf8'),
 );
 
-// The route cards both maps draw (useRouteCards, RouteCardLayer, and what only they import, as
-// the open trip's stop labels, where their dots sit, and the timeline's early fetch): a chunk of
+// What both maps keep of the route cards (useRouteCards, RideMarks, and what only they import, as
+// the open trip's stop labels, where their dots sit, and the early fetch of a trip's body): a chunk of
 // their own, `route-cards`, out of `shared` (see the groups below).
 const ROUTE_CARDS =
-  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-timeline-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-trip-detail-prefetch)\.ts|map[\\/](ride-marks|station-labels|station-label)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts)$/;
+
+// What the public page fetches to show what changed: the update card (once a version waits), the
+// changelog page's versions (once it is opened), and the notes' reader, list and schema both read.
+// A chunk of their own, `whats-new`, out of `shared` (see the groups below): two lazy chunks
+// importing those would otherwise put them in `shared`, on the page's opening.
+const WHATS_NEW =
+  /[\\/]src[\\/]features[\\/]published-map[\\/](waiting-update|update-card|release-notes-list|whats-new-store|fetch-whats-new|whats-new-schema|whats-new-versions|whats-new-body|release-version|changelog-versions|release-day)\.tsx?$/;
+
+// A chunk of their own, `recording-pins`, out of `shared` (see the groups below).
+const RECORDING_PINS =
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](round-pin|trail-(end|flag|label)-image)|geo[\\/]near-place)\.ts$/;
+
+// What hears a page's failures (.scratch/error-reports): a chunk of its own, `error-reports`, that
+// runs before the page's other chunks (see the groups below). hosts.ts is the Worker's, which both
+// sides read a host's channel with. Vite's modulepreload polyfill is with them: every page's script
+// begins with it, so in `shared` it would have `shared` run first.
+const ERROR_REPORTS =
+  /^\0vite\/modulepreload-polyfill\.js$|[\\/](src[\\/]shared[\\/](lib[\\/]error-reports|config[\\/]report-channel)|workers[\\/]site[\\/]src[\\/]hosts)\.ts$/;
 
 // The basemap host the offline worker caches from, read the way the app reads it
 // (shared/config/env.ts). A worker is only built by `vite build`, so its mode is
@@ -41,14 +66,36 @@ const BASEMAP_HOST = parseBasemapHost(
   loadEnv('production', process.cwd(), 'VITE_').VITE_BASEMAP_HOST,
 );
 
+// The newest release in what's new as this build ships it (the file's first: newest first), read
+// as the app reads it, so a file the app would refuse fails the build. The update card shows a
+// waiting version's notes only when its release is newer (WaitingUpdate).
+const NEWEST_NOTES = whatsNewSchema.parse(
+  JSON.parse(readFileSync(new URL('./public/whats-new.json', import.meta.url), 'utf8')),
+).releases[0];
+
 export default defineConfig({
+  // The release's day and time as the Map Data Source sheet's What's new row says them ("Updated 11 Dec 2026,
+  // 2:08 PM"), spelled here so the page's opening code carries no date code: the changelog's, in its
+  // own chunk, is the only one.
+  define: {
+    __PARA_NOTES_RELEASE__: JSON.stringify(NEWEST_NOTES?.release ?? ''),
+    __PARA_NOTES_UPDATED__: JSON.stringify(
+      releaseMoment(NEWEST_NOTES?.date ?? '', NEWEST_NOTES?.time ?? ''),
+    ),
+    // The version an error report names. Read by the sender's lazy chunk alone.
+    __PARA_BUILD__: JSON.stringify(buildId(fileURLToPath(new URL('.', import.meta.url)))),
+  },
   plugins: [
     maplibreWorkerWithThePage(),
     react(),
     tailwindcss(),
     chunkModules(),
     mapFileEarly(MAP_FILE_URL, EARLY_MAP_FILE),
+    // The public map's loader, the jeepney and its words, drawn by index.html from its first paint.
+    mapLoaderInPage(),
     basemapStyleEarly(),
+    // The dressings' chunk, downloaded beside each page's script (dressings-loader.ts).
+    dressingsPreload(),
     basemapPreconnect(),
     // The public map's manifest and offline worker: dist/sw.js.
     offlineWorker(basemapCacheRules(BASEMAP_HOST)),
@@ -179,43 +226,69 @@ export default defineConfig({
               test: /[\\/]src[\\/]design-system[\\/]primitives[\\/](field-frame|field-error|field-icons|text-field|text-area-field|password-field|phone-field|otp-field|select-field)\.tsx$/,
               priority: 1,
             },
+            //  - error-reports: the page's reporter (ERROR_REPORTS), what listens and no more.
+            //    Each page's script imports it first, so it runs ahead of React, MapLibre and
+            //    `shared` and hears what fails in them; in `shared` it would come after them,
+            //    and count against its budget. The scrub and the sending are a lazy chunk
+            //    Rolldown names after its file, `error-report-sender`. Both are held to caps of
+            //    their own (scripts/checks/build/error-reports-weight.mjs).
+            { name: 'error-reports', test: ERROR_REPORTS, priority: 1 },
             //  - shared never takes the studio's or the contributor page's own
             //    modules, nor Turnstile, which only those two load: two of
             //    their chunks importing one would otherwise put it on the
-            //    public page. Nor the beside stops' reader (beside-source.ts):
-            //    the studio loads it at its start and the public page with a
-            //    trip's timeline, never on its opening. Nor the published map's fetchers: the contributor
+            //    public page. Nor the beside stops' reader (beside-source.ts and
+            //    the answers it keeps, beside-kept.ts): the studio loads it at its
+            //    start and the public page with a trip's body, never on its
+            //    opening. Nor the published map's fetchers: the contributor
             //    page reads them only once its map has settled (its faint
             //    routes), so in `shared` they would ride along on its opening.
             //    Left out, they are a chunk of their own that the public page
-            //    opens with and the contributor page fetches later. Nor the
+            //    opens with and the contributor page fetches later. Nor the area
+            //    and landmark files' schemas, which their readers and the commuter
+            //    search's recent picks both import, all lazy. Nor the
             //    toast, its host and the location drawing a location problem
             //    leads with: the public page fetches them the first time it has
             //    something to say, and in `shared` they would ride along on its
             //    opening. Nor what only the other pages or a lazy chunk draw: the
             //    design system's Switch (the Map Style card's, fetched with the
             //    card), the contributor page's locator (ContributorLocation and
-            //    its permission check) and its css-duration. Nor the one
+            //    its permission check) and its css-duration, nor the studio's
+            //    (EditorLocation), nor the locator's index.ts, which would bring
+            //    both back with it: a group takes what its modules import. Nor the one
             //    QueryClient (shared/lib/query-client.ts) the studio and the
             //    contributor page make: in `shared` it brought TanStack Query
             //    onto the public page's opening, which never asks a server. Nor
             //    the hotspots' pin images and their layer, which the public map
             //    and the studio fetch once the boxes are drawn and the
             //    contributor page with its hotspots: no opening view shows a
-            //    pin. Nor place search (routes/search, the place, landmark and
-            //    directions-at models, look-at): the studio imports it too, and
-            //    in `shared` it would count against the public page's opening
+            //    pin. Nor place search (routes/search, the place, area, landmark, Para-place and
+            //    directions-at models, the typo count, look-at, the area outline):
+            //    the studio imports it too, and in `shared` it would count against
+            //    the public page's opening
             //    budget for code it already carried in its own chunk; apart, it
             //    is one chunk both pages load. Nor the footbridge layer and its
             //    reader (.scratch/footbridges), fetched at street level by the
-            //    public map and, behind its switch, by the studio; nor the
+            //    public map and, behind its switch, by the studio; nor the stations'
+            //    entrances (their layer and signs: entry-point-layer.ts, entrance.ts,
+            //    entrances-shown.ts, entrance-*), the public map's from street level in and the
+            //    studio's, nor what asks for their words (entrances-when-marked.tsx) in a trip's
+            //    body and the place card, both lazy, and in the hotspot's card; nor the
             //    terminals' reader and their points and layers' names (.scratch/terminals),
             //    which the establishments' chunk and the studio's dots share; nor the Map
-            //    Style card's rows, which the studio's switch joins. Nor the
+            //    Style card's rows, which the studio's switch joins, nor the Map Data
+            //    Source sheet's rows (data-source-credits.ts), which the studio's
+            //    store credit shares, nor the focus loop and Back's layers
+            //    (use-tab-loop.ts, use-back-layer.ts) that the contributor page and
+            //    those two lazy cards hold. Nor the walked line's foot (walk-foot.ts), which the
+            //    public map's walk to a route near and the contributor page's recording, both
+            //    lazy, draw. Nor the wheel's
+            //    pan rules (wheel-navigation.ts), the public map's trackpad and the
+            //    studio's wheel both: a small chunk both pages load. Nor the
             //    editor's own route names and rows (route-names.ts,
             //    direction-row-schema.ts) or the rounding and thinning a save
             //    and the publish do (line-precision.ts): only the studio and
-            //    the contributor page's upload load them. A
+            //    the contributor page's upload load them. Nor how a walk is said
+            //    (walk-words.ts): the public page's routes near say it, and place search and Go here, both lazy. A
             //    module lands in `shared` when two chunks import it, whichever
             //    pages they are.
             //  - contribute-core: the contributor page's client and its two error
@@ -233,18 +306,29 @@ export default defineConfig({
               minShareCount: 2,
               test: (id: string) =>
                 !ROUTE_CARDS.test(id) &&
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-source\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|landmark-search|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|footbridge-layer|terminal-points)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
+                !WHATS_NEW.test(id) &&
+                !RECORDING_PINS.test(id) &&
+                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|entrance|entrances-shown|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|entry-point-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]cards[\\/](entrances-when-marked|entrance-(marks|sign(-image|-svg)?))\.tsx?$|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/]((contributor|editor)-location\.tsx|(index|location-permission)\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
             },
-            //  - route-cards: the route cards the public map and the studio's Playground
-            //    both draw (ROUTE_CARDS). In `shared` they would count against the public
+            //  - route-cards: what the public map and the studio's Playground both keep of
+            //    the route cards (ROUTE_CARDS). In `shared` they would count against the public
             //    page's opening budget for code it already carried in its own chunk, as
             //    place search would; apart, one small chunk both pages load, held to its
             //    own cap (scripts/checks/build/route-cards-weight.mjs). Below `shared`, so
             //    what they import that both pages share stays there: a group takes the
             //    modules its own import too.
             { name: 'route-cards', test: ROUTE_CARDS, priority: 0 },
+            //  - whats-new: the update card and the changelog page's versions (WHATS_NEW), one
+            //    lazy chunk either way in fetches. Below `shared` as route-cards is, so what they
+            //    import that the page already shares (Button, the icons) stays there: above it,
+            //    the group would take those too, and the page would open with this chunk.
+            { name: 'whats-new', test: WHATS_NEW, priority: 0 },
+            //  - recording-pins: a recording's pins and labels, and the places they name
+            //    (RECORDING_PINS), for the contributor page's trail, lazy, and the studio's map. One file:
+            //    the contributor page's opening names every file its lazy ones need.
+            { name: 'recording-pins', test: RECORDING_PINS, priority: 0 },
           ],
         },
       },

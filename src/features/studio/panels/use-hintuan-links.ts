@@ -1,20 +1,26 @@
 import { useMemo } from 'react';
 
+import type { Bound } from '@/features/routes/geo/box-bound';
 import type { Ring } from '@/features/routes/geo/ring';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { groupBySignboard, type SignboardGroup } from './hotspot-checks';
+import { boundPreview, type BoundPreview } from '../data/bound-preview';
 import { placeBoxOf } from '../data/hotspot-save-input';
 import { besideOnly, linksThrough } from '../data/hotspots-geometry';
+import { nearOutline } from '../data/near-outline';
 
 interface UseHintuanLinksOptions {
   /** The box as drawn. */
   ring: Ring;
-  /** The directions it may be linked to, read in full. */
+  /** Every direction, those the outline can reach read in full once `areLinesRead`. */
   lines: DirectionRow[];
+  areLinesRead: boolean;
   /** Its station line, as the panel has it. */
   station: string | null;
+  /** The one way it serves, as the save will keep it; none serves every way. */
+  bound: Bound | null;
   /** The box's id, null for a new one. */
   hotspotId: string | null;
   /** Its names as typed: they decide its place, which the beside rule asks about. */
@@ -28,6 +34,8 @@ interface UseHintuanLinksOptions {
 interface HintuanLinks {
   groups: SignboardGroup<DirectionRow>[];
   besideIds: ReadonlySet<string>;
+  /** What its bound does (boundPreview); null with none, with no outline yet, and until the lines are read. */
+  preview: BoundPreview | null;
 }
 
 /**
@@ -38,7 +46,9 @@ interface HintuanLinks {
 export function useHintuanLinks({
   ring,
   lines,
+  areLinesRead,
   station,
+  bound,
   hotspotId,
   name,
   informal,
@@ -46,11 +56,20 @@ export function useHintuanLinks({
 }: UseHintuanLinksOptions): HintuanLinks {
   return useMemo(() => {
     const box = placeBoxOf({ hotspotId, name, informal });
-    const through = linksThrough(ring, lines, station, { box, hotspots });
+    // The rest can't be linked to it; asking them too is most of the work of a corner's drag.
+    const near = nearOutline(ring, lines);
+    const through = linksThrough(ring, near, station, { box, hotspots }, bound);
     const ids = new Set(through.map((l) => l.directionId));
-    return {
-      groups: groupBySignboard(lines.filter((v) => ids.has(v.id))),
-      besideIds: besideOnly(ring, through, lines),
+    const preview = () => {
+      if (!bound || !areLinesRead) return null;
+      // Its lists follow the panel's order, by route.
+      const inOrder = groupBySignboard(near).flatMap((group) => group.directions);
+      return boundPreview({ ring, line: station, bound, box, hotspots }, inOrder, ids);
     };
-  }, [ring, lines, station, hotspotId, name, informal, hotspots]);
+    return {
+      groups: groupBySignboard(near.filter((v) => ids.has(v.id))),
+      besideIds: besideOnly(ring, through, near),
+      preview: preview(),
+    };
+  }, [ring, lines, areLinesRead, station, bound, hotspotId, name, informal, hotspots]);
 }

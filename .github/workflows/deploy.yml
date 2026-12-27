@@ -2,7 +2,7 @@
 # build minutes ran out (2026-11-27). The Worker is `para` (wrangler.jsonc at the root). The tiles
 # Worker has its own workflow, deploy-tiles.yml.
 #
-#   A push to main      -> `wrangler deploy`: production, www.para-commute.org.
+#   A push to main      -> `wrangler deploy`: production, para.ph.
 #   A push to staging   -> `wrangler preview`: the Worker Preview `staging`, at
 #                          https://staging-para.para-ph-info.workers.dev.
 #   A pull request      -> the same, a Preview named after its branch, at the address Workers
@@ -106,7 +106,7 @@ jobs:
         run: |
           npx --yes "wrangler@$WRANGLER_VERSION" deploy \
             --tag "${GITHUB_SHA::7}" --message "main ${GITHUB_SHA::7}"
-          echo "Deployed main at ${GITHUB_SHA::7} to production: https://www.para-commute.org" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed main at ${GITHUB_SHA::7} to production: https://para.ph" >> "$GITHUB_STEP_SUMMARY"
 
       # A Worker Preview named after the branch (`wrangler preview`, what Workers Builds ran): its
       # stable address, <branch>-para.para-ph-info.workers.dev, moves to each new push. An aliased

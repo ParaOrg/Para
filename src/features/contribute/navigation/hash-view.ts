@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { rideHashOf, rideIdOf, type ScreenHash } from './screen-routes';
+import { SCREENS, addressOf, rideHashOf, rideIdOf, type ScreenHash } from './screen-routes';
 import { moveBetweenScreens } from '../motion/tab-motion';
 
 export interface HashView {
@@ -45,24 +45,13 @@ function screenMoves(isOpenNow: () => boolean): ScreenMoves {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   };
 
-  const closeNow = () => {
-    if (hasPushedEntry) {
-      hasPushedEntry = false;
-      window.history.back();
-      return;
-    }
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    // Every screen's store is told, as a hashchange: replaceState itself fires none.
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-  };
-
   // Every screen's store is told, as a hashchange: replaceState itself fires none.
   const replaceWithNow = (target: ScreenHash) => {
     hasPushedEntry = false;
     window.history.replaceState(
       null,
       '',
-      window.location.pathname + window.location.search + target,
+      window.location.pathname + window.location.search + addressOf(target),
     );
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   };
@@ -77,6 +66,7 @@ function screenMoves(isOpenNow: () => boolean): ScreenMoves {
     }
     replaceWithNow(target);
   };
+  const closeNow = () => closeToNow(SCREENS.record.hash);
 
   // Every move is shown as one: the screens slide the way the toolbar's tabs run (tab-motion.ts).
   // Each moves only from where it can: open when this screen is not showing, the rest when it is.

@@ -22,7 +22,7 @@ export function ListTopBar({ way, isBack, onFlip, onMiddle }: ListTopBarProps) {
   return (
     <div
       data-testid="list-top-bar"
-      className="pointer-events-none absolute inset-x-0 bottom-0 z-20 hidden items-start justify-between px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] group-has-[[data-testid=chooser][data-snap=full][data-reaches-top]:not([hidden])]/map:flex @float:hidden! [&_button]:pointer-events-auto"
+      className="pointer-events-none absolute inset-x-0 bottom-0 z-20 hidden items-start justify-between px-4 pb-[calc(1.5rem+var(--map-safe-bottom,env(safe-area-inset-bottom)))] group-has-[[data-testid=chooser][data-snap=full][data-reaches-top]:not([hidden])]/map:flex @float:hidden! [&_button]:pointer-events-auto"
     >
       {way ? (
         <ViceVersaButton

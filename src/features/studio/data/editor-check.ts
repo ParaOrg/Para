@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 
-import { getSupabase, requireSupabase } from './supabase';
+import { requireSupabase } from './supabase';
 
 /** What went wrong when asking, as supabase-js reports it: a PostgREST or Postgres code, an HTTP status. */
 export interface EditorAskError {
@@ -95,14 +95,4 @@ export async function fetchIsEditor(): Promise<boolean> {
   if (answer.problem?.level === 'warn') console.warn(answer.problem.message);
   if (answer.problem?.level === 'error') console.error(answer.problem.message);
   return answer.isEditor;
-}
-
-/**
- * Signs the account out of the studio on this device only: the contributor
- * page keeps its own session under its own storage key, and other devices
- * keep theirs.
- */
-export async function signOutOfStudio(): Promise<void> {
-  const { error } = (await getSupabase()?.auth.signOut({ scope: 'local' })) ?? { error: null };
-  if (error) console.warn(`Signing out of the studio failed: ${error.message}`);
 }

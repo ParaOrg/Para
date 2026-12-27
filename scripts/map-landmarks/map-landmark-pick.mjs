@@ -46,6 +46,7 @@ export const PROMOTE = {
   w5131460: 11, // SM City North EDSA: one 3.7 ha building in OSM, the city's best-known mall
   w30177229: 12, // Robinsons Galleria
   w40190900: 12, // Glorietta
+  w19571916: 12, // SM Araneta City: one 1.8 ha building in OSM, Cubao's mall
 };
 /** Places the rules would pick that the map should not name, by OSM id, each with why. */
 export const EXCLUDE = {};

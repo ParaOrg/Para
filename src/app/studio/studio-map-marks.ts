@@ -1,3 +1,6 @@
+import { mapDiagnostics } from '@/features/routes/map/map-diagnostics';
+import { makeStudioMapLoader } from '@/features/studio';
+
 /*
  * What the studio's map draws beyond the routes and the hotspots' boxes, and what it is made with
  * (MapView's props that never change). Several marks are off for now; each comes back by one
@@ -19,7 +22,9 @@ export const HAS_POSSIBLE_TERMINALS = false;
 
 /**
  * MapView's fixed props: no +, − or compass (`zoomButtons`), and no commuter's terminal markers
- * (`hasTerminalMarkers`); a pinch, Ctrl or ⌘ and the wheel, the keys and a double click zoom.
+ * (`hasTerminalMarkers`); the map tools zoom, as do a pinch, Ctrl or ⌘ and the wheel, the
+ * keys and a double click. The map's loader is the studio's own, made as the map is (its page draws
+ * none, opening on its sign-in), with an editor's diagnostics under its failure, made for each map.
  */
 export const STUDIO_MAP_VIEW = {
   zoomButtons: false,
@@ -27,4 +32,6 @@ export const STUDIO_MAP_VIEW = {
   foldCredits: true,
   hasMapStyleButton: false,
   labelsPlace: 'studio',
+  loader: makeStudioMapLoader,
+  diagnostics: mapDiagnostics,
 } as const;

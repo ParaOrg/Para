@@ -11,13 +11,20 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Map as MapLibreMap } from 'maplibre-gl';
 import { featureFilter, groupByLayout } from '@maplibre/maplibre-gl-style-spec';
-import { BASEMAPS, applyBasemap, initialStyle } from '../../src/features/routes/map/basemap.ts';
+import {
+  BASEMAPS,
+  MONOCHROME,
+  applyBasemap,
+  initialStyle,
+} from '../../src/features/routes/map/basemap.ts';
 import { applyHidden, firstLayerOfType } from '../../src/features/routes/map/layers.ts';
 import { hiddenHotspotFilters } from '../../src/features/routes/map/saved-hotspots-layers.ts';
 import { backgroundColour } from '../../src/app/public-map/status-bar.ts';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
+// Read as text: Node cannot load map-view.tsx (Vite's `?worker&url`), and with the check the map
+// draws the same, only later.
 test('the map is made with no whole-style check', () => {
   const made = read('../../src/features/routes/map/map-view.tsx').match(
     /new MapLibreMap\(\{[\s\S]*?\n\s*\}\)/,
@@ -324,9 +331,8 @@ async function initialStyleOf(basemap, body) {
 }
 
 test('a fetched style is dressed only once it is one: version 8, its sources and its layers', async () => {
-  const monochrome = BASEMAPS.find((b) => b.dressing === 'monochrome');
   const style = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background' }] };
-  const dressed = await initialStyleOf(monochrome, style);
+  const dressed = await initialStyleOf(MONOCHROME, style);
   assert.equal(typeof dressed, 'object', 'a style, dressed');
   assert.equal(dressed.version, 8);
   for (const notAStyle of [
@@ -338,21 +344,20 @@ test('a fetched style is dressed only once it is one: version 8, its sources and
     null,
   ]) {
     assert.equal(
-      await initialStyleOf(monochrome, notAStyle),
-      monochrome.url,
+      await initialStyleOf(MONOCHROME, notAStyle),
+      MONOCHROME.url,
       `${JSON.stringify(notAStyle)}: its URL, as a failed fetch gives`,
     );
   }
 });
 
 test('the public map and the studio, with no signal, still hand MapLibre the URL', async () => {
-  const monochrome = BASEMAPS.find((b) => b.dressing === 'monochrome');
   const realFetch = globalThis.fetch;
   globalThis.fetch = async () => {
     throw new TypeError('Failed to fetch');
   };
   try {
-    assert.equal(await initialStyle(monochrome, true), monochrome.url);
+    assert.equal(await initialStyle(MONOCHROME, true), MONOCHROME.url);
   } finally {
     globalThis.fetch = realFetch;
   }

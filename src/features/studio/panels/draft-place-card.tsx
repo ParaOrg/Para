@@ -1,20 +1,31 @@
-import { useEffect, useId, useRef } from 'react';
+import type { MapLibreMap } from 'maplibre-gl';
+import { useState } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
+import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
+import { DraftPlaceFacts } from './draft-place-facts';
 import { LockedDraft } from './locked-draft';
+import { heldWords } from './panel-small-words';
+import { KIND_WORD } from './place-summary';
+import { RouteStatusPill } from './route-status-pill';
 import { useDraftRowLock } from './use-draft-lock';
+import { ReadingSheet } from '../common/reading-sheet';
 import type { DraftRow } from '../data/review-schema';
+import { useBoxOnMap } from '../maps/use-box-on-map';
 
-const KIND_LABEL = {
-  terminal: 'Terminal',
-  hintuan: 'Hintuan',
-} satisfies Record<HotspotRow['kind'], string>;
+/** A phone's sheet opens on the whole of it: its name, its facts, and what can be done. */
+const OPENS_AT = 0.36;
+/** Taller where it also says who is changing it, with what may be done about theirs. */
+const HELD_OPENS_AT = 0.6;
 
 interface DraftPlaceCardProps {
+  map: MapLibreMap | null;
   /** The draft of a place with no approved row yet: a new terminal or hintuan. */
   draft: DraftRow;
+  /** A new value each time it is tapped, which opens its small sheet. */
+  chosen?: unknown;
   /** The place as its draft has it (useDraftOnly). */
   hotspot: HotspotRow;
   /** Opens the editor on the draft: Edit, the editor's own draft only. */
@@ -25,83 +36,66 @@ interface DraftPlaceCardProps {
 }
 
 /**
- * A place that is a draft only, read before it is edited: its name, its kind and Status Draft,
- * and Edit for the editor's own draft; another editor's says who is changing it, with Approve.
- * It floats over the map's foot, not modal, so the map stays live; focus moves to its name as it
- * opens and back as it closes, and Escape closes it. A look for now, until the owner draws it.
+ * A place that is a draft only, read before it is edited (Figma I3): its box on the map, what it
+ * is, when it was changed, and Edit; another editor's says who is changing it, with Approve. No
+ * Take down: nothing of it is on the map yet.
  */
 export function DraftPlaceCard({
+  map,
   draft,
+  chosen,
   hotspot,
   onEdit,
   onApproved,
   onClose,
 }: DraftPlaceCardProps) {
-  const headingId = useId();
   const { lock, retry } = useDraftRowLock(draft);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    const before = document.activeElement;
-    headingRef.current?.focus();
-    return () => {
-      if (before instanceof HTMLElement && before.isConnected) before.focus();
-    };
-  }, []);
-  // Escape closes it, as a card's ✕ does; not an Escape a field or a dialog has already answered,
-  // nor one pressed while a page covers the map (its subtree inert).
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const isCovered = !!headingRef.current?.closest('[inert]');
-      if (event.key === 'Escape' && !event.defaultPrevented && !isCovered) onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
-  const kind = KIND_LABEL[hotspot.kind];
-
+  const [snap, onSnap] = useState<SheetHeight['snap']>(lock ? HELD_OPENS_AT : OPENS_AT);
+  useBoxOnMap(map, hotspot);
+  const small = lock
+    ? heldWords(lock, hotspot.name)
+    : { title: hotspot.name, line: `${KIND_WORD[hotspot.kind]} · Draft, not published` };
   return (
-    <section
-      aria-labelledby={headingId}
-      data-testid="draft-place-card"
-      className="absolute bottom-4 left-1/2 z-20 flex w-80 max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col gap-3 rounded-xl bg-surface p-4 font-sn-pro shadow-large"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2
-          id={headingId}
-          ref={headingRef}
-          tabIndex={-1}
-          className="min-w-0 text-base font-semibold text-content-primary outline-none"
-        >
-          {hotspot.name}
-        </h2>
-        <Button variant="plain" size="small" label="Close" onClick={onClose} />
-      </div>
-      <dl className="flex flex-col gap-2.5 text-sm/5 text-content-quaternary">
+    <div data-testid="draft-place-card" data-map-foot-card className="contents">
+      <ReadingSheet
+        testId="card"
+        label={hotspot.name}
+        title={hotspot.name}
+        smallTitle={small.title}
+        smallLine={small.line}
+        backLabel="Back"
+        chosen={chosen}
+        onBack={onClose}
+        height={{ snap, onSnap }}
+        foot={
+          <div className="flex w-full gap-2 *:flex-1">
+            <Button variant="secondary" label="Close" onClick={onClose} />
+            <Button
+              variant="primary"
+              label={`Edit ${hotspot.kind}`}
+              disabled={!!lock}
+              onClick={onEdit}
+            />
+          </div>
+        }
+      >
         <div className="flex">
-          <dt className="w-35 shrink-0 font-medium">Kind</dt>
-          <dd className="min-w-0 flex-1">{kind}</dd>
+          <RouteStatusPill status="draft" />
         </div>
-        <div className="flex">
-          <dt className="w-35 shrink-0 font-medium">Status</dt>
-          <dd className="min-w-0 flex-1 text-text-error">Draft</dd>
-        </div>
-      </dl>
-      {lock ? (
-        <LockedDraft
-          kind="hotspot"
-          subjectId={draft.subject_id}
-          lock={lock}
-          onRetry={retry}
-          onSettled={() => {
-            onApproved();
-            onClose();
-          }}
-        />
-      ) : (
-        <div className="flex">
-          <Button variant="primary" label={`Edit ${kind.toLowerCase()}`} onClick={onEdit} />
-        </div>
-      )}
-    </section>
+        {lock && (
+          <LockedDraft
+            kind="hotspot"
+            subjectId={draft.subject_id}
+            lock={lock}
+            onRetry={retry}
+            onSettled={() => {
+              onApproved();
+              onClose();
+            }}
+          />
+        )}
+        <DraftPlaceFacts draft={draft} kind={hotspot.kind} isOwn={!lock} />
+      </ReadingSheet>
+    </div>
   );
 }

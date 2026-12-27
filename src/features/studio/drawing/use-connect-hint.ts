@@ -8,8 +8,8 @@ import type { LngLat } from '@/shared/utils/geo';
  * of where the line may close (its own first point, or a return trip's
  * outbound start), a small connect badge shows beside that point, as a pen
  * tool marks the click that closes a path; a click there ends the line on
- * that point exactly (draw-clicks.ts). A mouse's cue: a finger, and a
- * keyboard, close the loop with the toolbar's button.
+ * that point exactly (draw-clicks.ts). A mouse's cue: a finger drags
+ * the last point there instead.
  */
 
 /** How near, in screen pixels, the cursor or a click must be to the closing point. */
@@ -37,13 +37,13 @@ export function isNearClose(map: MapLibreMap, point: PointLike, closeAt: LngLat)
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** The badge: the drawing's point look (a white disc, a parabrand-800 rim), 24 across, around a 16 px link. */
+/** The badge: the drawing's point look (a white disc, a blue rim), 24 across, around a 16 px link. */
 export function badge(): HTMLDivElement {
   const el = document.createElement('div');
   el.dataset.testid = 'connect-hint';
   el.setAttribute('aria-hidden', 'true');
   el.className =
-    'pointer-events-none grid size-6 place-items-center rounded-full bg-surface text-parabrand-800 shadow-sm ring-2 ring-parabrand-800';
+    'pointer-events-none grid size-6 place-items-center rounded-full bg-para-surface-default text-blue-9 shadow-sm ring-2 ring-blue-9';
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 20 20');
   svg.setAttribute('width', '16');

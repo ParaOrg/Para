@@ -46,16 +46,17 @@ export const ColourSelected: Story = { args: { selectedId: 'liberty' } };
 /** Fiord shown. */
 export const FiordSelected: Story = { args: { selectedId: 'fiord' } };
 
-// The studio's two, as the stories may not reach into features/studio:
+// The studio's own three, as the stories may not reach into features/studio:
 // pictureless, which is the tile a design without a picture shows.
 const STUDIO_LIKE: readonly Basemap[] = [
+  { ...BASEMAPS[0], id: 'warm', label: 'Warm' },
   ...BASEMAPS,
   { ...BASEMAPS[1], id: 'terrain', label: 'Terrain' },
   { ...BASEMAPS[0], id: 'satellite', label: 'Satellite' },
 ];
 
-/** The studio's five, three a row; here Terrain and Satellite without pictures. */
-export const FiveWrap: Story = { args: { basemaps: STUDIO_LIKE, selectedId: 'terrain' } };
+/** The studio's six, three a row; here its own three without pictures. */
+export const SixWrap: Story = { args: { basemaps: STUDIO_LIKE, selectedId: 'warm' } };
 
 /** No picture for any design: plain tiles, the names still read. */
 export const NoPictures: Story = { args: { thumbnails: {} } };
@@ -69,6 +70,24 @@ export const Phone: Story = {
       </div>
     ),
   ],
+};
+
+/**
+ * On the public map, which has no ⓘ: the way to the map's credits, under every other row. The
+ * other pages hand none, and the card has no such row (Default).
+ */
+export const WithMapDataSources: Story = {
+  args: { onOpenCredits: fn() },
+  play: async ({ args, canvasElement }) => {
+    const card = within(canvasElement);
+    const row = card.getByRole('button', { name: 'Map data sources' });
+    const labels = card.getByRole('switch', { name: 'Location Labels' });
+    await expect(
+      labels.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await userEvent.click(row);
+    await expect(args.onOpenCredits).toHaveBeenCalledOnce();
+  },
 };
 
 /** The studio's Footbridges switch (.scratch/footbridges, ticket 03), as its page adds it. */

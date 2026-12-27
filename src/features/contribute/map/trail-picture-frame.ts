@@ -1,6 +1,7 @@
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import { LOW_PX } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
+
+import type { RecordingTrail } from './recording-trail';
 
 /** History's card picture, in CSS pixels: twice the card's 90 by 120, a 3:4 portrait. */
 export const TRAIL_PICTURE = { width: 180, height: 240 } as const;

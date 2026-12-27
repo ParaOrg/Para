@@ -1504,7 +1504,7 @@ to choose from, since informality is our enemy here."*
 | H1 | **A box has two names.** `name` is what is written on the ground — "SM Fairview Terminal B". `informal` is what people say — "SM Fairview". Informal is optional; when blank, the box shows its name | The plan already said "the local name, as people say it"; the sketch keeps the formal one too, and both are facts worth keeping. Neither is invented |
 | H2 | **The route name reads the informal name** (`stopLabel`: informal, else name) | R1 gives `Tala – SM Fairview`, never `Tala Jeepney Terminal – SM Fairview Terminal A`. So do the cards and the pickers. **The label on the map is the exception, corrected 2026-09-22:** it names the box under it, so it reads `name`. The owner met it the first time he looked — his SM Fairview box was labelled "SM Fairview" where the ground says "Fairview Teraccess" — and three boxes of one place would have carried three identical labels |
 | H3 | **Boxes that share an informal name are one place.** No group table; the shared string *is* the group | The 2026-09-18 conclusion, kept. Adding a fourth SM Fairview box is one row and no linking step. If a place ever needs facts of its own, the string becomes a table in one migration — the retrofit already planned |
-| H4 | **One terminal per informal name**, enforced; any number of hintuans | The owner's "terminal one box max only", stated so the database can refuse a second SM Fairview terminal instead of doubling the place a route can end at. Case-folded (`lower`) |
+| H4 | **One terminal per informal name**, enforced; any number of hintuans | The owner's "terminal one box max only", stated so the database can refuse a second SM Fairview terminal instead of doubling the place a route can end at. Case-folded (`lower`). *Lifted 2026-12-15: a place may have many terminals, the editor picking one within it (ADR 0015)* |
 | H5 | **`aliases`: the other ways people say it**, a list on the box | "Fairview", "SM City Fairview". For a search or a "where to?" list to match any of them. **Nothing reads them yet** — the visitor list is deferred — but naming is cheapest at five rows, and the owner types them while he still remembers them |
 | H6 | **Normalised on save, never in the database.** Trim, collapse inner spaces, drop an informal name that only repeats the name, drop blank and repeated aliases. Case is left alone | "SM  Fairview" must not become a second group. The studio also offers the informal names already in use as suggestions while typing, so a new box joins its group by picking, not by retyping |
 
@@ -1522,7 +1522,7 @@ is the owner's, in the studio.
 
 | Part | What was done |
 |---|---|
-| `0007_stop_names.sql` | `stop` gains `informal text` and `aliases text[] not null default '{}'`; a partial unique index on `lower(informal)` where `kind = 'terminal'`. Applied 2026-09-21; the five rows carry null and `{}`. Probed: a second terminal under "probe place" against "Probe Place" is refused, two hintuans under it are accepted |
+| `0007_stop_names.sql` | `stop` gains `informal text` and `aliases text[] not null default '{}'`; a partial unique index on `lower(informal)` where `kind = 'terminal'`. Applied 2026-09-21; the five rows carry null and `{}`. Probed: a second terminal under "probe place" against "Probe Place" is refused, two hintuans under it are accepted. *The rule is lifted 2026-12-15 and the index dropped by a migration of its own (ADR 0015)* |
 | `stops.ts` | The fields on `StopSummary`; `stopLabel()`, the one rule for which name shows; `normaliseName()`; `parseAliases()` |
 | `routes.ts` | `nameVariants()` names routes from `stopLabel`, so `Tala – SM Fairview` |
 | `stopsWrite.ts` | Normalises both names, writes `informal` only when it differs from `name`, writes the aliases; turns the index's refusal into "There is already a terminal called …" |
@@ -1641,7 +1641,7 @@ line each, the places with a terminal first. The terminal's spelling names
 the place. No box name is ever shown.
 
 `route.head_stop_id` still references one row, so a chosen place resolves to a
-box: its terminal when it has one (H4 holds that to one row), else the box
+box: its terminal when it has one (H4 holds that to one row; lifted 2026-12-15, ADR 0015), else the box
 nearest that end of the line — the one the jeep actually stops at. The guess
 runs the same way: nearest box → its place → the place's own box. Two ends
 that are the same *place* are refused, not just the same box.
@@ -3145,7 +3145,8 @@ tracking table. Do not re-apply.
       hotspots, two of them Tala terminals)
 - [x] 0007_stop_names — written and applied 2026-09-21 (two columns and the
       partial unique index verified after apply; probed in a rolled-back block:
-      second terminal under one informal name refused, hintuans accepted)
+      second terminal under one informal name refused, hintuans accepted;
+      the rule is lifted 2026-12-15, ADR 0015)
 - [x] 0008_route_borrow — written and applied 2026-09-25 through the MCP
       (three nullable columns on `route_variant`, two checks, a partial index;
       probed in a block that raised to roll back: a part without metres, a
@@ -3167,7 +3168,7 @@ tracking table. Do not re-apply.
       recorded here as applied
 - [ ] 0014_terminal_place_unique — written 2026-10-03: one terminal a place,
       read by the informal name or else the name; for the owner to apply. Not
-      recorded here as applied
+      recorded here as applied. The rule is lifted 2026-12-15 (ADR 0015)
 - [ ] 0015_shared_editing — written 2026-10-14: every editor edits every
       route and hotspot; inserts still record their maker. Not recorded here
       as applied

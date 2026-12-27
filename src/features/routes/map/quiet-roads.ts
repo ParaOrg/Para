@@ -5,7 +5,7 @@ import type {
   LineLayerSpecification,
 } from 'maplibre-gl';
 
-import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { MONOCHROME_PAINT } from '@/design-system/foundation/monochrome-colours';
 
 /*
  * Quiet roads far out, Monochrome's (monochrome.ts): at city and district zoom only the
@@ -14,13 +14,14 @@ import { MAP_PAINT } from '@/design-system/foundation/map-colours';
  * fainter, and so are the tertiary roads: Positron draws them white with an edge, as it draws the
  * main roads, and Metro Manila's tiles carry them by the thousand. Secondary, primary, trunk and
  * the motorways keep their full strength, and every road keeps its name. From z14 every road is
- * at full strength; a street turns white and takes its edge over z13.5 to z14, so nothing jumps.
+ * at full strength; a street takes its edge over z13.5 to z14, so nothing jumps. A street is
+ * white at every zoom: far out it is faint, never gray.
  */
 
 /** OpenMapTiles' local streets: Positron draws them in one layer, `highway_minor`. */
 export const STREET_CLASSES = ['minor', 'service', 'track'];
 
-/** Where a street starts to turn white and its edge comes in. */
+/** Where a street's edge starts to come in. */
 export const STREET_TURN_ZOOM = 13.5;
 /** From here every road is at full strength. */
 const FULL_ZOOM = 14;
@@ -53,14 +54,7 @@ const STREET_WIDTH = byZoom(
   [20, 20],
 );
 
-/** Positron's gray far out, white from z14. */
-const STREET_COLOUR = byZoom(
-  LINEAR,
-  [STREET_TURN_ZOOM, MAP_PAINT['Paint/basemap-street-far']],
-  [FULL_ZOOM, MAP_PAINT['Paint/basemap-street']],
-);
-
-/** A street's edge comes in with its white. */
+/** A street's edge, coming in as the street reaches its full width. */
 const STREET_EDGE_OPACITY = byZoom(LINEAR, [STREET_TURN_ZOOM, 0], [FULL_ZOOM, 1]);
 
 /** By a road's class: a street's, a tertiary road's, every other road's. */
@@ -84,7 +78,7 @@ const MAIN_ROAD_OPACITY = byZoom(
 
 /**
  * A bridge or an underpass fades with its road, or its white deck would be left as a bright
- * stub over a faded street. Firmer than the street itself, which is gray under it far out.
+ * stub over a faded street. A touch firmer than the street itself far out.
  */
 const DECK_OPACITY = byZoom(
   LINEAR,
@@ -109,7 +103,11 @@ const DECK_EDGE_OPACITY = byZoom(
 const QUIET_PAINT = new Map<string, LineLayerSpecification['paint']>([
   [
     'highway_minor',
-    { 'line-color': STREET_COLOUR, 'line-width': STREET_WIDTH, 'line-opacity': STREET_OPACITY },
+    {
+      'line-color': MONOCHROME_PAINT['Paint/basemap-street'],
+      'line-width': STREET_WIDTH,
+      'line-opacity': STREET_OPACITY,
+    },
   ],
   ['detail-street-edge', { 'line-opacity': STREET_EDGE_OPACITY }],
   ['highway_major_casing', { 'line-opacity': MAIN_ROAD_OPACITY }],

@@ -1,0 +1,8 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"bs","places":["Bahay Toro","Baliwag","Dasmariñas","Parañaque","Quezon City","Sampaloc 2","San Isidro","San Juan","Santa Lucia","Tangos"],
+"streets":[
+["w71238613","B. S. Angeles Street",2,7,8,121.03406,14.59726,121.03552,14.59809,121.03507,14.59785],
+["w160877762","B. S. Calinisan Street",2,3,6,121.01438,14.47101,121.01569,14.47233,121.01501,14.4712],
+["w23172442","B.S. Aquino Street",2,4,0,121.01728,14.66246,121.01737,14.66346,121.01731,14.66305],
+["w35996836","Benigno S. Aquino Avenue",0,1,9,120.88987,14.9545,120.90113,15.01501,120.89407,14.97639,["B.S. Aquino Avenue"]],
+["w561777215","San Agustin/BSC Way",2,2,5,120.95909,14.28722,120.95915,14.28764,120.9591,14.28763]
+]}

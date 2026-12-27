@@ -1,12 +1,15 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
-
+import { whenMap } from './map-event-wait';
 import { PUBLISHED_LAYERS } from './published-routes-layers';
+import type { RecordingTrail } from './recording-trail';
+import { TRAIL_LABELS } from './trail-marks';
 import { TRAIL_PICTURE, trailFit, type PictureBox } from './trail-picture-frame';
 
 /** How long the tiles for the trail's view may take to arrive before the picture is given up. */
 const TILES_MS = 8000;
+/** How long the camera may still glide to the rider (the locator's) before the framing. */
+const GLIDE_MS = 1500;
 /**
  * How long the frame the picture is cut from may take to be drawn. A frame is asked for at once, so
  * it comes in well under this; one that never comes must not hold the camera on the trail.
@@ -14,27 +17,6 @@ const TILES_MS = 8000;
 export const RENDER_MS = 2000;
 /** WebP where the browser can write it, a JPEG where it cannot: both small at this quality. */
 const QUALITY = 0.7;
-
-/** Settles true once the map is idle (everything for the view drawn), false after `ms` or on abort. */
-function whenIdle(map: MapLibreMap, ms: number, signal: AbortSignal): Promise<boolean> {
-  return new Promise((resolve) => {
-    const settle = (isIdle: boolean) => {
-      clearTimeout(timer);
-      map.off('idle', handleIdle);
-      signal.removeEventListener('abort', handleAbort);
-      resolve(isIdle);
-    };
-    const timer = setTimeout(() => settle(false), ms);
-    function handleIdle() {
-      settle(true);
-    }
-    function handleAbort() {
-      settle(false);
-    }
-    map.once('idle', handleIdle);
-    signal.addEventListener('abort', handleAbort);
-  });
-}
 
 /**
  * The box cut from the map's canvas, in the same frame it is drawn: the canvas keeps no drawing
@@ -107,6 +89,9 @@ export async function captureTrailPicture(
   const canvas = map.getCanvas();
   const fit = trailFit(trail, canvas.clientWidth, canvas.clientHeight);
   if (!fit || signal.aborted) return null;
+  // The camera to put back is where the rider's glide ends, not a point on the way (or its start).
+  if (map.isMoving()) await whenMap(map, 'moveend', GLIDE_MS, signal);
+  if (signal.aborted) return null;
   const camera = {
     center: map.getCenter(),
     zoom: map.getZoom(),
@@ -122,18 +107,18 @@ export async function captureTrailPicture(
   const steps: string[] = [];
   const step = (name: string) =>
     steps.push(`${name} ${Math.round(performance.now() - startedAt)} ms`);
-  // The picture is the rider's own trail on the basemap: the faint published routes, there or
-  // not yet by the time the form opens, are left out of every one alike.
+  // The picture is the rider's own trail on the basemap, without the faint published routes, there
+  // or not yet by the time the form opens, or the flags' labels, unreadable on a card this small.
   // Hidden as the capture starts, and again before the cut for routes that arrived meanwhile.
-  const hiddenRoutes = new Set<string>();
-  const hideRoutes = () => {
-    for (const id of PUBLISHED_LAYERS) {
+  const hiddenLayers = new Set<string>();
+  const hideLayers = () => {
+    for (const id of [...PUBLISHED_LAYERS, TRAIL_LABELS]) {
       if (!map.getLayer(id) || map.getLayoutProperty(id, 'visibility') === 'none') continue;
       map.setLayoutProperty(id, 'visibility', 'none');
-      hiddenRoutes.add(id);
+      hiddenLayers.add(id);
     }
   };
-  hideRoutes();
+  hideLayers();
   map.fitBounds(fit.bounds, {
     padding: fit.padding,
     bearing: 0,
@@ -147,7 +132,7 @@ export async function captureTrailPicture(
     map.getZoom() === framed.zoom && map.getCenter().distanceTo(framed.center) < 1;
   let picture: string | null = null;
   try {
-    const isIdle = await whenIdle(map, TILES_MS, signal);
+    const isIdle = await whenMap(map, 'idle', TILES_MS, signal);
     step(isIdle ? 'idle' : 'not idle in time');
     if (!isIdle || hasTileFailed || !map.areTilesLoaded() || !isStillFramed()) {
       step(
@@ -155,12 +140,12 @@ export async function captureTrailPicture(
       );
       return null;
     }
-    hideRoutes();
+    hideLayers();
     picture = await cutInNextRender(map, fit.box, isStillFramed, signal, step);
     return picture;
   } finally {
     map.off('error', handleError);
-    for (const id of hiddenRoutes) {
+    for (const id of hiddenLayers) {
       if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible');
     }
     if (isStillFramed()) map.jumpTo(camera);

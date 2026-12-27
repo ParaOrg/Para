@@ -17,3 +17,15 @@ The commuter app is a React Native app built with Expo, with MapLibre React Nati
 - The contributor app stays a Capacitor Android app (ADR 0006); the studio and the website stay on the web.
 - Expo, React Native and MapLibre React Native are new dependencies, approved by the owner with this choice; they live in the app's own folder and never reach the web bundle.
 - A Capacitor wrapper of the web app stays the fallback if the native app cannot meet a store date (`.scratch/commuter-app/issues/09`).
+
+## Amendment, 2026-12-17 (accepted by the owner, 2026-12-18)
+
+On 2026-12-17 the owner described Para as one app with three tabs: "the app now has commuter map, record (which is the contribute), then account", and opened accounts to everyone. What is built so far is web only:
+
+- **Both web pages draw the same three tabs** (CONTEXT.md, App tabs): Map, Record and Account. The public map links to the contributor page for Record and Account and still carries no contributor code and no database client (ADR 0001, ADR 0004; `scripts/checks/check-build.mjs`).
+- **The Android app (ADR 0006) draws Record and Account only.** It carries the contributor page alone, so it has no Map tab yet; nor has the site where it shows Coming soon. Carrying the public map inside the app is a ticket of its own (`.scratch/commuter-accounts/issues/01-android-map-tab.md`).
+
+The owner accepted it on 2026-12-18: **one app in the stores, with three tabs** (Map, Record, Account), in place of this record's two apps, a commuter app and a separate contributor app. What follows from it:
+
+- The app in the stores is the one with the three tabs. Which app grows into it is still open: the Capacitor app carrying the public map (this record's fallback, `.scratch/commuter-app/issues/09`, with its App Store risk under guideline 4.2; the first step is `.scratch/commuter-accounts/issues/01-android-map-tab.md`), or the React Native app growing Record and Account, which means the recorder and its foreground service rebuilt in React Native (ADR 0006 rejected that rewrite).
+- Until that is settled, the Android app keeps Map hidden (the owner, 2026-12-18), and the consequences above about shared code still hold: `routes/model/`, `geo/` and `published/` stay free of React, MapLibre and browser globals, whichever app reads them.

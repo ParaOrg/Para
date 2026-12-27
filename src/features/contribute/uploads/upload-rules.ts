@@ -2,9 +2,14 @@ import type { UploadGate, UploadStatus } from './upload-state';
 import { isEarlierRecording } from '../consent/consent-version';
 import type { Recording } from '../storage/recording-schema';
 
-/** Whether this recording is sent without being asked for: only under consent to the current text. */
+/** Whether anything may leave the phone: only for a signed-in account that agreed to the terms in force. */
+export function maySend(gate: Pick<UploadGate, 'isSignedIn' | 'hasAgreed'>): boolean {
+  return gate.isSignedIn && gate.hasAgreed;
+}
+
+/** Whether this recording is sent without being asked for. */
 export function isSentOnItsOwn(recording: Recording, gate: UploadGate): boolean {
-  if (!gate.hasConsent) return false;
+  if (!maySend(gate)) return false;
   return !isEarlierRecording(recording.consentVersion) || gate.earlier === 'send';
 }
 

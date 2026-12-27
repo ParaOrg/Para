@@ -8,6 +8,7 @@ import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 import { cutAt, nearestSpot, reverseDrawing } from './borrow';
 import type { AreaTarget, Borrow, Picking } from './drawing-types';
 import { straightSegment } from './snap';
+import { useShownPart } from './use-shown-part';
 
 /**
  * The half of the drawing that borrows from a saved line: Extend's `keep` of
@@ -75,14 +76,13 @@ export function useLineBorrowing(
     [pickingRef, joinRef, writePoints, writeSegments, setBorrow, setPicking, clearHistory],
   );
 
+  const showPart = useShownPart(pickingRef, setPicking);
+
   /**
    * Whether a join can start now, asked before the line's drawing is fetched
-   * (live.ts withDrawing), so the owner hears "draw first" at once rather
-   * than after a request. `go` false with no problem: nothing to say, as when
-   * tracing a hotspot. `connect` asks the same again when the drawing lands.
-   * `points` is the drawing's points as asked, for `connect` to hold the
-   * drawing to: every edit writes a new array, so the same one means nothing
-   * has changed while the line was on its way.
+   * (live.ts withDrawing), so the owner hears "draw first" at once. `go` false with no problem:
+   * nothing to say, as when tracing a hotspot. `connect` asks again when the drawing lands, and
+   * holds it to `points`, the drawing's as asked: the same array means nothing has changed.
    */
   const joinGate = useCallback((): {
     go: boolean;
@@ -175,5 +175,5 @@ export function useLineBorrowing(
     ],
   );
 
-  return { keep, joinGate, connect };
+  return { keep, showPart, joinGate, connect };
 }

@@ -45,6 +45,7 @@
 // The router is the public OSRM demo (about one request a second, shared), so
 // after every gesture the script waits for "snapping…" to clear and then 1.5 s.
 import { chromium } from 'playwright';
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
 import { drawing } from './lib/studio.mjs';
 
@@ -225,8 +226,8 @@ const clickAt = async (c) => {
   await page.mouse.click(box0.x + x, box0.y + y);
 };
 // Once the camera is at rest: its centre the same over REST_FRAMES frames running. The studio's
-// wheel pan glides on in panBy steps of no duration (use-wheel-navigation.ts), which isMoving()
-// never reports, and a jump made while it glides is carried off by its last steps.
+// wheel pans in panBy steps of no duration, one a frame (use-wheel-navigation.ts), which
+// isMoving() never reports.
 const REST_FRAMES = 5;
 const cameraAtRest = async (ms = 10000) => {
   const moving = await page.evaluate(
@@ -285,11 +286,11 @@ const view = async (points) => {
 };
 const newRoute = async () => {
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.getByTestId('draw-toolbar').waitFor({ timeout: 5000 });
 };
 const discard = async () => {
-  await page.getByRole('button', { name: /^Discard this/ }).click();
+  await discardDrawing(page);
   await page
     .getByRole('button', { name: 'New route, terminal or hintuan' })
     .waitFor({ timeout: 5000 });
@@ -367,24 +368,27 @@ box0.y = box.y;
 const zoomNow = async () => (await page.evaluate(() => window.__map.getZoom())).toFixed(1);
 
 console.log('== The wheel, as Figma');
-// On a computer the studio's wheel pans, gliding, Shift+wheel pans sideways,
-// and Ctrl+wheel is MapLibre's own eased zoom (features/studio/maps/use-wheel-navigation.ts).
+// On a computer the studio's wheel pans, all of a wheel in the frame after it, with no glide,
+// Shift+wheel pans sideways, and Ctrl+wheel is MapLibre's own eased zoom
+// (features/studio/maps/use-wheel-navigation.ts).
 const camera = () =>
   page.evaluate(() => {
     const c = window.__map.getCenter();
     return { lng: c.lng, lat: c.lat, zoom: window.__map.getZoom() };
   });
+const twoFrames = () =>
+  page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 let cameraBefore = await camera();
 await page.mouse.wheel(0, 200);
-await page.waitForTimeout(40);
-const midGlide = await camera();
+await twoFrames();
+const nextFrame = await camera();
 await page.waitForTimeout(700);
 let cameraAfter = await camera();
 check(
-  'wheel: the pan glides, part of the way a frame later',
-  midGlide.lat < cameraBefore.lat && midGlide.lat > cameraAfter.lat,
-  JSON.stringify([cameraBefore.lat, midGlide.lat, cameraAfter.lat]),
+  'wheel: the whole pan lands at once, no glide after it',
+  nextFrame.lat < cameraBefore.lat && Math.abs(nextFrame.lat - cameraAfter.lat) < 1e-9,
+  JSON.stringify([cameraBefore.lat, nextFrame.lat, cameraAfter.lat]),
 );
 check(
   'wheel: the wheel pans down, the zoom kept',
@@ -416,7 +420,7 @@ check(
   cameraAfter.zoom > cameraBefore.zoom + 0.1,
   JSON.stringify([cameraBefore, cameraAfter]),
 );
-// A camera move made while the pan still glides lands where it was sent: the glide stops.
+// A camera move made before the pan's frame lands where it was sent: the pan waiting is dropped.
 await page.mouse.wheel(0, 300);
 const sentTo = { lng: cameraAfter.lng + 0.01, lat: cameraAfter.lat + 0.01, zoom: cameraAfter.zoom };
 await page.evaluate((c) => {
@@ -425,7 +429,7 @@ await page.evaluate((c) => {
 await page.waitForTimeout(1000);
 const landed = await camera();
 check(
-  'wheel: a jump while the pan glides lands where it was sent',
+  "wheel: a jump before the pan's frame lands where it was sent",
   Math.abs(landed.lng - sentTo.lng) < 1e-9 &&
     Math.abs(landed.lat - sentTo.lat) < 1e-9 &&
     Math.abs(landed.zoom - sentTo.zoom) < 1e-9,
@@ -503,6 +507,39 @@ check(
   'far click: the freehand line is solid, not dashed',
   freehandDash === undefined,
   JSON.stringify(freehandDash),
+);
+const note = page.getByTestId('router-note');
+const noted = await note.innerText().catch(() => 'nothing');
+check(
+  'far click: the strip says why it is straight, and offers to try again',
+  noted.replace(/\s+/g, ' ') === 'Drawn straight: too far from a road. Try again',
+  noted,
+);
+await discard();
+
+// A router that can't be reached: the stretch is straight, said so, and Try again routes it.
+console.log('== No answer from the router (Sinai Street)');
+const noRouter = (route) => route.abort();
+const ROUTER_URL = /router\.project-osrm\.org|routing\.openstreetmap\.de/;
+await page.route(ROUTER_URL, noRouter);
+// The view Append takes below, so the retry asks for the very stretch recorded there.
+await view([A, B, C, D, E]);
+await drawRoute([A, B]);
+const unanswered = snapModes(await segs());
+const unansweredNote = await note.innerText().catch(() => 'nothing');
+check(
+  'no answer: the stretch is drawn straight, and the strip says the router did not answer',
+  unanswered === 'freehand' && /^Drawn straight: no answer from the router\./.test(unansweredNote),
+  `gaps ${unanswered}, said ${unansweredNote.replace(/\s+/g, ' ')}`,
+);
+await page.unroute(ROUTER_URL, noRouter);
+await note.getByRole('button', { name: 'Try again' }).click();
+await settle();
+s = await segs();
+check(
+  'no answer: Try again asks for it once more, and the road takes its place and the note goes',
+  allSnapped(s, 2) && (await note.count()) === 0,
+  `gaps ${snapModes(s)}, notes ${await note.count()}`,
 );
 await discard();
 
@@ -635,7 +672,7 @@ const previewDash = await page.evaluate(() =>
   window.__map.getPaintProperty('draw-preview-line', 'line-dasharray'),
 );
 check(
-  'preview: dashed, the one dashed line in the drawing',
+  'preview: dotted, the one dotted line in the drawing',
   Array.isArray(previewDash),
   JSON.stringify(previewDash),
 );
@@ -686,7 +723,7 @@ const toolPressed = (name) =>
   page.getByTestId('snap-draw').getByRole('button', { name }).getAttribute('aria-pressed');
 await view([A, B, C, D, E]);
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 5000 });
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
 await clickAt(A);
@@ -778,11 +815,11 @@ const showsHandlesOf = async (i) =>
   );
 const handleColours = await page.evaluate(() => [
   window.__map.getPaintProperty('draw-handle-arms', 'line-color'),
-  window.__map.getPaintProperty('draw-handle-dots', 'circle-color'),
+  window.__map.getLayoutProperty('draw-handle-rest', 'icon-image'),
 ]);
 check(
-  'handles: the arm red/400, the dot red/600',
-  handleColours[0] === '#ff6467' && handleColours[1] === '#e7000b',
+  'handles: the arm in the brand violet, a white diamond at its end',
+  handleColours[0] === '#5d00f1' && handleColours[1] === 'draw-handle-diamond-rest',
   JSON.stringify(handleColours),
 );
 check(
@@ -905,7 +942,7 @@ const across = (h1, h2) => {
   return Math.abs(a[0] * b[1] - a[1] * b[0]) / (Math.hypot(...a) * Math.hypot(...b));
 };
 const unbent = await drafted();
-// Held, a handle's dot is a diamond; let go, a circle again.
+// Held, a handle's diamond is filled; let go, white again.
 const heldCount = () =>
   page.evaluate(() => window.__map.queryRenderedFeatures({ layers: ['draw-handle-held'] }).length);
 const [hx, hy] = await proj(await dotOf(0, 1));
@@ -934,11 +971,12 @@ for (let i = 0; i < 40 && heldAfter > 0; i++) {
   heldAfter = await heldCount();
 }
 check(
-  'handles: a handle held is a diamond, and a circle again once let go',
+  'handles: a handle held is a filled diamond, and a white one again once let go',
   heldWhilePressed === 1 && heldAfter === 0,
   `${heldWhilePressed} held, then ${heldAfter}; pressed: cursor ${pressedWith.cursor}, filter ${pressedWith.filter}`,
 );
-let handlePress = await dragFrom(await dotOf(0, 1), -30, -20, { handle: { seg: 0, end: 1 } });
+// Short of the last point: a handle under a point's mark gives way to it.
+let handlePress = await dragFrom(await dotOf(0, 1), -10, -20, { handle: { seg: 0, end: 1 } });
 let after = await drafted();
 check(
   'curves: a handle dragged bends its stretch, the one across the point mirroring it',
@@ -981,6 +1019,9 @@ check(
 const unpulled = (await drafted())[1];
 const middleOf = unpulled.coordinates[unpulled.coordinates.length >> 1];
 const pointsBefore = JSON.stringify(await cps());
+// The double-clicks above selected the smooth point: its card stands beside it, over the line.
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
 await dragFrom(middleOf, 0, 40);
 const pulled = (await drafted())[1];
 const [mx, my] = await proj(middleOf);
@@ -997,11 +1038,7 @@ check(
     nearest < 6,
   `the line passes ${nearest.toFixed(1)} px from the pointer`,
 );
-// A press with no drag is a click, and inserts a point on the curve. The double-clicks above
-// selected the smooth point, and with its bar open a click would only close the bar: Escape lets
-// it go first.
-await page.keyboard.press('Escape');
-await page.waitForTimeout(150);
+// A press with no drag is a click, and inserts a point on the curve.
 const [ix, iy] = await proj(pulled.coordinates[pulled.coordinates.length >> 2]);
 await page.mouse.click(box0.x + ix, box0.y + iy);
 await page.waitForTimeout(300);
@@ -1024,11 +1061,12 @@ await page.waitForTimeout(150);
 check('handles: Escape deselects it', !(await showsHandlesOf(1)));
 await page.mouse.click(box0.x + sx1, box0.y + sy1);
 await page.waitForTimeout(250);
-const [fx, fy] = await proj(E);
-await page.mouse.click(box0.x + fx + 60, box0.y + fy + 60);
+// Beside the point's card, which stands on the point: a click on the card is not one on the map.
+const card = await page.getByTestId('point-bar').boundingBox();
+await page.mouse.click(card.x > 80 ? card.x - 40 : card.x + card.width + 40, card.y + 20);
 await page.waitForTimeout(250);
-// With the point bar open, a click away only closes it, so that putting the bar away never adds a
-// point.
+// With the point's card open, a click away only closes it, so that putting the card away never adds
+// a point.
 check(
   'handles: a click elsewhere on the map deselects it, adding no point',
   !(await showsHandlesOf(1)) && (await cps()).length === 4,

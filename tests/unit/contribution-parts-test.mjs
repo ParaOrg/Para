@@ -217,9 +217,9 @@ test('a hinto takes the mode of the part it began in', () => {
 });
 
 test('the opened map draws each part as its own line, joined to the next', () => {
-  const lines = openedData({ trail, hintos: [], marks: [], parts: walkRideWalk })
-    .features.filter((f) => f.properties.kind === 'trail')
-    .map((f) => [f.properties.mode, f.geometry.coordinates.length]);
+  const lines = openedData({ trail, hintos: [], marks: [], parts: walkRideWalk }).features.map(
+    (f) => [f.properties.mode, f.geometry.coordinates.length],
+  );
   assert.deepEqual(lines, [
     ['walk', 3],
     ['ride', 6],
@@ -231,4 +231,14 @@ test('the opened map draws each part as its own line, joined to the next', () =>
     ['ride'],
     'an upload without mode events draws as one ride, as before',
   );
+});
+
+test('where the signal was lost, the opened map draws the gap apart from the line', () => {
+  const gap = { from: s(120), to: s(180) };
+  const features = openedData({ trail, hintos: [], marks: [], parts: walkRideWalk }, [
+    gap,
+  ]).features;
+  const gaps = features.filter((f) => f.properties.mode === 'gap');
+  assert.equal(gaps.length, 1);
+  assert.deepEqual(secondsOf(gaps[0].geometry.coordinates), [120, 180]);
 });

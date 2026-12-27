@@ -119,7 +119,9 @@ test("each kind's marker is its glyph's, and its name in its family's content co
 });
 
 test('the small places to stay show a zoom after the hotels; every other kind at the layer’s zoom', () => {
-  assert.equal(SMALL_LODGING_ZOOM, OVERTURE_LAYER.minzoom + 1);
+  // On the first whole zoom after the layer's: its filter reads the tile's zoom, a whole one.
+  assert.equal(SMALL_LODGING_ZOOM, Math.ceil(OVERTURE_LAYER.minzoom));
+  assert.equal(SMALL_LODGING_ZOOM, 17);
   assert.deepEqual(OVERTURE_LAYER.filter, [
     'any',
     ['!=', ['get', 'kind'], 'lodging'],

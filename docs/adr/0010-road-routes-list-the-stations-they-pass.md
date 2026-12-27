@@ -12,8 +12,8 @@ Until now a road route (a jeep, a bus) listed only the hintuans that are not sta
 - A road route stops at every hintuan its line passes, a train's or the Carousel's station too, never a ferry's. A station row reads the station's own name, like any hintuan.
 - A line still stops only at its own stations. A train never lists the road hintuans under its track.
 - The pass rule itself is unchanged: the line enters the box or comes within 5 m of its edge (`src/features/routes/geo/pass.ts`). On the published map, the Malaria → PITX line enters the United Nations, Pedro Gil, Quirino, Vito Cruz and Gil Puyat station boxes.
-- It stays one rule, `servedBy`, so every reader follows it: the timeline (studio Route Stops, the trip card, the signboard), the links the studio writes (`route_stop`), a ride's start and end, the green stretch, and the publish's map-data check.
-- A station gets no babaan side for now. Many road lines do cut a station's box, but whether a jeep rider under a station has a babaan side, and how it looks, is the owner's design call, not part of this decision; on some long platform boxes (Gil Puyat) the line runs through twice and the halves do not make the box.
+- It stays one rule, `servedBy`, so every reader follows it: the timeline (studio Route Stops, the trip card, the signboard), the links the studio writes (`route_stop`), a ride's start and end, the green stretch, and the publish's map-data check. Amended 2026-12-22 by [ADR 0021](0021-a-box-can-say-its-bound-and-a-station-marks-its-entrances.md): a box with a bound is also skipped by directions going the other way (`skipsBox`).
+- A station gets no babaan side for now. Many road lines do cut a station's box, but whether a jeep rider under a station has a babaan side, and how it looks, is the owner's design call, not part of this decision; on some long platform boxes (Gil Puyat) the line runs through twice and the halves do not make the box. Entry points (ADR 0021) mark a station's entrances, not a babaan side.
 
 ## Consequences
 

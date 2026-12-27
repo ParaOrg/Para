@@ -1,0 +1,8 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"fm","places":["Barangay 685","Batong Malake","Los Baños","Manila","Pasig","Ugong"],
+"streets":[
+["w15246682","F. M. Gernale Street",2,3,0,120.9966,14.57689,120.9967,14.57885,120.99668,14.57758,["Union Street"]],
+["w127691645","F. M. Sacay Street",2,2,1,121.23754,14.16664,121.23848,14.16761,121.23827,14.16725],
+["w23297621","F. M. Zablan Road",2,4,5,121.06276,14.59025,121.06533,14.59134,121.06421,14.59058],
+["w161414178","Fernando Maria Guerrero Street",2,3,-1,120.97399,14.60681,120.97484,14.61152,120.97436,14.60937,["F. M. Guerrero"]],
+["w795119606","Union Street",2,3,-1,120.99641,14.57884,120.99661,14.58159,120.99651,14.58017,["F. M. Gernale Street","Calle Union"]]
+]}

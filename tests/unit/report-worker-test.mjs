@@ -2,6 +2,7 @@
 // the database stood in for.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/report-worker-test.mjs
+import { ReadableStream } from 'node:stream/web';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -76,6 +77,59 @@ test('a body far larger than a report is refused unread', async () => {
   const big = { ...REPORT, note: 'x'.repeat(MAX_BODY_BYTES) };
   assert.equal((await handleReport(post(big), d)).status, 413);
   assert.deepEqual(d.seen.tokens, []);
+});
+
+test('a body that names no size is read no further than the limit', async () => {
+  const d = deps();
+  let pulled = 0;
+  let isCancelled = false;
+  const body = new ReadableStream({
+    pull(controller) {
+      pulled += 1;
+      if (pulled > 1000) controller.close();
+      else controller.enqueue(new Uint8Array(1024).fill(32));
+    },
+    cancel() {
+      isCancelled = true;
+    },
+  });
+  const endless = new Request('https://para.example/api/report', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body,
+    duplex: 'half',
+  });
+  assert.equal((await handleReport(endless, d)).status, 413);
+  assert.ok(isCancelled);
+  assert.ok(pulled < 10, `${pulled} KB were read`);
+  assert.deepEqual(d.seen.tokens, []);
+});
+
+test('a body of exactly the limit is read, and one byte more is refused', async () => {
+  const d = deps();
+  const report = JSON.stringify(REPORT);
+  const padded = report + ' '.repeat(MAX_BODY_BYTES - report.length);
+  assert.equal((await handleReport(post(padded), d)).status, 201);
+  assert.equal((await handleReport(post(`${padded} `), d)).status, 413);
+});
+
+test('a letter of several bytes that two pieces share is read whole', async () => {
+  const d = deps();
+  const bytes = new TextEncoder().encode(JSON.stringify({ ...REPORT, note: 'Biñan' }));
+  const body = new ReadableStream({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+      controller.close();
+    },
+  });
+  const pieces = new Request('https://para.example/api/report', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body,
+    duplex: 'half',
+  });
+  assert.equal((await handleReport(pieces, d)).status, 201);
+  assert.equal(d.seen.submitted[0].note, 'Biñan');
 });
 
 test('what is not a report is 400 bad_request, and Turnstile is not asked', async () => {

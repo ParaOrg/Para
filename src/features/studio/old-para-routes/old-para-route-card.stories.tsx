@@ -18,7 +18,7 @@ const holding =
     if (file) client.setQueryData(oldParaRouteKeys.route(file.paraId), file);
     return (
       <QueryClientProvider client={client}>
-        <div className="flex w-80 flex-col gap-3 rounded-2xl bg-surface p-4 font-sn-pro text-sm text-content-secondary">
+        <div className="flex w-96 flex-col gap-4 bg-para-surface-default p-5 font-sn-pro">
           <Story />
         </div>
       </QueryClientProvider>
@@ -40,7 +40,8 @@ type Story = StoryObj<typeof meta>;
 export const WithLine: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Jeepney · PARA-0018 · Unverified')).toBeVisible();
+    await expect(canvas.getByText('Jeep · PARA-0018')).toBeVisible();
+    await expect(canvas.getByText(/Never reviewed in the old app/)).toBeVisible();
     await expect(canvas.getByText('End to end · both ways · 11.2 km')).toBeVisible();
     await expect(canvas.getByText(/^1 gap in its line/)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Start drawing' }));
@@ -65,7 +66,7 @@ export const NoLine: Story = {
   args: { route: NO_LINE },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Bus · PARA-0049 · Unverified · No line')).toBeVisible();
+    await expect(canvas.getByText('Bus · PARA-0049 · No line')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Start drawing' }));
     await expect(args.onStartFromEnds).toHaveBeenCalledWith(NO_LINE);
   },

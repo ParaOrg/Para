@@ -1,0 +1,6 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"dc","places":["Anabu II-D","BF Homes","Imus","Parañaque","Pateros","Tabacalera"],
+"streets":[
+["w23371045","D. C. Chuan Street",2,3,1,121.01461,14.44822,121.01494,14.44905,121.01462,14.44905],
+["w125002149","D. C. Ilano Boulevard",1,2,0,120.92881,14.37614,120.93893,14.37656,120.93327,14.37626,["Anabu Coastal Road"]],
+["w113583326","D. C. Salonga Street",1,4,5,121.06908,14.54768,121.06939,14.54847,121.06927,14.54815]
+]}

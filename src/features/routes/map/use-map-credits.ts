@@ -8,11 +8,14 @@ export interface MapCredits {
   state: CreditsState;
   /** Each opening a sheet of its own (its key), so one opened while the last slides down rises afresh. */
   openings: number;
-  /** The sheet's code could not be fetched: MapLibre's corner credits are back in the ⓘ's place. */
+  /** The sheet's code could not be fetched: MapLibre's corner credits are back in its place. */
   isSheetMissing: boolean;
-  /** The ⓘ (MapCreditsDock): focus goes back to it as the sheet starts down. */
+  /**
+   * What focus goes back to as the sheet starts down: the studio's ⓘ (MapCreditsDock), or the
+   * public map's layers button, whose card's last row opens it (MapViewPill).
+   */
   buttonRef: RefObject<HTMLButtonElement | null>;
-  /** The ⓘ pressed: the sheet opens. A stable reference. */
+  /** The ⓘ or the row pressed: the sheet opens. A stable reference. */
   open: () => void;
   /** ✕, Escape or a tap on the dimmed map: the sheet starts down. A stable reference. */
   close: () => void;
@@ -25,15 +28,15 @@ export interface MapCredits {
 }
 
 /**
- * The map's credits, the Map Data Source sheet, opened by the map's own ⓘ: on the public map and
- * the studio's. `mapBox` holds the map, for focus to go to MapLibre's corner ⓘ when the sheet's
- * code could not be fetched and the corner credits come back.
+ * The map's credits, the Map Data Source sheet: opened by the studio's own ⓘ, and on the public
+ * map from the Map Style card. `mapBox` holds the map, for focus to go to MapLibre's corner ⓘ when
+ * the sheet's code could not be fetched and the corner credits come back.
  */
 export function useMapCredits(mapBox: RefObject<HTMLElement | null>): MapCredits {
   const [state, setState] = useState<CreditsState>('shut');
   const [openings, setOpenings] = useState(0);
   const [isSheetMissing, setIsSheetMissing] = useState(false);
-  // The ⓘ turned inert under the sheet the moment it opened: the page is made live again first,
+  // The button turned inert under the sheet the moment it opened: the page is made live again first,
   // then focus goes back to it.
   const buttonRef = useRef<HTMLButtonElement>(null);
   const open = useCallback(() => {

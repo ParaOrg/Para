@@ -1,6 +1,6 @@
 # The studio's toast says a success as a success, not as an error
 
-Status: needs-triage
+Status: resolved
 Type: task
 
 ## What happens
@@ -24,3 +24,7 @@ So "Published. The Studio map shows it now; the public map changes at the next p
 - No raw palette class in `toast.tsx`.
 - Stories show both kinds, phone and computer; ds-reviewer passes.
 - save-test, save-drafts-test and studio-phone-test still find the toast (`data-testid="toast"`).
+
+## Answer
+
+`SaveToast` has a `kind`, `'success' | 'problem'`, given where each toast is made. A problem keeps today's look on tokens (`bg-error-surface`, `text-content-inverse`) and `role="alert"`. A success wears the dark neutral pill the Contributors map's "done" already has (`bg-bg-fill-inverse`, `text-text-on-fill`), in a `role="status"` region that is always on the page. A draft discarded with a recording still listed as used is a problem. The look is still the owner's to design, with the studio's redesign.

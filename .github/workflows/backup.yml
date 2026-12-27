@@ -11,9 +11,11 @@
 # private key is never on GitHub: only the public one is, in
 # .github/backup/owner-public-key.asc.
 #
-# Covers: contributor, contribution, point_batch (and its monthly pieces),
-# hinto, contribution_use, route, route_variant, stop, route_stop, draft,
-# takedown, gps_session. Not private.editor, not editor_name.
+# Covers: contributor, contributor_consent, contribution, point_batch (and its
+# monthly pieces), hinto, contribution_use, route, route_variant, stop,
+# stop_entry_point, route_stop, draft, takedown, gps_session. Not
+# private.editor, not editor_name. A table added here must be one the role may
+# read first (setup step 4), or the whole dump fails.
 #
 # ---------------------------------------------------------------------------
 # THE OWNER'S SETUP, in this order (nothing below has been done yet)
@@ -40,7 +42,9 @@
 #       alter role backup_reader with password '<a long random password>';
 #     After each `select private.add_months(12);` run
 #     `select private.grant_backup_reader();`, or the next backup fails on the
-#     new monthly piece.
+#     new monthly piece. For a new table, add its name to that function in the
+#     file above and run the file again before this workflow names the table;
+#     running it again keeps the password.
 #  5. GitHub secrets, in the Environment `backup` (Settings -> Environments ->
 #     New environment `backup`; Deployment branches and tags -> Selected
 #     branches -> `main` only). Environment secrets, not repository secrets:
@@ -182,11 +186,13 @@ jobs:
           # the data lives in the pieces.
           "$pg_bin/pg_dump" "$BACKUP_DATABASE_URL" \
             --no-owner --no-privileges --no-comments --enable-row-security \
-            --table='public.contributor' --table='public.contribution' \
+            --table='public.contributor' --table='public.contributor_consent' \
+            --table='public.contribution' \
             --table='public.point_batch*' --table='public.hinto' \
             --table='public.contribution_use' \
             --table='public.route' --table='public.route_variant' \
-            --table='public.stop' --table='public.route_stop' \
+            --table='public.stop' --table='public.stop_entry_point' \
+            --table='public.route_stop' \
             --table='public.draft' --table='public.takedown' \
             --table='public.gps_session' \
             | gzip -9 \
@@ -211,7 +217,8 @@ jobs:
           fi
 
           # Counts only, never rows.
-          for table in contributor contribution hinto contribution_use route route_variant stop route_stop; do
+          for table in contributor contributor_consent contribution hinto contribution_use \
+            route route_variant stop stop_entry_point route_stop; do
             count="$("$pg_bin/psql" "$BACKUP_DATABASE_URL" -Atc "select count(*) from public.$table")"
             echo "$table: $count rows"
           done

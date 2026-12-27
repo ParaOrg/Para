@@ -11,12 +11,14 @@ import { MODES } from './mode-labels';
 const RETIRED_MODES: readonly TransportMode[] = ['p2p'];
 
 /**
- * The Transportation mode picker's choices for a route whose mode is `current`. A train's or the
+ * The Vehicle picker's choices for a route whose mode is `current`, null while it has none. A train's or the
  * ferry's line comes in by its import, with its line named: one drawn here would have none and
  * stop nowhere. The EDSA Carousel is drawn here, since its mode names its line (lineOfMode). A
  * retired mode is not offered. Either stays listed for the route that already has it.
  */
-export function modeChoices(current: TransportMode): { value: TransportMode; label: string }[] {
+export function modeChoices(
+  current: TransportMode | null,
+): { value: TransportMode; label: string }[] {
   return MODES.filter((m) => m.value === current || (isDrawable(m.value) && !isRetired(m.value)));
 }
 

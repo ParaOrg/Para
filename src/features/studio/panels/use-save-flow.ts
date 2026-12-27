@@ -1,11 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import type { SaveToast } from './save-toasts';
-import { DRAFTED } from '../data/draft-save';
+import type { SaveToast } from './save-toast';
+import { DRAFTED } from '../data/draft-words';
 import { reviewMessage } from '../data/review-commands';
-
-/** What the toast says once a route is unpublished. */
-const UNPUBLISHED = 'Unpublished. It leaves the public map at the next publish.';
+import { subscribePublishUnanswered } from '../data/review-events';
 
 interface UseSaveFlowOptions {
   /** Whether a line or an area is being drawn: a save panel belongs to one. */
@@ -40,16 +38,25 @@ export function useSaveFlow({
   // notice, since the user is plainly signed out and can ask for another. The
   // link is read once, on arrival, so its error is known before this mounts
   // and never comes later.
-  const [toast, setToast] = useState<SaveToast | null>(() =>
-    recoveryError ? { text: `Reset link problem: ${recoveryError}` } : null,
+  const [toast, setNotice] = useState<SaveToast | null>(() =>
+    recoveryError ? { kind: 'problem', text: `Reset link problem: ${recoveryError}` } : null,
   );
-  const setNotice = (text: string | null) => setToast(text === null ? null : { text });
+
+  // A publish with no answer, from a form or a card, leaves it open and may have changed the map.
+  useEffect(
+    () =>
+      subscribePublishUnanswered(() => {
+        void reloadRoutes();
+        void reloadHotspots();
+      }),
+    [reloadRoutes, reloadHotspots],
+  );
 
   // A save is a draft, so nothing on the map is read again.
   const onDrafted = () => {
     setIsSaving(false);
     cancelDrawing();
-    setNotice(DRAFTED);
+    setNotice({ kind: 'success', text: DRAFTED });
   };
 
   // A draft published: the map's own rows changed, so both are read again.
@@ -58,7 +65,7 @@ export function useSaveFlow({
     cancelDrawing();
     void reloadRoutes();
     void reloadHotspots();
-    setNotice(reviewMessage({ code: 'approved' }));
+    setNotice({ kind: 'success', text: reviewMessage({ code: 'approved' }) });
   };
 
   // A route unpublished: it leaves the map, so both are read again.
@@ -67,21 +74,20 @@ export function useSaveFlow({
     cancelDrawing();
     void reloadRoutes();
     void reloadHotspots();
-    setNotice(UNPUBLISHED);
+    setNotice({ kind: 'success', text: reviewMessage({ code: 'unpublished' }) });
   };
 
   // A draft discarded: what is published is unchanged, so nothing on the map is read again.
-  const onDiscarded = () => {
+  const onDiscarded = (said: SaveToast) => {
     setIsSaving(false);
     cancelDrawing();
-    setNotice(reviewMessage({ code: 'discarded' }));
+    setNotice(said);
   };
 
   return {
     isSaving,
     setIsSaving,
     toast,
-    setToast,
     setNotice,
     onDrafted,
     onPublished,

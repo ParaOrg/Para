@@ -3,6 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { DraftAlert } from './draft-alert';
 import { KEEPABLE_CONFLICT, KEPT } from './use-stored-draft';
+import { RecordingsUnreadError } from '../data/draft-recordings';
 import { reviewMessage } from '../data/review-commands';
 
 const CONFLICT = reviewMessage({ code: 'conflict' });
@@ -10,10 +11,9 @@ const CONFLICT = reviewMessage({ code: 'conflict' });
 const meta = {
   title: 'Features/Studio/DraftAlert',
   component: DraftAlert,
-  // Under the sidebar's form, 348 across inside its 16 each side (Figma 4300:20893).
   decorators: [
     (Story) => (
-      <div className="w-95 bg-surface p-4 font-sn-pro">
+      <div className="flex w-96 flex-col gap-3 bg-para-surface-raised p-5 font-sn-pro">
         <Story />
       </div>
     ),
@@ -49,6 +49,28 @@ export const Conflict: Story = {
   },
 };
 
+/** The recordings a draft came from could not be read: nothing is published, and Try again. */
+export const RecordingsUnread: Story = {
+  args: { error: new RecordingsUnreadError('no signal').message, onRetry: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent('so it was not published');
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(args.onRetry).toHaveBeenCalledOnce();
+  },
+};
+
+/** Drawn from a recording withdrawn since: the longest refusal, with nothing to press beside it. */
+export const RecordingWithdrawn: Story = {
+  args: {
+    error: reviewMessage({
+      code: 'refused',
+      withdrawn:
+        'SM Fairview → Tala was drawn from a recording whose contributor withdrew their consent, so this route can’t be published. Draw all of that direction again before saving, keeping none of its points, or discard the draft.',
+    }),
+  },
+};
+
 /** Keeping: the button says so, and cannot be pressed twice. */
 export const Keeping: Story = {
   args: { error: KEEPABLE_CONFLICT, onKeep: fn(), isKeeping: true },
@@ -59,7 +81,7 @@ export const Keeping: Story = {
 
 /** Kept: the conflict is gone, and the sidebar says what to do next. */
 export const Kept: Story = {
-  args: { keepNotice: KEPT },
+  args: { keepNotice: KEPT, isKept: true },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('status')).toHaveTextContent(KEPT);
   },

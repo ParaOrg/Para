@@ -16,6 +16,8 @@
 //   4b contribute-worker.mjs  what the contributor page's worker stores and answers
 //   5  weight.mjs             the fonts', the shared chunks' and the contributor page's budgets
 //   5b route-cards-weight.mjs the route cards' chunk, apart from `shared`, under its own cap
+//   5c error-reports-weight.mjs the error reporter's two chunks, each what it holds and its cap
+//   5d first-load.mjs         what each page downloads before it runs, printed
 //   6  stylesheet-order.mjs   stylesheets before scripts, MapLibre's corners in the safe area
 //   7  maplibre-worker.mjs    MapLibre's worker imports only MapLibre's shared code
 //   8  early-map-file.mjs     the root page asks for the map file as it is read
@@ -36,6 +38,8 @@ import { proveContributeWorker } from './build/contribute-worker.mjs';
 import { proveDevelopmentOnly } from './build/development-only.mjs';
 import { proveEarlyBasemapStyle } from './build/early-basemap-style.mjs';
 import { proveEarlyMapFile } from './build/early-map-file.mjs';
+import { proveErrorReportsWeight } from './build/error-reports-weight.mjs';
+import { proveFirstLoad } from './build/first-load.mjs';
 import { proveInstallable } from './build/installable.mjs';
 import { proveMaplibreWorker } from './build/maplibre-worker.mjs';
 import { proveModules } from './build/modules.mjs';
@@ -56,6 +60,8 @@ const PROOFS = [
   proveContributeWorker,
   proveWeight,
   proveRouteCardsWeight,
+  proveErrorReportsWeight,
+  proveFirstLoad,
   proveStylesheetOrder,
   proveMaplibreWorker,
   proveEarlyMapFile,

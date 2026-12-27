@@ -108,7 +108,7 @@ test('a search finds routes by name, a place in it, and a typo, at most 20', () 
 });
 
 test('a result names its mode, whether it was verified, and "No line" where there is none', () => {
-  assert.equal(oldParaRouteFacts(routes[0]), 'Jeepney · PARA-0001 · Verified');
+  assert.equal(oldParaRouteFacts(routes[0]), 'Jeep · PARA-0001 · Verified');
   const noLine = routes.find((route) => route.paraId === 'PARA-0049');
   assert.match(oldParaRouteFacts(noLine), /· Unverified · No line$/);
 });
@@ -123,7 +123,7 @@ test('the routes near a point are those with a line passing it, nearest first', 
 });
 
 test("the public map's offline worker keeps none of the old Para route files", () => {
-  const ORIGIN = 'https://www.para-commute.org';
+  const ORIGIN = 'https://para.ph';
   globalThis.self = { location: { origin: ORIGIN } };
   const rules = runtimeCaches(basemapCacheRules('https://tiles.openfreemap.org'));
   for (const name of ['index.json', 'para-0001.json']) {

@@ -3,7 +3,7 @@ import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 import { carryHandles, curveSegment } from './curves';
 
 /** A pixel on the map. */
-interface Pixel {
+export interface Pixel {
   x: number;
   y: number;
 }

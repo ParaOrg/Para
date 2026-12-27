@@ -1,7 +1,7 @@
 // A part of the page fetched apart from the rest must never blank the page when its fetch
 // fails (src/shared/lib/retrying-lazy.tsx): it draws nothing, throws nothing for an error
-// boundary to catch, and is asked for again. The Map Style card and the studio's Contributors
-// map are fetched this way. Rendered by React's own server renderer, the helper read through
+// boundary to catch, and is asked for again. The Map Style card, a trip's body and the studio's
+// Contributors map are fetched this way. Rendered by React's own server renderer, the helper read through
 // Vite (it is TSX, which Node cannot strip).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/retrying-lazy-test.mjs
@@ -72,14 +72,15 @@ test('a part whose fetch succeeds is drawn', async () => {
   assert.match(html, /<p>the part<\/p>/);
 });
 
-test('the Map Style card and the Contributors map are fetched this way, never by plain lazy', () => {
+// Read as text: only a part refused and then let through shows it. pwa-test does that to a trip's body
+// ("let through, its tiles and stops come by themselves"), nothing to these two. ESLint keeps plain
+// `lazy` out (no-restricted-syntax).
+test('the Map Style card and the Contributors map are asked for again at a fresh address', () => {
   for (const path of [
     'src/features/routes/map/lazy-map-style.ts',
     'src/features/studio/contributors/studio-contributors.tsx',
   ]) {
     const text = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-    assert.match(text, /retryingLazy\(/, `${path} does not fetch through retryingLazy`);
     assert.match(text, /retryingImport\(/, `${path} does not ask again through retryingImport`);
-    assert.doesNotMatch(text, /\blazy\b[^;]*from 'react'/, `${path} still imports React's lazy`);
   }
 });

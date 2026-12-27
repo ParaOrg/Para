@@ -4,7 +4,9 @@ import { hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots'
 import { placeKey } from '@/features/routes/model/places';
 import { travelLine } from '@/features/routes/model/ride';
 import { directionLine, type DirectionRow } from '@/features/routes/model/routes';
+import { lineLength } from '@/shared/utils/geo';
 
+import { MODES } from './mode-labels';
 import type { Drawing } from '../drawing/use-drawing';
 
 /**
@@ -43,6 +45,8 @@ export function useSaveTarget(draw: Drawing, directions: DirectionRow[], hotspot
       from: hotspotLabel(from),
       to: hotspotLabel(to),
       backwards: travel[0] !== directionLine(v)[0],
+      metres: lineLength(travel),
+      mode: MODES.find(({ value }) => value === v.route.mode)?.label ?? v.route.mode,
     };
   }, [draw.picking?.direction, hotspots]);
 
@@ -62,7 +66,27 @@ export function useSaveTarget(draw: Drawing, directions: DirectionRow[], hotspot
     return s ? placeKey(s) : null;
   };
 
-  return { editing, parentRoute, slotReversed, extendEnds, destinationHotspotId, placeOfHotspot };
+  // The route's two ends in the order this direction's jeeps run, when the drawing is for a route
+  // that has them: the direction being edited, or a return trip into the route's empty slot. The
+  // OSM hint names them (endNames).
+  const endsRoute = editing?.route ?? parentRoute;
+  const isReversed = editing ? editing.reversed : slotReversed;
+  const head = endsRoute ? hotspots.find((s) => s.id === endsRoute.headHotspotId) : undefined;
+  const tail = endsRoute ? hotspots.find((s) => s.id === endsRoute.tailHotspotId) : undefined;
+  const travelEnds =
+    head && tail && isReversed !== null
+      ? { start: isReversed ? tail : head, end: isReversed ? head : tail }
+      : null;
+
+  return {
+    editing,
+    parentRoute,
+    slotReversed,
+    extendEnds,
+    destinationHotspotId,
+    placeOfHotspot,
+    travelEnds,
+  };
 }
 
 export type SaveTarget = ReturnType<typeof useSaveTarget>;

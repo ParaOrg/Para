@@ -1,8 +1,9 @@
 // What a first visit leaves until the map's opening is drawn (.scratch/commuter-load/report.md,
 // fix 3): the offline worker's registration waits for the map's first screen drawn
 // (src/features/published-map/after-first-screen.ts; when, tests/unit/opening-drawn-test.mjs),
-// and the establishments' chunk for a zoom near the lowest its layers show at
-// (src/features/routes/map/establishment-loader.ts).
+// the establishments' chunk for a zoom near the lowest its layers show at, and on the public map
+// for its first `idle` (src/features/routes/map/establishment-loader.ts), and the terminals' file
+// for the zoom their markers show from (terminal-markers.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/first-screen-test.mjs
 import { mock, test } from 'node:test';
@@ -31,10 +32,12 @@ registerHooks({
 const { establishmentLayer } = await import('../../src/features/routes/map/establishments.ts');
 const { EXTRA_LAYER } = await import('../../src/features/routes/map/establishment-extra.ts');
 const { OVERTURE_LAYER } = await import('../../src/features/routes/map/establishment-overture.ts');
-const { LANDMARK_LAYER, startLandmarksAt } =
+const { LANDMARK_LAYER, LANDMARK_MIN_ZOOM } =
   await import('../../src/features/routes/map/landmark-markers.ts');
 const { NAMES_FROM } = await import('../../src/features/routes/map/saved-hotspots-labels.ts');
-const { TERMINAL_LAYER } = await import('../../src/features/routes/map/terminal-markers.ts');
+const { TERMINAL_SOURCE } = await import('../../src/features/routes/map/terminal-points.ts');
+const { TERMINAL_LAYER, drawTerminals } =
+  await import('../../src/features/routes/map/terminal-markers.ts');
 
 test('the first screen drawn runs what waits for it once, and what comes later at once', () => {
   const signal = firstScreenSignal();
@@ -125,7 +128,14 @@ const fakeMap = (zoom) => {
         type,
         (handlers.get(type) ?? []).filter((g) => g !== f),
       ),
-    fire: (type) => (handlers.get(type) ?? []).forEach((f) => f({ id: '' })),
+    once: (type, f) => {
+      const g = (event) => {
+        map.off(type, g);
+        f(event);
+      };
+      map.on(type, g);
+    },
+    fire: (type) => [...(handlers.get(type) ?? [])].forEach((f) => f({ id: '' })),
   };
   return map;
 };
@@ -157,20 +167,54 @@ test('a map that opens near (the studio, at 11) draws them as its style arrives'
   assert.equal(map.anchorAsks, 1);
 });
 
-test("the public map's places wait for their own zoom, the hintuans' (500 m): none at its 1 km opening", () => {
+test('the public map asks for none of the chunk before its first idle, then at once', () => {
   const map = fakeMap(12.89);
-  drawEstablishments(map, { hasTerminalMarkers: true, fromZoom: NAMES_FROM });
+  drawEstablishments(map, { hasTerminalMarkers: true, shouldWaitForIdle: true });
   map.fire('styledata');
-  assert.equal(map.anchorAsks, 0, 'at the opening');
-  map.zoom = NAMES_FROM - 0.01;
   map.fire('zoom');
-  assert.equal(map.anchorAsks, 0, 'not yet at 500 m');
-  map.zoom = NAMES_FROM;
-  map.fire('zoom');
-  assert.equal(map.anchorAsks, 1, 'from 500 m in');
+  map.fire('styledata');
+  assert.equal(map.anchorAsks, 0, 'its opening');
+  map.fire('idle');
+  assert.equal(map.anchorAsks, 1, 'its first idle, for the landmarks it names from city zoom');
+  map.fire('idle');
+  assert.equal(map.anchorAsks, 1, 'not again at the next idle');
+  map.fire('styledata');
+  assert.equal(map.anchorAsks, 2, 'a later style');
 });
 
-test("from the public map's zoom, the landmarks alone would show farther out, and start there", () => {
+test("the terminals' file is read only from the zoom their markers show at", async () => {
+  const reads = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url) => {
+    reads.push(url);
+    return Promise.reject(new Error('not served here'));
+  };
+  const warn = mock.method(console, 'warn', () => {});
+  try {
+    // The public map at its opening, with its Location Labels: the anchor, and the markers' images in.
+    const sources = new Set();
+    const map = Object.assign(fakeMap(12.89), {
+      getLayer: (id) => (id === ESTABLISHMENT_ANCHOR.id ? ESTABLISHMENT_ANCHOR : undefined),
+      getSource: (id) => (sources.has(id) ? {} : undefined),
+      addSource: (id) => sources.add(id),
+      addLayer: () => {},
+      hasImage: () => true,
+    });
+    drawTerminals(map);
+    assert.ok(sources.has(TERMINAL_SOURCE), 'the layer added at once');
+    assert.deepEqual(reads, [], 'no file at the opening');
+    map.zoom = NAMES_FROM;
+    map.fire('zoom');
+    map.fire('zoom');
+    assert.equal(reads.length, 1, "read once, at the markers' zoom");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    globalThis.fetch = realFetch;
+    warn.mock.restore();
+  }
+});
+
+test("the landmarks alone show farther out than the hintuans' names, from city zoom on both maps", () => {
   for (const layer of [
     TERMINAL_LAYER,
     EXTRA_LAYER,
@@ -178,12 +222,6 @@ test("from the public map's zoom, the landmarks alone would show farther out, an
     ...[0, 1, 2, 3].map((tier) => establishmentLayer(tier)),
   ])
     assert.ok(NAMES_FROM <= layer.minzoom, `${layer.id} from ${layer.minzoom}`);
-  assert.ok(LANDMARK_LAYER.minzoom < NAMES_FROM, 'the landmarks from their city zoom');
-  const set = [];
-  const map = {
-    getLayer: (id) => (id === LANDMARK_LAYER.id ? LANDMARK_LAYER : undefined),
-    setLayerZoomRange: (...range) => set.push(range),
-  };
-  startLandmarksAt(map, NAMES_FROM);
-  assert.deepEqual(set, [[LANDMARK_LAYER.id, NAMES_FROM, LANDMARK_LAYER.maxzoom ?? 24]]);
+  assert.equal(LANDMARK_LAYER.minzoom, LANDMARK_MIN_ZOOM);
+  assert.ok(LANDMARK_MIN_ZOOM < NAMES_FROM, 'the landmarks from their city zoom');
 });

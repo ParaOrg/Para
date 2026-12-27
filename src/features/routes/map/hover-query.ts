@@ -57,17 +57,19 @@ function askMap(map: MapLibreMap, e: MapMouseEvent, asked: ReadonlySet<string>):
  * MapLibre's `mouseenter` and `mouseleave` on one layer, read from the shared
  * answer: `enter` as the mouse comes over the layer's features, `leave` as it
  * leaves them or the map. MapLibre's own pair queries the map on every move,
- * for each layer bound. Returns the undo.
+ * for each layer bound. With `keep`, only the features it keeps count as
+ * under the mouse. Returns the undo.
  */
 export function hoverLayer(
   map: MapLibreMap,
   layer: string,
   enter: (e: MapMouseEvent) => void,
   leave: (e: MapMouseEvent) => void,
+  keep: (feature: MapGeoJSONFeature) => boolean = () => true,
 ): () => void {
   let isOver = false;
   const handleMove = (e: MapMouseEvent) => {
-    const isUnder = featuresUnder(map, e, [layer]).length > 0;
+    const isUnder = featuresUnder(map, e, [layer]).some(keep);
     if (isUnder === isOver) return;
     isOver = isUnder;
     if (isUnder) enter(e);

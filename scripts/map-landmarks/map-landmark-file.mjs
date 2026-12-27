@@ -10,7 +10,6 @@ import { LANDMARK_SOURCE } from '../landmarks/landmark-file.mjs';
 import { MAP_LANDMARK_KINDS } from './map-landmark-pick.mjs';
 
 export const MAP_LANDMARK_FILE_SCHEMA = 1;
-export const MAP_LANDMARK_FILE_PATH = 'public/data/map-landmarks.v1.json';
 /** About 22 kB when first measured; past this a rule has gone wrong. */
 export const MAP_LANDMARK_FILE_MAX_BYTES = 64 * 1024;
 /** Fewer than this many of a kind means the extract or the filter broke. */

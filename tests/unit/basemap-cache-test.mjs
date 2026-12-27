@@ -136,14 +136,17 @@ test('the tiles are trimmed to the public map’s 1,000, the oldest first', asyn
     () => 'tile',
     async ({ stores }) => {
       const cache = basemapCache(HOST);
-      for (let x = 0; x < 1050; x++) {
-        await through(cache, `${HOST}/planet/v/14/${x}/7600.pbf`);
+      const tileAt = (x) => `${HOST}/planet/v/14/${x}/7600.pbf`;
+      // A phone already at the limit; the 50 tiles after it are what a trim waits for.
+      const tiles = new Map(Array.from({ length: 1000 }, (_, x) => [tileAt(x), new Response('')]));
+      stores.set('para-basemap-tiles-v1', tiles);
+      for (let x = 1000; x < 1050; x++) {
+        await through(cache, tileAt(x));
         await settle();
       }
-      const tiles = stores.get('para-basemap-tiles-v1');
       assert.equal(tiles.size, 1000);
-      assert.ok(!tiles.has(`${HOST}/planet/v/14/0/7600.pbf`));
-      assert.ok(tiles.has(`${HOST}/planet/v/14/1049/7600.pbf`));
+      assert.deepEqual([tiles.has(tileAt(49)), tiles.has(tileAt(50))], [false, true]);
+      assert.ok(tiles.has(tileAt(1049)));
     },
   );
 });

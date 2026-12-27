@@ -57,8 +57,8 @@ test('cross at three taps within two seconds, for three seconds, over everything
 test('the faces: cross glares, glad takes turns, left to itself its mood swings, and it dozes when long still', () => {
   assert.equal(faceFor('angry', T, 0), 'glare');
   const happy = new Set(Array.from({ length: 40 }, (_, i) => faceFor('happy', i * 2500, 0)));
-  assert.ok(happy.size >= 3, `happy wears ${[...happy]}`);
-  for (const f of happy) assert.ok(['smile', 'hop', 'squee', 'wink-smile'].includes(f), f);
+  assert.equal(happy.size, 2, `happy wears ${[...happy]}`);
+  for (const f of happy) assert.ok(['smile', 'hop'].includes(f), f);
   // Left to itself, its mood swings: about half neutral, nearly all the rest happy, now and then cross; never sad.
   const swings = Array.from({ length: 2000 }, (_, i) => MOOD_OF[faceFor('neutral', i * 5000, 0)]);
   const share = (m) => swings.filter((x) => x === m).length / swings.length;
@@ -67,7 +67,7 @@ test('the faces: cross glares, glad takes turns, left to itself its mood swings,
   assert.ok(share('angry') > 0.005 && share('angry') < 0.05, `angry ${share('angry')}`);
   assert.equal(share('sad'), 0);
   assert.ok(
-    new Set(Array.from({ length: 200 }, (_, i) => faceFor('neutral', i * 5000, 0))).size >= 8,
+    new Set(Array.from({ length: 200 }, (_, i) => faceFor('neutral', i * 5000, 0))).size >= 6,
     'many faces',
   );
   assert.equal(faceFor('neutral', T, SLEEPY_AFTER_MS), 'sleepy');
@@ -88,8 +88,9 @@ test("a tap's reaction shows for a while, over arriving, under a run of taps; it
   assert.equal(at(T + 100, { reaction: cross, arrivedAt: T }), 'angry');
   assert.equal(at(T + 100, { reaction: glad, fix: { ...good, speed: 0 } }), 'happy');
   assert.equal(at(T + REACT_FOR_MS + 1, { reaction: cross }), 'neutral');
-  assert.equal(faceFor('happy', T, 0, true), 'boing');
   assert.equal(faceFor('angry', T, 0, true), 'huff');
+  // Every glad tap a boing: the first, the one that turns the location on, too.
+  for (let taps = 0; taps < 50; taps++) assert.equal(faceFor('happy', T, 0, true, taps), 'boing');
   assert.equal(faceFor('angry', T, 0), 'glare');
 });
 
@@ -98,7 +99,33 @@ test('a tap rolls its mood swings afresh: after the reaction, often another face
   const after = new Set(
     Array.from({ length: 30 }, (_, taps) => faceFor('neutral', now, 0, false, taps)),
   );
-  assert.ok(after.size >= 5, `${after.size} faces over 30 taps at one moment`);
+  assert.ok(after.size >= 4, `${after.size} faces over 30 taps at one moment`);
   // Untapped, a moment's face holds still between renders.
   assert.equal(faceFor('neutral', now, 0, false, 3), faceFor('neutral', now + 10, 0, false, 3));
+});
+
+/** The faces locator.css draws with the eyes open: every one but sleepy's doze. */
+const OPEN_EYED = ['glance', 'curious', 'surprised', 'smile', 'hop', 'glare', 'boing', 'huff'];
+
+test('its eyes stay open: no reachable face is shut-eyed but sleepy, and that only when long still', () => {
+  const worn = new Set();
+  for (let i = 0; i < 5000; i++) {
+    for (const taps of [0, 1, 7]) {
+      for (const mood of ['neutral', 'happy', 'angry']) {
+        for (const tapped of [false, true]) {
+          worn.add(faceFor(mood, i * 2500, SLEEPY_AFTER_MS - 1, tapped, taps));
+        }
+      }
+    }
+  }
+  for (const f of worn) assert.ok(OPEN_EYED.includes(f), `${f} worn awake`);
+  assert.equal(faceFor('neutral', T, SLEEPY_AFTER_MS), 'sleepy');
+  // Every face there is: the open-eyed ones and the doze, nothing else to reach.
+  assert.deepEqual(Object.keys(MOOD_OF).sort(), [...OPEN_EYED, 'sleepy'].sort());
+});
+
+test('it dozes only after five minutes standing still', () => {
+  assert.equal(SLEEPY_AFTER_MS, 5 * 60_000);
+  assert.notEqual(faceFor('neutral', T, 5 * 60_000 - 1), 'sleepy');
+  assert.equal(faceFor('neutral', T, 5 * 60_000), 'sleepy');
 });

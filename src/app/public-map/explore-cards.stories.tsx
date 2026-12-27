@@ -68,17 +68,17 @@ export const OnNarrowPhone: Story = {
 };
 
 /**
- * Where the cards float (Desktop RouteCard, 4852:35445): flush in the top-left corner, 384 wide.
- * The page's room for the place search bar (--sheet-float-top) does not move them.
+ * Where the cards float (Desktop RouteCard, 4852:35445): the top-left corner, 384 wide, under the
+ * search field's panel: the page's --sheet-float-top (72 = 4.5rem) sets their top.
  */
 export const OnWideMap: Story = {
-  decorators: [mapOf('w-280 [--sheet-float-top:7.375rem]')],
+  decorators: [mapOf('w-280 [--sheet-float-top:4.5rem]')],
   play: async ({ canvasElement }) => {
     const cards = within(canvasElement).getByTestId('explore-cards');
     const map = cards.parentElement?.getBoundingClientRect();
     const box = cards.getBoundingClientRect();
     await expect({ top: box.top - (map?.top ?? 0), width: box.width }).toEqual({
-      top: 0,
+      top: 72,
       width: 384,
     });
   },

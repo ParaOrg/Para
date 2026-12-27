@@ -2,6 +2,7 @@ import type { GeoJSONSource, MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl
 import { useEffect } from 'react';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { areTapsHeld } from '@/features/routes/map/held-taps';
 import { firstLayerOfType } from '@/features/routes/map/layers';
 import { roadWidth } from '@/features/routes/map/line-style';
 
@@ -20,15 +21,17 @@ const DRAFT_DASH = [2, 2];
 interface DraftLinesProps {
   map: MapLibreMap | null;
   drafts: DraftRow[];
+  /** The draft that is open, by its id: its line in the chosen route's colour. */
+  chosenId: string | null;
   /** The draft tapped, and the direction whose line was tapped when the draft names it. */
   onReview: (id: string, directionId?: string) => void;
 }
 
 /**
  * The drafts' drawn ways on the map, in the saved routes' colour and width but
- * dashed. A tap on one hands its draft, and the direction tapped, to `onReview`.
+ * dashed, the open one's darker. A tap on one hands its draft, and the direction tapped, to `onReview`.
  */
-export function DraftLines({ map, drafts, onReview }: DraftLinesProps) {
+export function DraftLines({ map, drafts, chosenId, onReview }: DraftLinesProps) {
   useEffect(() => {
     if (!map) return;
     // Under the basemap's labels, as the saved routes are.
@@ -72,8 +75,19 @@ export function DraftLines({ map, drafts, onReview }: DraftLinesProps) {
   }, [map, drafts]);
 
   useEffect(() => {
+    if (!map?.getLayer(LINE)) return;
+    map.setPaintProperty(LINE, 'line-color', [
+      'case',
+      ['==', ['get', 'draftId'], chosenId ?? ''],
+      MAP_COLOURS['Map/RouteLine/surface-selected'],
+      MAP_COLOURS['Map/RouteLine/surface-default'],
+    ]);
+  }, [map, chosenId]);
+
+  useEffect(() => {
     if (!map) return;
     const handleClick = (event: MapLayerMouseEvent) => {
+      if (areTapsHeld(map)) return;
       const properties = event.features?.[0]?.properties;
       const draftId: unknown = properties?.draftId;
       const directionId: unknown = properties?.directionId;
@@ -81,6 +95,7 @@ export function DraftLines({ map, drafts, onReview }: DraftLinesProps) {
         onReview(draftId, typeof directionId === 'string' ? directionId : undefined);
     };
     const handleEnter = () => {
+      if (areTapsHeld(map)) return;
       map.getCanvas().style.cursor = 'pointer';
     };
     const handleLeave = () => {

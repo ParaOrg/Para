@@ -25,11 +25,6 @@ export type ModePicks = readonly Mode[];
 /** No mode picked: every route listed. */
 export const NO_PICKS: ModePicks = [];
 
-/** The picks a single choice makes: none under All, else that one. */
-export function picksOf(filter: ModeFilter): ModePicks {
-  return filter === 'all' ? [] : [filter];
-}
-
 /** Whether the picks narrow anything: some modes, but not all of them. */
 export function isNarrowed(picks: ModePicks): boolean {
   return picks.length > 0 && MODES.some((mode) => !picks.includes(mode));

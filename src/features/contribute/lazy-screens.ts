@@ -28,11 +28,15 @@ const lazyAccount = () =>
 // it fetches again.
 const lazyStopNotesView = () =>
   lazy(() => loadStopNotesView().then((module) => ({ default: module.StopNotesView })));
-/** The lazy History, Account and stop notes as they stand: fresh ones after each remake. */
+// The card after a save. Not fetched, Record shows without it, and the next save asks afresh.
+const lazySavedCard = () =>
+  lazy(() => loadSavedCard().then((module) => ({ default: module.SavedCard })));
+/** The lazy screens that can be made afresh, as they stand: fresh ones after each remake. */
 export const lazyScreens = {
   history: lazyHistory(),
   account: lazyAccount(),
   stopNotes: lazyStopNotesView(),
+  savedCard: lazySavedCard(),
 };
 /** Makes History and Account lazy afresh, so drawn again they fetch again (ScreenUnavailable). */
 export function makeLazyScreens(): void {
@@ -42,6 +46,10 @@ export function makeLazyScreens(): void {
 /** Makes the stop notes view lazy afresh, once its fetch failed and it has closed. */
 export function makeStopNotesViewAgain(): void {
   lazyScreens.stopNotes = lazyStopNotesView();
+}
+/** Makes the saved card lazy afresh, once its fetch failed. */
+export function makeSavedCardAgain(): void {
+  lazyScreens.savedCard = lazySavedCard();
 }
 
 /** A button on the map whose code could not be fetched: nothing, and the ride goes on. */
@@ -73,10 +81,6 @@ export const PageToasts = lazy(() =>
 // afresh.
 export const loadRecordingScreen = retryingImport(() => import('./screens/recording-screen'));
 export const loadUnfinishedScreen = retryingImport(() => import('./screens/unfinished-screen'));
-export const loadForgetOtherAccounts = retryingImport(() => import('./api/forget-other-accounts'));
-export const loadStopRecordingScreen = retryingImport(
-  () => import('./screens/stop-recording-screen'),
-);
 export const loadFlagStopButton = retryingImport(() => import('./screens/flag-stop-button'));
 export const loadSaveForm = retryingImport(() => import('./screens/save-form'));
 // The stops' notes, fetched ahead with the recording screens: the pill, the Stops notes button,
@@ -84,6 +88,7 @@ export const loadSaveForm = retryingImport(() => import('./screens/save-form'));
 export const loadStopNotePill = retryingImport(() => import('./stop-notes/stop-note-pill'));
 export const loadStopNotesButton = retryingImport(() => import('./stop-notes/stop-notes-button'));
 export const loadStopNotesView = retryingImport(() => import('./stop-notes/stop-notes-view'));
+export const loadSavedCard = retryingImport(() => import('./history/saved-card'));
 // The check before a first upload, with Cloudflare's widget: fetched only when one is asked for.
 const loadUploadCheck = retryingImport(() => import('./uploads/upload-check'));
 export const UploadCheck = lazy(() =>
@@ -104,9 +109,6 @@ export const StopNotePill = lazy<ComponentType<StopNotePillProps>>(() =>
 );
 export const StopNotesButton = lazy<ComponentType<StopNotesButtonProps>>(() =>
   loadStopNotesButton().then((module) => ({ default: module.StopNotesButton }), withoutMapButton),
-);
-export const StopRecordingScreen = lazy(() =>
-  loadStopRecordingScreen().then((module) => ({ default: module.StopRecordingScreen })),
 );
 export const FlagStopButton = lazy<ComponentType<FlagStopButtonProps>>(() =>
   loadFlagStopButton().then((module) => ({ default: module.FlagStopButton }), withoutMapButton),

@@ -11,7 +11,7 @@ Blocked by: contribute/02, contribute/05, contribute/06
 `supabase/migrations/0018_review.sql`, as `../../contribute/database.md` §8 describes and as contribute/02 approved it:
 
 - **`route` and `stop`** gain `status` (`approved` or `taken_down`, default `approved`) and `status_at`. `stop` gains `updated_at` with the existing touch trigger.
-- **The uniqueness rules** stay, read on approved rows: `route_ends_unique` and `stop_terminal_place_unique` become partial, `where status = 'approved'`. `route_variant_one_per_direction` stays as it is.
+- **The uniqueness rules** stay, read on approved rows: `route_ends_unique` and `stop_terminal_place_unique` become partial, `where status = 'approved'`. `route_variant_one_per_direction` stays as it is. *(2026-12-15: one terminal per place is lifted, and `stop_terminal_place_unique` dropped by a migration of its own; see `docs/adr/0015-a-place-can-have-many-terminals.md`.)*
 - **`draft`:** one row per route or hotspot being changed, unique `(kind, subject_id)` (the owner's 8a), its payload as JSON, `base_updated_at`, `editor_id`, `note`. Editors only.
 - **`takedown`:** what was taken down and when. `anon` gets SELECT on `kind`, `subject_id` and `taken_down_at` only (a column grant); editors insert.
 - **`editor_name`:** `user_id` (references `private.editor`) and `name`, readable by editors, written by the owner by hand.

@@ -4,7 +4,7 @@ import { Button } from '@/design-system/primitives/button';
 import { cn } from '@/shared/utils/cn';
 
 import { CardBlob } from './card-blob';
-import { NavigationOffArt } from './explore-cards-icons';
+import { NavigationOffArt } from './navigation-off-art';
 
 interface DonationCardProps {
   /**
@@ -22,7 +22,9 @@ export function DonationCard({ isListEnd = false }: DonationCardProps) {
       aria-labelledby={headingId}
       className={cn(
         'relative isolate flex flex-col items-start gap-4 overflow-clip bg-brand-surface p-4 text-text-on-fill shadow-route-card-fill',
-        isListEnd ? 'pb-20' : 'pb-[max(1rem,env(safe-area-inset-bottom))] @float:pb-4',
+        isListEnd
+          ? 'pb-20'
+          : 'pb-[max(1rem,var(--map-safe-bottom,env(safe-area-inset-bottom)))] @float:pb-4',
       )}
     >
       <CardBlob />

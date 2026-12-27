@@ -28,7 +28,9 @@ open=$($PSQL -d "$DB" -qAt < anon-functions.sql)
 [ -z "$open" ] || { echo "FAILED: anon may run: $open. Revoke it from anon by name in its migration, or list it in anon-functions.sql with the reason."; exit 1; }
 
 rebuilt=$(mktemp)
-trap 'rm -f "$rebuilt"' EXIT
+# The database goes too: it holds rights of the roles other scripts here make and drop, and a role
+# goes only once no database names it.
+trap 'rm -f "$rebuilt"; $PSQL -d postgres -qc "drop database if exists $DB"' EXIT
 {
   echo '-- ParaPo — the public and private schemas as the live project has them: schema only, no rows.'
   echo '-- Written by supabase/verify/schema-snapshot.sh --write from every migration the ledger lists,'

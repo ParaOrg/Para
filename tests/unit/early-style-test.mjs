@@ -19,21 +19,23 @@ import {
 import {
   BASEMAPS,
   COLOUR,
-  DEFAULT_BASEMAP,
   MONOCHROME,
   initialStyle,
   readBasemap,
   styleToDraw,
 } from '../../src/features/routes/map/basemap.ts';
 import { rememberLocationLabels } from '../../src/features/routes/map/location-labels.ts';
+import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
+import { OPENING_ZOOM } from '../../src/features/routes/map/opening-view.ts';
 import {
   BASEMAP_STORAGE_KEY,
   EARLY_STYLE,
   PUBLIC_BASEMAP_IDS,
   takeEarlyStyle,
 } from '../../src/features/routes/map/early-style.ts';
+import { OPENFREEMAP_GLYPHS, glyphsAddress } from '../../src/shared/config/basemap-glyphs.ts';
 
-const HOST = DEFAULT_BASEMAP.url.slice(0, DEFAULT_BASEMAP.url.indexOf('/styles/'));
+const HOST = MONOCHROME.url.slice(0, MONOCHROME.url.indexOf('/styles/'));
 const STYLE = { version: 8, sources: {}, layers: [] };
 
 /** A stand-in localStorage holding `stored` (null: nothing), or throwing as a blocked one does. */
@@ -89,7 +91,7 @@ test("the early script knows the public map's designs, the default first", () =>
     PUBLIC_BASEMAP_IDS,
     BASEMAPS.map((b) => b.id),
   );
-  assert.equal(PUBLIC_BASEMAP_IDS[0], DEFAULT_BASEMAP.id);
+  assert.equal(PUBLIC_BASEMAP_IDS[0], MONOCHROME.id);
 });
 
 test('the early script asks for the design readBasemap picks, once, as initialStyle asks', () => {
@@ -116,7 +118,9 @@ test('the early script asks nothing in a browser without fetch, or on a page wit
 });
 
 test('the script is the same text whatever the host, so its hash in the content policy holds', () => {
-  assert.doesNotMatch(basemapStyleEarlyScript(), /https?:/);
+  // OpenFreeMap's glyph address is the one it names: the same in every build, whatever the host.
+  const script = basemapStyleEarlyScript().replaceAll(OPENFREEMAP_GLYPHS, '');
+  assert.doesNotMatch(script, /https?:/);
 });
 
 test('the early answer is taken once, and only for the design it asked for', async () => {
@@ -205,7 +209,7 @@ const WITH_GLYPHS = { ...STYLE, glyphs: GLYPHS };
 test("with the style in and the page loaded, the first range of each opening face is asked, as MapLibre's glyph manager names it", async () => {
   const { asked } = runWithLetters(WITH_GLYPHS, 'complete');
   await settle();
-  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[DEFAULT_BASEMAP.id]));
+  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[MONOCHROME.id]));
   assert.match(asked[1], / /, 'the face name as MapLibre puts it in, its spaces left to fetch');
 });
 
@@ -219,13 +223,31 @@ test("each design's own faces, for the design the device remembers", async () =>
   }
 });
 
+test("from OpenFreeMap, which answers no stack, each stack's last font alone, once, as the map asks there", async () => {
+  const glyphs = `${OPENFREEMAP_GLYPHS}{fontstack}/{range}.pbf`;
+  const { asked } = runWithLetters({ ...STYLE, glyphs }, 'complete');
+  await settle();
+  const asMapAsks = OPENING_FONTS[MONOCHROME.id].map((f) =>
+    glyphsAddress(glyphs.replace('{fontstack}', f).replace('{range}', '0-255')),
+  );
+  assert.deepEqual(asked.slice(1), [...new Set(asMapAsks)]);
+  assert.ok(
+    OPENING_FONTS[MONOCHROME.id].some((f) => f.includes(',')),
+    'the default has a pair',
+  );
+  assert.ok(
+    asked.slice(1).every((url) => !url.includes(',')),
+    asked.join(' '),
+  );
+});
+
 test("the letters wait for the page's load: the app's code keeps the link until then", async () => {
   const { asked, load } = runWithLetters(WITH_GLYPHS, 'interactive');
   await settle();
   assert.equal(asked.length, 1, 'the style alone');
   load();
   await settle();
-  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[DEFAULT_BASEMAP.id]));
+  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[MONOCHROME.id]));
 });
 
 test('no letters are asked for a style with no glyphs, or no style', async () => {
@@ -264,7 +286,7 @@ test('a letter that fails to come leaves no unhandled rejection', async () => {
     const { asked } = runWithLetters(WITH_GLYPHS, 'complete', { failing: true });
     await settle();
     await settle();
-    assert.equal(asked.length, 1 + OPENING_FONTS[DEFAULT_BASEMAP.id].length);
+    assert.equal(asked.length, 1 + OPENING_FONTS[MONOCHROME.id].length);
     assert.deepEqual(unhandled, []);
   } finally {
     process.off('unhandledRejection', note);
@@ -280,14 +302,17 @@ function openingFaces(b) {
   for (const layer of styleToDraw(b, raw, true).layers) {
     if (layer.type !== 'symbol' || !layer.layout?.['text-field']) continue;
     if (layer.layout.visibility === 'none') continue;
-    // The opening zoom: about 9.1 on an Android phone, 8.8 on an iPhone (the load report).
-    if ((layer.minzoom ?? 0) > 9.1 || (layer.maxzoom ?? 24) <= 8.8) continue;
-    for (const face of layer.layout['text-font'] ?? []) faces.add(face);
+    // The public map's opening zoom (opening-view.ts), where the first letters are asked for.
+    if ((layer.minzoom ?? 0) > OPENING_ZOOM || (layer.maxzoom ?? 24) <= OPENING_ZOOM) continue;
+    // One stack, as MapLibre names it: a pair is one file to ask for, not two.
+    if (layer.layout['text-font']) faces.add(layer.layout['text-font'].join(','));
   }
   return [...faces].sort();
 }
 
-test("each design's opening faces are the ones its labels are drawn in at the opening zoom", () => {
+test("each design's opening faces are the ones its labels are drawn in at the opening zoom", async () => {
+  // Monochrome's names in their tiers, fetched beside the opening style (initialStyle).
+  await loadDressings();
   for (const b of BASEMAPS) {
     assert.deepEqual([...OPENING_FONTS[b.id]].sort(), openingFaces(b), b.id);
   }

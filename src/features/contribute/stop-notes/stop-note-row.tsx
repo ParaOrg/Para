@@ -18,8 +18,6 @@ export interface StopNoteRowProps {
   onOpenMap: () => void;
   /** Its id, for focus to come back to as the map closes. */
   mapButtonId: string;
-  /** Flush with the column it stands in (the save form's), not 16 in as on Stops notes. */
-  isFlush?: boolean;
   /** Its note is being written here: the box is a field, with Cancel and Save. */
   isEditing: boolean;
   /** Absent, the row is read only: its box is not a button, and an empty one says No note. */
@@ -40,7 +38,6 @@ export function StopNoteRow({
   railPlace,
   onOpenMap,
   mapButtonId,
-  isFlush = false,
   isEditing,
   onEdit,
   onSave,
@@ -57,7 +54,7 @@ export function StopNoteRow({
   }, [isEditing]);
 
   return (
-    <li className={cn('flex gap-2', !isFlush && 'px-4')}>
+    <li className="flex gap-2 px-4">
       <StopTimelineRail place={railPlace} />
       <div className="flex min-w-0 flex-1 flex-col gap-2 py-2">
         <div className="flex items-center justify-between gap-2">

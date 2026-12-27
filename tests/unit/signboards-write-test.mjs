@@ -168,6 +168,18 @@ test("a board the cleaner refuses is named with the cleaner's words and nothing 
   assert.equal(storage.calls.length + log.length, 0);
 });
 
+test('a board over the limit once cleaned is refused in words, before anything is sent', async () => {
+  const { client, log, storage } = echoing([]);
+  setSupabase(client);
+  // Under the limit as picked: each quote in the value is written back as &quot;.
+  const grows = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g id='${'"'.repeat(20_000)}'><rect width="4" height="4"/></g></svg>`;
+  await assert.rejects(
+    addSignboard('v1', [], file('big.svg', grows)),
+    /big\.svg: Over 100 kB once/,
+  );
+  assert.equal(storage.calls.length + log.length, 0);
+});
+
 test('an upload the bucket refuses is said with the file name, and the list is left alone', async () => {
   const { client, log, storage } = echoing([]);
   storage.uploaded = () => ({ error: { message: 'bucket full' } });

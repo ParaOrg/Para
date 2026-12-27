@@ -60,8 +60,7 @@ const listOf = (candidates: readonly Direction[]) => ({
 
 /**
  * The public map's controls for the card on show (4885:41761), over a phone's map, 393 wide, the
- * sheet's top at 60% (`--dock-y`, as BottomSheet sets it), the map's ⓘ drawn as its 28 box at 16,
- * 24. On a phone the list's filter stands over locate-me (ListFilter in Locator), not here.
+ * sheet's top at 60% (`--dock-y`, as BottomSheet sets it). On a phone the list's filter stands over locate-me (ListFilter in Locator), not here.
  */
 const meta = {
   title: 'Features/Routes/MapSheetControls',
@@ -82,7 +81,6 @@ const meta = {
         className="@container relative h-160 w-98.25 overflow-hidden bg-bg-surface-secondary [--dock-gap:1rem] [--dock-y:60%]"
       >
         <div className="absolute inset-x-0 top-[60%] bottom-0 rounded-t-3xl bg-bg-surface" />
-        <div className="absolute top-6 left-4 size-7 rounded-full bg-bg-surface" />
         <Story />
       </div>
     ),

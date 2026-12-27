@@ -2,6 +2,7 @@ import type { GeoJSONSource, MapLibreMap } from 'maplibre-gl';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 
+import { MAP_FONTS } from './map-fonts';
 import {
   TERMINAL_DOTS,
   TERMINAL_DOTS_MIN_ZOOM,
@@ -31,9 +32,10 @@ const COLOUR = MAP_COLOURS['Map/Pin/Terminal/surface'];
 /**
  * The studio's possible terminals (.scratch/terminals) on `map`: a faint dot in the terminal pin's
  * colour for each terminal OpenStreetMap maps, jeepney, UV, bus or not known, its name from
- * TERMINAL_DOTS_NAME_ZOOM. They take no taps and change no draft. They stand in for the commuter's
- * terminal markers (terminal-markers.ts), which a map with the dots does not draw. A GeoJSON
- * source, so a basemap switch carries it across (basemap.ts).
+ * TERMINAL_DOTS_NAME_ZOOM in Medium, as the commuter's terminal names. They take no taps and change
+ * no draft. They stand in for the commuter's terminal markers (terminal-markers.ts), which a map
+ * with the dots does not draw. A GeoJSON source, so a basemap switch carries it across
+ * (basemap.ts).
  */
 export function addTerminalDots(map: MapLibreMap, terminals: readonly Terminal[]): void {
   if (map.getLayer(TERMINAL_DOTS.dot)) return;
@@ -70,7 +72,7 @@ export function addTerminalDots(map: MapLibreMap, terminals: readonly Terminal[]
       minzoom: TERMINAL_DOTS_NAME_ZOOM,
       layout: {
         'text-field': ['get', 'name'],
-        'text-font': ['Noto Sans Italic'],
+        'text-font': MAP_FONTS.medium,
         'text-size': 11,
         'text-anchor': 'left',
         'text-offset': [0.6, 0],

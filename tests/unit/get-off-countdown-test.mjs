@@ -9,8 +9,8 @@ import {
   GET_OFF_HERE_M,
   GET_OFF_NEXT_M,
   getOffCountdown,
-  nextReminder,
 } from '../../src/features/routes/model/get-off-countdown.ts';
+import { nextReminder } from '../../src/features/routes/model/get-off-reminder.ts';
 import { haversine } from '../../src/shared/utils/geo.ts';
 
 const M_PER_DEG_LAT = haversine([121, 14], [121, 15]);
@@ -109,6 +109,75 @@ test('on a loop a long gap is the way round, not a wobble', () => {
   assert.equal(statuses[1].kind, 'distance');
   assert.ok(Math.abs(statuses[1].metres - 300) < 5, `${statuses[1].metres} m`);
   assert.deepEqual(statuses.at(-1), { kind: 'here' });
+});
+
+test('on a loop a stop ridden past is past, not counted round the loop again', () => {
+  const kinds = ride(loop([]), [pt(0, 300), pt(0, 400), pt(0, 480), pt(0, 600), pt(0, 900)]).map(
+    (status) => status.kind,
+  );
+  // The step past the stop waits for the next fix to show it too, and the count holds meanwhile.
+  assert.deepEqual(kinds, ['distance', 'distance', 'here', 'here', 'past']);
+  // Fixes far apart may never land at the stop, as after the screen was off.
+  const sparse = ride(loop([]), [pt(0, 100), pt(0, 300), pt(0, 700), pt(0, 720)]);
+  assert.deepEqual(sparse.at(-1), { kind: 'past' });
+  const gap = ride(loop([]), [pt(0, 0), pt(0, 50), pt(0, 600), pt(0, 700)]);
+  assert.deepEqual(gap.at(-1), { kind: 'past' });
+});
+
+test('on a loop, boarding up to 50 m past the stop counts round the loop', () => {
+  const statuses = ride(loop([]), [pt(0, 530), pt(0, 560), pt(0, 600), pt(0, 700)]);
+  assert.deepEqual(statuses[0], { kind: 'here' });
+  assert.deepEqual(
+    statuses.slice(1).map((status) => status.kind),
+    ['distance', 'distance', 'distance'],
+  );
+  assert.ok(Math.abs(statuses[1].metres - 3940) < 5, `${statuses[1].metres} m`);
+  // The first fix may land a little short of the stop.
+  const short = ride(loop([]), [pt(0, 490), pt(0, 540), pt(0, 600)]);
+  assert.equal(short.at(-1).kind, 'distance');
+});
+
+/** North 2 km and back south on a street `apartM` east, as one loop. */
+const sharedLoop = (getOffAt, apartM = 15) => ({
+  line: [north(0), north(2000), pt(apartM, 2000), pt(apartM, 0), north(0)],
+  getOffAt,
+  hintuans: [],
+  isLoop: true,
+});
+const kindsOf = (statuses) => statuses.map((status) => status.kind).join(' ');
+
+test('on a loop on one road both ways, boarding on the way back past the stop counts round', () => {
+  // The stop 1000 m up the way back, boarded at 800.
+  const statuses = ride(
+    sharedLoop(pt(15, 1000)),
+    Array.from({ length: 20 }, (_, i) => pt(15, 800 - i * 20)),
+  );
+  assert.ok(
+    statuses.every((status) => status.kind === 'distance'),
+    kindsOf(statuses),
+  );
+  assert.ok(Math.abs(statuses.at(-1).metres - 3450) < 10, `${statuses.at(-1).metres} m`);
+});
+
+test('on a shared-road loop, a wobble while boarding on the way back never makes it past', () => {
+  // The stop on the way back near the top; the first fixes wobble a few metres before heading south.
+  const top = ride(
+    sharedLoop(pt(15, 1900)),
+    [1880, 1890, 1870, 1850, 1800, 1600].map((n) => pt(15, n)),
+  );
+  assert.ok(
+    !top.some((status) => status.kind === 'past'),
+    top.map((status) => status.kind).join(' '),
+  );
+  // The stop on the way out, 50 m beside where the commuter boards the way back.
+  const beside = ride(
+    sharedLoop(north(1000)),
+    [950, 960, 930, 900, 700].map((n) => pt(15, n)),
+  );
+  assert.ok(
+    !beside.some((status) => status.kind === 'past'),
+    beside.map((status) => status.kind).join(' '),
+  );
 });
 
 /** North 2 km, then back south on a street 40 m east: the stop is on the way back, 400 m up. */
@@ -219,4 +288,163 @@ test('with no hintuans the reminder says next from the distance, and a jump skip
   assert.equal(nextReminder({ kind: 'distance', metres: GET_OFF_NEXT_M + 1 }, null), null);
   assert.equal(nextReminder({ kind: 'distance', metres: GET_OFF_NEXT_M }, null), 'next');
   assert.equal(nextReminder({ kind: 'hintuans', left: 1 }, null), 'next');
+});
+
+test("on a shared-road loop, riding round the road's end past the stop is past, even after a gap", () => {
+  const close = ride(sharedLoop(pt(15, 1950)), [
+    north(1880),
+    north(1900),
+    pt(15, 1800),
+    pt(15, 1780),
+  ]);
+  assert.deepEqual(close.at(-1), { kind: 'past' });
+  const gap = ride(sharedLoop(pt(15, 1950)), [
+    north(1850),
+    north(1900),
+    pt(15, 1850),
+    pt(15, 1830),
+  ]);
+  assert.deepEqual(gap.at(-1), { kind: 'past' });
+});
+
+test("on a shared-road loop, boarding near the road's end on the way back and moving on is never past", () => {
+  const cases = [
+    [pt(15, 1975), [pt(15, 1960), pt(15, 1915)]],
+    [pt(15, 1930), [pt(15, 1900), pt(15, 1700)]],
+    [north(1920), [pt(15, 1900), pt(15, 1670)]],
+  ];
+  for (const [getOffAt, fixes] of cases) {
+    const kinds = ride(sharedLoop(getOffAt), fixes).map((status) => status.kind);
+    assert.ok(!kinds.includes('past'), kinds.join(' '));
+  }
+});
+
+test('on a shared-road loop, one fix on the other way is not past before the stop', () => {
+  // On the way out, the stop 200 m ahead; one fix lands on the way back, a move of over 20 m.
+  const out = ride(
+    sharedLoop(north(1300)),
+    [north(1050), north(1080), north(1100), pt(21, 1095), north(1130), north(1160)].concat([
+      north(1300),
+      north(1400),
+      north(1420),
+    ]),
+  );
+  assert.ok(!kindsOf(out.slice(0, 6)).includes('past'), kindsOf(out));
+  assert.deepEqual(out.slice(6), [{ kind: 'here' }, { kind: 'here' }, { kind: 'past' }]);
+  // Boarding on the way back just past the stop, with a 25 m wobble back north first.
+  const back = ride(
+    sharedLoop(pt(15, 1360)),
+    [1300, 1325, 1300, 1280, 1200].map((n) => pt(15, n)),
+  );
+  assert.ok(!kindsOf(back).includes('past'), kindsOf(back));
+  assert.ok(Math.abs(back.at(-1).metres - 3870) < 10, `${back.at(-1).metres} m`);
+});
+
+test('on a shared-road loop, a fix on the other way near the road end is not past', () => {
+  // On the way out to the end and back down to a stop 100 m down the way back; the fourth fix
+  // lands 50 m on, on the way back, as if round the end and past the stop already.
+  const statuses = ride(
+    sharedLoop(pt(15, 1900)),
+    [north(1900), north(1920), north(1940), pt(18, 1890), north(1960), north(1980)].concat([
+      pt(5, 2000),
+      pt(15, 1980),
+      pt(15, 1940),
+      pt(15, 1890),
+      pt(15, 1800),
+    ]),
+  );
+  assert.ok(!kindsOf(statuses.slice(0, -1)).includes('past'), kindsOf(statuses));
+  assert.deepEqual(statuses.at(-1), { kind: 'past' });
+});
+
+test('on a shared-road loop, a stop passed while a fix was on the other way is past', () => {
+  // The fourth fix lands on the way back; the next shows the commuter past the stop on the way out.
+  const statuses = ride(sharedLoop(north(1300)), [
+    north(1240),
+    north(1260),
+    north(1285),
+    pt(23, 1270),
+    north(1305),
+    north(1330),
+    north(1400),
+  ]);
+  assert.equal(kindsOf(statuses), 'distance here here distance here here past');
+});
+
+test('on a loop the line runs one way, a stop ridden past before the way is told is past', () => {
+  // Waiting at the loop's start, then the screen off till past the stop.
+  const waited = ride(loop([]), [pt(0, 0), pt(3, 2), pt(0, 4), pt(0, 700), pt(0, 720)]);
+  assert.deepEqual(waited.at(-1), { kind: 'past' });
+  // A first move of over 300 m, past the stop.
+  const far = ride(loop([]), [pt(0, 100), pt(0, 650), pt(0, 670)]);
+  assert.deepEqual(far.at(-1), { kind: 'past' });
+  // Boarding 150 m before the stop, the next fix 50 m past it.
+  const near = ride(loop([]), [pt(0, 350), pt(0, 550), pt(0, 650)]);
+  assert.deepEqual(near.at(-1), { kind: 'past' });
+});
+
+test('on a loop of two streets far apart, one fix nearer the other street is not past', () => {
+  // Streets 40 m apart: near the far end, one fix 35 m east has a place on the way back only.
+  const end = ride(
+    sharedLoop(north(1960), 40),
+    [north(1820), north(1850), north(1880), pt(35, 1870)].concat(
+      [1900, 1930, 1960, 2000].map(north),
+    ),
+  );
+  assert.ok(!kindsOf(end).includes('past'), kindsOf(end));
+  // Near the loop's start, heading down the way back to a stop just past it on the way out.
+  const start = ride(
+    sharedLoop(north(50), 40),
+    [190, 160, 130]
+      .map((n) => pt(40, n))
+      .concat(
+        [pt(5, 145)],
+        [100, 70, 40, 10].map((n) => pt(40, n)),
+        [pt(20, 0), north(30), north(60), north(120)],
+      ),
+  );
+  assert.ok(!kindsOf(start.slice(0, -1)).includes('past'), kindsOf(start));
+  assert.deepEqual(start.at(-1), { kind: 'past' });
+});
+
+test('on a shared-road loop, a fix ahead then one on the other way is not past', () => {
+  // The fourth fix lands 60 m ahead of the commuter, the fifth 12 m east and back with them.
+  const statuses = ride(
+    sharedLoop(north(1900)),
+    [1750, 1780, 1810, 1870].map(north).concat([pt(12, 1815)], [1840, 1870, 1900, 1950].map(north)),
+  );
+  assert.ok(!kindsOf(statuses).includes('past'), kindsOf(statuses));
+});
+
+test("on a shared-road loop, two fixes beside the way back near the road's end are not past", () => {
+  // Both land nearer the way back before the stop, but each also has a place short of the stop.
+  const statuses = ride(
+    sharedLoop(north(1960)),
+    [north(1870), north(1900), pt(14, 1885), pt(14, 1905)].concat(
+      [1930, 1960, 1990, 2010].map(north),
+      [pt(15, 1990)],
+    ),
+  );
+  assert.ok(!kindsOf(statuses.slice(0, -1)).includes('past'), kindsOf(statuses));
+  assert.deepEqual(statuses.at(-1), { kind: 'past' });
+});
+
+test('while a step past the stop waits for a second fix, a fix at the stop says here', () => {
+  // Fixes 100 m and 60 m apart: the first past the stop is within 50 m of it.
+  const far = ride(
+    loop([]),
+    [300, 400, 530, 630, 730].map((n) => pt(0, n)),
+  );
+  assert.equal(kindsOf(far), 'distance distance here past past');
+  const near = ride(
+    loop([]),
+    [380, 440, 520, 580, 640].map((n) => pt(0, n)),
+  );
+  assert.equal(kindsOf(near), 'distance distance here past past');
+  // One fix beyond the shared road's end lands within 50 m past the stop, as on staging.
+  const end = ride(
+    sharedLoop(north(1980)),
+    [1840, 1870, 1900].map(north).concat([pt(25, 2010)], [1920, 1940, 1960, 1980, 2000].map(north)),
+  );
+  assert.equal(kindsOf(end), 'distance distance distance here here here here here here');
 });

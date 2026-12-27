@@ -28,14 +28,13 @@ export const MAP_COLOURS = {
   'Map/Pin/Hintuan/surface': '#008236', // green/700
   'Map/LocatorIndicatorOverlay/surface': '#8b7aff', // parabrand/500, at 15%
   'Map/LocatorIndicatorOverlay/border': '#4900be', // parabrand/800, at 75%
-  // Provisional: not named in Figma yet. papunta and pabalik colour the studio's Contributors map;
-  // lakad and sakay are /contribute/'s own trail as it is drawn live.
-  'Map/Trail/papunta': '#1447e6', // blue/700
-  'Map/Trail/pabalik': '#ca3500', // orange/700
-  'Map/Trail/lakad': '#1447e6', // blue/700, the contributor page's walked line: the tint's Lakad
+  // Provisional: not named in Figma yet. A recording's line, on /contribute/ and the studio's
+  // Contributors map.
+  'Map/Trail/lakad': '#1447e6', // blue/700, its walked line: the tint's Lakad
   'Map/Trail/sakay': '#008236', // green/700, its ridden line: the tint's Sakay
   'Map/Trail/mark': '#8200db', // purple/700, apart from both ways
-  'Map/Trail/flag': '#9f0712', // red/800, Card/red/surface: the contributor page's flagged stop
+  'Map/Trail/end': '#171717', // neutral/900: where a recording began and ended
+  'Map/Trail/flag': '#171717', // neutral/900: a recording's flagged stop, and its label's words
   'Map/Rail/LightRailWayOne/surface': '#1d7739', // light-rail-way-one/600
   'Map/Rail/LightRailWayOne/surface-pale': '#b7f5ca', // light-rail-way-one/200
   'Map/Rail/LightRailWayOne/border-primary': '#12612a', // light-rail-way-one/700
@@ -83,10 +82,20 @@ export const MODE_COLOURS = {
 } as const satisfies Record<`Card/${string}`, `#${string}`>;
 
 /**
- * Everything else the map paints — the public map's and the editor's: colours
- * no Figma variable names yet. One file for every colour the map's painters
- * paint, so tests/unit/map-colours-test.mjs can fail on a colour written in
- * any other of their .ts files. The map's stylesheets (hintuan-pin.css and its
+ * The text/… colours the map paints, in hex, keyed by their Figma names as MODE_COLOURS is: Go
+ * here's dashed straight walks are text/secondary (frame 11). Each hex is the primitive its token
+ * aliases, held to tokens.css by tests/unit/map-colours-test.mjs.
+ */
+export const TEXT_COLOURS = {
+  'text/secondary': '#404040', // neutral/10
+} as const satisfies Record<`text/${string}`, `#${string}`>;
+
+/**
+ * Everything else the public pages' maps paint: colours no Figma variable names yet, but for
+ * Monochrome's palette, which is in monochrome-colours.ts. What only the studio paints is in
+ * studio-map-colours.ts, so that no commuter downloads it. Colours live here and beside it, never in the map's
+ * painters, so tests/unit/map-colours-test.mjs can fail on a colour written in
+ * any of their .ts files. The map's stylesheets (hintuan-pin.css and its
  * neighbours) hold no colour of their own. Until a colour is named in Figma,
  * the key says what it paints, and moving one to a Map/… token changes only
  * this file.
@@ -94,18 +103,7 @@ export const MODE_COLOURS = {
 export const MAP_PAINT = {
   'Paint/casing': '#ffffff', // white: the rim under every line, circles' fill, text halos
   'Paint/hit': '#000000', // the tap area, drawn at opacity 0
-  'Paint/basemap-transit': '#3d5a73', // Monochrome: rail station names
-  'Paint/basemap-landmark': '#6b6b6b', // Monochrome: the other landmarks' names
-  'Paint/basemap-building': 'rgb(224, 224, 219)', // Monochrome: a building, a shade firmer than Positron's
-  'Paint/basemap-building-edge': 'rgb(204, 204, 201)',
-  'Paint/basemap-street': '#ffffff', // Monochrome: a street from z14, and a bridge's deck
-  'Paint/basemap-street-far': 'rgb(224, 224, 224)', // Positron's own street colour, below z14
-  'Paint/basemap-street-edge': 'rgb(218, 218, 214)', // a street's edge, a shade under the buildings'
-  'Paint/basemap-bridge-edge': 'rgb(176, 176, 172)', // a bridge's or flyover's edge, firmer so it reads as above
-  'Paint/basemap-skyway-edge': 'rgb(150, 150, 146)', // three levels up and more: the Skyway's edge, firmer still
-  'Paint/basemap-tunnel': 'rgb(234, 234, 231)', // an underpass, paler than a street, under a dashed edge
-  'Paint/basemap-path': 'rgb(196, 196, 192)', // a path or footbridge, dashed
-  'Paint/basemap-house-number': '#9a9a96', // Monochrome: house numbers from z17
+  'Paint/basemap-landmark': '#6b6b6b', // a place's name the establishments' kinds do not match
   'Paint/terrain-shadow': 'rgb(96, 90, 80)', // Terrain: a slope away from the light, a warm gray
   'Paint/terrain-highlight': '#ffffff', // a slope toward it
   'Paint/terrain-accent': 'rgb(122, 116, 104)', // the steepest ground
@@ -127,24 +125,5 @@ export const MAP_PAINT = {
   'Paint/daylight-street-edge': '#ebe5da', // a whisper on the ground, no strong casing
   'Paint/footbridge': '#525252', // neutral/600: a footbridge over a road or rail, firmer than the basemap's dashed path
   'Paint/footbridge-elevator': '#262626', // neutral/800: an elevator up to a footbridge, ringed in Paint/casing
-  'Paint/draw-line': '#4900be', // parabrand/800: the line being drawn, its points' rims, a new hotspot's fill
-  'Paint/draw-handle-arm': '#ff6467', // red/400: a curve's handle line
-  'Paint/draw-handle-dot': '#e7000b', // red/600: the dot at a handle's end, what a drag holds
-  'Paint/draw-uturn': '#f59e0b', // amber/500: a join that turns back
-  'Paint/draw-borrow': '#c1bfff', // parabrand/300: the stretch an Extend borrows
-  'Paint/draw-preview': '#c1bfff', // parabrand/300: Snap's road from the last point to the resting cursor, dashed
+  'Paint/pin-shadow': '#2b2b2b', // shadow-sm's own colour, at 12%: under a recording's round pins
 } as const satisfies Record<`Paint/${string}`, string>;
-
-/**
- * Monochrome's lean (monochrome.ts, `toBrandGray`): every gray it draws,
- * Positron's and MAP_PAINT's, takes the hue of `brand` at `saturation` and
- * keeps its lightness, so the relief, which road reads as above which, and
- * the calm stay as they were; only the cast turns toward Para's violet.
- * parabrand/600 is the middle of the brand ramp, between the route lines'
- * parabrand/300 and parabrand/800. The saturation is HSL's, 0 to 100: low, so
- * the map stays a gray with a hint of lilac, never a violet.
- */
-export const MONOCHROME_LEAN = {
-  brand: '#724dff', // parabrand/600
-  saturation: 16,
-} as const;

@@ -14,9 +14,10 @@
 // an ikot (0021) closed on its own first point, saved with no ends and one
 // direction, its signboard asked for and kept unique, its card, its edit and
 // its delete, and a terminal on it linked by itself; a route's end refused a
-// delete in words (15); undo to no points leaving no drawing (12); a save
+// take-down in words (15); undo to no points leaving no drawing (12); a save
 // whose draft is refused, said in words, and Save again storing one draft
 // under the same new route (13); no React warnings.
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { waitFor } from './lib/harness.mjs';
 import {
   pressDelete,
@@ -29,6 +30,7 @@ import {
   closeByBadge,
   closeLoop,
   directionsOf,
+  detailsTitle,
   dismissToasts,
   done,
   draftOf,
@@ -81,12 +83,10 @@ let drawn;
   // The ikots this section draws, not the ones the published map brings.
   const drawnIkots = () => tables.route.filter((r) => r.is_loop && !publishedRoutes.has(r.id));
   const toggle = () => page.getByTestId('save-loop-toggle');
-  const dialogs = [];
-  page.on('dialog', (d) => dialogs.push(d.message()));
 
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   await clickAt(IKOT[0], 300);
   for (const p of IKOT.slice(1)) await clickAt(p, 300);
@@ -117,14 +117,27 @@ let drawn;
       metresBetween(drawn.at(-1), drawn[0]) < 1,
     `${drawn.length} point(s)`,
   );
+  // Taken back, and closed by the button that stands at its first point.
+  await page.keyboard.press('Control+z');
+  await waitFor(async () => (await drawnPoints()).length === IKOT.length);
+  await page.getByRole('button', { name: 'Close the ikot' }).click();
+  await idle();
+  await waitFor(async () => (await drawnPoints()).length > IKOT.length);
+  const byButton = await drawnPoints();
+  check(
+    '  Close the ikot, at the first point, ends the line the same way, and goes',
+    JSON.stringify(byButton) === JSON.stringify(drawn) &&
+      (await page.getByRole('button', { name: 'Close the ikot' }).count()) === 0,
+    `${byButton.length} point(s)`,
+  );
   await done();
   check(
     'Done opens the panel as an ikot: the toggle ticked for a closed line, no ends to pick',
     (await toggle().isChecked()) &&
       (await page.getByTestId('save-head').count()) === 0 &&
       (await page.getByTestId('save-tail').count()) === 0 &&
-      (await body()).includes('Save this ikot'),
-    (await body()).slice(0, 160),
+      (await detailsTitle()) === 'Route details',
+    await detailsTitle(),
   );
   check(
     '  its places are listed from the first drawn, the Ikot name asked for',
@@ -134,12 +147,12 @@ let drawn;
     (await page.getByTestId('save-timeline').innerText()).replace(/\s+/g, ' '),
   );
   n = log.length;
-  await saveButton().click();
-  await page.waitForTimeout(400);
   check(
-    'saving without an Ikot name is refused in words, and writes nothing',
-    /An ikot is called by its Ikot name/.test(await body()) && writesSince(n).length === 0,
-    said(writesSince(n)),
+    'without an Ikot name the saves are off, and the reason stands over them',
+    /An ikot is called by its Ikot name/.test(await page.getByTestId('route-panel').innerText()) &&
+      /Fix the Ikot name/.test(await page.getByTestId('save-reason').innerText()) &&
+      (await saveButton().isDisabled()),
+    await page.getByTestId('save-reason').innerText(),
   );
   await page.getByLabel('Ikot name').fill('UP – Ikot');
   const isKeptAtToast = keptAtToast();
@@ -197,19 +210,17 @@ let drawn;
   ];
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   for (const p of WIDER) await clickAt(p, 300);
   await closeByBadge();
   await done();
   await page.getByLabel('Ikot name').fill('  up – IKOT ');
-  n = log.length;
-  await saveButton().click();
-  await page.waitForTimeout(400);
   check(
-    'a second ikot with the same signboard is refused in words, to the fold, and writes nothing',
-    /Another ikot already has this signboard/.test(await body()) && writesSince(n).length === 0,
-    said(writesSince(n)),
+    'a second ikot with the same signboard is refused in words, to the fold, its saves off',
+    /Another ikot already has this signboard/.test(await body()) &&
+      (await saveButton().isDisabled()),
+    await body(),
   );
   check(
     '  a via tells them apart: the refusal goes, and approved it is a second ikot',
@@ -256,10 +267,11 @@ let drawn;
     (await toggle().isChecked()) &&
       (await toggle().isDisabled()) &&
       (await page.getByTestId('save-head').count()) === 0 &&
-      (await body()).includes('Update this ikot'),
+      (await detailsTitle()).includes('UP – Ikot'),
+    await detailsTitle(),
   );
   // Published and unchanged, the sidebar offers Unpublish, not a save: a mode makes it a change.
-  await page.getByLabel('Transportation mode').selectOption({ label: 'Modern e-jeepney' });
+  await page.getByLabel('Vehicle').selectOption({ label: 'Modern e-jeep' });
   n = log.length;
   await saveButton().click();
   await drafted();
@@ -331,7 +343,7 @@ let drawn;
   // The card reads the line before it opens, as D's trip card does: wait for it.
   await waitFor(async () => (await page.getByRole('button', { name: 'More' }).count()) > 0);
   n = log.length;
-  await pressDelete();
+  const asked = await pressDelete();
   // Done when the studio says so: the delete's draft is stored and approved in
   // the same press, and only then does the card close. On a slow runner that
   // takes more than a few seconds, so the wait is for that state, not for a
@@ -345,22 +357,22 @@ let drawn;
   );
   check(
     'Delete on an ikot asks about the ikot, and takes the route down with its only direction emptied',
-    dialogs.some((d) => d === 'Delete the ikot "UP – Ikot"?') &&
+    asked === 'Delete “UP – Ikot”? It leaves the public map at the next publish.' &&
       isTakenDown() &&
       directionsOf(ikot?.id).every((v) => v.shape === null) &&
       !tables.route_stop.some((l) => l.route_variant_id === ikotV?.[0]?.id) &&
       // The card closes on a delete that went through; one that says it went
       // wrong leaves it open, though the rows are gone.
       !/Nothing was changed|error|refused/i.test(await body()),
-    `${dialogs.at(-1)} · ${said(writesSince(n))} · ${(await body()).slice(-160)}`,
+    `${asked} · ${said(writesSince(n))} · ${(await body()).slice(-160)}`,
   );
   await dismissToasts();
   // The second ikot (with its via) is taken away too, so the sections after see what they saw before.
   for (const r of drawnIkots()) remove('route', [r]);
 }
 
-// ---- 7. A route's end is refused a delete, in words
-// Delete is on the hintuan's card, which a computer's tap goes past: a narrow window keeps it.
+// ---- 7. A route's end is refused a take-down, in words
+// In a tablet's window: its card floats over the map there too.
 await page.setViewportSize({ width: 900, height: 800 });
 await go(P1, 17);
 await clickAt([P1[0] - R * 0.7, P1[1] + R * 0.7], 700);
@@ -375,11 +387,11 @@ if ((await card.count()) === 0) {
 check('a tap inside the hintuan opens its card', (await card.count()) === 1);
 n = log.length;
 if (await card.count()) {
-  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Take down' }).click();
   await page.waitForTimeout(500);
 }
 check(
-  "  deleting a route's end is refused, naming the route (15)",
+  "  taking down a route's end is refused, naming the route (15)",
   /Stand-in Head.*is where .* ends?\. Delete .* first/.test(await body()),
   (await body()).slice(-200),
 );
@@ -391,7 +403,7 @@ await page.setViewportSize({ width: 1280, height: 800 });
 // ---- 8. Undo to no points leaves no draft
 await go(at(0, 0), 15);
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await clickAt(OUT[0], 300);
 await clickAt(OUT[1], 300);
 await idle();
@@ -403,7 +415,29 @@ check(
   'undo down to no points leaves no draft to come back on reload (12)',
   isStored && (await page.evaluate(() => localStorage.getItem('para.draft.v1'))) === null,
 );
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
+await page.waitForTimeout(300);
+
+// ---- 8b. A point placed on a saved line offers a mouse to follow it
+await go(at(0, 0), 15);
+await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
+await clickAt(at(-0.001, 0.005), 300);
+await clickAt(OUT[1], 300);
+await idle();
+const follow = page.getByRole('button', { name: 'Follow this line to its end' });
+const isOffered = await waitFor(async () => await follow.isVisible());
+if (isOffered) await follow.click();
+const borrowed = () =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('para.draft.v1') ?? 'null')?.borrow ?? null);
+await waitFor(async () => (await borrowed()) !== null);
+drawn = await drawnPoints();
+check(
+  'a point placed on a saved line offers to follow it, and following ends where that line does',
+  isOffered && (await borrowed()) !== null && drawn.length > 2,
+  `${drawn.length} point(s), borrow ${JSON.stringify(await borrowed())}`,
+);
+await discardDrawing(page);
 await page.waitForTimeout(300);
 
 // ---- 9. A save whose draft is refused, and the retry

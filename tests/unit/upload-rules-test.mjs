@@ -15,23 +15,29 @@ import {
   isNotSent,
   isSentOnItsOwn,
   isWaitingToGo,
+  maySend,
   storedUploadStatus,
 } from '../../src/features/contribute/uploads/upload-rules.ts';
 
-const consented = { hasConsent: true, earlier: null };
+const consented = { isSignedIn: true, hasAgreed: true, earlier: null };
 const current = (upload) => ({ id: 'ride-1', consentVersion: CONSENT_VERSION, upload });
 const earlier = { id: 'ride-0', consentVersion: 1 };
 
-test('nothing goes on its own without consent to the current text', () => {
-  assert.equal(isSentOnItsOwn(current(), { hasConsent: false, earlier: 'send' }), false);
+test('nothing goes on its own before an account is signed in and has agreed to the terms in force', () => {
+  for (const missing of [{ isSignedIn: false }, { hasAgreed: false }]) {
+    const gate = { ...consented, ...missing, earlier: 'send' };
+    assert.equal(maySend(gate), false);
+    assert.equal(isSentOnItsOwn(current(), gate), false);
+    assert.deepEqual(storedUploadStatus(current(), true, gate), { state: 'held' });
+  }
   assert.equal(isSentOnItsOwn(current(), consented), true);
 });
 
 test('a recording made before the current consent goes on its own only when the person said send', () => {
   assert.equal(isSentOnItsOwn(earlier, consented), false);
-  assert.equal(isSentOnItsOwn(earlier, { hasConsent: true, earlier: 'keep' }), false);
-  assert.equal(isSentOnItsOwn(earlier, { hasConsent: true, earlier: 'send' }), true);
-  assert.equal(isSentOnItsOwn({ id: 'ride-x' }, { hasConsent: true, earlier: 'send' }), true);
+  assert.equal(isSentOnItsOwn(earlier, { ...consented, earlier: 'keep' }), false);
+  assert.equal(isSentOnItsOwn(earlier, { ...consented, earlier: 'send' }), true);
+  assert.equal(isSentOnItsOwn({ id: 'ride-x' }, { ...consented, earlier: 'send' }), true);
 });
 
 test('the stored mark says an upload arrived or was removed, whatever the page can do', () => {

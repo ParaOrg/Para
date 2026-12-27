@@ -19,22 +19,4 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Direction: Story = {
-  args: {
-    start: {
-      kind: 'direction',
-      contributionId: 'c1',
-      points: [],
-      startName: 'SM Fairview',
-      endName: 'Cubao',
-    },
-  },
-};
-
-export const DirectionWithoutNames: Story = {
-  args: {
-    start: { kind: 'direction', contributionId: 'c1', points: [], startName: '', endName: '' },
-  },
-};
-
-export const Hintuan: Story = { args: { start: { kind: 'hintuan', ring: [] } } };
+export const Default: Story = {};

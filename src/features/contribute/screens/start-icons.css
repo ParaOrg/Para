@@ -10,14 +10,6 @@
   mask-size: 100% 100%;
 }
 
-.start-icon-record {
-  mask-image: url('./record-icon.svg');
-}
-
-.start-icon-account-tab {
-  mask-image: url('./account-tab-icon.svg');
-}
-
 .start-icon-help {
   mask-image: url('./help-icon.svg');
 }

@@ -1,0 +1,41 @@
+/*
+ * The recording screens' icons, Figma's drawings unedited, used as masks so each is painted in the
+ * colour of the words around it (currentColor), as start-icons.css does. Lakad's and Sakay's are
+ * each one file: another drawing takes its place by replacing that file.
+ */
+.recording-icon {
+  display: block;
+  flex-shrink: 0;
+  background-color: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.recording-icon-walk {
+  mask-image: url('./walk-icon.svg');
+}
+
+.recording-icon-jeep {
+  mask-image: url('./jeep-icon.svg');
+}
+
+.recording-icon-route {
+  mask-image: url('./route-icon.svg');
+}
+
+.recording-icon-description {
+  mask-image: url('./description-icon.svg');
+}
+
+.recording-icon-info {
+  mask-image: url('./info-icon.svg');
+}
+
+.recording-icon-no-location {
+  mask-image: url('./no-location-icon.svg');
+}
+
+.recording-icon-others {
+  mask-image: url('./others-icon.svg');
+}

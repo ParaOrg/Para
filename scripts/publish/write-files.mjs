@@ -3,14 +3,16 @@
 //   index.v5.json, index.v4.json, index.v3.json, index.json
 //                      the older shapes, for installed apps (publish-map.mjs's header)
 //   lines/<id>.json    each direction's full line, with its orange stretches
-//   signboards/<name>  each direction's boards
+//   signboards/<name>  each direction's boards, which upload-boards.sh then puts
+//                      in R2, where the site serves them from (ADR 0016)
 // A line or board is written only when it changed, and the files of directions
 // and boards gone are removed, so an unchanged map touches nothing.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
-import { toHotspot } from '../../src/features/routes/model/hotspot-schema.ts';
+import { toHotspot, toHotspotLink } from '../../src/features/routes/model/hotspot-schema.ts';
 import { passBoxes } from '../../src/features/routes/model/line-pass.ts';
+import { withDirections } from '../../src/features/routes/model/skips-box.ts';
 import { lineFileText } from './line-file.mjs';
 
 /** Where each file goes, under the repository at `root`. */
@@ -81,14 +83,16 @@ export function writeMapFiles(paths, files) {
  * (src/features/routes/model/line-pass.ts: passBoxes, passBounds,
  * passStretches, hotspotRing, bboxOf, servedBy), on what the app
  * reads — the line as written and the hotspots as rounded in the index,
- * the same stops in every shape, the app reads shape 5 — with the key the app checks them by.
+ * the same stops in every shape, the app reads shape 6 — with the key the app checks them by.
+ * The links go in with them, as the reader joins them (withDirections): a direction
+ * paints no stretch at a box bound the other way, which its links say (skipsBox).
  * The rows are the file's (the database's names); the app's rules read the
  * glossary's, so each is handed over translated (toHotspot, toDirection:
  * the same functions the reader uses). `fullLines`, each direction's line as
  * stored by id, is what its beside stops are judged on (line-file.mjs).
  */
-export function writeLines(paths, variants, stops, fullLines = new Map()) {
-  const hotspotsOfIndex = stops.map(toHotspot);
+export function writeLines(paths, { variants, stops, links }, fullLines = new Map()) {
+  const hotspotsOfIndex = withDirections(stops.map(toHotspot), links.map(toHotspotLink));
   const passBoxesOfIndex = passBoxes(hotspotsOfIndex);
   mkdirSync(paths.lines, { recursive: true });
   const lineFiles = new Set();

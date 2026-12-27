@@ -53,14 +53,17 @@ export function withoutLoops({ variants, stops, links }) {
 const isBuswayRow = (row) =>
   BUSWAY.modes.includes(row.route?.mode) || BUSWAY.lines.includes(row.line);
 
+/** A stop without its bound and its entrances (ADR 0021), which only shape 6 carries. */
+const withoutBounds = ({ bound, entry_points, ...stop }) => stop;
+
 /**
  * Every shape's rows from the whole map: shape 6 all of it, shape 5 without the EDSA Carousel
- * (BUSWAY), shape 4 without the loops too. Throws if any of shapes 1 to 4 would still hold a loop,
+ * (BUSWAY) and the boxes' bounds and entrances (withoutBounds), shape 4 without the loops too. Throws if any of shapes 1 to 4 would still hold a loop,
  * or any of shapes 1 to 5 the Carousel: an installed app reading one would refuse the whole map
  * (the same row, in a file it has no schema for).
  */
 export function shapesOf(all) {
-  const v5 = withoutLines(all, BUSWAY);
+  const v5 = withoutLines({ ...all, stops: all.stops.map(withoutBounds) }, BUSWAY);
   const v4 = withoutLoops(v5);
   const v3 = withoutLines(v4, FERRY);
   const old = withoutLines(v4, EVERY_LINE);
@@ -88,20 +91,25 @@ export function shapesOf(all) {
 
 /**
  * The index's rows: each line's overview in place of the line, under its own
- * key — the reader knows an overview when it sees one.
+ * key — the reader knows an overview when it sees one. A direction's lane
+ * side (lane-sides.mjs) goes last, and only on one off the centre lane: it is
+ * worked out across the whole map, as its length is from its whole line, and
+ * every other row stays byte for byte what it was.
  */
-export function indexRowsOf(rows, { overviews, boardsOf }) {
+export function indexRowsOf(rows, { overviews, boardsOf, laneSides }) {
   return {
     variants: rows.variants.map(({ shape, ...v }) => {
       const { route, ...rest } = v;
       // Its signboards only when it has some: a direction without keeps the shape it had.
       const signboards = boardsOf.get(v.id);
+      const laneSide = laneSides?.get(v.id);
       return {
         ...rest,
         overview: overviews.get(v.id) ?? null,
         metres: shape ? Math.round(lineLength(shape.coordinates) * 100) / 100 : null,
         ...(signboards ? { signboards } : {}),
         route,
+        ...(laneSide ? { lane_side: laneSide } : {}),
       };
     }),
     stops: rows.stops,

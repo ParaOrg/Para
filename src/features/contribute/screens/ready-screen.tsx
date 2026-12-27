@@ -47,8 +47,8 @@ interface ReadyScreenProps {
 }
 
 /**
- * Before a recording, Figma's Record (4520:3197): at the foot, Start tracking over the Record,
- * History and Account tabs, on the map fading into white, and the map's ⓘ (4494:10300) in the
+ * Before a recording, Figma's Record (4520:3197): at the foot, Start tracking over the App tabs
+ * (Map where the map is on show, Record, Account), on the map fading into white, and the map's ⓘ (4494:10300) in the
  * bottom left corner. The map-type and locator column stands at the right, 20 in and 24 over
  * Start tracking. Along the top (Figma's Frame 259, 20 in and 24 under the status bar): Para's mark
  * at the left, and at the right the tutorial's ?, laid over the map: nothing else moves for it.
@@ -83,11 +83,11 @@ export function ReadyScreen({
   // Figma's Record stands the right-hand column 20 in and 24 over Start tracking.
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--dock-right', '1.25rem');
-    root.style.setProperty('--dock-gap', '1.5rem');
+    root.style.setProperty('--screen-dock-right', '1.25rem');
+    root.style.setProperty('--screen-dock-gap', '1.5rem');
     return () => {
-      root.style.removeProperty('--dock-right');
-      root.style.removeProperty('--dock-gap');
+      root.style.removeProperty('--screen-dock-right');
+      root.style.removeProperty('--screen-dock-gap');
     };
   }, []);
   const startBar = StartGate ? <StartGate onStart={onStart} /> : <StartBar onClick={onStart} />;

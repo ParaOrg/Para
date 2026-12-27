@@ -5,12 +5,12 @@ import { IconButton } from '@/design-system/primitives/icon-button';
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 import { useEscape } from '@/shared/hooks/use-escape';
 import { useFocusHeading } from '@/shared/hooks/use-focus-heading';
+import { ArrowLeftIcon } from '@/shared/ui/arrow-left-icon';
 
 import { StopNotesTimeline, type StopNotesTimelineProps } from './stop-notes-timeline';
 import { StopNotesTitle } from './stop-notes-title';
-import { ArrowLeftIcon } from '../account/arrow-left-icon';
 
-interface StopNotesScreenProps extends Omit<StopNotesTimelineProps, 'headingRef' | 'isFlush'> {
+interface StopNotesScreenProps extends Omit<StopNotesTimelineProps, 'headingRef'> {
   /** The back arrow, Go back, Escape or the phone's Back closes the page. */
   onBack: () => void;
 }

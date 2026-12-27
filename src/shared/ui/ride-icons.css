@@ -1,0 +1,19 @@
+/*
+ * The marks of a ride being recorded (ride-sign.tsx, app-tab-bar.tsx), Figma's drawings used as
+ * masks, as the app tabs' icons are (app-tab-icons.css): each takes the colour of the words beside
+ * it, and the drawings stay out of the pages' scripts.
+ */
+.ride-icon {
+  display: block;
+  background-color: currentColor;
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+}
+
+.ride-icon-pause {
+  mask-image: url('./ride-pause-icon.svg');
+}
+
+.ride-icon-next {
+  mask-image: url('./ride-next-icon.svg');
+}

@@ -8,7 +8,7 @@ import type { Recording } from '../storage/recording-schema';
 import { updateRecording } from '../storage/recording-store';
 
 interface UploadsStillThereOptions {
-  /** Whether to ask: uploads are available, there is consent, and something was uploaded. */
+  /** Whether to ask: uploads are available, an account is signed in, and something was uploaded. */
   shouldAsk: boolean;
   savedRef: RefObject<readonly Recording[]>;
   /** Whether a recording is being sent, or has a status from this visit. */

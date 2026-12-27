@@ -4,8 +4,8 @@
 // relink-beside.mjs) says which of the missing links are its own; this file plans them and writes
 // the three paste files.
 //
-// It reads the database as the publish does (read-database.mjs: the publishable key, the published
-// rows only, nothing written) and works each direction's links out with the studio's own save rule
+// It reads the database as the publish does (read-database.mjs: the published rows only, nothing
+// written; once close_map_reads is applied, with PUBLISH_DATABASE_URL set) and works each direction's links out with the studio's own save rule
 // (hintuanLinksFor, with the direction's own ends in travel order) against the direction's full
 // stored line, so each `stop_sequence` is the one a save would store. Only the links the relink owns
 // are written; any other difference between the stored links and the rule (a box moved since its

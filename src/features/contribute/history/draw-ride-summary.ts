@@ -1,9 +1,8 @@
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
-
 import { LOGO, loadSummaryFonts, loadWhiteLogo } from './card-assets';
 import { drawTrail } from './draw-summary-trail';
 import type { RideSummary } from './ride-summary';
 import { wrapLines } from './wrap-lines';
+import type { RecordingTrail } from '../map/recording-trail';
 
 /** A portrait 4:5 picture, the size feeds and stories crop least. */
 export const CARD_WIDTH = 1080;
@@ -111,7 +110,7 @@ export function drawRideSummary(
   // Where whoever sees the card finds Para.
   ctx.textAlign = 'right';
   ctx.fillStyle = colours.link;
-  ctx.fillText('para-commute.org', CARD_WIDTH - PAD, CARD_HEIGHT - 56);
+  ctx.fillText('para.ph', CARD_WIDTH - PAD, CARD_HEIGHT - 56);
   ctx.textAlign = 'left';
 }
 

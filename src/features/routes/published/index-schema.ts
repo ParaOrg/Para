@@ -3,6 +3,7 @@ import * as z from 'zod/mini';
 import { rawDirectionSchema, toDirection } from '../model/direction-schema';
 import { lineStringSchema } from '../model/geojson-schema';
 import { hotspotLinkSchema, hotspotSchema } from '../model/hotspot-schema';
+import { withDirections } from '../model/skips-box';
 
 /**
  * The published index (shape 5, map-file.ts MAP_FILE_SCHEMA) as one
@@ -49,11 +50,12 @@ export const indexSchema = z.pipe(
     stops: z.array(hotspotSchema),
     links: z.array(hotspotLinkSchema),
   }),
-  z.transform(({ variants, stops, published_at, ...rest }) => ({
+  z.transform(({ variants, stops, links, published_at, ...rest }) => ({
     ...rest,
+    links,
     publishedAt: published_at,
     directions: variants,
-    hotspots: stops,
+    hotspots: withDirections(stops, links),
   })),
 );
 

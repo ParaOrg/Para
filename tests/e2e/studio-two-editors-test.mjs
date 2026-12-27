@@ -19,11 +19,16 @@
 // younger than 7 days, only a line saying from when (20261128090000_discard_stale_draft); once it has
 // gone 7 days without a change, the card offers Discard…, which asks first and drops it, and a card
 // that went stale (the draft changed after it opened) is refused in words and keeps the draft.
-// B's Keep my draft on A's draft, sent straight to the database, is refused (refresh_draft_base).
+// B's form open since before A's draft offers no Approve of it, a route's and a hotspot's, and its
+// Publish is refused. A's draft of a new route opens from B's Drafts panel in a panel of its own, all
+// of it locked, to approve as it stands or, after the 7 days, to discard. B's Keep my draft on A's draft, sent straight to the database, is refused (refresh_draft_base).
 import { chromium } from 'playwright';
 
-import { BASE, bareStyle, harness, waitForSource } from './lib/harness.mjs';
+import { answerQuestion } from './lib/answer-question.mjs';
+import { toBoxDetails } from './lib/box-form.mjs';
+import { BASE, bareStyle, comeBackTo, harness, waitForSource } from './lib/harness.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
+import { openDetails } from './lib/open-details.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 
 const { check, tally } = harness();
@@ -67,6 +72,8 @@ const terminal = (id, name, [x, y]) => ({
   status: 'approved',
   revision: 1,
   line: null,
+  updated_at: NOW,
+  status_at: NOW,
 });
 const T1 = '11111111-0000-4000-8000-000000000001';
 const T2 = '11111111-0000-4000-8000-000000000002';
@@ -114,6 +121,7 @@ const seed = {
       revision: 1,
       created_at: NOW,
       updated_at: NOW,
+      status_at: NOW,
     },
   ],
   route_variant: [direction(OUT_ID, false, true), direction(BACK_ID, true, false)],
@@ -208,9 +216,8 @@ async function openRouteFromPlace(page) {
   // Inside the place's box, clear of the line's end and the draft's marker.
   // The draft's marker may sit over the place: leave it out of the tap's way.
   await page.addStyleTag({ content: '.maplibregl-marker { pointer-events: none !important; }' });
-  // The place's card lists its routes; a computer's tap goes past it into editing the place,
-  // so the card is opened in a narrow window and the trip seen in a wide one.
-  // Any card open is closed first: in a narrow window its sheet would cover the place.
+  // The place's card lists its routes: opened in a tablet's window, and the trip seen in a wide one.
+  // Any card open is closed first: it would cover the place.
   const viewport = page.viewportSize();
   const close = page.getByTestId('card').getByRole('button', { name: 'Close' });
   if (await close.count()) await close.first().click();
@@ -229,21 +236,17 @@ const writesOf = (db, from = 0) =>
   db.log.slice(from).filter((r) => r.method !== 'GET' && r.method !== 'HEAD');
 const APPROVED_TABLES = ['route', 'route_variant', 'route_stop', 'stop'];
 
-/** Edit route → Update: the editor's own save, which becomes a draft. On a computer the form is beside the map, with no Done. */
+/** Edit route → Update: the editor's own save, which becomes a draft. */
 async function editAndSave(page) {
   await page.getByRole('button', { name: 'Edit route' }).click();
   await page.waitForFunction(() => /\d+ points?\b|\bPoints\s+\d+/.test(document.body.innerText));
   await page
     .waitForFunction(() => !document.body.innerText.includes('snapping…'), null, { timeout: 15000 })
     .catch(() => {});
-  if (!(await page.getByTestId('sidebar').isVisible()))
-    await page.getByRole('button', { name: /Done/ }).click();
+  await openDetails(page);
   // Published and unchanged, the sidebar offers Unpublish, not a save: a via makes it a change.
   await page.getByLabel('Via (if applicable)').fill('Two Editors Road');
-  await page
-    .getByRole('button', { name: /^(Publish|Save as draft)$/ })
-    .last()
-    .click();
+  await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
   await page.getByText('Saved as a draft').waitFor({ timeout: 10000 });
 }
 
@@ -260,24 +263,20 @@ check(
   'A, with no draft on the route, is offered Edit route',
   (await a.page.getByRole('button', { name: 'Edit route' }).count()) === 1,
 );
-// ---- The route line detail, on a computer, in the left panel area (Figma 4905:28656).
+// ---- The route line detail, over the map's left on a computer (Figma 50:223).
 {
   const page = a.page;
   const detail = page.getByTestId('route-line-detail');
   const tabs = await detail.getByRole('tab').allInnerTexts();
   check(
-    'the trip opens as the route line detail: one tab, named by its bound, and "+ Add route" for the way back',
-    (await detail.isVisible()) &&
-      tabs.join() === 'Northbound' &&
-      (await detail.getByRole('button', { name: '+ Add route' }).count()) === 1,
+    'the trip opens as the route line detail: a tab named by its bound, and one for the way back to draw',
+    (await detail.getByRole('dialog').isVisible()) && /^Northbound,To [^,]+$/.test(tabs.join()),
     tabs.join(),
   );
   const text = await detail.innerText();
   check(
-    '  the summary card says Published, and Transit line information the mode as a trip names it',
-    /Status\s+Published/.test(text) &&
-      /Transport mode\s+Jeep\b/.test(text) &&
-      !/\bEAT\b/.test(text),
+    '  it says it is public, and what rides it as a trip names it',
+    /\bPublic\b/.test(text) && /\bJeep\b/.test(text) && !/\bEAT\b/.test(text),
   );
   await detail.getByRole('button', { name: 'Export' }).click();
   const formats = await page.getByRole('menuitem').allInnerTexts();
@@ -286,7 +285,7 @@ check(
     '  Export is a menu of CSV, GeoJSON and JSON; Escape closes it, not the detail, and focus is back on Export',
     formats.join() === 'CSV,GeoJSON,JSON' &&
       (await page.getByRole('menu').count()) === 0 &&
-      (await detail.isVisible()) &&
+      (await detail.getByRole('dialog').isVisible()) &&
       (await detail
         .getByRole('button', { name: 'Export' })
         .evaluate((e) => e === document.activeElement)),
@@ -297,11 +296,11 @@ check(
   await page.keyboard.press('Escape');
   check('  ⋮ holds Delete alone', more.join() === 'Delete', more.join());
   await page.getByRole('radio', { name: 'Public' }).check({ force: true });
-  const onPublic = await detail.isVisible();
+  const onPublic = await detail.getByRole('dialog').isVisible();
   await page.getByRole('radio', { name: 'Playground' }).check({ force: true });
   check(
     "  it leaves the screen on the studio's other maps, and is back on the Playground",
-    !onPublic && (await detail.isVisible()),
+    !onPublic && (await detail.getByRole('dialog').isVisible()),
   );
   await page.keyboard.press('Escape');
   check('  Escape leaves it', (await detail.count()) === 0);
@@ -334,17 +333,17 @@ check(
   "B's tap on A's draft line opens the route's card to read, with no sidebar",
   (await b.page.locator('dialog[open]').count()) === 0 &&
     (await b.page.getByTestId('sidebar').count()) === 0 &&
-    (await b.page.getByRole('button', { name: 'Edit route' }).count()) === 0,
+    (await b.page.getByRole('button', { name: 'Edit route' }).isDisabled()),
 );
 {
-  // On a computer that card is the route line detail, the lock's notice above its tabs.
+  // On a computer that card is the route line detail, the lock's notice above what it can do.
   const detail = b.page.getByTestId('route-line-detail');
   const notice = await detail.getByText('Being changed by Marisol').boundingBox();
-  const tabs = await detail.getByRole('tablist').boundingBox();
+  const edit = await detail.getByRole('button', { name: 'Edit route' }).boundingBox();
   check(
-    '  on a computer, the route line detail, with the lock notice above its tabs',
-    !!notice && !!tabs && notice.y + notice.height <= tabs.y,
-    JSON.stringify({ notice, tabs }),
+    '  on a computer, the route line detail, with the lock notice above its buttons',
+    !!notice && !!edit && notice.y + notice.height <= edit.y,
+    JSON.stringify({ notice, edit }),
   );
 }
 await openRouteFromPlace(b.page);
@@ -354,8 +353,9 @@ check(
   (await body(b.page)).includes('Being changed by Marisol. You can look at it, but not change it.'),
 );
 check(
-  '  and is offered no Edit, Extend, Delete (⋮) or signboard control',
-  (await b.page.getByRole('button', { name: /^(Edit route|Extend|Delete|More)/i }).count()) === 0 &&
+  '  Edit route cannot be pressed, and there is no Extend, Delete (⋮) or signboard control',
+  (await b.page.getByRole('button', { name: 'Edit route' }).isDisabled()) &&
+    (await b.page.getByRole('button', { name: /^(Extend|Delete|More)/i }).count()) === 0 &&
     (await b.page.getByTestId('signboard-editor').count()) === 0,
 );
 check(
@@ -405,13 +405,10 @@ check(
 // Stale card: the draft is changed after the card opened, so the database refuses. The change
 // lands while B's confirm is open, after the click: made before it, a refetch as the card settles
 // (staleTime 0) can read the fresh date first and rightly take Discard… away mid-click.
-let question = '';
-b.page.once('dialog', (dialog) => {
-  question = dialog.message();
-  db.tables.draft[0].updated_at = new Date().toISOString();
-  void dialog.accept();
-});
 await b.page.getByRole('button', { name: 'Discard…' }).click();
+const question = await answerQuestion(b.page, 'Discard draft', () => {
+  db.tables.draft[0].updated_at = new Date().toISOString();
+});
 await b.page
   .getByText('Nothing was discarded. This draft was changed in the last 7 days.')
   .waitFor({
@@ -428,8 +425,8 @@ check(
 db.tables.draft[0].updated_at = DAYS_8_AGO();
 await load(b.page);
 await openRouteFromPlace(b.page);
-b.page.once('dialog', (dialog) => void dialog.accept());
 await b.page.getByRole('button', { name: 'Discard…' }).click();
+await answerQuestion(b.page, 'Discard draft');
 await b.page.getByRole('button', { name: 'Edit route' }).waitFor({ timeout: 10000 });
 check(
   "B discards A's old draft after confirming: it is gone, and the card offers Edit route",
@@ -441,7 +438,6 @@ db.tables.draft.push({ ...aDraft, updated_at: new Date().toISOString() });
 // ---- A discards from the sidebar; B can claim the route.
 // A tap on A's own dashed line opens the route line detail to read first; its Edit route opens
 // A's draft, whose footer has Discard for its maker.
-a.page.on('dialog', (dialog) => void dialog.accept());
 await openRoute(a.page);
 const aDetail = a.page.getByTestId('route-line-detail');
 await aDetail.waitFor({ timeout: 10000 });
@@ -451,6 +447,7 @@ check(
 );
 await aDetail.getByRole('button', { name: 'Edit route' }).click();
 const aPanel = a.page.getByTestId('route-panel');
+await aPanel.getByRole('button', { name: 'Next: details' }).click();
 await aPanel.getByRole('button', { name: 'Discard', exact: true }).waitFor({ timeout: 10000 });
 check(
   "A's own draft opens in A's sidebar, marked Draft, with Discard and Approve",
@@ -458,6 +455,7 @@ check(
     (await aPanel.getByRole('button', { name: 'Approve', exact: true }).isVisible()),
 );
 await aPanel.getByRole('button', { name: 'Discard', exact: true }).click();
+await answerQuestion(a.page, 'Discard draft');
 await a.page.getByText('Draft discarded').first().waitFor();
 check('A discards: no draft is left', db.tables.draft.length === 0);
 
@@ -499,14 +497,10 @@ db.tables.draft.push({
   submitted_at: null,
 });
 const staleWrites = writesOf(db).length;
-if (!(await b.page.getByTestId('sidebar').isVisible()))
-  await b.page.getByRole('button', { name: /Done/ }).click();
+await openDetails(b.page);
 // Published and unchanged, the sidebar offers Unpublish, not a save: a via makes it a change.
 await b.page.getByLabel('Via (if applicable)').fill('Two Editors Road');
-await b.page
-  .getByRole('button', { name: /^(Publish|Save as draft)$/ })
-  .last()
-  .click();
+await b.page.getByRole('button', { name: 'Save as draft', exact: true }).click();
 await b.page.getByText('This is being changed by Marisol').waitFor({ timeout: 10000 });
 check(
   "B's save from a card opened before A's draft is refused, and nothing is written",
@@ -593,10 +587,182 @@ await load(b.page);
 await tapAt(b.page, [LINE.at(-1)[0] + 0.0003, LINE.at(-1)[1] - 0.0002], 17);
 await b.page.getByText('Being changed by Marisol').waitFor({ timeout: 10000 });
 check(
-  "B is told a hotspot is being changed by A's name, with no Edit terminal or Delete",
-  (await b.page.getByRole('button', { name: /^(Edit terminal|Edit hintuan|Delete)/ }).count()) ===
-    0 && (await b.page.getByRole('button', { name: /^Discard/ }).count()) === 0,
+  "B is told a hotspot is being changed by A's name, and neither Edit nor Take down can be pressed",
+  (await b.page.getByRole('button', { name: /^Edit (terminal|hintuan)$/ }).isDisabled()) &&
+    (await b.page.getByRole('button', { name: 'Take down' }).isDisabled()) &&
+    (await b.page.getByRole('button', { name: /^Discard/ }).count()) === 0,
 );
+
+// ---- A form open before A's draft, its tab left and come back to: A's draft is read, and is never
+// what B publishes from the form.
+const T2_BOX = [LINE.at(-1)[0] + 0.0003, LINE.at(-1)[1] - 0.0002];
+const { informal, aliases, note, kind: boxKind, point, area, line } = seed.stop[1];
+const theirBox = { informal, aliases, note, kind: boxKind, point, area, line };
+const theirs = { is_new: false, revision: 1, status: 'draft', note: null, submitted_at: null };
+const rowOf = (kind, id) => db.tables[kind === 'route' ? 'route' : 'stop'].find((r) => r.id === id);
+for (const { kind, id, open, field, published, payload } of [
+  {
+    kind: 'route',
+    id: ROUTE_ID,
+    open: async () => {
+      await openRouteFromPlace(b.page);
+      await b.page.getByRole('button', { name: 'Edit route' }).click();
+      await b.page.getByRole('button', { name: 'Next: details' }).click();
+    },
+    field: () => b.page.getByLabel('Via (if applicable)'),
+    published: () => rowOf('route', ROUTE_ID).via,
+    payload: structuredClone(aDraft.payload),
+  },
+  {
+    kind: 'hotspot',
+    id: T2,
+    open: async () => {
+      await tapAt(b.page, T2_BOX, 17);
+      await b.page.getByRole('button', { name: 'Edit terminal' }).click();
+      await toBoxDetails(b.page);
+    },
+    field: () => b.page.getByPlaceholder('SM Fairview Terminal A'),
+    published: () => rowOf('hotspot', T2).name,
+    payload: {
+      version: 1,
+      stop: { ...theirBox, name: 'Their Fairview' },
+      links: [{ route_variant_id: OUT_ID, stop_sequence: 1 }],
+    },
+  },
+]) {
+  db.tables.draft = [];
+  await load(b.page);
+  await open();
+  const panel = b.page.getByTestId(`${kind}-panel`);
+  await panel.waitFor({ timeout: 10000 });
+  await b.page.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
+  const before = published();
+  db.tables.draft.push({
+    ...{ ...theirs, id: 'eeeeeeee-0000-4000-8000-0000000000bb', kind, subject_id: id, payload },
+    ...{ editor_id: A_ID, created_at: NOW, updated_at: new Date().toISOString() },
+    // Begun on what is published now, so nothing but the form keeps it from being approved.
+    base_revision: rowOf(kind, id).revision,
+  });
+  const asked = db.log.length;
+  const isRead = await comeBackTo(b.page, () =>
+    db.log.slice(asked).some((r) => r.table === 'draft' && r.query.includes(id)),
+  );
+  await b.page.waitForTimeout(500);
+  const approve = panel.getByRole('button', { name: 'Approve', exact: true });
+  const isApproveOffered = (await approve.count()) > 0;
+  if (isApproveOffered) await approve.click();
+  await b.page.waitForTimeout(500);
+  check(
+    `B's open ${kind} form, A's draft of it read since: no Approve of what B isn't shown, and nothing published`,
+    isRead && !isApproveOffered && db.tables.draft.length === 1 && published() === before,
+    `Approve offered: ${isApproveOffered}, published "${published()}"`,
+  );
+  if (isApproveOffered) continue;
+  await field().fill("B's own");
+  await panel.getByRole('button', { name: 'Publish', exact: true }).click();
+  await panel.getByText('This is being changed by Marisol').waitFor({ timeout: 10000 });
+  check(
+    `  and with a change of B's own, Publish is refused with A's name, and A's draft stays as it was`,
+    db.tables.draft.length === 1 && db.tables.draft[0].revision === 1 && published() === before,
+  );
+}
+
+// ---- A new route of A's, which has no card: B opens it from the Drafts panel, into a panel of its own.
+const NEW_ROUTE = 'cccccccc-0000-4000-8000-0000000000cc';
+const newRouteDraft = (updated_at) => {
+  const payload = structuredClone(aDraft.payload);
+  payload.route.via = 'New Road';
+  payload.directions = payload.directions.map((way, i) => ({
+    ...way,
+    id: `dddddddd-0000-4000-8000-0000000000d${i}`,
+  }));
+  return {
+    ...{ ...theirs, id: 'eeeeeeee-0000-4000-8000-0000000000cc', kind: 'route', payload },
+    ...{ subject_id: NEW_ROUTE, is_new: true, base_revision: null },
+    ...{ editor_id: A_ID, created_at: NOW, updated_at },
+  };
+};
+const listOnB = b.page.getByTestId('drafts-panel');
+const heldOnB = b.page.getByTestId('held-draft');
+const openHeld = async (updated_at) => {
+  db.tables.draft = [newRouteDraft(updated_at)];
+  await load(b.page);
+  await b.page.getByRole('button', { name: 'Drafts · 1' }).click();
+  await listOnB.getByRole('button', { name: /Tala to Fairview/ }).click();
+  await heldOnB.getByText('Being changed by Marisol').waitFor({ timeout: 10000 });
+};
+const held = (name) => heldOnB.getByRole('button', { name, exact: true });
+{
+  db.tables.draft = [newRouteDraft(new Date().toISOString())];
+  await load(b.page);
+  const sent = writesOf(db).length;
+  await b.page.getByRole('button', { name: 'Drafts · 1' }).click();
+  const others = listOnB.getByRole('list', { name: 'Other editors' });
+  await others.waitFor({ timeout: 10000 });
+  check(
+    "Drafts lists A's new route under the other editors, by its ends and A's name, and none as B's",
+    /^Tala to Fairview\s+Marisol · via New Road · changed just now$/.test(
+      (await others.innerText()).trim(),
+    ) && (await listOnB.getByRole('list', { name: 'Yours' }).count()) === 0,
+    await others.innerText(),
+  );
+  await others.getByRole('button').click();
+  await heldOnB.getByText('Being changed by Marisol').waitFor({ timeout: 10000 });
+  const fields = await heldOnB.getByRole('textbox').all();
+  const areLocked = await Promise.all(fields.map((field) => field.isDisabled()));
+  check(
+    '  it opens to look at: its four facts, none to be changed, its line lit between A and B',
+    areLocked.length === 4 &&
+      areLocked.every(Boolean) &&
+      (await heldOnB.getByLabel('Via (if applicable)').inputValue()) === 'New Road' &&
+      (await b.page.getByTestId('preview-end').count()) === 2,
+    `${areLocked.length} fields`,
+  );
+  check(
+    '  Approve is offered, Discard… waits its 7 days, and B has sent no write',
+    (await held('Approve').isEnabled()) &&
+      (await held('Discard…').isDisabled()) &&
+      /You can discard this from \d+ \w+ if it isn't changed\./.test(await heldOnB.innerText()) &&
+      writesOf(db).length === sent,
+  );
+  await b.page.keyboard.press('Escape');
+  await heldOnB.waitFor({ state: 'detached' });
+  check('  Escape goes back to the list, and again closes it', await others.isVisible());
+  await b.page.keyboard.press('Escape');
+  await listOnB.waitFor({ state: 'detached' });
+}
+{
+  await openHeld(DAYS_8_AGO());
+  const says = await heldOnB.innerText();
+  await held('Discard…').click();
+  db.tables.draft[0].updated_at = new Date().toISOString();
+  await answerQuestion(b.page, 'Discard draft');
+  await heldOnB.getByText('Nothing was discarded.').waitFor({ timeout: 10000 });
+  check(
+    "  8 days without a change: Discard… can be pressed, and A's change since it opened still refuses it",
+    says.includes('Not changed for 8 days. You can discard it.') && db.tables.draft.length === 1,
+  );
+  await openHeld(DAYS_8_AGO());
+  await held('Discard…').click();
+  await answerQuestion(b.page, 'Discard draft');
+  await heldOnB.waitFor({ state: 'detached' });
+  check('  discarded after the question: the draft is gone', db.tables.draft.length === 0);
+}
+{
+  await openHeld(new Date().toISOString());
+  const from = db.log.length;
+  await held('Approve').click();
+  await heldOnB.waitFor({ state: 'detached' });
+  check(
+    "  approved as it stands: one publish of A's draft and no save, and the route is on the map",
+    writesOf(db, from)
+      .map((r) => r.table)
+      .join() === 'publish_draft' && db.tables.route.some((r) => r.id === NEW_ROUTE),
+    writesOf(db, from)
+      .map((r) => r.table)
+      .join(),
+  );
+}
 
 check('no page errors', errors.length === 0, errors.join(' | '));
 await browser.close();

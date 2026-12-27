@@ -1,10 +1,9 @@
 import type { ComponentType } from 'react';
 
-import { ReloadIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
 import type { CardStatus, CardStatusTone } from './card-status';
-import { CheckIcon } from '../common/history-icons';
+import { CheckIcon, RetryIcon, SendingIcon, WaitingIcon } from '../common/history-icons';
 
 /** The card's own line, or the ride sheet's larger one (Figma 4569:4974). */
 type CardStatusLineSize = 'card' | 'sheet';
@@ -20,22 +19,26 @@ interface CardStatusLineProps {
 const TONE_CLASSES: Record<CardStatusTone, string> = {
   uploaded: 'text-content-success',
   retry: 'text-content-warning',
-  quiet: 'text-content-quaternary',
+  sending: 'text-content-tertiary',
+  waiting: 'text-content-tertiary',
+  quiet: 'text-content-tertiary',
   problem: 'text-content-error',
 };
 
 const LINE_CLASSES: Record<CardStatusLineSize, string> = {
-  card: 'gap-2 text-xs/4',
+  card: 'gap-1.5 text-xs/4 font-semibold',
   sheet: 'gap-1.5 text-sm/5',
 };
 
 const TONE_ICONS: Partial<Record<CardStatusTone, ComponentType>> = {
   uploaded: CheckIcon,
-  retry: ReloadIcon,
+  sending: SendingIcon,
+  waiting: WaitingIcon,
+  retry: RetryIcon,
 };
 
 /**
- * A card's upload status (Figma 4518:24536): an icon where Figma draws one and the words, so the
+ * A card's upload status (Figma's Recording card, 5445:3691): an icon where Figma draws one and the words, so the
  * state never rests on colour alone. A failure's whole line is the retry button. The words are
  * announced as they change.
  */
@@ -44,7 +47,7 @@ export function CardStatusLine({ status, size = 'card', fullName, onRetry }: Car
   const content = (
     <>
       {Icon && (
-        <span aria-hidden className={'size-4 shrink-0 *:size-full'}>
+        <span aria-hidden className="size-4 shrink-0 *:size-full">
           <Icon />
         </span>
       )}

@@ -8,6 +8,13 @@ interface RowPick {
   rowId: string;
 }
 
+/** A trip's picks as useRideTo gives them, for `resume` to set again. */
+export interface KeptPicks {
+  pickedId: string | null;
+  startId: string | null;
+  endPicked: 'from' | 'to' | null;
+}
+
 /**
  * A trip's picks, each kept with the direction it was made on (useRideTo):
  * the hintuan picked as the ride's end, the end of the trip picked from its
@@ -64,6 +71,13 @@ export function useRidePicks(selected: Direction | null) {
   /** × Remove as start: the ride leaves where the direction does again. */
   const removeStart = useCallback(() => setStartPick(null), []);
 
+  /** The picks a trip was left with, set as its direction is opened again: it is not started whole. */
+  const resume = useCallback((directionId: string, was: KeptPicks) => {
+    setPicked(was.pickedId === null ? null : { directionId, rowId: was.pickedId });
+    setStartPick(was.startId === null ? null : { directionId, rowId: was.startId });
+    setAtEnd(was.endPicked && { directionId, end: was.endPicked });
+  }, []);
+
   return {
     /** The hintuan picked as the ride's end on this direction, or null. */
     live,
@@ -76,5 +90,6 @@ export function useRidePicks(selected: Direction | null) {
     setStartPick,
     setStart,
     removeStart,
+    resume,
   };
 }

@@ -19,7 +19,7 @@ const meta = {
     routeOrigin: 'B.Silang Kanan Ph 5',
     routeDirection: 'SM Fairview',
     via: 'Maligaya',
-    way: 'Pabalik',
+    way: 'Vice Versa',
     isSwitchable: true,
     onSwitch: fn(),
   },
@@ -42,9 +42,9 @@ export const Default: Story = {
     await expect(place.lineHeight).toBe('28px');
     await expect(place.fontWeight).toBe('600');
     // ⇅ on the hairline, named for the way a tap leads.
-    await expect(canvas.getByTestId('trip-ends-switch')).toHaveAccessibleName('Pabalik');
+    await expect(canvas.getByTestId('trip-ends-switch')).toHaveAccessibleName('Vice Versa');
     await expect(canvas.getByTestId('trip-ends-switch')).toHaveAccessibleDescription(
-      'turns to Pabalik',
+      'turns the trip round',
     );
   },
 };
@@ -52,7 +52,7 @@ export const Default: Story = {
 /** ⇅ pressed: the trip turns round. */
 export const SwitchPressed: Story = {
   play: async ({ args, canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Pabalik' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Vice Versa' }));
     await expect(args.onSwitch).toHaveBeenCalledTimes(1);
   },
 };
@@ -61,7 +61,7 @@ export const SwitchPressed: Story = {
 export const NotSwitchable: Story = {
   args: { isSwitchable: false },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Pabalik' })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Vice Versa' })).toBeDisabled();
   },
 };
 

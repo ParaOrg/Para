@@ -1,21 +1,49 @@
+import { servePage } from './coming-soon';
+import type { ErrorPoint } from './error-point';
+import { errorsTaken, handleErrors } from './errors';
+import { oldAddressResponse } from './old-address';
 import { handleReport } from './report';
+import { handleSignboard, SIGNBOARDS_PATH } from './signboards';
+import type { BoardBucket } from './signboards';
 import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
+import { reportChannelOf } from '../../../src/shared/config/report-channel';
 
 /**
- * The site's Worker, `para`. wrangler.jsonc sends /api/*, /app and /app/* here (run_worker_first):
- * /api/report is the route report, and /app/ redirects to the map. Every other address is served
- * from dist/ without this script running; one that still reaches it is passed to the same files.
+ * The site's Worker, `para`. wrangler.jsonc sends every address here first (run_worker_first):
+ * /api/report is the route report, /api/errors the pages' error reports (errors.ts), /app/ redirects
+ * to the map, the old address's pages redirect to para.ph (old-address.ts), the signboards are read
+ * from R2 (signboards.ts), and any other address is the built file, with Coming soon in the map's
+ * place on the production site (coming-soon.ts).
  */
+
+/** A Workers Rate Limiting binding (wrangler.jsonc, `ratelimits`). */
+interface RateLimit {
+  limit: (options: { key: string }) => Promise<{ success: boolean }>;
+}
 
 /** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
 interface Env {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
-  /** The Workers Rate Limiting binding (wrangler.jsonc, `ratelimits`). */
-  REPORT_LIMIT: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
-  /** Secrets the owner sets on the Worker; missing, reports are unavailable. */
-  REPORT_DATABASE_URL?: string;
+  REPORT_LIMIT: RateLimit;
+  /** The error reports' dataset and limits, one sender's and everyone's. Any absent, none is kept. */
+  ERRORS?: { writeDataPoint: (point: ErrorPoint) => void };
+  ERROR_LIMIT?: RateLimit;
+  ERROR_ALL_LIMIT?: RateLimit;
+  /** The published signboards' R2 bucket (wrangler.jsonc). Absent, boards come from dist/ alone. */
+  SIGNBOARDS?: BoardBucket;
+  /**
+   * The reports' way to the database, as report_sender, encrypted and verified by Hyperdrive
+   * (wrangler.jsonc, `hyperdrive`). Absent, as on a Preview, reports are unavailable.
+   */
+  REPORT_DB?: Hyperdrive;
+  /** A secret the owner sets on the Worker; missing, reports are unavailable. */
   TURNSTILE_SECRET_KEY?: string;
+}
+
+/** A Hyperdrive binding (wrangler.jsonc, `hyperdrive`): the address the Worker connects to. */
+interface Hyperdrive {
+  connectionString: string;
 }
 
 interface ExecutionContext {
@@ -41,23 +69,42 @@ const unavailable = (): Response =>
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
   });
 
+/**
+ * The sender, for a rate limit's key: handed to Cloudflare's limiter, in memory, and nowhere else,
+ * never stored and never logged (Q196).
+ */
+const senderOf = (request: Request): string => request.headers.get('cf-connecting-ip') ?? 'unknown';
+
+async function answerErrorReports(request: Request, env: Env): Promise<Response> {
+  const { ERRORS: dataset, ERROR_LIMIT: senderLimit, ERROR_ALL_LIMIT: allLimit } = env;
+  if (!dataset || !senderLimit || !allLimit) return errorsTaken();
+  return handleErrors(request, {
+    channelOf: reportChannelOf,
+    isAllowed: async () => (await senderLimit.limit({ key: senderOf(request) })).success,
+    isAllAllowed: async () => (await allLimit.limit({ key: 'all' })).success,
+    write: (point) => dataset.writeDataPoint(point),
+  });
+}
+
 async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
+  const oldAddress = oldAddressResponse(request, isRetiredDownloadPage(pathname));
+  if (oldAddress) return oldAddress;
   if (isRetiredDownloadPage(pathname)) return Response.redirect(new URL('/', url).toString(), 302);
-  if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+  if (pathname.startsWith(SIGNBOARDS_PATH)) {
+    return handleSignboard(request, env.ASSETS, env.SIGNBOARDS);
+  }
+  if (!pathname.startsWith('/api/')) return servePage(request, env.ASSETS);
+  if (pathname === '/api/errors') return answerErrorReports(request, env);
   if (pathname !== '/api/report') return notFound();
-  const databaseUrl = env.REPORT_DATABASE_URL;
-  const turnstileSecret = env.TURNSTILE_SECRET_KEY;
-  if (!databaseUrl || !turnstileSecret) return unavailable();
+  const { REPORT_DB: database, TURNSTILE_SECRET_KEY: turnstileSecret } = env;
+  if (!database || !turnstileSecret) return unavailable();
   return handleReport(request, {
-    // The address is handed to Cloudflare's limiter, in memory, and nowhere else: never stored,
-    // never logged (Q196).
-    isAllowed: async () =>
-      (await env.REPORT_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' }))
-        .success,
+    isAllowed: async () => (await env.REPORT_LIMIT.limit({ key: senderOf(request) })).success,
     isVerified: (token) => isTurnstileVerified(turnstileSecret, token),
-    submit: (report) => submitRouteReport(databaseUrl, report, (promise) => ctx.waitUntil(promise)),
+    submit: (report) =>
+      submitRouteReport(database.connectionString, report, (promise) => ctx.waitUntil(promise)),
   });
 }
 

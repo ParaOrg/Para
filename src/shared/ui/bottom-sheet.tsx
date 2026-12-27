@@ -15,9 +15,9 @@ import { cn } from '@/shared/utils/cn';
 import { raisedHeightOf } from './raised-height';
 import {
   CARD_SHAPE,
-  MAX_STRIP_PX,
   fitHeightsFor,
   heightsFor,
+  maxGapCss,
   measureSafeTop,
   shownAt,
   slide,
@@ -32,12 +32,21 @@ import { useSheetGestures, type FittedSheet } from './use-sheet-gestures';
 interface Props {
   /** What a screen reader calls it: the list by its count, a trip by its direction, a card by its place. */
   label: string;
-  /** The suites find the list as `chooser`, and every other card as `card`. */
-  testId: 'chooser' | 'card';
+  /**
+   * The suites find the list as `chooser`, the public map's routes near as `near`, and every other
+   * card as `card`.
+   */
+  testId: 'chooser' | 'card' | 'near';
   /** Fixed at the top; everything else scrolls under it. */
   header: ReactNode;
   /** Escape does what ✕ does. */
   onClose: () => void;
+  /**
+   * On: it rests on the map rather than opening over it, as the public map's routes near do. No
+   * dialog: it takes no focus as it comes, and neither Escape nor a pull down closes it. Focus
+   * from the keyboard leaves it at its height, its list scrolled to the row instead.
+   */
+  isResting?: boolean;
   /**
    * Kept, but not shown: the route list, while a trip it opened is on top, so
    * that ‹ finds it as it was left — scrolled where it was, in the same
@@ -71,8 +80,8 @@ interface Props {
   fits?: boolean;
   /**
    * Off: a pull or a flick down from Low leaves it at Low, and only Escape or the page's own way
-   * back closes it. For a card that is a screen of its own, as a contributor's ride is, where
-   * closing means leaving it. On for every other card: down from Low, it closes.
+   * back closes it. For a card that is a screen of its own, as a contributor's ride is and the
+   * public map's trip, where closing means leaving it. On for every other card: down from Low, it closes.
    */
   closesOnPull?: boolean;
   /**
@@ -137,7 +146,7 @@ const FLOATS_AT = {
  *
  * Its siblings: sheet-gesture.ts decides the heights and the drags, and
  * measures the status bar; use-sheet-gestures.ts binds the finger, the mouse
- * and the wheel; features/studio/panels/sheet-header.tsx is a card's ✕ header;
+ * and the wheel; features/studio/common/reading-sheet.tsx is the studio's;
  * features/routes/map/sheet-room.ts is the room the sheet leaves the camera.
  *
  * A page that builds its own Tailwind with source(none) must @source this file: its
@@ -154,6 +163,7 @@ export function BottomSheet({
   height,
   fits = false,
   closesOnPull = true,
+  isResting = false,
   shape = CARD_SHAPE,
   handle = 'shown',
   children,
@@ -171,14 +181,15 @@ export function BottomSheet({
     const sheet = own.current;
     const content = contentRef.current;
     if (!fits || !sheet || !content) return;
-    const measure = () =>
-      setFit({
-        mapPx: sheet.offsetHeight,
-        contentPx:
-          (handleRef.current?.offsetHeight ?? 0) +
-          (headRef.current?.offsetHeight ?? 0) +
-          raisedHeightOf(content),
-      });
+    const measure = () => {
+      const contentPx =
+        (handleRef.current?.offsetHeight ?? 0) +
+        (headRef.current?.offsetHeight ?? 0) +
+        raisedHeightOf(content);
+      setFit({ mapPx: sheet.offsetHeight, contentPx });
+      // Written here, not rendered: the camera may read it as the card opens, before the render.
+      sheet.dataset.fitPx = String(contentPx);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     for (const el of [sheet, headRef.current, content]) if (el) observer.observe(el);
@@ -207,11 +218,11 @@ export function BottomSheet({
   // new, and without this it would show at full height for a moment and glide down to its height.
   // Never changed after, so React leaves the drag's and the glide's --sheet-y alone.
   const [opensAt] = useState<CSSProperties>(() => ({ '--sheet-y': slide(snap, shape) }));
-  useDialogFocus(own, hidden);
+  useDialogFocus(own, hidden || isResting);
   // A sheet left open under an inert page (the studio's other maps) is out of reach, Escape too.
   useEscape(() => {
     if (!own.current?.closest('[inert]')) onClose();
-  }, !hidden);
+  }, !hidden && !isResting);
 
   /**
    * Where the sheet slides to (--sheet-y does not pass down: map-frame.css).
@@ -272,7 +283,7 @@ export function BottomSheet({
     docked,
     fitted,
     shape,
-    closesOnPull,
+    closesOnPull: closesOnPull && !isResting,
   });
   const handleLabel = handleLabelFor(snap, isStepUp(snap));
 
@@ -288,7 +299,7 @@ export function BottomSheet({
   return (
     <div
       ref={setRefs}
-      role="dialog"
+      role={isResting ? 'region' : 'dialog'}
       aria-label={label}
       tabIndex={-1}
       data-testid={testId}
@@ -296,8 +307,10 @@ export function BottomSheet({
       data-whole-at-low={isWholeAtLow || undefined}
       data-reaches-top={reachesTop || undefined}
       data-floats={floats}
+      data-resting={isResting || undefined}
       data-low-px={shape.lowPx}
       data-max-full={shape.isMaxFull || undefined}
+      data-strip-px={shape.stripPx}
       hidden={hidden}
       style={opensAt}
       onPointerDown={onPointerDown}
@@ -305,7 +318,7 @@ export function BottomSheet({
         // Docked, it casts BottomSheet/TopShadow (3817:6007) up onto the map;
         // floating as a card, its own shadow-xl takes over.
         'absolute inset-0 z-10 flex flex-col overflow-clip bg-surface shadow-bottom-sheet-top-shadow outline-none ' +
-        'pb-[env(safe-area-inset-bottom)] ' +
+        'pb-[var(--map-safe-bottom,env(safe-area-inset-bottom))] ' +
         // Its own layer, so a move is the compositor's alone: no repaint of what it holds.
         'translate-y-(--sheet-y) will-change-[translate] motion-reduce:transition-none ' +
         (dragging ? '' : 'transition-[translate] duration-sheet ease-enter ') +
@@ -332,7 +345,7 @@ export function BottomSheet({
       </div>
       <div
         ref={bodyRef}
-        onFocus={onBodyFocus}
+        onFocus={isResting ? undefined : onBodyFocus}
         // At full, no bounce at the list's ends: a pull down at its top moves the sheet instead.
         className={
           'min-h-0 flex-1 scrollbar-none sheet-floating:touch-auto sheet-floating:overflow-y-auto [&::-webkit-scrollbar]:hidden ' +
@@ -362,7 +375,7 @@ const HANDLE = {
 function fullBodyStyle(shape: SheetShape): CSSProperties {
   return shape.isMaxFull
     ? { paddingTop: 'var(--map-safe-top)' }
-    : { paddingBottom: 'calc(var(--map-safe-top) + ' + MAX_STRIP_PX + 'px)' };
+    : { paddingBottom: maxGapCss(shape) };
 }
 
 /** The handle's spoken name: the height, and which way Enter steps it a third (stepFrom). */

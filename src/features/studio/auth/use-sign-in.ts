@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { authErrorMessage } from './auth-error-message';
+import { authProblem, type AuthProblem } from './auth-problem';
 import { useCaptcha } from './use-captcha';
 import { getSupabase, supabaseConfigError } from '../data/supabase';
 
@@ -16,26 +16,25 @@ export type SignInMode = 'signin' | 'forgot';
  * that can finish it; landing there is handled by usePasswordRecovery and
  * ResetPassword, not here.
  */
-export function useSignIn(notice: string | null) {
+export function useSignIn(linkProblem: string | null) {
   const [mode, setMode] = useState<SignInMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [isSent, setIsSent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // Said on opening, such as why a reset link was refused: not about what was typed, so the
-  // fields stay as they are. Gone once the person tries again or switches.
-  const [openingNotice, setOpeningNotice] = useState<string | null>(notice);
+  const [problem, setProblem] = useState<AuthProblem | null>(null);
+  // Said on opening, not about what was typed. Gone once the person tries again or switches.
+  const [openingProblem, setOpeningProblem] = useState<string | null>(linkProblem);
   const captcha = useCaptcha();
 
   async function submit() {
     setIsBusy(true);
-    setError(null);
-    setOpeningNotice(null);
+    setProblem(null);
+    setOpeningProblem(null);
 
     const supabase = getSupabase();
     if (!supabase) {
-      setError(supabaseConfigError);
+      setProblem(supabaseConfigError ? { kind: 'other', message: supabaseConfigError } : null);
       setIsBusy(false);
       return;
     }
@@ -47,7 +46,7 @@ export function useSignIn(notice: string | null) {
         options: captcha.takeToken(),
       });
       if (error) {
-        setError(authErrorMessage(error, 'That email and password do not match an account.'));
+        setProblem(authProblem(error, 'That email and password do not match an account.'));
       }
       // On success an editor's session replaces this card (useEditorSession).
       // Ready again either way: an account that is not an editor is signed
@@ -62,7 +61,7 @@ export function useSignIn(notice: string | null) {
       ...captcha.takeToken(),
     });
     if (error) {
-      setError(authErrorMessage(error, 'That email was not accepted. Check it and try again.'));
+      setProblem(authProblem(error, 'That email was not accepted. Check it and try again.'));
       setIsBusy(false);
       return;
     }
@@ -72,8 +71,8 @@ export function useSignIn(notice: string | null) {
 
   function switchMode(next: SignInMode) {
     setMode(next);
-    setError(null);
-    setOpeningNotice(null);
+    setProblem(null);
+    setOpeningProblem(null);
     setPassword('');
   }
 
@@ -91,8 +90,8 @@ export function useSignIn(notice: string | null) {
     setPassword,
     isBusy,
     isSent,
-    error,
-    notice: openingNotice,
+    problem,
+    linkProblem: openingProblem,
     captcha,
     submit,
     switchMode,

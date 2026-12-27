@@ -1,0 +1,116 @@
+# The error reports' alarms and weekly digest (docs/adr/0020-pages-send-anonymous-error-reports.md).
+# Every hour it reads the reports the pages sent, from Workers Analytics Engine, and keeps:
+#   - one issue labelled `error-alarm` for each error that is new and frequent, or has jumped, at
+#     most 3 new ones a run; it closes after 7 days with none, and `wontfix` on a closed one mutes it;
+#   - one issue labelled `error-digest` for each week that ended, with its 20 commonest errors.
+#
+# Anyone can send a report, and this repository is public, so scripts/watch/error-text.mjs decides
+# what an issue may hold of one. No value from a report reaches a shell or this file.
+#
+# It writes issues only from `main`. Anything else is a dry run, in a job that can't write: a pull
+# request from this repository that changes these files, "Run workflow" on another branch, or with
+# "preview" ticked, which reads the reports of staging and the Previews. A pull request from a fork
+# runs nothing.
+#
+# THE OWNER'S SETUP: a Cloudflare API token that can only read analytics (docs/operations.md,
+# Rotating a key), as the repository secret CLOUDFLARE_ANALYTICS_TOKEN. CLOUDFLARE_ACCOUNT_ID is
+# there already (deploy.yml). Until both are, every run says so in a notice and ends green.
+name: Error reports
+
+on:
+  schedule:
+    # Every hour, off its start, when GitHub delays or drops scheduled runs the most. Each run reads
+    # the last 3 hours, so a late one misses little.
+    - cron: '41 * * * *'
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Print what staging's and the Previews' reports would open, and write nothing"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - .github/workflows/error-reports.yml
+      - scripts/watch/**
+
+permissions: {}
+
+concurrency:
+  group: error-reports-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  issues:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/watch
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Read the reports, and keep the alarms and the digest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ERRORS_WRITE: '1'
+        run: node scripts/watch/errors.mjs
+
+  dry-run:
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      || github.event_name == 'workflow_dispatch'
+      && (github.ref != 'refs/heads/main' || inputs.preview)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/watch
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Print what a run would do
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ERRORS_SOURCE: ${{ (inputs.preview || github.event_name == 'pull_request') && 'preview' || 'production' }}
+        run: node scripts/watch/errors.mjs
+
+  # When the run failed: opens or updates this workflow's `alert` issue (scripts/watch).
+  alert:
+    needs: issues
+    if: failure() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/watch
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Open or update the alert issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          WORKFLOW_FILE: error-reports.yml
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/watch/report-failed-run.mjs

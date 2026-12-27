@@ -5,6 +5,8 @@ date: 2026-10-27
 
 # Para serves its own basemap
 
+> Amended 2026-12-18: with the site's move to `para.ph`, the tiles host in `.env.production` is `tiles.para.ph`, and `EXTRA_ORIGINS` names `https://para.ph`. `tiles.para-commute.org` keeps answering for 3 months, then goes (`.scratch/para-ph-domain/README.md`). The rest stands.
+
 Every commuter's map drew its streets, buildings and place names from
 OpenFreeMap (`tiles.openfreemap.org`): the Monochrome, Colour and Fiord designs
 are its Positron, Liberty and Fiord styles. OpenFreeMap is free, run on
@@ -40,7 +42,8 @@ configured host.
   `tiles.para-commute.org`, a domain of Para's own, so Cloudflare's edge cache
   is on (on `workers.dev` it is off and every tile is an R2 read). The host in
   `.env.production` and `EXTRA_ORIGINS` in `workers/tiles/wrangler.jsonc` change
-  together. The `workers.dev` address keeps answering, but nothing points at it.
+  together. The `workers.dev` address is off: the edge cache and the rate limit work
+  only on a zone, and nothing pointed at it.
 - **Phones keep OpenFreeMap's cached tiles** under the same cache name until
   they age out (30 days) or the 1,000-entry cap pushes them out; the first view
   on our host downloads its tiles once.
@@ -49,6 +52,16 @@ configured host.
   OpenFreeMap (no longer the provider) and adds © OpenMapTiles, each with its
   link. The Worker's styles carry no source `attribution`, so nothing repeats
   them; they are served to Para's own origins only.
+  The pages' maps put the Map Data Source sheet in that corner's place. The studio
+  and the contributor page open it from an ⓘ on the map. The public map has no
+  ⓘ: it opens with a short line of the same credits in its bottom corner, and
+  the Map Style card's last row, Map data sources, opens the sheet. That is what
+  OpenStreetMap's attribution guidelines allow a map that can be moved: the
+  credit in sight with nothing tapped, gone after five seconds or at the
+  reader's own move of the map, and findable in a menu from then on.
+  OpenMapTiles' licence asks for a visible credit and does not say whether it
+  may fade: the fade rests on OpenStreetMap's guidelines alone. Where the
+  sheet's or the card's code can't be fetched, MapLibre's corner comes back.
 - **Satellite and Terrain stay as they were.** The studio's two extra designs
   read their own providers (`studio-basemaps.ts`).
 - **Tests.** The browser suites stub `tiles.openfreemap.org`, so they must run

@@ -23,10 +23,8 @@ export function useHiddenGaps(
       const recording = currentRef.current;
       hiddenAt = null;
       if (from === null || !recording) return;
-      keep({
-        ...recording,
-        gaps: [...recording.gaps, { from, to: Date.now(), reasons: ['hidden'] }],
-      });
+      const gaps = [...recording.gaps, { from, to: Date.now(), reasons: ['hidden' as const] }];
+      keep({ ...recording, gaps });
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);

@@ -9,7 +9,7 @@ const meta = {
   // At the sidebar's width, 348 inside its 16 each side.
   decorators: [
     (Story) => (
-      <div className="w-95 bg-surface p-4">
+      <div className="w-95 bg-para-surface-default p-4">
         <Story />
       </div>
     ),
@@ -22,9 +22,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** A new jeepney route: the lines and P2P are left out of the choices. Picking one hands it back. */
-export const Jeepney: Story = {
+export const Jeep: Story = {
   play: async ({ args, canvasElement }) => {
-    const mode = within(canvasElement).getByRole('combobox', { name: 'Transportation mode' });
+    const mode = within(canvasElement).getByRole('combobox', { name: 'Vehicle' });
     await expect(mode).toBeEnabled();
     await expect(within(mode).queryByRole('option', { name: 'Ferry' })).toBeNull();
     await expect(within(mode).queryByRole('option', { name: 'P2P bus' })).toBeNull();
@@ -33,11 +33,25 @@ export const Jeepney: Story = {
   },
 };
 
+/** Drawn from a recording that does not say its ride: none is taken for it, and one is asked for. */
+export const ToChoose: Story = {
+  args: { mode: null, hint: 'The recording does not say. Choose the one you know.' },
+  play: async ({ args, canvasElement }) => {
+    const mode = within(canvasElement).getByRole('combobox', { name: 'Vehicle' });
+    await expect(mode).toHaveDisplayValue('Choose one');
+    await expect(mode).toHaveAccessibleDescription(
+      'The recording does not say. Choose the one you know.',
+    );
+    await userEvent.selectOptions(mode, 'Jeep');
+    await expect(args.onChange).toHaveBeenCalledWith('jeepney');
+  },
+};
+
 /** A route saved as P2P before it was retired: its mode shows, and Bus is there to switch to. */
 export const SavedAsP2P: Story = {
   args: { mode: 'p2p' },
   play: async ({ args, canvasElement }) => {
-    const mode = within(canvasElement).getByRole('combobox', { name: 'Transportation mode' });
+    const mode = within(canvasElement).getByRole('combobox', { name: 'Vehicle' });
     await expect(mode).toHaveValue('p2p');
     await expect(mode).toBeEnabled();
     await userEvent.selectOptions(mode, 'Bus');
@@ -45,11 +59,11 @@ export const SavedAsP2P: Story = {
   },
 };
 
-/** A train line, imported with its line named: its Transportation mode stays. */
+/** A train line, imported with its line named: its vehicle stays. */
 export const Train: Story = {
   args: { mode: 'lrt' },
   play: async ({ canvasElement }) => {
-    const mode = within(canvasElement).getByRole('combobox', { name: 'Transportation mode' });
+    const mode = within(canvasElement).getByRole('combobox', { name: 'Vehicle' });
     await expect(mode).toBeDisabled();
   },
 };
@@ -58,7 +72,7 @@ export const Train: Story = {
 export const Locked: Story = {
   args: { isLocked: true },
   play: async ({ canvasElement }) => {
-    const mode = within(canvasElement).getByRole('combobox', { name: 'Transportation mode' });
+    const mode = within(canvasElement).getByRole('combobox', { name: 'Vehicle' });
     await expect(mode).toBeDisabled();
   },
 };

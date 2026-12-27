@@ -11,10 +11,12 @@ export const TOAST_UNDER_FULL_CARD =
   '@max-float:group-has-[[data-testid=card][data-snap=full]:not([hidden]):not([data-floats=dock])]/map:[--toast-top:calc(env(safe-area-inset-top)+--spacing(23.5))]';
 
 /**
- * While a trip stands at full height, filling the screen with no strip of map, the toast sits 12
- * under the ends card's ⇅ so the ⇅ stays in reach: its foot is 128.5 down (12 above the card;
- * Start's part 12 + 24 + 2 + 28 + 12; ⇅ 40 centred on the hairline), with a one-line origin. A
- * trip is the one `card` that docks: a :has() inside the group's :has() is no valid selector.
+ * While a trip stands at full height (`data-reaches-top`: a Go here trip, only as tall as its
+ * steps, leaves the toast where it was), under its back button's strip of map (84, and
+ * `--trip-drop` more under the update card: trip-back-room.ts), the toast sits 12 under the ends
+ * card's ⇅ so the ⇅ stays in reach: its foot is 128.5 down the sheet (12 above the card; Start's
+ * part 12 + 24 + 2 + 28 + 12; ⇅ 40 centred on the hairline), with a one-line origin. A trip is the
+ * one `card` that docks: a :has() inside the group's :has() is no valid selector.
  */
 export const TOAST_UNDER_FULL_TRIP =
-  '@max-float:group-has-[[data-testid=card][data-floats=dock][data-snap=full]:not([hidden])]/map:[--toast-top:calc(env(safe-area-inset-top)+--spacing(35.125))]';
+  '@max-float:group-has-[[data-testid=card][data-floats=dock][data-snap=full][data-reaches-top]:not([hidden])]/map:[--toast-top:calc(env(safe-area-inset-top)+--spacing(56.125)+var(--trip-drop,0rem))]';

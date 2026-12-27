@@ -8,6 +8,7 @@
 import {
   CARD_SHAPE,
   FRAMED_SHARE,
+  fitHeightsFor,
   heightsFor,
   shownAt,
   type SheetShape,
@@ -88,15 +89,18 @@ export const FIT_ROOM_MIN_PX = 48;
  * close above Low, out above a raised sheet). Where it leaves less than
  * FIT_ROOM_MIN_PX — full height, which leaves only a strip of map
  * (MAX_STRIP_PX) — at framedAt's, so the route is there to see as it comes
- * down.
+ * down. A trip as tall as its own steps (Go here's) opens at that height, so
+ * the route is framed over it there.
  */
 export function roomBeside(map: HTMLElement, dock: HTMLElement | null, snap: Snap): Room {
   if (!dock || dock.hidden) return roomFromRects(map.getBoundingClientRect(), null, 0, 0, snap);
+  // Fitted, with a strip of map always kept over it: never so tall that no route fits above.
+  const isFramedAsIs = dock.dataset.fitPx !== undefined && !dock.hasAttribute('data-max-full');
   return roomFromRects(
     map.getBoundingClientRect(),
     dock.getBoundingClientRect(),
     showsAt(dock, snap),
-    showsAt(dock, framedAt(snap)),
+    showsAt(dock, isFramedAsIs ? snap : framedAt(snap)),
     snap,
   );
 }
@@ -136,21 +140,28 @@ export function roomFromRects(
 
 /**
  * How much of a docked sheet shows at `snap`: below full height, lifted clear
- * of a phone's home indicator by its bottom padding, as `slide` lifts it.
+ * of a phone's home indicator by its bottom padding, as `slide` lifts it, and so is a fitted
+ * sheet short of the map's top at its own full height.
  */
 function showsAt(sheet: HTMLElement, snap: Snap): number {
   const h = sheet.offsetHeight;
-  const heights = heightsFor(h, shapeOf(sheet));
-  if (snap === 'full') return shownAt('full', h, heights);
-  return shownAt(snap, h, heights) + (parseFloat(getComputedStyle(sheet).paddingBottom) || 0);
+  const shape = shapeOf(sheet);
+  const ends = heightsFor(h, shape);
+  const { fitPx } = sheet.dataset;
+  const heights = fitPx === undefined ? ends : fitHeightsFor(h, Number(fitPx), shape);
+  const shown =
+    shownAt(snap, h, heights) + (parseFloat(getComputedStyle(sheet).paddingBottom) || 0);
+  return snap === 'full' ? Math.min(shown, ends.full) : shown;
 }
 
 /** The sheet's own Low and full height, as BottomSheet writes them on it (its `shape`). */
 function shapeOf(sheet: HTMLElement): SheetShape {
   const lowPx = Number(sheet.dataset.lowPx);
+  const stripPx = Number(sheet.dataset.stripPx);
   return {
     lowPx: Number.isFinite(lowPx) && lowPx > 0 ? lowPx : CARD_SHAPE.lowPx,
     isMaxFull: sheet.hasAttribute('data-max-full'),
+    stripPx: stripPx > 0 ? stripPx : undefined,
   };
 }
 
@@ -188,10 +199,12 @@ export function isMapOutOfSight(map: HTMLElement): boolean {
   if (sheets.some((sheet) => sheet.getAnimations().length > 0)) return true;
   const under = map.getBoundingClientRect();
   // Docked along the bottom, as wide as the map: at full height whatever strip it leaves, which
-  // a tall status bar widens; else with its top above the foot of the map's top tenth.
+  // a tall status bar widens, unless a fitted one is shorter than that; else with its top above the
+  // foot of the map's top tenth.
   return sheets.some((sheet) => {
     const over = sheet.getBoundingClientRect();
     if (sheet.dataset.snap === 'low' || over.width < under.width - 1) return false;
-    return sheet.dataset.snap === 'full' || over.top - under.top < under.height * COVERED_ABOVE;
+    const isAtTop = sheet.dataset.snap === 'full' && sheet.dataset.reachesTop !== undefined;
+    return isAtTop || over.top - under.top < under.height * COVERED_ABOVE;
   });
 }

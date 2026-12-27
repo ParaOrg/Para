@@ -1,7 +1,7 @@
 // The word on SWITCH (src/features/routes/model/departures.ts, wayWord) and a
 // train's bound (src/features/routes/model/rail-codes.ts, railBound): on the
 // LRT and MRT, SWITCH says the way the train runs, as riders and the
-// operators say it, not Papunta and Pabalik (the owner's ask of 2026-10-15).
+// operators say it (the owner's ask of 2026-10-15); anything else says Vice Versa (2026-12-15).
 // LRT-1 and MRT-3 run north–south; LRT-2 runs east–west.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/train-bound-test.mjs
@@ -69,12 +69,13 @@ test('with no name, the route’s name read the way the direction rides it', () 
   assert.equal(railBound(v), 'Northbound');
 });
 
-test('SWITCH says Papunta and Pabalik for jeeps, and when nothing is on show', () => {
+test('SWITCH says Vice Versa for jeeps, either way round, and when nothing is on show', () => {
   const jeep = direction('Tala → SM Fairview', 'Tala – SM Fairview', null);
-  assert.equal(wayWord(false, [jeep]), 'Papunta');
-  assert.equal(wayWord(true, [jeep]), 'Pabalik');
-  assert.equal(wayWord(false, []), 'Papunta');
-  assert.equal(wayWord(true, []), 'Pabalik');
+  const back = direction('SM Fairview → Tala', 'Tala – SM Fairview', null, true);
+  assert.equal(wayWord([jeep]), 'Vice Versa');
+  assert.equal(wayWord([back]), 'Vice Versa');
+  assert.equal(wayWord([]), 'Vice Versa');
+  assert.equal(switchWord([jeep]), 'Vice Versa');
 });
 
 test('SWITCH says a train’s bound, whichever way round is showing', () => {
@@ -82,13 +83,13 @@ test('SWITCH says a train’s bound, whichever way round is showing', () => {
     direction('North Avenue → Taft Avenue', 'North Avenue – Taft Avenue', 'MRT-3'),
     direction('Taft Avenue → North Avenue', 'North Avenue – Taft Avenue', 'MRT-3', true),
   ];
-  assert.equal(wayWord(false, [mrtSouth]), 'Southbound');
-  assert.equal(wayWord(true, [mrtNorth]), 'Northbound');
+  assert.equal(wayWord([mrtSouth]), 'Southbound');
+  assert.equal(wayWord([mrtNorth]), 'Northbound');
   const lrt2East = direction('Recto → Antipolo', 'Antipolo – Recto', 'LRT-2', true);
-  assert.equal(wayWord(true, [lrt2East]), 'Eastbound');
+  assert.equal(wayWord([lrt2East]), 'Eastbound');
 });
 
-test('one word fits every direction on show: mixed lists keep Papunta and Pabalik', () => {
+test('one word fits every direction on show: mixed lists say Vice Versa', () => {
   const mrtSouth = direction('North Avenue → Taft Avenue', 'North Avenue – Taft Avenue', 'MRT-3');
   const lrt2West = direction('Antipolo → Recto', 'Antipolo – Recto', 'LRT-2');
   const lrt1South = direction(
@@ -99,21 +100,18 @@ test('one word fits every direction on show: mixed lists keep Papunta and Pabali
   const jeep = direction('Cubao → Tala', 'Cubao – Tala', null);
   const ferry = direction('Escolta → Pinagbuhatan', 'Escolta – Pinagbuhatan', 'PRFS');
   // Two lines bound the same way share the word.
-  assert.equal(wayWord(false, [mrtSouth, lrt1South]), 'Southbound');
-  // Bound different ways, or a train with a jeep or the ferry: the jeep words.
-  assert.equal(wayWord(false, [mrtSouth, lrt2West]), 'Papunta');
-  assert.equal(wayWord(true, [mrtSouth, jeep]), 'Pabalik');
-  assert.equal(wayWord(false, [ferry]), 'Papunta');
+  assert.equal(wayWord([mrtSouth, lrt1South]), 'Southbound');
+  // Bound different ways, or a train with a jeep or the ferry: the jeeps' word.
+  assert.equal(wayWord([mrtSouth, lrt2West]), 'Vice Versa');
+  assert.equal(wayWord([mrtSouth, jeep]), 'Vice Versa');
+  assert.equal(wayWord([ferry]), 'Vice Versa');
 });
 
-test('SWITCH names the way a tap leads to: Pabalik over Papunta, the other bound on a train', () => {
-  const jeep = direction('Tala → SM Fairview', 'Tala – SM Fairview', null);
-  assert.equal(switchWord(false, [jeep]), 'Pabalik');
-  assert.equal(switchWord(true, [jeep]), 'Papunta');
+test('SWITCH names the way a tap leads to on a train: the other bound', () => {
   const mrtSouth = direction('North Avenue → Taft Avenue', 'North Avenue – Taft Avenue', 'MRT-3');
-  assert.equal(switchWord(false, [mrtSouth]), 'Northbound');
+  assert.equal(switchWord([mrtSouth]), 'Northbound');
   const lrt2East = direction('Recto → Antipolo', 'Antipolo – Recto', 'LRT-2', true);
-  assert.equal(switchWord(true, [lrt2East]), 'Westbound');
+  assert.equal(switchWord([lrt2East]), 'Westbound');
   const lrt2West = direction('Antipolo → Recto', 'Antipolo – Recto', 'LRT-2');
-  assert.equal(switchWord(false, [mrtSouth, lrt2West]), 'Pabalik');
+  assert.equal(switchWord([mrtSouth, lrt2West]), 'Vice Versa');
 });

@@ -3,12 +3,12 @@ import { createHmac } from 'node:crypto';
 export const PREVIEW_USER_ID = '00000000-0000-0000-0000-0000000000e1';
 // Public demo credential for a disposable database; never used by deployed Para.
 export const PREVIEW_JWT_SECRET = 'para-isolated-preview-only-signing-key-2026';
-export function previewToken(role = 'authenticated') {
+export function previewToken(role = 'authenticated', sub = PREVIEW_USER_ID) {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const payload = {
     role,
     aud: 'authenticated',
-    sub: PREVIEW_USER_ID,
+    sub,
     email: 'preview@para.test',
     exp: Math.floor(Date.now() / 1000) + 86400,
   };

@@ -1,7 +1,7 @@
 import { useRef, useState, type RefObject } from 'react';
 
 import { distanceOf } from './recording-figures';
-import { fixOfRow } from './recording-fixes';
+import { fixesOfRide } from './recording-fixes';
 import type { Phase, RecordingDetails } from './recording-state';
 import { savedRecording } from './recording-transitions';
 import { clearNativeFixes } from '../native-bridge/native-fixes';
@@ -38,7 +38,7 @@ export interface RecordingSave {
  */
 async function keptDistance(recording: Recording): Promise<Pick<Recording, 'distanceM'>> {
   try {
-    const distanceM = distanceOf(recording, (await loadFixes(recording.id)).map(fixOfRow));
+    const distanceM = distanceOf(recording, fixesOfRide(recording, await loadFixes(recording.id)));
     return Number.isFinite(distanceM) ? { distanceM } : {};
   } catch (error) {
     console.warn("A recording's distance could not be worked out as it was saved.", error);

@@ -1,22 +1,26 @@
 import type { OldParaMode, OldParaRouteSummary } from './old-para-route-schema';
 
 const MODE_LABEL: Record<OldParaMode, string> = {
-  jeepney: 'Jeepney',
+  jeepney: 'Jeep',
   uv: 'UV Express',
   bus: 'Bus',
 };
 
-type RouteFacts = Pick<OldParaRouteSummary, 'paraId' | 'mode' | 'isVerified' | 'coarse'>;
+interface RouteFacts extends Pick<OldParaRouteSummary, 'paraId' | 'mode' | 'coarse'> {
+  /** Null where something beside it says so. */
+  isVerified: boolean | null;
+}
 
 /**
- * A route's line of facts in a list, so none rests on colour: "Jeepney · PARA-0001 · Verified",
+ * A route's line of facts in a list, so none rests on colour: "Jeep · PARA-0001 · Verified",
  * with "No line" where the old app has none.
  */
 export function oldParaRouteFacts(route: RouteFacts): string {
+  const verified = route.isVerified ? 'Verified' : 'Unverified';
   return [
     MODE_LABEL[route.mode],
     route.paraId,
-    route.isVerified ? 'Verified' : 'Unverified',
+    route.isVerified === null ? null : verified,
     route.coarse ? null : 'No line',
   ]
     .filter((fact) => fact !== null)

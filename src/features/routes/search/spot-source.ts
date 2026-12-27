@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 
-import type { LngLat } from '@/shared/utils/geo';
+import type { BBox, LngLat } from '@/shared/utils/geo';
+
+import type { MatchQuality } from '../model/place-search';
 
 /** A result from another source, listed after the places and landmarks: camera-only. */
 export interface Spot {
@@ -10,20 +12,30 @@ export interface Spot {
   /** What it is and where it comes from, under its name: "Restaurant · Overture". */
   detail: string;
   point: LngLat;
+  /** What a pick fits the camera to (a street's length); without one, the camera looks at `point`. */
+  box?: BBox;
 }
 
 export interface SpotMatch {
   spot: Spot;
+  /** How well it matched, where the source says: the commuter's streets are listed among areas. */
+  quality?: MatchQuality;
   /** Straight-line metres from where the search was made; null without a location. */
   distanceM: number | null;
 }
 
 /**
- * More results for place search, from the caller (the studio's stores): read on the first
- * letter, as the landmarks are, and listed after them. A pick only moves the camera.
+ * More results for place search, from the caller (the studio's stores and streets, the public
+ * map's streets): read on the first letter, as the landmarks are, and listed after them. A pick
+ * only moves the camera.
  */
 export interface SpotSource {
   status: 'idle' | 'loading' | 'ready' | 'failed';
+  /**
+   * The status the line under a query's results shows, where it depends on the query: a street
+   * file that failed fails only the queries that need it. Left out, `status`.
+   */
+  statusFor?: (query: string) => SpotSource['status'];
   /** Read them, once: nothing while loading, loaded or failed. */
   ask: () => void;
   /** Read them again after a failure. */

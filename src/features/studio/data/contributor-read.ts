@@ -29,7 +29,7 @@ export async function fetchContributor(contributorId: string): Promise<Contribut
   ]);
   if (phone.error) throw new Error(`The phone could not be read: ${phone.error.message}`);
   if (uploads.error)
-    throw new Error(`The phone's uploads could not be counted: ${uploads.error.message}`);
+    throw new Error(`The phone's recordings could not be counted: ${uploads.error.message}`);
   const block = blockSchema.parse(phone.data);
   return {
     uploadCount: uploads.count ?? 0,

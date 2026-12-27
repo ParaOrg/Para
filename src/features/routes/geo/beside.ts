@@ -52,13 +52,15 @@ export interface Beside {
  * of it at least BESIDE_ALONG_M long, the box on that side of the line where
  * the leg comes nearest, and the line turning no more than BESIDE_TURN_DEG
  * there. The stretch is the part of that leg level with the box. Null when it
- * never does.
+ * never does. `mayStop`, asked where a leg comes nearest, turns one away: a
+ * box with a bound takes only a leg going its way (bound-rule.ts).
  */
 export function besideAt(
   line: readonly LngLat[],
   ring: Ring,
   side: Side,
   withinM = BESIDE_WITHIN_M,
+  mayStop: (metres: number) => boolean = () => true,
 ): Beside | null {
   if (line.length < 2 || ring.length < 3) return null;
   if (!bboxesOverlap(lineBounds(line), bboxOf(ring, withinM + 1))) return null;
@@ -70,7 +72,8 @@ export function besideAt(
     // A turn of exactly 45° is allowed: the margin is for rounding.
     if (
       near.side !== side ||
-      turnAt(line, along, near.metres, TURN_SPAN_M) > BESIDE_TURN_DEG + 1e-6
+      turnAt(line, along, near.metres, TURN_SPAN_M) > BESIDE_TURN_DEG + 1e-6 ||
+      !mayStop(near.metres)
     )
       continue;
     const level = levelWith(line, along, ring, near);

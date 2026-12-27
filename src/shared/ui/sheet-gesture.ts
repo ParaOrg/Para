@@ -82,8 +82,7 @@ export const LOW_PX = 133;
  * bar's height, where the page runs behind it, and this strip under it, so
  * the commuter keeps their place: the owner's pick.
  */
-export const MAX_STRIP_PX = 24;
-const MAX_GAP_CSS = `calc(var(--map-safe-top) + ${MAX_STRIP_PX}px)`;
+const MAX_STRIP_PX = 24;
 
 /**
  * The status bar's height as the page reads it (BottomSheet measures it): 0
@@ -111,29 +110,29 @@ export function measureSafeTop(sheet: Element | null) {
   probe.remove();
 }
 
-/**
- * A sheet's own Low and full height, where they differ from every other card's: the route list's
- * Low shows its first card, and its full height fills the screen (BottomSheet's `shape`).
- */
+/** A sheet's own Low and full height, where they differ from every card's (BottomSheet's `shape`). */
 export interface SheetShape {
   /** What Low shows, in px. */
   lowPx: number;
   /** Whether full height fills the screen, leaving no strip of map. */
   isMaxFull: boolean;
+  /** The strip of map full height leaves, where it is not MAX_STRIP_PX. */
+  stripPx?: number;
 }
 
 /** Every card's shape but the route list's: LOW_PX at Low, a strip of map above full height. */
 export const CARD_SHAPE: SheetShape = { lowPx: LOW_PX, isMaxFull: false };
 
 /** What full height leaves of the map above the sheet, as a CSS length. */
-const maxGapCss = (shape: SheetShape) => (shape.isMaxFull ? '0px' : MAX_GAP_CSS);
+export const maxGapCss = ({ isMaxFull, stripPx = MAX_STRIP_PX }: SheetShape) =>
+  isMaxFull ? '0px' : `calc(var(--map-safe-top) + ${stripPx}px)`;
 
 /** What a sheet `h` tall, the map's height, shows at its two ends: Low and full. */
 export function heightsFor(
   h: number,
   shape: SheetShape = CARD_SHAPE,
 ): { low: number; full: number } {
-  const full = shape.isMaxFull ? h : Math.max(0, h - safeTop - MAX_STRIP_PX);
+  const full = shape.isMaxFull ? h : Math.max(0, h - safeTop - (shape.stripPx ?? MAX_STRIP_PX));
   // A tall Low (the route list's) on a short map, a phone on its side: never above the framed height.
   return { low: Math.min(shape.lowPx, Math.round(h * FRAMED_SHARE), full), full };
 }
@@ -178,17 +177,17 @@ export function slide(snap: Snap, shape: SheetShape = CARD_SHAPE): string {
   // Below full its bottom padding is off the screen: what shows stands clear
   // of a phone's home indicator by lifting it that much.
   // Low: never above the framed height, as heightsFor has it.
-  const low = `calc(100% - min(${shape.lowPx}px, ${Math.round(FRAMED_SHARE * 100)}%) - env(safe-area-inset-bottom))`;
+  const low = `calc(100% - min(${shape.lowPx}px, ${Math.round(FRAMED_SHARE * 100)}%) - var(--map-safe-bottom,env(safe-area-inset-bottom)))`;
   // A share of the map, never below this sheet's own Low: sheets share one height, and the route
   // list's Low stands higher than a card's.
   if (typeof snap === 'number')
-    return `max(${gap}, min(calc(${(1 - snap) * 100}% - env(safe-area-inset-bottom)), ${low}))`;
+    return `max(${gap}, min(calc(${(1 - snap) * 100}% - var(--map-safe-bottom,env(safe-area-inset-bottom))), ${low}))`;
   return low;
 }
 
 /** How far down a sheet slides while `shown` px of it follow a finger. Never above full's top. */
 export function slideShowing(shown: number, shape: SheetShape = CARD_SHAPE): string {
-  return `max(${maxGapCss(shape)}, calc(100% - ${shown}px - env(safe-area-inset-bottom)))`;
+  return `max(${maxGapCss(shape)}, calc(100% - ${shown}px - var(--map-safe-bottom,env(safe-area-inset-bottom))))`;
 }
 
 /**

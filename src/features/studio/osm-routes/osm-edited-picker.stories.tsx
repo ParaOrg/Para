@@ -8,7 +8,7 @@ const meta = {
   component: OsmEditedPicker,
   decorators: [
     (Story) => (
-      <div className="w-fit rounded-xl border border-stroke-secondary bg-bg-surface shadow-large">
+      <div className="w-86 rounded-2xl bg-para-surface-raised p-3 shadow-large">
         <Story />
       </div>
     ),
@@ -19,7 +19,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Last 90 days chosen: its range filled on the month (4999:3653). */
+/** Last 90 days chosen: its range filled on the month (Figma 71:815). */
 export const Preset: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);

@@ -8,7 +8,7 @@ const meta = {
   component: LoopToggle,
   decorators: [
     (Story) => (
-      <div className="w-md bg-surface p-6">
+      <div className="w-md bg-para-surface-default p-6">
         <Story />
       </div>
     ),

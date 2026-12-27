@@ -4,8 +4,8 @@ import { useEscape } from '@/shared/hooks/use-escape';
 import { cn } from '@/shared/utils/cn';
 
 import { Coachmark, type CoachmarkFrame, type CoachmarkTarget } from './coachmark';
-import { TUTORIAL_STEPS, type TutorialDemo, type TutorialTarget } from './tutorial-steps';
-import { START_BUTTON_ATTR } from '../common/data-attributes';
+import { findTarget } from './find-target';
+import { TUTORIAL_STEPS, type TutorialDemo } from './tutorial-steps';
 import { RecordingScreen } from '../screens/recording-screen';
 
 interface TutorialProps {
@@ -42,14 +42,8 @@ const DEMO_FIGURES = { elapsedSeconds: 0, distanceM: 0 };
 
 const doNothing = () => undefined;
 
-/** The step's control on the page, or null while it is not drawn yet. */
-function findTarget(target: TutorialTarget): Element | null {
-  if (target.kind === 'start') return document.querySelector(`[${START_BUTTON_ATTR}]`);
-  return document.querySelector(`button[aria-label="${target.name}"]`);
-}
-
 /**
- * The tutorial (Figma 4530:3552), from Record's ?: seven coachmarks, one control each. Start
+ * The tutorial (Figma 4530:3552), from Record's ?: six coachmarks, one control each. Start
  * tracking is pointed at on Record itself; the rest on a demo recording drawn in its place, with
  * nothing recorded, no location asked for, and no control that does anything. The page shows the
  * demo's Flag a stop where a recording's goes (onDemoChange). Leaving at any step is back on Record.
@@ -61,7 +55,6 @@ export function Tutorial({ onDemoChange, onClose }: TutorialProps) {
   const [place, setPlace] = useState<CoachmarkPlace | null>(null);
   // Escape leaves at any moment, a step's card drawn or not.
   useEscape(onClose, true);
-  const discardRef = useRef<HTMLButtonElement>(null);
   const creditsRef = useRef<HTMLButtonElement>(null);
 
   // The control's box, measured while it settles (the demo's card and the map's column move into
@@ -147,10 +140,12 @@ export function Tutorial({ onDemoChange, onClose }: TutorialProps) {
             onResume={doNothing}
             onModeSwitch={doNothing}
             onFinish={doNothing}
-            onAskToStop={doNothing}
-            discardButtonRef={discardRef}
-            isCardFolded={false}
-            onCardFoldedChange={doNothing}
+            isLimitNear={false}
+            locationProblem={null}
+            isSakayAsked={false}
+            onStayOnLakad={doNothing}
+            isFolded={false}
+            onFoldedChange={doNothing}
             onOpenCredits={doNothing}
             creditsButtonRef={creditsRef}
           />

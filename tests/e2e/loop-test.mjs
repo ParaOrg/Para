@@ -22,7 +22,7 @@
 // the loop's line under it, and what needs the card skips.
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
-import { BASE, bareStyle, emptyMapPoint, harness } from './lib/harness.mjs';
+import { BASE, bareStyle, harness, tripBack } from './lib/harness.mjs';
 
 const NO_TILES = !!process.env.PARA_NO_TILES;
 const { check, tally } = harness();
@@ -289,16 +289,14 @@ const bareCircles = (page) =>
 const near = (value, metres) => Math.abs(value - metres / 1000) <= 0.16;
 /** A click on a row the sheet has scrolled out of the screen: the button's own handler, as a tap would reach it. */
 const press = (locator) => locator.evaluate((el) => el.click());
-// The trip closed as a commuter closes it: it has no ✕ (the owner, 2026-11-21), so a finger on the
-// empty map, until nothing it was opened over (a list of the routes sharing its end) is left.
+// The trip closed as a commuter closes it: the back button, and Escape for what it was opened over,
+// until nothing is left.
 const closeTrip = async (page) => {
   const open = page.locator(
     '[data-testid="card"]:not([hidden]), [data-testid="chooser"]:not([hidden])',
   );
   for (let i = 0; i < 3 && (await open.count()) > 0; i++) {
-    // At full height no map shows to tap: Escape then, which leaves a trip as the empty map does.
-    const at = await emptyMapPoint(page);
-    if (at) await page.touchscreen.tap(at.x, at.y);
+    if ((await tripBack(page).count()) > 0) await tripBack(page).tap();
     else await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
   }
@@ -658,8 +656,9 @@ const closeTrip = async (page) => {
 }
 
 // ------------------------- 4. on a wide screen: Escape in place search is the search's
-// The cards float beside the search field there, both in reach. Escape in the field clears it,
-// and must not also close the card behind it; out of the field, Escape is the card's as before.
+// The field tops the docked panel there (Figma 5393:3723) and stays over an open card, which starts
+// under it. Escape in the field closes its list, a second clears it, and neither closes the card
+// under it; out of the field, Escape is the card's as before.
 {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await serveFixture(context);
@@ -678,15 +677,37 @@ const closeTrip = async (page) => {
   await showBlock(page);
   await page.waitForTimeout(400);
 
-  const field = page.getByRole('combobox', { name: 'Search places' });
+  const field = page.getByRole('combobox', { name: 'Search', exact: true });
+  const panel = page.getByTestId('search-panel');
   const card = page.locator('[data-testid="card"]:not([hidden])');
   // The place's card is opened by a tap on its box, which a build without hotspot taps
   // (VITE_HOTSPOT_TAPS) does not take.
   const isHotspotTapOn = (await page.locator('[data-hotspot-taps="on"]').count()) > 0;
   // A build without place search (VITE_PLACE_SEARCH) has no field: nothing here to check. Read
-  // from the build's flag on the page, not the field: the bar is fetched after the map
-  // (public-map-app.tsx), so a build with search on may not have drawn it yet.
+  // from the build's flag on the page, not the field.
   const isPlaceSearchShown = (await page.locator('[data-place-search="on"]').count()) > 0;
+  if (isPlaceSearchShown) {
+    // The arrows go through every group's rows in turn, passing over the headings: the loop's own
+    // Palma Hall, then the landmark file's.
+    await field.click();
+    await field.pressSequentially('Palma');
+    await page.getByRole('group', { name: 'Places' }).waitFor({ timeout: 10000 });
+    await page.waitForTimeout(500);
+    const rows = await page.getByRole('option').evaluateAll((all) => all.map((el) => el.id));
+    const visited = [];
+    while (visited.length < rows.length) {
+      await page.keyboard.press('ArrowDown');
+      visited.push(await field.getAttribute('aria-activedescendant'));
+    }
+    const groups = await page.getByRole('listbox').getByRole('group').count();
+    check(
+      'the arrows go through the results in turn, passing over the headings',
+      groups > 1 && visited.join() === rows.join(),
+      `${groups} groups; ${visited.join(', ')} of ${rows.join(', ')}`,
+    );
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await field.evaluate((el) => el.blur());
+  }
   if (!isPlaceSearchShown) {
     console.log('SKIP  Escape in place search: hidden in this build (VITE_PLACE_SEARCH)');
   } else if (!isHotspotTapOn) {
@@ -695,23 +716,57 @@ const closeTrip = async (page) => {
     );
   } else {
     await field.waitFor({ timeout: 10000 });
+    // Results take the first card's place in the panel, and it comes back when the field is cleared.
+    await field.click();
+    await field.pressSequentially('Palma');
+    await page.getByRole('option').first().waitFor({ timeout: 10000 });
+    const listedHeight = (await panel.boundingBox())?.height ?? 0;
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await page.waitForTimeout(300);
+    const clearedHeight = (await panel.boundingBox())?.height ?? 0;
+    check(
+      'the results fill the panel, and clearing the field brings the first card back',
+      listedHeight > 200 &&
+        Math.abs(clearedHeight - 72) < 1 &&
+        (await page.getByRole('option').count()) === 0,
+      `panel ${listedHeight} tall listing, ${clearedHeight} cleared`,
+    );
+    await field.evaluate((el) => el.blur());
+
     const at = await screenOf(page, ENGINEERING.at);
     await boxDrawnAt(page, at);
     await page.mouse.click(at.x, at.y);
     await card.first().waitFor({ timeout: 15000 });
     await page.waitForTimeout(500);
+    const panelBox = await panel.boundingBox();
+    const cardBox = await card.first().boundingBox();
+    check(
+      "the field stays at the panel's top over the open card, which starts under it",
+      !!panelBox &&
+        !!cardBox &&
+        (await field.isVisible()) &&
+        Math.abs(cardBox.y - (panelBox.y + panelBox.height)) < 1,
+      JSON.stringify({ panelBox, cardBox }),
+    );
 
     await field.click();
     await field.pressSequentially('Palma');
     await page.getByRole('option').first().waitFor({ timeout: 10000 });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
-    check('Escape in place search clears what was typed', (await field.inputValue()) === '');
-    check('  and the card behind the field stays open', (await card.count()) === 1);
+    check(
+      'Escape in place search closes its list, what was typed kept',
+      (await field.inputValue()) === 'Palma' && (await page.getByRole('option').count()) === 0,
+    );
+    check('  and the card under the field stays open', (await card.count()) === 1);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    check('  a second Escape clears what was typed', (await field.inputValue()) === '');
+    check('  and the card stays open', (await card.count()) === 1);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     check(
-      '  a second Escape in the empty field leaves the card open too',
+      '  a third Escape in the empty field leaves the card open too',
       (await card.count()) === 1,
     );
 

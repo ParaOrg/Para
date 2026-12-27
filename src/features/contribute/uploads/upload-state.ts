@@ -14,8 +14,15 @@ export type UploadStatus =
   | { state: 'held' }
   | { state: 'unavailable' };
 
-/** What lets a recording go: consent to the current text, and for earlier recordings the person's answer. */
+/** A failure the page does not try again by itself: only the contributor can do something about it. */
+export const needsContributor = (status: UploadStatus): boolean =>
+  status.state === 'failed' && !status.willRetry;
+
+/** What lets a recording go: an account that agreed, and for earlier recordings the person's answer. */
 export interface UploadGate {
-  hasConsent: boolean;
+  /** An account is signed in, and the session check has said so. */
+  isSignedIn: boolean;
+  /** That account has agreed to the terms in force. */
+  hasAgreed: boolean;
   earlier: EarlierChoice | null;
 }

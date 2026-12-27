@@ -9,6 +9,7 @@
 // auth result arriving at / is handed to /studio/ untouched. That no production
 // file mentions e2e is checked by scripts/checks/check-build.mjs.
 import { chromium } from 'playwright';
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, harness, nodeFetch } from './lib/harness.mjs';
 
 const { check, tally } = harness();
@@ -48,9 +49,9 @@ check(
   '  Forgot password opens the reset form',
   (await page.getByRole('heading', { name: 'Forgot password' }).count()) === 1,
 );
-await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+await page.getByRole('button', { name: 'Back to sign in', exact: true }).click();
 check(
-  '  and "Sign in" comes back to the door',
+  '  and "Back to sign in" comes back to the door',
   (await page.getByText('Studio sign in').count()) === 1,
 );
 
@@ -83,7 +84,7 @@ check(
     (await page.getByText(/Save this terminal/).count()) === 0,
 );
 await page.getByRole('button', { name: 'Cancel' }).click();
-await page.getByRole('button', { name: 'Discard this hotspot' }).click();
+await discardDrawing(page);
 
 // 3. An auth result arriving at / goes to /studio/ untouched.
 await page.goto(`${BASE}/?type=recovery&probe=1#frag=2`, { waitUntil: 'load' });
@@ -113,7 +114,8 @@ check(
   '/ forwards #error=… to /studio/, and the door explains it',
   new URL(page.url()).pathname === '/studio/' &&
     (await page
-      .getByText('Reset link problem: the link has expired or was already used. Ask for a new one.')
+      .getByRole('alert')
+      .getByText('The link has expired or was already used. Ask for a new one.')
       .count()) === 1,
   page.url().slice(0, 80),
 );
@@ -127,7 +129,8 @@ await page
 check(
   "a link's own error_description never reaches the door",
   (await page
-    .getByText('Reset link problem: the link could not be used. Ask for a new one.')
+    .getByRole('alert')
+    .getByText('The link could not be used. Ask for a new one.')
     .count()) === 1 && (await page.getByText(/0917/).count()) === 0,
   page.url().slice(0, 80),
 );

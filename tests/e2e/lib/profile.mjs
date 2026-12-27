@@ -1,6 +1,6 @@
-// Timing an opening: the main thread's long tasks, counted in the page, and a
-// CPU profile of the opening with the functions it spent most time in. Used
-// by scale-test and studio-scale-test.
+// Timing a page: the main thread's long tasks, counted in the page; all its busy
+// time; and a CPU profile of the opening with the functions it spent most time
+// in. Used by scale-test and studio-scale-test.
 
 /**
  * In the page, before the app starts (`page.addInitScript(countLongTasks)`):
@@ -12,6 +12,21 @@ export function countLongTasks() {
   new PerformanceObserver((l) => {
     for (const e of l.getEntries()) window.__long += e.duration;
   }).observe({ entryTypes: ['longtask'] });
+}
+
+/**
+ * Reads how many milliseconds a page's main thread has been busy so far, in
+ * tasks of every length. Long tasks alone count nothing of a 49 ms task and all
+ * of a 50 ms one, so the same work can weigh nothing on one machine and
+ * everything on another.
+ */
+export async function busyReader(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  return async () => {
+    const { metrics } = await cdp.send('Performance.getMetrics');
+    return metrics.find((m) => m.name === 'TaskDuration').value * 1000;
+  };
 }
 
 // A CPU profile of the opening, so a failure says where the time went. It

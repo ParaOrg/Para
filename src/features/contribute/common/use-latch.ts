@@ -9,7 +9,7 @@ import { useState } from 'react';
  *
  * @example
  * // Drawn from the first time it shows, and kept while hidden; signed out, it goes.
- * const isHistoryKept = useLatch(isHistoryShown, !canSend);
+ * const isHistoryKept = useLatch(isHistoryShown, !isSignedIn);
  */
 export function useLatch(isOn: boolean, isReset = false): boolean {
   const [isLatched, setIsLatched] = useState(false);

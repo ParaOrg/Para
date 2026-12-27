@@ -6,6 +6,7 @@ import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 import type { ModesAround } from './draw-gestures';
 import type { AreaTarget, Borrow, FollowOffer, PendingOut, Picking } from './drawing-types';
 import type { Snapshot } from './history';
+import type { StationEntryPoints } from './station-entry-points';
 import type { ReadHotspots } from './tap-point';
 
 /**
@@ -16,10 +17,7 @@ import type { ReadHotspots } from './tap-point';
  */
 export const ECHO_MS = 700;
 
-/**
- * A mouse drag let go back near its press still ends in a click, straight
- * after: one this soon is the drag's (the pen's, a handle's), adding nothing.
- */
+/** A drag let go near its press ends in a click: one this soon is the drag's, adding nothing. */
 export const CLICK_AFTER_MS = 50;
 
 /** A mouse press that moves this far is a drag (the pen's, a bend's): MapLibre's click tolerance. */
@@ -41,7 +39,7 @@ export interface DrawRefs {
   follow: RefObject<((directionIds: string[], at: LngLat, offered?: LngLat) => void) | undefined>;
   /** The saved hotspots: a point a snapped stretch meets in a box goes to its centre. */
   hotspots: RefObject<ReadHotspots | undefined>;
-  /** The points selected, by index, ascending: one by a click or a tap, more by Ctrl/⌘. */
+  /** The points selected, by index, ascending: one by a click or a tap, more by Shift or Ctrl/⌘. */
   selected: RefObject<number[]>;
   /**
    * Draw (freehand) or Snap: whether a drag on empty map shapes a curve (draw-pen.ts), and whether
@@ -53,8 +51,14 @@ export interface DrawRefs {
   moving: RefObject<boolean>;
   /** The handle the last point, placed smooth, sends the stretch still to come (curves.ts, outHandle). */
   pendingOut: RefObject<PendingOut | null>;
+  /** The station whose box is open, with its entry points; null for any other drawing. */
+  station: RefObject<StationEntryPoints | null>;
+  /** The entry point selected, by its id: then no point is. */
+  entryPoint: RefObject<string | null>;
   /** Whether a press holds the drawing (grab): Undo and Redo wait until it lets go. */
   holding: RefObject<boolean>;
+  /** Whether the line runs the other way round from how it began (use-line-turns.ts, reverse). */
+  turned: RefObject<boolean>;
 }
 
 /** What the pointer does to the drawing. */
@@ -75,9 +79,13 @@ export interface DrawActions {
   isStandIn: (s: Segment) => boolean;
   /** Point `i` selected alone, or none (null). */
   select: (i: number | null) => void;
-  /** Point `i` added to the selection, or taken out (Ctrl/⌘+click). */
+  /** Point `i` added to the selection, or taken out (Shift+click or Ctrl/⌘+click). */
   toggleSelect: (i: number) => void;
-  /** Points added to the selection (a Ctrl/⌘+drag box, draw-select-box.ts). */
+  /** Point `i` held by a finger: selected, and the taps after it add more. */
+  holdSelect: (i: number) => void;
+  /** Point `i` tapped by a finger: selected alone, or, after a hold, added or taken out. */
+  tapSelect: (i: number) => void;
+  /** Points added to the selection (a Shift or Ctrl/⌘+drag box, draw-select-box.ts). */
   selectAlso: (indices: readonly number[]) => void;
   /** The drawing as it is now, for a drag to record once it has moved (use-history.ts). */
   snapshot: () => Snapshot;
@@ -91,9 +99,8 @@ export interface DrawActions {
 }
 
 /**
- * What every gesture's handlers share, built once per drawing by
- * useDrawEvents: the map, its canvas, the drawing's refs and actions, and the
- * state the gestures pass between them, read and written live.
+ * What every gesture's handlers share, built once per drawing by useDrawEvents, and the state the
+ * gestures pass between them, read and written live.
  */
 export interface DrawContext {
   map: MapLibreMap;

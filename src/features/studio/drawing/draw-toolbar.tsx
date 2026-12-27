@@ -1,14 +1,19 @@
 import { useState } from 'react';
 
-import { coarsePointer } from '@/features/routes/map/tap';
+import { CloseIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
+import { DoneTool } from './done-tool';
 import { DrawCount } from './draw-count';
-import { PILL, TOOL } from './draw-toolbar-look';
+import { ICON_TOOL, STRIP, STRIP_PLACE, STRIP_RULE } from './draw-toolbar-look';
+import type { ExtendEnds } from './extend-words';
+import { LeaveDialog } from './leave-dialog';
+import { leaveWords } from './leave-words';
 import { PickBar } from './pick-bar';
-import { FollowChip, PointBar, PutBack } from './point-bar';
+import { PickHint } from './pick-hint';
 import { SnapDraw } from './snap-draw';
-import { whyCannotSave, withCommand, type ExtendEnds } from './toolbar-text';
+import { StripNote } from './strip-note';
+import { whyCannotSave } from './toolbar-text';
 import { UndoRedo } from './undo-redo';
 import { useDrawKeys } from './use-draw-keys';
 import type { Drawing } from './use-drawing';
@@ -16,11 +21,17 @@ import type { Drawing } from './use-drawing';
 interface DrawToolbarProps {
   draw: Drawing;
   /**
-   * Done, opening the save form. Absent while the route's form stands beside
-   * the map, where its Save is Done: then the toolbar has no Done, and
-   * Ctrl/⌘+Enter does nothing.
+   * Done: what is drawn is finished, and what is saved with it opens. Absent once a hotspot is at
+   * its details, where only the form saves.
    */
   onDone?: () => void;
+  /** The form stands beside the map, and its Exit is the way out: the strip has no ✕. */
+  isBeside?: boolean;
+  /**
+   * The tools are out of sight while the details stand over the map; the keys still act. A
+   * hotspot's entry points and corners still have their note.
+   */
+  isAway?: boolean;
   /** Whether the keyboard shortcuts may act. False while a panel is open. */
   keys?: boolean;
   /**
@@ -32,120 +43,100 @@ interface DrawToolbarProps {
 }
 
 /**
- * Replaces the single idle button while drawing: Undo | Redo in one pill and
- * Move · Snap · Draw | Done in another, after the owner's frame. No Close the
- * loop (a line closes by its first point's badge), and no hint and no count: the owner's toolbar has neither, and what is drawn so
- * far is read out to a screen reader instead (draw-count.tsx). Deliberately
- * small: the map is the document, and this is the only chrome allowed to
- * compete with it.
+ * The drawing's strip (the studio's Figma, D2), over the top of the map: Undo, Redo | Move, Snap, Draw |
+ * Done, and under it the hint for the picked tool; on a phone over the sheet at the foot, where a
+ * thumb is. While Extend has a spot to pick there is only the hint.
  *
- * Serves both a route trace and a hotspot outline. The outline needs three
- * corners, has no router to wait for, and has no Snap | Draw switch because
- * every edge is already straight.
+ * Serves both a route trace and a hotspot outline, which needs three corners and has no tools,
+ * because every edge is already straight.
  *
- * The buttons answer to keys as well (use-draw-keys.ts) — Ctrl/⌘+Z,
- * Ctrl/⌘+Shift+Z, Ctrl/⌘+Enter, S, D, F — but only while `keys` is true: the
- * studio turns them off the moment a panel opens, so Enter in the save form
- * submits the form and Ctrl+Z in a field is the browser's own undo. Escape
- * only hides the selected point's handles; it never cancels, because cancel
- * discards the whole trace, and that should not be one stray key away.
+ * The buttons answer to keys as well (use-draw-keys.ts), but only while `keys` is true: the
+ * studio turns them off the moment a panel opens, so Enter in the save form submits the form and
+ * Ctrl+Z in a field is the browser's own undo. Escape only clears the selection; it never
+ * cancels, because cancel discards the whole trace, and that should not be one stray key away.
  */
-export function DrawToolbar({ draw, onDone, keys = true, ends = null }: DrawToolbarProps) {
-  if (draw.picking) return <PickBar draw={draw} ends={ends} />;
-  return <Toolbar draw={draw} onDone={onDone} keys={keys} />;
+export function DrawToolbar({ ends = null, ...strip }: DrawToolbarProps) {
+  const { picking } = strip.draw;
+  if (picking && !strip.isBeside) return <PickBar draw={strip.draw} ends={ends} />;
+  if (picking) return <PickHint spot={picking.spot} />;
+  return <Strip {...strip} />;
 }
 
-function Toolbar({
+function Strip({
   draw,
   onDone,
-  keys,
-}: {
-  draw: Drawing;
-  onDone: (() => void) | undefined;
-  keys: boolean;
-}) {
+  isBeside = false,
+  isAway = false,
+  keys = true,
+}: Omit<DrawToolbarProps, 'ends'>) {
   const points = draw.controlPoints.length;
-  const area = draw.area;
-  // A phone has no right-click and no shift key: it is asked before ✕ throws
-  // the drawing away. Its tap on a point, as a mouse's click, opens the point
-  // bar (point-bar.tsx).
-  const finger = coarsePointer();
-  const [confirming, setConfirming] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
   const doneReason = whyCannotSave(draw);
   const canDone = doneReason === null;
+  const noun = draw.area ? 'hotspot' : 'route';
 
-  // While ✕ asks, Ctrl/⌘+Enter must not save what is about to be thrown away.
   useDrawKeys({
     draw,
-    isOn: keys && !confirming,
+    isOn: keys,
     points,
     canDone: canDone && onDone !== undefined,
-    isArea: !!area,
+    isArea: draw.area !== null,
     onDone: () => onDone?.(),
   });
+
+  const handleSaveInstead = () => {
+    setIsLeaving(false);
+    onDone?.();
+  };
 
   return (
     <div
       data-testid="draw-toolbar"
-      className="absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-2"
+      data-draw-strip
+      className={cn('group/strip', STRIP_PLACE, isAway && !draw.area && 'invisible')}
     >
-      <PointBar draw={draw} />
-      <PutBack draw={draw} />
-      <FollowChip draw={draw} />
-
-      {/* The count, for a screen reader only: the owner's toolbar shows none. */}
       <DrawCount draw={draw} />
-
-      {confirming ? (
-        <div className={PILL}>
-          <span className="px-2 text-sm text-content-tertiary">
-            Discard this {area ? 'hotspot' : 'route'}?
-          </span>
+      <div className={cn(STRIP, isAway && 'hidden')}>
+        <UndoRedo draw={draw} />
+        {!draw.area && (
+          <>
+            <span aria-hidden className={STRIP_RULE} />
+            <SnapDraw draw={draw} />
+          </>
+        )}
+        {onDone && (
+          <>
+            <span aria-hidden className={STRIP_RULE} />
+            <DoneTool
+              what={isBeside ? `Finish the ${draw.area ? 'box' : 'line'}` : `Save this ${noun}`}
+              blocked={doneReason}
+              onDone={onDone}
+            />
+          </>
+        )}
+        {!isBeside && (
           <button
             type="button"
-            onClick={() => setConfirming(false)}
-            className={cn(TOOL, 'text-content-tertiary')}
+            onClick={points > 0 ? () => setIsLeaving(true) : draw.cancel}
+            aria-label={`Discard this ${noun}`}
+            title={`Discard this ${noun}`}
+            className={ICON_TOOL}
           >
-            Keep
+            <span aria-hidden className="*:size-full">
+              <CloseIcon />
+            </span>
           </button>
-          <button type="button" onClick={draw.cancel} className={cn(TOOL, 'text-content-error')}>
-            Discard
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <UndoRedo draw={draw} />
+        )}
+      </div>
+      <StripNote draw={draw} />
 
-          <div className={PILL}>
-            {!area && <SnapDraw draw={draw} />}
-            {onDone && (
-              <button
-                type="button"
-                onClick={onDone}
-                disabled={!canDone}
-                title={
-                  doneReason ??
-                  `${area ? 'Save this hotspot' : 'Save this route'} (${withCommand('Enter')})`
-                }
-                className="rounded-full bg-parabrand-800 px-4 py-1.5 text-sm font-medium text-content-inverse disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Done
-              </button>
-            )}
-          </div>
-
-          <div className={PILL}>
-            <button
-              type="button"
-              onClick={finger && points > 0 ? () => setConfirming(true) : draw.cancel}
-              aria-label={area ? 'Discard this hotspot' : 'Discard this route'}
-              title={area ? 'Discard this hotspot' : 'Discard this route'}
-              className={cn(TOOL, 'text-content-quaternary')}
-            >
-              ✕
-            </button>
-          </div>
-        </div>
+      {isLeaving && (
+        <LeaveDialog
+          words={leaveWords(draw)}
+          onSave={canDone && onDone ? handleSaveInstead : undefined}
+          onKeep={() => setIsLeaving(false)}
+          onDiscard={draw.cancel}
+        />
       )}
     </div>
   );

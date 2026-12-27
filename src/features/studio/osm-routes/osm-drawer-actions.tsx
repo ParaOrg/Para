@@ -4,8 +4,9 @@ import { Button } from '@/design-system/primitives/button';
 import { ButtonLink } from '@/design-system/primitives/button-link';
 
 import { ExternalLinkIcon, LinkIcon } from './osm-drawer-icons';
-import { PlusIcon } from './osm-table-icons';
+import { CheckIcon, PlusIcon } from './osm-table-icons';
 import { osmStartAddress } from './use-osm-start-from-address';
+import { PanelNote } from '../common/panel-note';
 import { goToStudioAddress } from '../maps/studio-view';
 
 interface OsmDrawerActionsProps {
@@ -13,12 +14,6 @@ interface OsmDrawerActionsProps {
 }
 
 type CopyState = 'idle' | 'copied' | 'failed';
-
-const COPY_LABELS: Record<CopyState, string> = {
-  idle: 'Copy link',
-  copied: 'Link copied',
-  failed: 'Couldn’t copy the link',
-};
 
 /** How long "Link copied" stays before it reads "Copy link" again. */
 const COPIED_MS = 2000;
@@ -29,14 +24,14 @@ function studioRouteLink(routeId: number): string {
 }
 
 /**
- * The drawer's three actions (4998:3579): start a Para route from this one on the Playground,
+ * What can be done with the route (Figma 71:1110): start a Para route from it on the Playground,
  * open its relation on osm.org in a new tab, and copy the studio's link to it.
  */
 export function OsmDrawerActions({ routeId }: OsmDrawerActionsProps) {
   const [copy, setCopy] = useState<CopyState>('idle');
 
   useEffect(() => {
-    if (copy === 'idle') return;
+    if (copy !== 'copied') return;
     const timer = window.setTimeout(() => setCopy('idle'), COPIED_MS);
     return () => window.clearTimeout(timer);
   }, [copy]);
@@ -52,33 +47,37 @@ export function OsmDrawerActions({ routeId }: OsmDrawerActionsProps) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button
-        variant="primary"
-        size="small"
-        label="Start a Para route from it"
-        firstIcon={<PlusIcon />}
-        onClick={() => goToStudioAddress(osmStartAddress(routeId))}
-      />
-      <ButtonLink
-        variant="secondary"
-        size="small"
-        label="Open in OSM"
-        lastIcon={<ExternalLinkIcon />}
-        href={`https://www.openstreetmap.org/relation/${routeId}`}
-        target="_blank"
-        rel="noreferrer"
-      />
-      <Button
-        variant="plain"
-        size="small"
-        label={COPY_LABELS[copy]}
-        lastIcon={<LinkIcon />}
-        onClick={handleCopy}
-      />
-      <span role="status" className="sr-only">
-        {copy === 'idle' ? '' : COPY_LABELS[copy]}
-      </span>
-    </div>
+    <>
+      <div className="grid">
+        <Button
+          variant="primary"
+          label="Start a Para route from it"
+          firstIcon={<PlusIcon />}
+          onClick={() => goToStudioAddress(osmStartAddress(routeId))}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <ButtonLink
+          variant="secondary"
+          size="small"
+          label="Open in OSM"
+          firstIcon={<ExternalLinkIcon />}
+          href={`https://www.openstreetmap.org/relation/${routeId}`}
+          target="_blank"
+          rel="noreferrer"
+        />
+        <Button
+          variant="secondary"
+          size="small"
+          label={copy === 'copied' ? 'Link copied' : 'Copy link'}
+          firstIcon={copy === 'copied' ? <CheckIcon /> : <LinkIcon />}
+          onClick={handleCopy}
+        />
+        <span role="status" className="sr-only">
+          {copy === 'copied' ? 'Link copied' : ''}
+        </span>
+      </div>
+      {copy === 'failed' && <PanelNote tone="problem">Couldn’t copy the link.</PanelNote>}
+    </>
   );
 }

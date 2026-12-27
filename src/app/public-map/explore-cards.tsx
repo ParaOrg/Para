@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import { cn } from '@/shared/utils/cn';
@@ -7,6 +7,7 @@ import { CardBlob } from './card-blob';
 import { DonationCard } from './donation-card';
 import { LocationIcon, RouteIcon } from './explore-cards-icons';
 import { useExploreSheet, type ExploreRest } from './use-explore-sheet';
+import { useRaiseGlide } from './use-raise-glide';
 
 interface ExploreCardsProps {
   /** "Turn on location…" tapped: locate, or bring the camera back (CommuterLocationHandle). */
@@ -15,6 +16,20 @@ interface ExploreCardsProps {
   onRest?: (snap: Snap, rest: ExploreRest) => void;
   /** Where they stand as they come: whole on a first visit, Low as a card closes. */
   startsAt?: ExploreRest;
+  /** A phone's search: its head on top, and its list where the cards were. */
+  search?: ExploreSearch;
+}
+
+/** A phone's search over the explore cards (IdleSheet). */
+export interface ExploreSearch {
+  /** The grabber, the field and Cancel (SearchSheetHead). */
+  head: ReactNode;
+  /** Where the search draws its list (useSearchField's `bodyAt`). */
+  body: ReactNode;
+  /** The field focused: their top stands 56 under the status bar, the map in sight above. */
+  isRaised: boolean;
+  /** The list stands in the cards' place. */
+  isSearching: boolean;
 }
 
 /**
@@ -22,50 +37,67 @@ interface ExploreCardsProps {
  * route lists is shown", 4852:35066): Ways to explore our app, then Help make Para better. Along
  * the bottom on a phone (FirstCard, 4885:40725 and 4885:41191) they open whole and a drag takes
  * them to Low and back, resting at one or the other (useExploreSheet), the locate-me column
- * standing 16 over them; in the top-left corner where the cards float (`@float:`, Desktop
- * 4879:36258), 384 wide as the route list's panel, still. They have no ✕ and never hide while no
- * card is open: they go when one opens and come back when it closes.
+ * standing 16 over them, the search's field on top (Figma 5388:2720); in the top-left corner where
+ * the cards float (`@float:`, Desktop 4879:36258), 384 wide as the route list's panel, still, under
+ * the page's search panel. They have no ✕ and never hide while no card is open: they go when one
+ * opens and come back when it closes.
  */
-export function ExploreCards({ onLocate, onRest, startsAt }: ExploreCardsProps) {
+export function ExploreCards({ onLocate, onRest, startsAt, search }: ExploreCardsProps) {
   const own = useRef<HTMLDivElement>(null);
-  const sheet = useExploreSheet(own, onRest, startsAt);
+  const isRaised = search?.isRaised ?? false;
+  const sheet = useExploreSheet(own, onRest, startsAt, isRaised);
+  useRaiseGlide(own, isRaised);
   const isOpen = sheet.rest === 'open';
   return (
     <div
       ref={own}
       data-testid="explore-cards"
-      data-rest={sheet.rest}
+      data-rest={isRaised ? 'raised' : sheet.rest}
       style={sheet.opensAt}
-      onPointerDown={sheet.onPointerDown}
+      // Raised, they stay until Cancel or a pick: the list in them scrolls instead.
+      onPointerDown={isRaised ? undefined : sheet.onPointerDown}
       onFocus={sheet.onFocus}
       className={cn(
-        'absolute inset-x-0 bottom-0 z-10 flex touch-none flex-col text-text-on-fill',
+        'absolute inset-x-0 bottom-0 z-10 flex flex-col text-text-on-fill',
+        isRaised
+          ? 'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+3.5rem)] touch-auto bg-bg-surface'
+          : 'touch-none',
         // Its own layer, as BottomSheet's: a move is the compositor's alone, never a repaint of the
         // cards' blurred glows, which a finger on a phone feels as lag.
         'translate-y-(--explore-y) will-change-[translate] motion-reduce:transition-none',
         !sheet.isDragging && 'transition-[translate] duration-sheet ease-enter',
         'has-[[data-explore-toggle]:focus-visible]:ring-2 has-[[data-explore-toggle]:focus-visible]:ring-content-inverse has-[[data-explore-toggle]:focus-visible]:ring-inset',
-        '@float:top-0 @float:right-auto @float:bottom-auto @float:w-96 @float:translate-none! @float:touch-auto',
+        '@float:top-[var(--sheet-float-top,0px)] @float:right-auto @float:bottom-auto @float:w-96 @float:translate-none! @float:touch-auto',
       )}
     >
       {/* No notch is drawn (Figma draws none): the keyboard's way to Low and back. */}
-      <button
-        type="button"
-        data-explore-toggle
-        aria-expanded={isOpen}
-        onClick={sheet.toggle}
-        className="sr-only @float:hidden"
-      >
-        {isOpen ? 'Lower these cards' : 'Raise these cards'}
-      </button>
-      <WaysToExplore onLocate={onLocate} />
-      <DonationCard />
+      {!isRaised && (
+        <button
+          type="button"
+          data-explore-toggle
+          aria-expanded={isOpen}
+          onClick={sheet.toggle}
+          className="sr-only @float:hidden"
+        >
+          {isOpen ? 'Lower these cards' : 'Raise these cards'}
+        </button>
+      )}
+      {search?.head}
+      <div className={cn('flex flex-col', isRaised && 'min-h-0 flex-1 overflow-y-auto')}>
+        {search?.body}
+        {!search?.isSearching && (
+          <>
+            <WaysToExplore onLocate={onLocate} />
+            <DonationCard />
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
 /** The blue card (4852:35399): two ways in, the second one a tap away. */
-function WaysToExplore({ onLocate }: ExploreCardsProps) {
+function WaysToExplore({ onLocate }: Pick<ExploreCardsProps, 'onLocate'>) {
   const headingId = useId();
   return (
     <section

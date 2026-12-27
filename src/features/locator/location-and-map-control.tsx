@@ -1,7 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { Suspense, useEffect, type ReactNode } from 'react';
 
-import { readBasemap, type Basemap } from '@/features/routes/map/basemap';
+import type { Basemap } from '@/features/routes/map/basemap';
 import { LazyMapStyle, loadMapStyle } from '@/features/routes/map/lazy-map-style';
 import type { LabelsPlace } from '@/features/routes/map/location-labels';
 import { MapStyleButton } from '@/features/routes/map/map-style-button';
@@ -14,7 +14,7 @@ interface LocationAndMapControlProps {
   map: MapLibreMap | null;
   /** The map's 'load' is in and it has not failed: until then the top half is disabled. */
   isMapLoaded: boolean;
-  /** The designs the card offers, the ones MapView was handed: the public map's three, the studio's five. */
+  /** The designs the card offers, the ones MapView was handed: the public map's three, the studio's six. */
   basemaps: readonly Basemap[];
   /** Each design's picture on the card, by its id. */
   thumbnails: Readonly<Record<string, string>>;
@@ -40,7 +40,6 @@ export function LocationAndMapControl({
   above,
   children,
 }: LocationAndMapControlProps) {
-  // The design MapView opened on: both read the one remembered.
   const {
     current,
     areLabelsShown,
@@ -52,7 +51,7 @@ export function LocationAndMapControl({
     select,
     toggleLabels,
     letGo,
-  } = useMapStyleCard(map, () => readBasemap(basemaps), 'up', labelsPlace);
+  } = useMapStyleCard(map, basemaps, 'up', labelsPlace);
   // The card's code, fetched once the map is up: off the opening, here by the first press.
   useEffect(() => {
     if (isMapLoaded) void loadMapStyle();

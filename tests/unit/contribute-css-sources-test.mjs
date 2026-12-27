@@ -89,6 +89,22 @@ test('every file the contributor page draws is in its CSS sources', () => {
   assert.deepEqual(missing, [], `add to contribute.css: ${missing.join(', ')}`);
 });
 
+test('past its imports, no rule of the sheet reaches beyond the contributor page', () => {
+  const css = readFileSync(cssFile, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^@(?:import|source)[^;]*;/gm, '');
+  // What stands before each brace: a rule's selectors, or an @supports round some.
+  const selectors = [...css.matchAll(/([^{};]+)\{/g)]
+    .map((match) => match[1].trim())
+    .filter((prelude) => !prelude.startsWith('@'))
+    .flatMap((prelude) => prelude.split(','));
+  assert.ok(selectors.length > 0, 'no rule read');
+  assert.deepEqual(
+    selectors.map((each) => each.trim()).filter((each) => !each.includes('.contribute-page')),
+    [],
+  );
+});
+
 test('the walk finds the page’s shared/ui files at all', () => {
   const reached = [...reachedFrom(entry)].map(fromRoot);
   assert.ok(reached.includes('src/shared/ui/toast-host.tsx'), 'toast-host not reached');

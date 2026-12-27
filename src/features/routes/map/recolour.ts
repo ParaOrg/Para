@@ -1,8 +1,8 @@
-import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import type { LayerSpecification } from 'maplibre-gl';
 
 /*
  * Changing every colour a style draws by one rule: Colour's muting
- * (daylight.ts) and Monochrome's violet gray (monochrome.ts). A rule takes each
+ * (daylight.ts) and Monochrome's violet gray (monochrome-palette.ts). A rule takes each
  * colour as hue, saturation and lightness and gives back its replacement, so
  * the colours drawn stay the style's own (or map-colours.ts's), moved, and no
  * colour is written here.
@@ -102,9 +102,4 @@ export function recolouredLayer(l: LayerSpecification, recolour: Recolour): Laye
     ]),
   );
   return { ...l, paint };
-}
-
-/** A style with every colour it draws replaced. Pure: the input is left alone. */
-export function recolouredStyle(style: StyleSpecification, recolour: Recolour): StyleSpecification {
-  return { ...style, layers: style.layers.map((l) => recolouredLayer(l, recolour)) };
 }

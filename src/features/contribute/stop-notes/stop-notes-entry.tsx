@@ -11,8 +11,7 @@ interface StopNotesEntryProps {
 }
 
 /**
- * The save form's way into Stops notes: the flag, "Stops notes" and how many stops were flagged.
- * Figma draws no entry on the form; it stands in the form's own field look until it does.
+ * The ride screen's way into Stops notes: the flag, "Stops notes" and how many stops were flagged.
  */
 export function StopNotesEntry({ count, onOpen, buttonRef }: StopNotesEntryProps) {
   if (count === 0) return null;

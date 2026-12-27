@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { DraftLockNotice } from './draft-lock-notice';
+import { RecordingsUnreadError } from '../data/draft-recordings';
 
 const meta = {
   title: 'Features/Studio/DraftLockNotice',
@@ -38,6 +39,19 @@ export const ApproveRefused: Story = {
   args: {
     onApprove: fn(),
     error: 'Someone changed this draft. Refresh it before acting again.',
+  },
+};
+
+/** The recordings their draft came from could not be read: nothing is published, and Try again. */
+export const ApproveUnread: Story = {
+  args: {
+    onApprove: fn(),
+    error: new RecordingsUnreadError('no signal').message,
+    onRetryApprove: fn(),
+  },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Try again' }));
+    await expect(args.onRetryApprove).toHaveBeenCalledOnce();
   },
 };
 
@@ -80,8 +94,8 @@ export const DiscardLaterLinePhone: Story = {
   args: { onApprove: fn(), onDiscard: fn(), otherDiscard: { state: 'wait', from: FROM } },
   decorators: [
     (Story) => (
-      <div className="@container w-[390px] bg-surface-quaternary p-3">
-        <div className="rounded-xl bg-surface p-4">
+      <div className="@container w-[390px] bg-para-surface-pressed p-3">
+        <div className="rounded-xl bg-para-surface-default p-4">
           <Story />
         </div>
       </div>
@@ -94,7 +108,7 @@ export const CheckingWithDiscard: Story = {
   args: {
     lock: { state: 'checking' },
     onDiscard: fn(),
-    otherDiscard: { state: 'ready' },
+    otherDiscard: { state: 'ready', unchangedDays: 9 },
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('button', { name: /^Discard/ })).toBeNull();
@@ -103,10 +117,11 @@ export const CheckingWithDiscard: Story = {
 
 /** Another editor's draft that has gone 7 days without a change: Discard…, which asks first. */
 export const DiscardReady: Story = {
-  args: { onApprove: fn(), onDiscard: fn(), otherDiscard: { state: 'ready' } },
+  args: { onApprove: fn(), onDiscard: fn(), otherDiscard: { state: 'ready', unchangedDays: 9 } },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByText(/You can discard this/)).toBeNull();
+    await expect(canvas.getByText('Not changed for 9 days. You can discard it.')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Discard…' }));
     await expect(args.onDiscard).toHaveBeenCalled();
   },
@@ -114,7 +129,12 @@ export const DiscardReady: Story = {
 
 /** Discarding: the button says so, and neither it nor Approve can be pressed again. */
 export const Discarding: Story = {
-  args: { onApprove: fn(), onDiscard: fn(), otherDiscard: { state: 'ready' }, isDiscarding: true },
+  args: {
+    onApprove: fn(),
+    onDiscard: fn(),
+    otherDiscard: { state: 'ready', unchangedDays: 9 },
+    isDiscarding: true,
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Discarding…' })).toBeDisabled();
@@ -127,7 +147,7 @@ export const DiscardRefused: Story = {
   args: {
     onApprove: fn(),
     onDiscard: fn(),
-    otherDiscard: { state: 'ready' },
+    otherDiscard: { state: 'ready', unchangedDays: 9 },
     error:
       "Nothing was discarded. This draft was changed in the last 7 days. You can discard this from 5 Dec if it isn't changed.",
   },

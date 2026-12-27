@@ -2,6 +2,9 @@ import { carouselStationIndex, isBusway } from './busway';
 import type { Direction } from './direction-schema';
 import { stationIndex } from './rail-fares';
 import { directionEnds, railLineOf, type RailLine } from './routes';
+import type { Bound } from '../geo/box-bound';
+
+export type { Bound } from '../geo/box-bound';
 
 /**
  * The station codes the signs carry, "Quezon Avenue YL02": a two-letter line
@@ -42,9 +45,6 @@ export function stationCode(line: RailLine, name: string): string | null {
   return number === null ? null : `${PREFIX[line]}${String(number).padStart(2, '0')}`;
 }
 
-/** Which way a train runs, as riders and the operators say it. */
-export type Bound = 'Northbound' | 'Southbound' | 'Eastbound' | 'Westbound';
-
 /**
  * A line's two bounds: toward its lower numbers (the north or west end) and
  * toward its higher ones. LRT-1 and MRT-3 run north–south; LRT-2 runs
@@ -74,6 +74,11 @@ export function railBound(v: Direction): Bound | null {
   const [start, end] = [stationNumber(line, from), stationNumber(line, to)];
   if (start === null || end === null || start === end) return null;
   return end > start ? BOUNDS[line].towardHigher : BOUNDS[line].towardLower;
+}
+
+/** A line's two bounds, toward its lower numbers first. */
+export function lineBounds(line: RailLine): Bound[] {
+  return [BOUNDS[line].towardLower, BOUNDS[line].towardHigher];
 }
 
 /** The bound the other way round: Northbound's is Southbound, Eastbound's Westbound. */

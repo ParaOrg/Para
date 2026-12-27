@@ -1,8 +1,7 @@
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
-
 import { StopNoteCard } from './stop-note-card';
 import { StopNotesScreen } from './stop-notes-screen';
 import { useStopPlaces } from './use-stop-places';
+import type { RecordingTrail } from '../map/recording-trail';
 import type { MarkRow } from '../storage/recording-schema';
 
 /** A ride's flagged stops, where each was, and what may be done to them. */
@@ -29,7 +28,7 @@ interface StopNotesViewProps {
 
 /**
  * A stop's note card or the Stops notes page, each stop named by the nearest published hotspot.
- * The recording screen loads it lazily (lazy-screens.ts); the save form and History carry it.
+ * The recording screen loads it lazily (lazy-screens.ts); the Save form and History carry it.
  */
 export function StopNotesView({ view, stopNotes, onClose }: StopNotesViewProps) {
   const { marks, trail, isTrailReading = false, onNoteMark, onDeleteMark } = stopNotes;

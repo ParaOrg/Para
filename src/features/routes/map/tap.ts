@@ -1,4 +1,4 @@
-import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
+import type { MapGeoJSONFeature, MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 
 import { clearlyNearest } from './clearly-nearest';
 import { areHotspotsTappable } from './hotspot-tappable';
@@ -61,13 +61,14 @@ export function tapBox(
  * a keyboard with a trackpad attached), so such a pointer gets its hand without
  * a reload. Once bound, the pair stays until the returned undo, the pointer
  * gone again or not: unbound while the hand showed, the hand would come back
- * with the next pointer over nothing. Without matchMedia it is bound at once.
+ * with the next pointer over nothing. Without matchMedia it is bound at once. `keep` as hoverLayer.
  */
 export function bindHover(
   map: MapLibreMap,
   layer: string,
   enter: (e: MapMouseEvent) => void,
   leave: (e: MapMouseEvent) => void,
+  keep?: (feature: MapGeoJSONFeature) => boolean,
 ): () => void {
   const query =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -77,7 +78,7 @@ export function bindHover(
   const bind = () => {
     if (unbind || (query && !query.matches)) return;
     query?.removeEventListener('change', bind);
-    unbind = hoverLayer(map, layer, enter, leave);
+    unbind = hoverLayer(map, layer, enter, leave, keep);
   };
   bind();
   if (!unbind) query?.addEventListener('change', bind);

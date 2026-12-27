@@ -74,6 +74,45 @@ test('a loop is a row this app knows: it is read, never skipped', () => {
   assert.equal(readLoop.route.isLoop, true);
 });
 
+const withStop = (fields) =>
+  withRows({
+    stops: published.stops.map((s) => (s.id === linkedStop.id ? { ...s, ...fields } : s)),
+  });
+const readStop = (index) => index.hotspots.find((s) => s.id === linkedStop.id);
+
+test('a box’s bound and a station’s entrances are read, the box told which directions stop at it', () => {
+  const entrance = { bound: 'Both', at: [121.05, 14.62] };
+  const index = read(withStop({ bound: 'Northbound', entry_points: [entrance] }));
+  const stop = readStop(index);
+  assert.equal(stop.bound, 'Northbound');
+  assert.deepEqual(stop.entryPoints, [entrance]);
+  assert.equal(stop.directionIds.length, stopLinks);
+  const others = index.hotspots.filter((s) => s.id !== linkedStop.id);
+  const before = read(published).hotspots.filter((s) => s.id !== linkedStop.id);
+  assert.deepEqual(others, before);
+});
+
+test('a bound or an entrance this app cannot read is dropped, and the hotspot kept with its links', () => {
+  const plain = readStop(read(published));
+  const badEntrances = [
+    'none',
+    [{ bound: 'Upbound', at: [121.05, 14.62] }],
+    [{ bound: 'Both', at: [121.05] }],
+  ];
+  for (const fields of [
+    { bound: 'Upbound' },
+    { bound: 7 },
+    { bound: null },
+    ...badEntrances.map((entry_points) => ({ entry_points })),
+  ]) {
+    for (const index of [read(withStop(fields)), readStored(withStop(fields))]) {
+      assert.deepEqual(readStop(index), plain, JSON.stringify(fields));
+      assert.equal(index.links.length, published.links.length);
+      assert.equal(index.skipped, 0);
+    }
+  }
+});
+
 test('a link that is itself unreadable is skipped alone', () => {
   const index = read(withRows({ links: [{ nonsense: true }, ...published.links] }));
   assert.equal(index.links.length, published.links.length);

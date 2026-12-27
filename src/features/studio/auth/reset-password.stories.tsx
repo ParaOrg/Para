@@ -25,13 +25,13 @@ const meta = {
   // Phone story sets the viewport (as InstallPrompt's do), not a box.
   decorators: [
     (Story) => (
-      <div className="h-160 bg-surface-quaternary">
+      <div className="h-160 bg-para-surface-pressed">
         <Story />
       </div>
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { onDone: fn() },
+  args: { accountId: 'editor-1', onDone: fn() },
 } satisfies Meta<typeof ResetPassword>;
 
 export default meta;

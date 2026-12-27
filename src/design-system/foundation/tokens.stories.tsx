@@ -294,6 +294,11 @@ function TokensPage() {
           token="Brand/border"
           cls="border-brand-border"
         />
+        <Swatch
+          box="bg-brand-surface-pale"
+          token="Brand/surface-pale"
+          cls="bg-brand-surface-pale"
+        />
       </Group>
 
       <Group title="Components">
@@ -612,6 +617,11 @@ function TokensPage() {
           box="border-0-6 border-border-primary bg-surface"
           token="border-width/0-6"
           cls="border-0-6"
+        />
+        <Swatch
+          box="border-1-5 border-border-primary bg-surface"
+          token="1.5 px (no variable in Figma)"
+          cls="border-1-5"
         />
       </Group>
 

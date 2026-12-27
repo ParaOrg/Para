@@ -9,7 +9,7 @@ This page is generated from the code, so it cannot go stale. It shows the struct
 A unit is a folder: an app, a feature (or a concern folder of a feature that has them), a kind of shared code, a design-system layer, or the styles.
 
 - **app**: `contribute`, `public-map`, `studio`
-- **features**: `contribute`, `contribute/account`, `contribute/api`, `contribute/app-update`, `contribute/common`, `contribute/consent`, `contribute/history`, `contribute/map`, `contribute/motion`, `contribute/native`, `contribute/native-bridge`, `contribute/navigation`, `contribute/notices`, `contribute/recorder`, `contribute/screens`, `contribute/stop-notes`, `contribute/storage`, `contribute/toolbar`, `contribute/tutorial`, `contribute/uploads`, `locator`, `published-map`, `routes/cards`, `routes/geo`, `routes/map`, `routes/model`, `routes/published`, `routes/search`, `studio`, `studio/auth`, `studio/contributors`, `studio/data`, `studio/drawing`, `studio/maps`, `studio/old-para-routes`, `studio/osm-routes`, `studio/panels`, `studio/public-view`
+- **features**: `contribute`, `contribute/account`, `contribute/api`, `contribute/app-update`, `contribute/common`, `contribute/consent`, `contribute/history`, `contribute/map`, `contribute/motion`, `contribute/native`, `contribute/native-bridge`, `contribute/navigation`, `contribute/notices`, `contribute/recorder`, `contribute/screens`, `contribute/stop-notes`, `contribute/storage`, `contribute/toolbar`, `contribute/tutorial`, `contribute/uploads`, `locator`, `published-map`, `routes/cards`, `routes/geo`, `routes/map`, `routes/model`, `routes/published`, `routes/search`, `studio`, `studio/auth`, `studio/common`, `studio/contributors`, `studio/data`, `studio/drawing`, `studio/maps`, `studio/old-para-routes`, `studio/osm-routes`, `studio/panels`, `studio/public-view`, `studio/settings`, `studio/signboards`, `studio/strip`
 - **shared**: `config`, `hooks`, `lib`, `types`, `ui`, `utils`
 - **design-system**: `foundation`, `primitives`
 - **styles**: `styles`
@@ -54,6 +54,7 @@ flowchart TD
     features_routes_search["routes/search"]
     features_studio["studio"]
     features_studio_auth["studio/auth"]
+    features_studio_common["studio/common"]
     features_studio_contributors["studio/contributors"]
     features_studio_data["studio/data"]
     features_studio_drawing["studio/drawing"]
@@ -62,6 +63,9 @@ flowchart TD
     features_studio_osm_routes["studio/osm-routes"]
     features_studio_panels["studio/panels"]
     features_studio_public_view["studio/public-view"]
+    features_studio_settings["studio/settings"]
+    features_studio_signboards["studio/signboards"]
+    features_studio_strip["studio/strip"]
   end
   subgraph shared_layer["shared"]
     shared_config["config"]
@@ -88,6 +92,7 @@ flowchart TD
   app_public_map --> features_locator
   app_public_map --> features_published_map
   app_public_map --> features_routes_cards
+  app_public_map --> features_routes_geo
   app_public_map --> features_routes_map
   app_public_map --> features_routes_model
   app_public_map --> features_routes_published
@@ -138,6 +143,7 @@ flowchart TD
   features_contribute_account --> features_contribute_common
   features_contribute_account --> features_contribute_motion
   features_contribute_account -.-> features_contribute_native
+  features_contribute_account --> features_contribute_native_bridge
   features_contribute_account --> features_contribute_navigation
   features_contribute_account --> features_contribute_storage
   features_contribute_account --> features_contribute_toolbar
@@ -146,6 +152,7 @@ flowchart TD
   features_contribute_account --> shared_ui
   features_contribute_account --> shared_utils
   features_contribute_api --> features_contribute_common
+  features_contribute_api --> features_contribute_native_bridge
   features_contribute_api --> features_contribute_storage
   features_contribute_api --> shared_types
   features_contribute_api --> shared_utils
@@ -154,6 +161,8 @@ flowchart TD
   features_contribute_app_update --> features_contribute_native_bridge
   features_contribute_common --> design_system_primitives
   features_contribute_common --> features_contribute_native_bridge
+  features_contribute_common --> features_routes_model
+  features_contribute_common --> shared_hooks
   features_contribute_common --> shared_ui
   features_contribute_common --> shared_utils
   features_contribute_consent --> design_system_primitives
@@ -184,12 +193,16 @@ flowchart TD
   features_contribute_history --> shared_ui
   features_contribute_history --> shared_utils
   features_contribute_map --> design_system_foundation
+  features_contribute_map --> design_system_primitives
   features_contribute_map -.-> features_contribute_api
+  features_contribute_map --> features_contribute_common
   features_contribute_map --> features_contribute_history
   features_contribute_map --> features_contribute_native_bridge
   features_contribute_map --> features_contribute_notices
   features_contribute_map --> features_contribute_recorder
+  features_contribute_map --> features_contribute_screens
   features_contribute_map --> features_contribute_storage
+  features_contribute_map --> features_routes_geo
   features_contribute_map --> features_routes_map
   features_contribute_map --> features_routes_model
   features_contribute_map --> features_routes_published
@@ -200,6 +213,7 @@ flowchart TD
   features_contribute_motion --> features_contribute_navigation
   features_contribute_motion --> shared_utils
   features_contribute_native --> design_system_primitives
+  features_contribute_native --> features_contribute_consent
   features_contribute_native --> features_contribute_map
   features_contribute_native --> features_contribute_native_bridge
   features_contribute_native --> features_contribute_recorder
@@ -211,21 +225,21 @@ flowchart TD
   features_contribute_native_bridge -.-> features_contribute_native
   features_contribute_native_bridge --> features_contribute_storage
   features_contribute_native_bridge --> features_routes_model
+  features_contribute_navigation --> features_contribute_account
   features_contribute_navigation --> features_contribute_motion
   features_contribute_navigation --> features_contribute_native_bridge
+  features_contribute_navigation --> features_contribute_recorder
   features_contribute_navigation --> features_contribute_toolbar
   features_contribute_navigation --> shared_hooks
   features_contribute_notices --> design_system_primitives
-  features_contribute_notices --> features_contribute_common
   features_contribute_notices --> features_contribute_stop_notes
-  features_contribute_notices --> features_contribute_uploads
   features_contribute_notices --> shared_ui
-  features_contribute_recorder --> features_contribute_consent
+  features_contribute_recorder --> features_contribute_common
+  features_contribute_recorder --> features_contribute_map
   features_contribute_recorder -.-> features_contribute_native
   features_contribute_recorder --> features_contribute_native_bridge
   features_contribute_recorder --> features_contribute_notices
   features_contribute_recorder --> features_contribute_storage
-  features_contribute_recorder --> features_routes_map
   features_contribute_recorder --> features_routes_model
   features_contribute_recorder --> shared_utils
   features_contribute_screens --> design_system_primitives
@@ -233,14 +247,17 @@ flowchart TD
   features_contribute_screens -.-> features_contribute_app_update
   features_contribute_screens --> features_contribute_common
   features_contribute_screens --> features_contribute_consent
+  features_contribute_screens --> features_contribute_map
   features_contribute_screens -.-> features_contribute_native
   features_contribute_screens --> features_contribute_navigation
+  features_contribute_screens --> features_contribute_notices
   features_contribute_screens --> features_contribute_recorder
   features_contribute_screens --> features_contribute_stop_notes
   features_contribute_screens --> features_contribute_storage
   features_contribute_screens --> features_contribute_toolbar
-  features_contribute_screens --> features_routes_cards
+  features_contribute_screens --> features_contribute_uploads
   features_contribute_screens --> features_routes_map
+  features_contribute_screens --> features_routes_model
   features_contribute_screens --> shared_hooks
   features_contribute_screens --> shared_ui
   features_contribute_screens --> shared_utils
@@ -263,6 +280,8 @@ flowchart TD
   features_contribute_toolbar --> features_contribute_motion
   features_contribute_toolbar --> features_contribute_native_bridge
   features_contribute_toolbar --> features_contribute_screens
+  features_contribute_toolbar --> shared_config
+  features_contribute_toolbar --> shared_ui
   features_contribute_toolbar --> shared_utils
   features_contribute_tutorial --> design_system_primitives
   features_contribute_tutorial --> features_contribute_common
@@ -276,6 +295,7 @@ flowchart TD
   features_contribute_uploads --> features_routes_model
   features_contribute_uploads --> shared_ui
   features_contribute_uploads --> shared_utils
+  features_locator --> design_system_primitives
   features_locator --> features_routes_map
   features_locator --> features_routes_model
   features_locator --> shared_hooks
@@ -284,13 +304,18 @@ flowchart TD
   features_published_map --> design_system_primitives
   features_published_map --> features_routes_map
   features_published_map --> features_routes_published
+  features_published_map --> shared_lib
   features_published_map --> shared_ui
   features_published_map --> shared_utils
+  features_routes_cards --> design_system_foundation
   features_routes_cards --> design_system_primitives
+  features_routes_cards --> features_routes_map
   features_routes_cards --> features_routes_model
+  features_routes_cards --> features_routes_search
   features_routes_cards --> shared_lib
   features_routes_cards --> shared_ui
   features_routes_cards --> shared_utils
+  features_routes_geo --> features_routes_model
   features_routes_geo --> shared_utils
   features_routes_map --> design_system_foundation
   features_routes_map --> design_system_primitives
@@ -309,11 +334,14 @@ flowchart TD
   features_routes_published --> features_routes_model
   features_routes_search --> design_system_primitives
   features_routes_search --> features_routes_cards
+  features_routes_search --> features_routes_geo
+  features_routes_search --> features_routes_map
   features_routes_search --> features_routes_model
   features_routes_search --> features_routes_published
   features_routes_search --> shared_ui
   features_routes_search --> shared_utils
   features_studio --> features_studio_auth
+  features_studio --> features_studio_common
   features_studio --> features_studio_contributors
   features_studio --> features_studio_data
   features_studio --> features_studio_drawing
@@ -322,45 +350,86 @@ flowchart TD
   features_studio --> features_studio_osm_routes
   features_studio --> features_studio_panels
   features_studio --> features_studio_public_view
+  features_studio --> features_studio_settings
+  features_studio --> features_studio_signboards
   features_studio_auth --> design_system_primitives
   features_studio_auth --> features_routes_map
+  features_studio_auth --> features_studio_common
   features_studio_auth --> features_studio_data
   features_studio_auth --> shared_lib
   features_studio_auth --> shared_ui
+  features_studio_common --> design_system_primitives
+  features_studio_common --> features_routes_cards
+  features_studio_common --> features_routes_map
+  features_studio_common --> features_routes_model
+  features_studio_common --> features_studio_contributors
+  features_studio_common --> features_studio_drawing
+  features_studio_common --> features_studio_panels
+  features_studio_common --> shared_hooks
+  features_studio_common --> shared_ui
+  features_studio_common --> shared_utils
   features_studio_contributors --> design_system_foundation
   features_studio_contributors --> design_system_primitives
+  features_studio_contributors --> features_routes_geo
+  features_studio_contributors --> features_routes_map
+  features_studio_contributors --> features_routes_model
+  features_studio_contributors --> features_studio_common
   features_studio_contributors --> features_studio_data
   features_studio_contributors --> features_studio_drawing
+  features_studio_contributors --> features_studio_panels
+  features_studio_contributors --> features_studio_strip
+  features_studio_contributors --> shared_hooks
   features_studio_contributors --> shared_lib
+  features_studio_contributors --> shared_ui
   features_studio_contributors --> shared_utils
   features_studio_data --> features_routes_geo
   features_studio_data --> features_routes_model
   features_studio_data --> features_routes_published
+  features_studio_data --> features_routes_search
   features_studio_data --> features_studio_auth
   features_studio_data --> shared_types
   features_studio_data --> shared_utils
   features_studio_drawing --> design_system_foundation
+  features_studio_drawing --> design_system_primitives
+  features_studio_drawing --> features_routes_cards
   features_studio_drawing --> features_routes_geo
   features_studio_drawing --> features_routes_map
   features_studio_drawing --> features_routes_model
+  features_studio_drawing --> features_routes_search
+  features_studio_drawing --> features_studio_common
   features_studio_drawing --> features_studio_data
+  features_studio_drawing --> features_studio_maps
+  features_studio_drawing --> shared_ui
   features_studio_drawing --> shared_utils
   features_studio_maps --> design_system_foundation
   features_studio_maps --> design_system_primitives
+  features_studio_maps --> features_routes_cards
   features_studio_maps --> features_routes_map
   features_studio_maps --> features_routes_model
+  features_studio_maps --> features_routes_published
   features_studio_maps --> features_routes_search
+  features_studio_maps --> features_studio_auth
+  features_studio_maps --> features_studio_common
   features_studio_maps --> features_studio_data
+  features_studio_maps --> features_studio_drawing
+  features_studio_maps --> features_studio_osm_routes
   features_studio_maps --> features_studio_panels
+  features_studio_maps --> shared_hooks
+  features_studio_maps --> shared_ui
   features_studio_maps --> shared_utils
   features_studio_old_para_routes --> design_system_primitives
   features_studio_old_para_routes --> features_routes_map
   features_studio_old_para_routes --> features_routes_model
+  features_studio_old_para_routes --> features_routes_search
+  features_studio_old_para_routes --> features_studio_common
+  features_studio_old_para_routes --> features_studio_maps
   features_studio_old_para_routes --> features_studio_osm_routes
   features_studio_old_para_routes --> shared_utils
   features_studio_osm_routes --> design_system_primitives
   features_studio_osm_routes --> features_routes_map
   features_studio_osm_routes --> features_routes_model
+  features_studio_osm_routes --> features_routes_search
+  features_studio_osm_routes --> features_studio_common
   features_studio_osm_routes --> features_studio_data
   features_studio_osm_routes --> features_studio_drawing
   features_studio_osm_routes --> features_studio_maps
@@ -373,17 +442,59 @@ flowchart TD
   features_studio_panels --> features_routes_geo
   features_studio_panels --> features_routes_map
   features_studio_panels --> features_routes_model
+  features_studio_panels --> features_routes_search
   features_studio_panels --> features_studio_auth
+  features_studio_panels --> features_studio_common
+  features_studio_panels --> features_studio_contributors
   features_studio_panels --> features_studio_data
   features_studio_panels --> features_studio_drawing
+  features_studio_panels --> features_studio_maps
   features_studio_panels --> features_studio_old_para_routes
   features_studio_panels --> features_studio_osm_routes
+  features_studio_panels --> features_studio_signboards
+  features_studio_panels --> shared_hooks
+  features_studio_panels --> shared_lib
   features_studio_panels --> shared_ui
   features_studio_panels --> shared_utils
   features_studio_public_view --> design_system_primitives
+  features_studio_public_view --> features_routes_map
+  features_studio_public_view --> features_routes_model
+  features_studio_public_view --> features_studio_common
   features_studio_public_view --> features_studio_data
+  features_studio_public_view --> features_studio_maps
+  features_studio_public_view --> features_studio_osm_routes
+  features_studio_public_view --> shared_hooks
+  features_studio_public_view --> shared_ui
+  features_studio_public_view --> shared_utils
+  features_studio_settings --> design_system_primitives
+  features_studio_settings --> features_routes_map
+  features_studio_settings --> features_studio_auth
+  features_studio_settings --> features_studio_common
+  features_studio_settings --> features_studio_drawing
+  features_studio_settings --> features_studio_panels
+  features_studio_settings --> shared_config
+  features_studio_settings --> shared_ui
+  features_studio_settings --> shared_utils
+  features_studio_signboards --> design_system_foundation
+  features_studio_signboards --> design_system_primitives
+  features_studio_signboards --> features_routes_geo
+  features_studio_signboards --> features_routes_map
+  features_studio_signboards --> features_routes_model
+  features_studio_signboards --> features_routes_search
+  features_studio_signboards --> features_studio_common
+  features_studio_signboards --> features_studio_data
+  features_studio_signboards --> features_studio_drawing
+  features_studio_signboards --> features_studio_maps
+  features_studio_signboards --> features_studio_panels
+  features_studio_signboards --> shared_ui
+  features_studio_signboards --> shared_utils
+  features_studio_strip --> shared_utils
+  shared_lib --> shared_config
+  shared_lib --> shared_utils
   shared_ui --> design_system_primitives
+  shared_ui --> shared_config
   shared_ui --> shared_hooks
+  shared_ui --> shared_lib
   shared_ui --> shared_utils
   styles --> design_system_foundation
 ```
@@ -393,53 +504,57 @@ flowchart TD
 | Unit | Imports |
 | --- | --- |
 | `app/contribute` | `design-system/foundation`, `features/contribute`, `features/locator`, `shared/lib`, `shared/ui`, `styles` |
-| `app/public-map` | `design-system/primitives`, `features/locator`, `features/published-map`, `features/routes/cards`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `features/routes/search`, `shared/config`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils`, `styles` |
+| `app/public-map` | `design-system/primitives`, `features/locator`, `features/published-map`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `features/routes/search`, `shared/config`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils`, `styles` |
 | `app/studio` | `design-system/primitives`, `features/locator`, `features/routes/cards`, `features/routes/map`, `features/routes/model`, `features/studio`, `shared/config`, `shared/hooks`, `shared/lib`, `shared/types`, `shared/ui`, `shared/utils`, `styles` |
 | `design-system/foundation` | — |
 | `design-system/primitives` | — |
 | `features/contribute` | `features/contribute/account`, `features/contribute/api`, `features/contribute/common`, `features/contribute/consent`, `features/contribute/history`, `features/contribute/map`, `features/contribute/motion`, `features/contribute/native`, `features/contribute/native-bridge`, `features/contribute/navigation`, `features/contribute/notices`, `features/contribute/recorder`, `features/contribute/screens`, `features/contribute/stop-notes`, `features/contribute/storage`, `features/contribute/toolbar`, `features/contribute/tutorial`, `features/contribute/uploads`, `features/routes/map`, `shared/hooks`, `shared/ui`, `shared/utils` |
-| `features/contribute/account` | `design-system/primitives`, `features/contribute/api`, `features/contribute/common`, `features/contribute/motion`, `features/contribute/native`, `features/contribute/navigation`, `features/contribute/storage`, `features/contribute/toolbar`, `features/contribute/uploads`, `shared/hooks`, `shared/ui`, `shared/utils` |
-| `features/contribute/api` | `features/contribute/common`, `features/contribute/storage`, `shared/types`, `shared/utils` |
+| `features/contribute/account` | `design-system/primitives`, `features/contribute/api`, `features/contribute/common`, `features/contribute/motion`, `features/contribute/native`, `features/contribute/native-bridge`, `features/contribute/navigation`, `features/contribute/storage`, `features/contribute/toolbar`, `features/contribute/uploads`, `shared/hooks`, `shared/ui`, `shared/utils` |
+| `features/contribute/api` | `features/contribute/common`, `features/contribute/native-bridge`, `features/contribute/storage`, `shared/types`, `shared/utils` |
 | `features/contribute/app-update` | `design-system/primitives`, `features/contribute/api`, `features/contribute/native-bridge` |
-| `features/contribute/common` | `design-system/primitives`, `features/contribute/native-bridge`, `shared/ui`, `shared/utils` |
+| `features/contribute/common` | `design-system/primitives`, `features/contribute/native-bridge`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/contribute/consent` | `design-system/primitives`, `features/contribute/api`, `features/contribute/common`, `features/contribute/storage`, `shared/hooks`, `shared/utils` |
 | `features/contribute/history` | `design-system/foundation`, `design-system/primitives`, `features/contribute/account`, `features/contribute/api`, `features/contribute/common`, `features/contribute/map`, `features/contribute/motion`, `features/contribute/native`, `features/contribute/native-bridge`, `features/contribute/navigation`, `features/contribute/recorder`, `features/contribute/screens`, `features/contribute/stop-notes`, `features/contribute/storage`, `features/contribute/toolbar`, `features/contribute/uploads`, `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
-| `features/contribute/map` | `design-system/foundation`, `features/contribute/api`, `features/contribute/history`, `features/contribute/native-bridge`, `features/contribute/notices`, `features/contribute/recorder`, `features/contribute/storage`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `shared/config`, `shared/ui`, `shared/utils` |
+| `features/contribute/map` | `design-system/foundation`, `design-system/primitives`, `features/contribute/api`, `features/contribute/common`, `features/contribute/history`, `features/contribute/native-bridge`, `features/contribute/notices`, `features/contribute/recorder`, `features/contribute/screens`, `features/contribute/storage`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `shared/config`, `shared/ui`, `shared/utils` |
 | `features/contribute/motion` | `features/contribute/common`, `features/contribute/navigation`, `shared/utils` |
-| `features/contribute/native` | `design-system/primitives`, `features/contribute/map`, `features/contribute/native-bridge`, `features/contribute/recorder`, `features/contribute/screens`, `features/contribute/storage`, `shared/hooks`, `shared/utils` |
+| `features/contribute/native` | `design-system/primitives`, `features/contribute/consent`, `features/contribute/map`, `features/contribute/native-bridge`, `features/contribute/recorder`, `features/contribute/screens`, `features/contribute/storage`, `shared/hooks`, `shared/utils` |
 | `features/contribute/native-bridge` | `features/contribute/api`, `features/contribute/native`, `features/contribute/storage`, `features/routes/model` |
-| `features/contribute/navigation` | `features/contribute/motion`, `features/contribute/native-bridge`, `features/contribute/toolbar`, `shared/hooks` |
-| `features/contribute/notices` | `design-system/primitives`, `features/contribute/common`, `features/contribute/stop-notes`, `features/contribute/uploads`, `shared/ui` |
-| `features/contribute/recorder` | `features/contribute/consent`, `features/contribute/native`, `features/contribute/native-bridge`, `features/contribute/notices`, `features/contribute/storage`, `features/routes/map`, `features/routes/model`, `shared/utils` |
-| `features/contribute/screens` | `design-system/primitives`, `features/contribute/api`, `features/contribute/app-update`, `features/contribute/common`, `features/contribute/consent`, `features/contribute/native`, `features/contribute/navigation`, `features/contribute/recorder`, `features/contribute/stop-notes`, `features/contribute/storage`, `features/contribute/toolbar`, `features/routes/cards`, `features/routes/map`, `shared/hooks`, `shared/ui`, `shared/utils` |
+| `features/contribute/navigation` | `features/contribute/account`, `features/contribute/motion`, `features/contribute/native-bridge`, `features/contribute/recorder`, `features/contribute/toolbar`, `shared/hooks` |
+| `features/contribute/notices` | `design-system/primitives`, `features/contribute/stop-notes`, `shared/ui` |
+| `features/contribute/recorder` | `features/contribute/common`, `features/contribute/map`, `features/contribute/native`, `features/contribute/native-bridge`, `features/contribute/notices`, `features/contribute/storage`, `features/routes/model`, `shared/utils` |
+| `features/contribute/screens` | `design-system/primitives`, `features/contribute/api`, `features/contribute/app-update`, `features/contribute/common`, `features/contribute/consent`, `features/contribute/map`, `features/contribute/native`, `features/contribute/navigation`, `features/contribute/notices`, `features/contribute/recorder`, `features/contribute/stop-notes`, `features/contribute/storage`, `features/contribute/toolbar`, `features/contribute/uploads`, `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/contribute/stop-notes` | `design-system/primitives`, `features/contribute`, `features/contribute/account`, `features/contribute/common`, `features/contribute/map`, `features/contribute/recorder`, `features/contribute/storage`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/contribute/storage` | `features/routes/model` |
-| `features/contribute/toolbar` | `features/contribute/common`, `features/contribute/motion`, `features/contribute/native-bridge`, `features/contribute/screens`, `shared/utils` |
+| `features/contribute/toolbar` | `features/contribute/common`, `features/contribute/motion`, `features/contribute/native-bridge`, `features/contribute/screens`, `shared/config`, `shared/ui`, `shared/utils` |
 | `features/contribute/tutorial` | `design-system/primitives`, `features/contribute/common`, `features/contribute/screens`, `shared/hooks`, `shared/utils` |
 | `features/contribute/uploads` | `features/contribute/api`, `features/contribute/consent`, `features/contribute/recorder`, `features/contribute/storage`, `features/routes/model`, `shared/ui`, `shared/utils` |
-| `features/locator` | `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
-| `features/published-map` | `design-system/primitives`, `features/routes/map`, `features/routes/published`, `shared/ui`, `shared/utils` |
-| `features/routes/cards` | `design-system/primitives`, `features/routes/model`, `shared/lib`, `shared/ui`, `shared/utils` |
-| `features/routes/geo` | `shared/utils` |
+| `features/locator` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
+| `features/published-map` | `design-system/primitives`, `features/routes/map`, `features/routes/published`, `shared/lib`, `shared/ui`, `shared/utils` |
+| `features/routes/cards` | `design-system/foundation`, `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `shared/lib`, `shared/ui`, `shared/utils` |
+| `features/routes/geo` | `features/routes/model`, `shared/utils` |
 | `features/routes/map` | `design-system/foundation`, `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/model`, `features/routes/published`, `shared/config`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/routes/model` | `features/routes/geo`, `features/routes/published`, `shared/utils` |
 | `features/routes/published` | `features/routes/model` |
-| `features/routes/search` | `design-system/primitives`, `features/routes/cards`, `features/routes/model`, `features/routes/published`, `shared/ui`, `shared/utils` |
-| `features/studio` | `features/studio/auth`, `features/studio/contributors`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `features/studio/old-para-routes`, `features/studio/osm-routes`, `features/studio/panels`, `features/studio/public-view` |
-| `features/studio/auth` | `design-system/primitives`, `features/routes/map`, `features/studio/data`, `shared/lib`, `shared/ui` |
-| `features/studio/contributors` | `design-system/foundation`, `design-system/primitives`, `features/studio/data`, `features/studio/drawing`, `shared/lib`, `shared/utils` |
-| `features/studio/data` | `features/routes/geo`, `features/routes/model`, `features/routes/published`, `features/studio/auth`, `shared/types`, `shared/utils` |
-| `features/studio/drawing` | `design-system/foundation`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/data`, `shared/utils` |
-| `features/studio/maps` | `design-system/foundation`, `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/data`, `features/studio/panels`, `shared/utils` |
-| `features/studio/old-para-routes` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/studio/osm-routes`, `shared/utils` |
-| `features/studio/osm-routes` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
-| `features/studio/panels` | `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/auth`, `features/studio/data`, `features/studio/drawing`, `features/studio/old-para-routes`, `features/studio/osm-routes`, `shared/ui`, `shared/utils` |
-| `features/studio/public-view` | `design-system/primitives`, `features/studio/data` |
+| `features/routes/search` | `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `shared/ui`, `shared/utils` |
+| `features/studio` | `features/studio/auth`, `features/studio/common`, `features/studio/contributors`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `features/studio/old-para-routes`, `features/studio/osm-routes`, `features/studio/panels`, `features/studio/public-view`, `features/studio/settings`, `features/studio/signboards` |
+| `features/studio/auth` | `design-system/primitives`, `features/routes/map`, `features/studio/common`, `features/studio/data`, `shared/lib`, `shared/ui` |
+| `features/studio/common` | `design-system/primitives`, `features/routes/cards`, `features/routes/map`, `features/routes/model`, `features/studio/contributors`, `features/studio/drawing`, `features/studio/panels`, `shared/hooks`, `shared/ui`, `shared/utils` |
+| `features/studio/contributors` | `design-system/foundation`, `design-system/primitives`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/common`, `features/studio/data`, `features/studio/drawing`, `features/studio/panels`, `features/studio/strip`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
+| `features/studio/data` | `features/routes/geo`, `features/routes/model`, `features/routes/published`, `features/routes/search`, `features/studio/auth`, `shared/types`, `shared/utils` |
+| `features/studio/drawing` | `design-system/foundation`, `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/common`, `features/studio/data`, `features/studio/maps`, `shared/ui`, `shared/utils` |
+| `features/studio/maps` | `design-system/foundation`, `design-system/primitives`, `features/routes/cards`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `features/routes/search`, `features/studio/auth`, `features/studio/common`, `features/studio/data`, `features/studio/drawing`, `features/studio/osm-routes`, `features/studio/panels`, `shared/hooks`, `shared/ui`, `shared/utils` |
+| `features/studio/old-para-routes` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/common`, `features/studio/maps`, `features/studio/osm-routes`, `shared/utils` |
+| `features/studio/osm-routes` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/common`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
+| `features/studio/panels` | `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/auth`, `features/studio/common`, `features/studio/contributors`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `features/studio/old-para-routes`, `features/studio/osm-routes`, `features/studio/signboards`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
+| `features/studio/public-view` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/studio/common`, `features/studio/data`, `features/studio/maps`, `features/studio/osm-routes`, `shared/hooks`, `shared/ui`, `shared/utils` |
+| `features/studio/settings` | `design-system/primitives`, `features/routes/map`, `features/studio/auth`, `features/studio/common`, `features/studio/drawing`, `features/studio/panels`, `shared/config`, `shared/ui`, `shared/utils` |
+| `features/studio/signboards` | `design-system/foundation`, `design-system/primitives`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/common`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `features/studio/panels`, `shared/ui`, `shared/utils` |
+| `features/studio/strip` | `shared/utils` |
 | `shared/config` | — |
 | `shared/hooks` | — |
-| `shared/lib` | — |
+| `shared/lib` | `shared/config`, `shared/utils` |
 | `shared/types` | — |
-| `shared/ui` | `design-system/primitives`, `shared/hooks`, `shared/utils` |
+| `shared/ui` | `design-system/primitives`, `shared/config`, `shared/hooks`, `shared/lib`, `shared/utils` |
 | `shared/utils` | — |
 | `styles` | `design-system/foundation` |
 
@@ -449,19 +564,19 @@ A feature's `index.ts` is the only door into it for code outside the feature. Wh
 
 ### `features/contribute`
 
-`ContributePage`, `ContributeLocatorSlot`, `connectContributions`, `hasOpenRecording`, `askForPersistentStorage`, `applySlowloadIfAsked`, `applySlowmoIfAsked`, `checkLocationOn`, `isNativeApp`, `prepareNativeApp`, `runEmulatorRide`
+`ContributePage`, `RecorderHost`, `useRideSeconds`, `useRideState`, `RideState`, `ContributeLocatorSlot`, `connectContributions`, `hasOpenRecording`, `askForPersistentStorage`, `applySlowloadIfAsked`, `applySlowmoIfAsked`, `checkLocationOn`, `isNativeApp`, `prepareNativeApp`, `runEmulatorRide`
 
 ### `features/locator`
 
-`useGazeHush`, `CommuterLocation`, `CommuterLocationHandle`, `ContributorLocation`, `isLocationGranted`, `LocatorNote`
+`useGazeHush`, `CommuterLocation`, `CommuterLocationHandle`, `ContributorLocation`, `EditorLocation`, `EditorLocator`, `isLocationGranted`, `LocatorEyes`, `LocatorNote`
 
 ### `features/published-map`
 
-`useFirstScreenDrawn`, `listenForInstallOffer`, `InstallPrompt`, `loadProblemToast`, `LoadProblemToast`, `loadProblems`, `LoadProblems`, `Notices`, `registerServiceWorker`, `reloadForNewerApp`, `reloadToUpdate`, `useNeedRefresh`, `useMapFreshness`, `useOffline`, `useInstallPrompt`
+`useFirstScreenDrawn`, `listenForInstallOffer`, `InstallPrompt`, `loadProblemToast`, `LoadProblemToast`, `loadProblems`, `LoadProblems`, `Notices`, `registerServiceWorker`, `reloadForNewerApp`, `reloadToUpdate`, `useNeedRefresh`, `useMapFreshness`, `useOffline`, `useAgeNote`, `useInstallPrompt`, `openWhatsNew`, `useIsWhatsNewOpen`, `WhatsNewLayer`, `WhatsNewRow`
 
 ### `features/studio`
 
-`AuthDialogs`, `NotEditor`, `SignIn`, `skipSignInForTests`, `useAuthFlow`, `usePasswordRecovery`, `StudioSessionProvider`, `useEditorSession`, `loadHotspotsFromSupabase`, `lineOf`, `listDirections`, `getSupabase`, `setSupabase`, `supabaseConfig`, `supabaseConfigError`, `DrawToolbar`, `STUDIO_BASEMAPS`, `STUDIO_BASEMAP_THUMBNAILS`, `useDrawing`, `useFollow`, `useLoopClosing`, `DRAFT_LINES_HIT`, `FootbridgesSwitch`, `MapPlaceholder`, `MapSwitch`, `StudioDrafts`, `StudioSearch`, `useStudioMap`, `useStudioView`, `useWheelNavigation`, `AccountPill`, `NEW_MENU_DOCK_FOOT`, `NewMenu`, `SaveToasts`, `StudioHotspotCard`, `StudioSaveSheets`, `StudioRouteLineDetail`, `isPanelReachable`, `StudioTripCard`, `useDeleteActions`, `useDraftOnly`, `useOpenDraft`, `useDraftTrip`, `DraftTrip`, `useSaveFlow`, `useSaveTarget`, `useIsWideScreen`, `AddWay`, `useRouteStarts`, `RouteStarts`, `StudioPublicView`, `StudioContributors`, `ContributionHint`, `useContributionStart`, `ContributionStart`, `CONTRIBUTIONS`, `OsmRouteStartTools`, `useOsmRouteStart`, `OsmRouteStart`, `OsmRoutesPage`, `preloadOsmRoutesPage`, `goToStudioAddress`, `mapAddress`, `OldParaRouteStartTools`, `useOldParaRouteStart`
+`AuthDialogs`, `NotEditor`, `SignIn`, `skipSignInForTests`, `useAuthFlow`, `usePasswordRecovery`, `StudioSessionProvider`, `SessionLoading`, `StudioDoor`, `useEditorSession`, `useMessage`, `ownOverview`, `loadHotspotsFromSupabase`, `lineOf`, `listDirections`, `signOutEverywhere`, `signOutOfStudio`, `MapSourcesWindow`, `SettingsWindow`, `setSupabase`, `supabaseConfig`, `supabaseConfigError`, `DrawToolbar`, `STUDIO_BASEMAP_THUMBNAILS`, `startStudioBasemap`, `STUDIO_BASEMAPS`, `useBoxColours`, `useBoxInSight`, `useDrawing`, `useWarmTrainEdge`, `useFollow`, `useLoopClosing`, `DRAFT_LINES_HIT`, `LocateTool`, `LocateState`, `BackToRoute`, `makeStudioMapLoader`, `RouteNameHint`, `SavedRoutesStatus`, `MapTools`, `MapPlaceholder`, `MapSwitch`, `ViewsMenu`, `SwitchOption`, `useDraftsOnMap`, `StudioDrafts`, `StudioSearch`, `useStudioMap`, `useStudioView`, `useWheelNavigation`, `DrawingOnMap`, `AccountMenu`, `StudioBrand`, `NewMenu`, `StartHere`, `DrawnFrom`, `LineSourceContext`, `placesToCheck`, `SaveSourceContext`, `LINE_SOURCE_HINT`, `saveMessage`, `StudioMessages`, `StudioHotspotCard`, `ExtendPanel`, `StudioSaveSheets`, `useDrawPanels`, `DrawPanels`, `RouteList`, `StudioRouteLineDetail`, `boxesLeftMessage`, `useBoxesLeft`, `useDeleteActions`, `useDraftOnly`, `useOpenDraft`, `useDraftTrip`, `DraftTrip`, `useSaveFlow`, `useSaveTarget`, `useIsWideScreen`, `AddWay`, `useRouteStarts`, `RouteStarts`, `RouteSignboardLibrary`, `SignboardLibrary`, `useLibraryBack`, `isLibraryInPlace`, `useSignboardLibrary`, `SignboardLibraryDoor`, `StudioPublicView`, `StudioContributors`, `ContributionHint`, `DrawnFromRecordingForm`, `useContributionStart`, `ContributionStart`, `CONTRIBUTIONS`, `OsmRouteStartTools`, `OsmRoutesPage`, `preloadOsmRoutesPage`, `goToStudioAddress`, `mapAddress`, `OldParaRouteStartTools`, `fitToLine`
 
 ## Entry points
 

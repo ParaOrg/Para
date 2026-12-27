@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { rideEnds, type Ride } from './direction-arrows';
+import { PHOTO_DOT, PHOTO_RAIL } from './photo-looks';
 import {
   RouteLineEndingsLabel,
   type RouteLineEndingsLabelVariant,
@@ -186,7 +187,11 @@ function EndTitle({
     el.setAttribute('data-at', `${at[0]},${at[1]}`);
     el.toggleAttribute('data-paled', paled);
   }, [el, named, name, head, opensWhat, at, paled]);
-  const lineRail = livery ? (paled ? CARD_SURFACE_PALE[livery] : CARD_SURFACE[livery]) : LIT_RAIL;
+  const lineRail = livery
+    ? paled
+      ? CARD_SURFACE_PALE[livery]
+      : `${CARD_SURFACE[livery]} ${PHOTO_RAIL[livery]}`
+    : LIT_RAIL;
   // A named end's circle wears its pill's colour, Start's green or End's red.
   const rail = named && marked ? END_SIGN_LOOK[mark].surface : lineRail;
   const markedAs = mark === 'start' ? 'head' : 'tail';
@@ -226,7 +231,7 @@ function EndTitle({
         data-part="circle"
         className={'end-title-circle flex justify-center' + (named ? ' mt-3.25' : '')}
       >
-        <TimelineDot rail={rail} isTucked={false} />
+        <TimelineDot rail={rail} isTucked={false} centre={PHOTO_DOT} />
       </span>
     </>,
     el,

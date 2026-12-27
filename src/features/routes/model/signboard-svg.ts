@@ -3,11 +3,11 @@
  *
  * An SVG is a document, not only a picture: it can carry scripts, handlers
  * and links out. Shown as an <img> none of that runs, but a board is also a
- * file on the map's own domain (public/data/signboards/), where opened on
- * its own it would. So each is cleaned twice with this one function — in the
- * studio before it is sent, and by the publish before it is written — and
- * what comes out is drawing only: the elements below and their looks, links
- * only to its own parts (`#id`) and pictures only as data.
+ * file on the map's own domain (/data/signboards/, served from R2 by the site
+ * Worker, ADR 0016), where opened on its own it would. So each is cleaned twice
+ * with this one function — in the studio before it is sent, and by the publish
+ * before it is written — and what comes out is drawing only: the elements below
+ * and their looks, links only to its own parts (`#id`) and pictures only as data.
  *
  * Plain text in and out, no DOM: the publish runs in Node. SVG is XML, so a
  * tag is `<name attr="…">` and text can hold no `<`; whatever does not read

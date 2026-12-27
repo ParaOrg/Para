@@ -20,7 +20,22 @@ the map the editor and the suites see on `staging`, and the bigger the merge at 
 - **A release every other Thursday, skipped when nothing is ready.** The hub writes the release
   summary (`.scratch/releases/`), tests `staging` as a whole (`npm run check` and every browser
   suite, as `how-we-work.md` says), and opens `staging` → `main`. The owner merges it. A contributor
-  app release (`app-v*` tag) follows when the batch changed the app.
+  app release (`app-v*` tag, then "Run workflow" on that tag) follows when the batch changed the
+  app; none while the app is shelved (ADR 0019).
+- **What's new, beside the summary.** When the release changes what a commuter sees, the hub adds
+  its entry at the top of `public/whats-new.json`, in the same pull request as the summary: its
+  `release`, the summary's name in `.scratch/releases/` without `.md` (`2026-12-15`, or
+  `2026-12-15b` for the day's second release); its `date` and `time`, when it reaches commuters
+  (the release pull request's merge into `main`), in Manila time (UTC+8), as `YYYY-MM-DD` and
+  24-hour `HH:MM`; and its `fixes`, `updates` and `changes`, each one short sentence a commuter
+  understands. No pull request numbers, zoom levels, file names or studio work; a group with
+  nothing in it is left out. The public map's update card shows the newest entry, and the
+  changelog page shows them all, each headed with its date and time ("15 Dec 2026, 2:12 PM"). A
+  release with nothing for commuters adds no entry. Which entry is newer, and which one a build is
+  ("Your version"), goes by `release`, never by `date` or `time`: never move either to make an
+  entry count as newer. `whatsNewSchema` (`src/features/published-map/whats-new-schema.ts`) is
+  the shape, and the unit check `tests/unit/whats-new-test.mjs` fails a file that breaks it,
+  including a day whose times don't follow its releases' order.
 - **Before tagging: run the Contributor app workflow from `main` with `sign_dry_run` ticked, and
   tag only if its summary says the certificate matched.** In Actions it is "Contributor app",
   "Run workflow" on `main`, the box "Sign a build without publishing it". It builds and signs
@@ -34,12 +49,9 @@ the map the editor and the suites see on `staging`, and the bigger the merge at 
   one pull request taking `main` into `staging`, "Back-merge: main into staging", or brings the open
   one up to date. It is only `public/data/` and release merges, so it merges cleanly.
 - **Its checks:** a pull request opened with the workflow's own token (`GITHUB_TOKEN`) starts no
-  workflow, by GitHub's rule, so the workflow starts CI and the contributor app's workflow on the
-  back-merge branch itself (`gh workflow run`, which GitHub allows). No other secret. When `main`
-  holds the same files as `staging` (`git diff --quiet origin/staging origin/main`, the usual case
-  right after a release), only CI is started: the contributor app's workflow, with its emulator
-  runs (about 25 minutes, started by hand since they no longer run on pull requests), would test
-  files already tested on `staging` and on the release pull request.
+  workflow, by GitHub's rule, so the workflow starts CI on the back-merge branch itself
+  (`gh workflow run`, which GitHub allows). No other secret. It doesn't start the contributor
+  app's workflow, which runs only by hand while the app is shelved (ADR 0019).
 - **Merged by hand,** once its checks pass. A red back-merge means `main` and `staging` disagree,
   which someone should look at.
 - **Same files, merged on the required checks** (the owner, 2026-11-25): when the back-merge holds

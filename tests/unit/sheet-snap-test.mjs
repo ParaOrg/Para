@@ -18,6 +18,7 @@ import {
   snapShowing,
   stepFrom,
 } from '../../src/shared/ui/sheet-gesture.ts';
+import { tripBackRoom, tripSheet } from '../../src/app/public-map/trip-back-room.ts';
 
 // A phone's map 844 tall: Low shows 133, full all of it but a 24 px strip.
 const H = 844;
@@ -157,16 +158,44 @@ test('a full height that fills the screen slides to the top, and a drag never pa
   assert.equal(slide('full', LIST_SHAPE), '0px');
   assert.equal(
     slide(0.5, LIST_SHAPE),
-    'max(0px, min(calc(50% - env(safe-area-inset-bottom)), calc(100% - min(240px, 55%) - env(safe-area-inset-bottom))))',
+    'max(0px, min(calc(50% - var(--map-safe-bottom,env(safe-area-inset-bottom))), calc(100% - min(240px, 55%) - var(--map-safe-bottom,env(safe-area-inset-bottom)))))',
   );
   assert.equal(
     slideShowing(300, LIST_SHAPE),
-    'max(0px, calc(100% - 300px - env(safe-area-inset-bottom)))',
+    'max(0px, calc(100% - 300px - var(--map-safe-bottom,env(safe-area-inset-bottom))))',
   );
   assert.equal(
     slide('low', LIST_SHAPE),
-    'calc(100% - min(240px, 55%) - env(safe-area-inset-bottom))',
+    'calc(100% - min(240px, 55%) - var(--map-safe-bottom,env(safe-area-inset-bottom)))',
   );
+});
+
+test('a strip of its own: full height stops under it, as high as a drag goes', () => {
+  const shape = { lowPx: 80, isMaxFull: false, stripPx: 84 };
+  assert.deepEqual(heightsFor(H, shape), { low: 80, full: H - 84 });
+  assert.equal(slide('full', shape), 'calc(var(--map-safe-top) + 84px)');
+  assert.match(slideShowing(300, shape), /^max\(calc\(var\(--map-safe-top\) \+ 84px\), /);
+});
+
+test("the public map's trip at full height stops 12 under its back button, wherever that is pushed down to", () => {
+  /** The button's bottom: 24 down, its drop as the page's classes say it, and its own 48. */
+  const buttonFoot = (room, drop) => {
+    const rem = drop.exec(room)?.[1] ?? 0;
+    return 24 + rem * 16 + 48;
+  };
+  const strip = (...under) => tripSheet(...under).shape.stripPx;
+  const always = / \[--trip-drop:([\d.]+)rem\]/;
+  const fromWide = / \*:@wide:\[--trip-drop:([\d.]+)rem\]/;
+
+  assert.equal(strip(false, false), 84);
+  assert.equal(strip(false, false), buttonFoot(tripBackRoom(true, false, false), always) + 12);
+  assert.equal(strip(true, false), buttonFoot(tripBackRoom(true, true, false), always) + 12);
+  // The offline pill: at the top from `@wide:` only, so a phone's strip is as without it.
+  assert.equal(strip(false, true), buttonFoot(tripBackRoom(true, false, true), fromWide) + 12);
+  assert.equal(strip(false, true), 116);
+  assert.equal(buttonFoot(tripBackRoom(true, false, true), always) + 12, strip(false, false));
+  // Both at once: the update card is the one it stands under.
+  assert.equal(strip(true, true), buttonFoot(tripBackRoom(true, true, true), always) + 12);
 });
 
 test('every other card keeps its shape: CARD_SHAPE is the default', () => {
@@ -179,7 +208,7 @@ test("a shared height below a sheet's own Low still shows its Low: the route lis
   // 0.2 of an 844 map is 169 px, under the list's 240: it slides no lower than its Low.
   assert.match(
     slide(0.2, LIST_SHAPE),
-    /min\(calc\(80% - env\(safe-area-inset-bottom\)\), calc\(100% - min\(240px, 55%\)/,
+    /min\(calc\(80% - var\(--map-safe-bottom,env\(safe-area-inset-bottom\)\)\), calc\(100% - min\(240px, 55%\)/,
   );
   assert.equal(shownAt(0.2, H, heightsFor(H, LIST_SHAPE)), 240);
 });

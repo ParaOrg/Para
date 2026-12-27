@@ -7,7 +7,9 @@
 //   data/index.v6.json      schema 6, what the app reads (MAP_FILE_URL): the
 //                           index below with every line in, the EDSA
 //                           Carousel's too (mode 'busway', its stations'
-//                           `line` EDSA-C).
+//                           `line` EDSA-C). The only shape with a box's bound
+//                           and a station's entrances (ADR 0021), each on its
+//                           stop's row when it has any.
 //   data/index.v5.json      schema 5: the same without the EDSA Carousel
 //                           (without-lines.mjs), for an app whose schema does
 //                           not know its mode and would refuse the whole
@@ -63,7 +65,8 @@
 // and deploy it. The signboards are held the same way (board-guard.mjs):
 // many of the boards directions name gone from the bucket at once, or every
 // one of them.
-// `--force` overrides these checks, for a deliberate removal.
+// `--force` overrides these checks, for a deliberate removal. No direction,
+// no hotspot or no link at all is refused even then.
 //
 // The rules are the app's own, imported from src/ as check-map-data does —
 // the thinning, the rounding, a hotspot's label, the route and direction
@@ -71,15 +74,16 @@
 // copies of a rule would. TypeScript, which Node strips; ts-resolve.mjs finds
 // the .ts behind an extensionless import. Node's own fetch, zlib and fs, and
 // zod through the app's schemas: the workflow runs `npm ci --omit=dev` first.
-import { existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ShapeError, buildFiles, indexRowsOf } from './shapes.mjs';
-import { boardsRefusal } from './board-guard.mjs';
+import { boardsPublishedIn, boardsRefusal } from './board-guard.mjs';
 import { indexWeightWarning } from './index-weight.mjs';
-import { shrinkRefusals, takenDownSets } from './shrink-guard.mjs';
+import { emptyRefusals, shrinkRefusals, takenDownSets } from './shrink-guard.mjs';
 import { AssembleError, assembleMap, publishedAtOf, sourceRevisionsOf } from './assemble.mjs';
+import { laneSides } from './lane-sides.mjs';
+import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { databaseConfig, databaseReader } from './read-database.mjs';
 import { boardsNamed, sortBoards } from './signboard-files.mjs';
 import { dataPaths, readPrevious, writeBoards, writeLines, writeMapFiles } from './write-files.mjs';
@@ -109,9 +113,33 @@ const config = databaseConfig(root);
 if (!config) {
   fail('No Supabase URL and publishable key: set them in .env.production or the environment.');
 }
-const database = databaseReader(config);
+let database;
+try {
+  database = databaseReader(config);
+} catch (e) {
+  fail(`FAIL  ${e.message}`);
+}
 
-const { directionRows, hotspotRows, linkRows } = await database.tables();
+if (database.readsAs === 'anon') {
+  console.warn(
+    '::warning::PUBLISH_DATABASE_URL is not set, so the map is read with the publishable key. ' +
+      'That stops working once close_map_reads is applied (.scratch/close-database-reads/spec.md).',
+  );
+}
+
+let tables;
+try {
+  tables = await database.tables();
+} catch (e) {
+  fail(`FAIL  ${e.message}`);
+}
+const { directionRows, hotspotRows, linkRows, entryRows } = tables;
+console.log(
+  `Read as ${database.readsAs}: ${directionRows.length} direction(s), ${hotspotRows.length} hotspot(s), ` +
+    `${linkRows.length} link(s), ${entryRows.length} entrance(s).`,
+);
+const empty = emptyRefusals(tables);
+if (empty.length) fail(empty.map((r) => `FAIL  ${r}`).join('\n'));
 
 const leaks = await database.leaks();
 if (leaks.length) fail(leaks.map((l) => `FAIL  ${l}`).join('\n'));
@@ -139,11 +167,16 @@ for (const n of gone)
   console.warn(
     `::warning::signboards/${n} is named by a direction but gone from the bucket; left out`,
   );
+// What the map published last time, read before anything is written: the
+// board guard below and the shrink guard after the assembly both hold the new
+// map against it.
+const previous = readPrevious(paths);
 if (!FORCE) {
+  const publishedBefore = boardsPublishedIn(previous.v6);
   const refusal = boardsRefusal({
     named: boardText.size,
     gone: gone.length,
-    published: gone.filter((n) => existsSync(join(paths.signboards, n))).length,
+    published: gone.filter((n) => publishedBefore.has(n)).length,
     maxShrink: MAX_SHRINK,
   });
   if (refusal) fail(`FAIL  ${refusal}`);
@@ -153,7 +186,7 @@ if (!FORCE) {
 
 let assembled;
 try {
-  assembled = assembleMap(directionRows, hotspotRows, linkRows);
+  assembled = assembleMap(directionRows, hotspotRows, linkRows, entryRows);
 } catch (e) {
   if (e instanceof AssembleError) fail(e.message);
   throw e;
@@ -166,7 +199,6 @@ const { variants, stops, links, overviews, fullLines, stats } = assembled;
 // hintuan under its track; one reading shape 3 takes the ferry for a jeep;
 // one reading shape 4 refuses the whole index for a route with no ends.
 const all = { variants, stops, links };
-const previous = readPrevious(paths);
 
 // A map that shrank suddenly is far more likely a read that went wrong than
 // a clear-out (shrink-guard.mjs): refused unless told, less what editors took
@@ -180,7 +212,10 @@ if (!FORCE) {
 }
 
 const sourceRevisions = sourceRevisionsOf(directionRows, hotspotRows);
-const indexContext = { overviews, boardsOf, sourceRevisions };
+// Every direction off the centre lane takes a side, agreed across the whole map (lane-sides.mjs),
+// so the older shapes carry the same sides as the index the app reads.
+const lanes = laneSides(variants.map(toDirection));
+const indexContext = { overviews, boardsOf, sourceRevisions, laneSides: lanes.sides };
 const published_at = publishedAtOf({
   prior: previous.v6 ?? previous.v5,
   rows: indexRowsOf(all, indexContext),
@@ -212,7 +247,7 @@ for (const [name, cut] of [
 // ------------------------------------------------------------------ write
 
 const before = writeMapFiles(paths, files);
-const lines = writeLines(paths, variants, stops, fullLines);
+const lines = writeLines(paths, all, fullLines);
 const boards = writeBoards(paths, boardText, boardsOf);
 
 // ------------------------------------------------------------------ report
@@ -237,6 +272,11 @@ console.log(
   `${before.v6 === files.v6 ? 'Unchanged' : 'Wrote'} public/data/index.v6.json: ${variants.length} direction(s) (${loopCount} loop(s)), ` +
     `${stops.length} hotspot(s), ${links.length} link(s); ${files.v6.length} bytes, ${gz(files.v6)} gzipped; ` +
     `published_at ${published_at}; lines/: ${lines.files} file(s), ${lines.written} written, ${lines.removed} removed`,
+);
+console.log(
+  `Lane sides: ${lanes.sides.size} direction(s); ${Math.round(lanes.splitMetres)} m of ` +
+    `${(lanes.sharedMetres / 1000).toFixed(1)} km shared left split (` +
+    `${((100 * lanes.splitMetres) / (lanes.sharedMetres || 1)).toFixed(1)}%): the data check names them`,
 );
 const indexWarning = indexWeightWarning(gz(files.v6));
 if (indexWarning) console.log(indexWarning);

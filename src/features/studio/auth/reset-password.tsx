@@ -1,10 +1,14 @@
 import { useState } from 'react';
 
-import { meetsPasswordRule, PASSWORD_RULE_ERROR, setPasswordErrorMessage } from './password-rule';
+import type { AuthProblem } from './auth-problem';
+import { setPasswordOf } from './password-recovery';
+import { meetsPasswordRule, PASSWORD_RULE_ERROR, setPasswordProblem } from './password-rule';
 import { ResetPasswordCard, type ResetError } from './reset-password-card';
 import { getSupabase, supabaseConfigError } from '../data/supabase';
 
 interface ResetPasswordProps {
+  /** The account the link signed in: the only one the password is set for. */
+  accountId: string;
   onDone: () => void;
   /** Arrived from an invite: the account's first password, so nothing to skip to. */
   isInvite?: boolean;
@@ -12,20 +16,22 @@ interface ResetPasswordProps {
 
 /**
  * Shown after the user lands from a password-reset link or an invite, once
- * supabase-js has turned that link into a session. Sets the password on that
- * session.
+ * supabase-js has turned that link into a session. Sets the password of that
+ * session's account, and no other's.
  *
  * An invite's account has no password yet, so its card has no Skip: an
  * editor who closed it could not sign in again without "Forgot password".
  */
-export function ResetPassword({ onDone, isInvite = false }: ResetPasswordProps) {
+export function ResetPassword({ accountId, onDone, isInvite = false }: ResetPasswordProps) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<ResetError | null>(null);
+  const [problem, setProblem] = useState<AuthProblem | null>(null);
 
   async function submit() {
     setError(null);
+    setProblem(null);
 
     if (!meetsPasswordRule(password)) {
       setError({ field: 'password', message: PASSWORD_RULE_ERROR });
@@ -38,14 +44,16 @@ export function ResetPassword({ onDone, isInvite = false }: ResetPasswordProps) 
 
     const supabase = getSupabase();
     if (!supabase) {
-      setError(supabaseConfigError ? { field: 'confirm', message: supabaseConfigError } : null);
+      setProblem(supabaseConfigError ? { kind: 'other', message: supabaseConfigError } : null);
       return;
     }
 
     setIsBusy(true);
-    const { error } = await supabase.auth.updateUser({ password });
-    if (error) {
-      setError({ field: 'confirm', message: setPasswordErrorMessage(error) });
+    const failure = await setPasswordOf(supabase, accountId, password);
+    if (failure) {
+      const refusal = setPasswordProblem(failure);
+      if (refusal.kind === 'refused') setError({ field: 'password', message: refusal.message });
+      else setProblem(refusal);
       setIsBusy(false);
       return;
     }
@@ -59,6 +67,7 @@ export function ResetPassword({ onDone, isInvite = false }: ResetPasswordProps) 
       confirm={confirm}
       isBusy={isBusy}
       error={error}
+      problem={problem}
       onPasswordChange={setPassword}
       onConfirmChange={setConfirm}
       onSubmit={submit}

@@ -1,0 +1,7 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"xy","places":["Cainta","Muntinlupa","Parañaque","Pembo","Putatan","San Antonio","Taguig"],
+"streets":[
+["w579863302","Xylo Street",2,2,5,121.02127,14.46575,121.02157,14.46618,121.02128,14.46585],
+["w128213406","Xylomelum Street",2,1,4,121.0223,14.39271,121.02615,14.39277,121.02423,14.39275],
+["w5095327","Xylomelum Street",2,0,-1,121.10783,14.6122,121.10815,14.61521,121.10798,14.61352],
+["w23296756","Xyris Street",1,6,3,121.05951,14.54099,121.06226,14.54143,121.06105,14.5412,["Xyrix Street"]]
+]}

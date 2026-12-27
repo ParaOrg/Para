@@ -68,7 +68,7 @@
 //           map rendered with the routes' line layer in, their source loaded
 //           and a route in its tiles (routesOnMap; a stamp sooner than data
 //           in, or none, is said and left out of the table: stampTrouble);
-//           "Loading map…" gone, when MapView's own text left the page (at
+//           "Loading map…" gone, when the map's loader was marked gone (at
 //           the first frame with the routes drawn, or at 'load' if that
 //           comes first: the owner's answer to question A of the
 //           cheap-phone report, 2026-10-06; at 'load' before it);
@@ -539,20 +539,17 @@ function stamps(routesOnMap) {
         window.__cardPainted = s.painted;
       }, 0),
     );
-  // MapView's own "Loading map…", once the app has put it in place of the
-  // page's (index.html's has no class), and the moment it leaves the page.
-  let text = null;
+  // The map's loader, index.html's, which MapView takes over and marks gone.
+  let loader = null;
   const look = () => {
     if (s.dataIn === null) {
       const root = document.querySelector('[data-directions]');
       if (root && Number(root.getAttribute('data-directions')) > 0) s.dataIn = performance.now();
     }
     if (s.textGone === null) {
-      text ??=
-        [...document.querySelectorAll('div.pointer-events-none > p')].find(
-          (e) => e.textContent === 'Loading map…',
-        ) ?? null;
-      if (text && !text.isConnected) s.textGone = performance.now();
+      loader ??= document.getElementById('map-loader');
+      if (loader && (!loader.isConnected || loader.dataset.state === 'gone'))
+        s.textGone = performance.now();
     }
     if (s.armed && s.shown === null) {
       const el = document.querySelector(
@@ -574,7 +571,7 @@ function stamps(routesOnMap) {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ['data-directions', 'hidden'],
+    attributeFilter: ['data-directions', 'hidden', 'data-state'],
   });
   const down = () => {
     if (s.armed && s.down === null) s.down = performance.now();

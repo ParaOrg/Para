@@ -128,8 +128,9 @@ export const Mixed: Story = {
     );
     await expect(canvas.getAllByRole('heading', { level: 2 })).toHaveLength(5);
     await expect(canvas.getByRole('navigation', { name: 'Screens' })).toBeInTheDocument();
+    // History is inside Account: Account stays marked over it.
     await expect(
-      canvas.getByText('History', { selector: '[aria-current="page"]' }),
+      canvas.getByText('Account', { selector: '[aria-current="page"]' }),
     ).toBeInTheDocument();
   },
 };
@@ -146,7 +147,7 @@ export const Offline: Story = {
 /** Para is not taking uploads right now: it will retry on its own. */
 export const NotAccepting: Story = { args: { items: itemsOf(rides, allOf(NOT_ACCEPTING)) } };
 
-/** Para's checks refused it: Tap retry upload on every card. */
+/** Para's checks refused it: every card says so, with no retry that could not work. */
 export const Refused: Story = { args: { items: itemsOf(rides, allOf(REFUSED)) } };
 
 export const Uploaded: Story = { args: { items: itemsOf(rides, allOf(UPLOADED)) } };

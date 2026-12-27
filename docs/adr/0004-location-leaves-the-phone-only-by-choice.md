@@ -10,7 +10,9 @@ ever sending a coordinate or an identity. On 2026-10-17 the owner opened Para
 to contributors: anyone may make a contribution and send it, so the studio
 learns where jeeps really go and stand.
 
-The public map still sends nothing. A person's location leaves the phone only
+The public map still sends nothing *(to be superseded in part, decided
+2026-12-22: once its reporter ships it will send an anonymous error report when
+something fails, never a location; see the amendment)*. A person's location leaves the phone only
 on the contributor page, a page of its own at `/contribute/`, only after a
 consent screen that says what is recorded, for what (including machine
 learning), who sees it, for how long and where, and only when they tap Save.
@@ -59,3 +61,34 @@ recording only after it is saved.
   words they typed cleared (commit 71d6f805).
 - **Deleting a ride in the contributor app deletes it on that phone only** (#683). The upload stays
   on Para.
+
+## Amendment, 2026-12-22
+
+Once the page's reporter ships (`.scratch/error-reports/issues/03-the-page-reporter.md`), the public map
+will send an anonymous error report when something fails
+([ADR 0020](0020-pages-send-anonymous-error-reports.md)). The report never carries a coordinate or an
+identity, so a location will still leave the phone only on the contributor page.
+
+## Amendment, 2026-12-23
+
+What a contributor agrees to, and what withdrawing does. The database side is
+`supabase/migrations/20261223090000_contributor_consent.sql`, applied on 2026-12-23.
+
+- **Agreeing** takes one tick, "I am 18 or older". Two more boxes start empty and are free choices: rides may be sold
+  or licensed, and may train machine learning. A ride counts as yes only if it began with that choice already on;
+  whatever can't be told is no.
+- **Withdrawing** stops new rides from that account on every phone. Its rides are no longer sold or used for training,
+  and editors draw nothing new from them. Routes already drawn stay. The person may also delete every ride they sent.
+- **Agreeing again** covers new rides only. Those sent before the withdrawal stay out of all three.
+- **Deleting an account** also ends selling and training for its rides. Unlike a withdrawal, it leaves them usable for
+  drawing, as above. A ride withdrawn before the account was deleted stays withdrawn.
+
+## Amendment, 2026-12-25
+
+Whether a draft counts as already drawn. The owner decided that it does not.
+
+- **A draft drawn from a ride whose contributor withdrew since is not published**, for a route or a hintuan, by any
+  editor. What is on the map already stays, and stays publishable; a published line redrawn from that ride is new.
+- The studio asks which rides a draft was drawn from before every publish (`contribution_use`), and publishes nothing
+  while it can't be told. Which cases the records can't tell yet, a deleted ride among them, are in
+  `.scratch/studio-drawing-screen/issues/07-draft-from-a-withdrawn-recording.md`.

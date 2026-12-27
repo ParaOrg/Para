@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fixLogRows } from '../../src/features/contribute/native/import-fix-log.ts';
+import { fixLogRows as rowsAt } from '../../src/features/contribute/native/import-fix-log.ts';
 import {
   rowOfFix,
   takeWatchedFixes,
@@ -40,6 +40,10 @@ const storedRows = (watched) => watched.map((fix, seq) => rowOfFix(ID, seq, asFi
 const times = (rows) => rows.map((row) => row.time);
 
 const ride = rideThereAndBack();
+const SIX_HOURS = 6 * 3_600_000;
+
+/** What the log adds, imported a minute after the ride's last fix. */
+const fixLogRows = (...given) => rowsAt(...given, ride[ride.length - 1].timestamp + 60_000);
 
 function recording(change = {}) {
   return {
@@ -84,6 +88,17 @@ test('a running ride takes the whole log, back at its start or not', () => {
     times(rows),
     ride.slice(30).map((fix) => fix.timestamp),
   );
+});
+
+test('a running ride read after its six hours takes the log up to them; before, whatever its fixes say', () => {
+  const late = ride.map((fix, index) => ({
+    ...fix,
+    timestamp: ride[0].timestamp + SIX_HOURS + (index - 3) * 1000,
+  }));
+  const log = { recordingId: ID, fixes: late };
+  assert.equal(rowsAt(recording(), log, [], ride[0].timestamp + SIX_HOURS).length, 4);
+  // A phone with a slow clock: the GPS says six hours are up, the phone does not.
+  assert.equal(rowsAt(recording(), log, [], ride[0].timestamp + 60_000).length, late.length);
 });
 
 test('a log with nothing after the stored fixes adds nothing, so importing twice is harmless', () => {

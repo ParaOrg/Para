@@ -1,4 +1,10 @@
-import { listedDepartures, routeCards, type Listing } from '../model/departures';
+import {
+  HEAD_FIRST,
+  listedDepartures,
+  routeCards,
+  type Listing,
+  type WayRule,
+} from '../model/departures';
 import type { Hotspot } from '../model/hotspots';
 import { isNarrowed, passesModePicks, type ModePicks } from '../model/mode-filter';
 import { hotspotCount } from '../model/places';
@@ -14,6 +20,7 @@ export interface RouteListShown {
   cardTotal: number;
   /**
    * Its name for a screen reader: its count of cards, "1 Route" for Tala with its two ways out;
+   * a route picked in search is one, though each way round has a card;
    * only with no route to count, its hotspots, "2 Hotspots", as a rider counts them (hotspotCount).
    */
   label: string;
@@ -26,17 +33,20 @@ export function routeListShown(
   back: boolean,
   listing: Listing,
   picks: ModePicks,
+  way: WayRule = HEAD_FIRST,
 ): RouteListShown {
   const filtered = routes.filter((v) => passesModePicks(v, picks));
-  const cardTotal = routeCards(filtered, back, listing).length;
+  const cardTotal = routeCards(filtered, back, listing, way).length;
+  const routeTotal = listing === 'both-ways' ? Math.min(cardTotal, 1) : cardTotal;
   const hotspotTotal = hotspotCount(hotspots);
   const label =
     cardTotal === 0 && hotspotTotal > 0
       ? `${hotspotTotal} ${hotspotTotal === 1 ? 'Hotspot' : 'Hotspots'}`
-      : `${cardTotal} ${cardTotal === 1 ? 'Route' : 'Routes'}`;
+      : `${routeTotal} ${routeTotal === 1 ? 'Route' : 'Routes'}`;
   return {
     routes: filtered,
-    isEmptyUnderPicks: isNarrowed(picks) && listedDepartures(filtered, back, listing).length === 0,
+    isEmptyUnderPicks:
+      isNarrowed(picks) && listedDepartures(filtered, back, listing, way).length === 0,
     cardTotal,
     label,
   };

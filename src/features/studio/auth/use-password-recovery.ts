@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { recoveryAfter, type PasswordRecovery } from './password-recovery';
 import { getSupabase } from '../data/supabase';
 
-interface RecoveryUrl {
-  recovering: boolean;
-  /** The link was an invite: the account has no password yet. */
-  isInvite: boolean;
-  error: string | null;
-}
+/** No link to finish. */
+const NO_RECOVERY: PasswordRecovery = {
+  recovering: false,
+  isInvite: false,
+  error: null,
+  accountId: null,
+};
 
 /**
  * Tracks arrival from a password-reset link, or from an invite.
@@ -23,6 +25,9 @@ interface RecoveryUrl {
  *    showing it would let a stranger put their words on the editor's door.
  *    `recovering` is false in that case so the app behaves as plainly signed
  *    out.
+ *  - `accountId`: the account the link signed in. Kept here, not by the form:
+ *    the form closes and opens again when another tab signs in to another
+ *    account, and would then take that one for the link's.
  *
  * Two signals, because either alone can be missed:
  *  - the URL carries `type=recovery` (hash for the implicit flow, query for
@@ -32,21 +37,20 @@ interface RecoveryUrl {
  *    session — but if it does so before this effect subscribes, the event is
  *    gone, which is why the URL check comes first.
  */
-export function usePasswordRecovery(): RecoveryUrl & { done: () => void } {
-  const [state, setState] = useState<RecoveryUrl>(() => readRecoveryUrl());
+export function usePasswordRecovery(): PasswordRecovery & { done: () => void } {
+  const [state, setState] = useState<PasswordRecovery>(() => readRecoveryUrl());
 
   useEffect(() => {
     const supabase = getSupabase();
     if (!supabase) return;
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY')
-        setState({ recovering: true, isInvite: false, error: null });
-    });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) =>
+      setState((recovery) => recoveryAfter(recovery, event, session?.user.id ?? null)),
+    );
     return () => sub.subscription.unsubscribe();
   }, []);
 
   const done = useCallback(() => {
-    setState({ recovering: false, isInvite: false, error: null });
+    setState(NO_RECOVERY);
     // Drop the token fragment / code so a refresh does not re-open the form.
     window.history.replaceState(null, '', window.location.pathname);
   }, []);
@@ -54,9 +58,8 @@ export function usePasswordRecovery(): RecoveryUrl & { done: () => void } {
   return { ...state, done };
 }
 
-function readRecoveryUrl(): RecoveryUrl {
-  const none = { recovering: false, isInvite: false, error: null };
-  if (typeof window === 'undefined') return none;
+function readRecoveryUrl(): PasswordRecovery {
+  if (typeof window === 'undefined') return NO_RECOVERY;
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const query = new URLSearchParams(window.location.search);
   const params = hash.get('type') || hash.get('error') ? hash : query;
@@ -64,11 +67,11 @@ function readRecoveryUrl(): RecoveryUrl {
   const type = params.get('type');
   const isInvite = type === 'invite';
 
-  if (type !== 'recovery' && !isInvite && !params.get('error')) return none;
+  if (type !== 'recovery' && !isInvite && !params.get('error')) return NO_RECOVERY;
   if (params.get('error')) {
-    return { ...none, error: linkError(params.get('error_code')) };
+    return { ...NO_RECOVERY, error: linkError(params.get('error_code')) };
   }
-  return { recovering: true, isInvite, error: null };
+  return { ...NO_RECOVERY, recovering: true, isInvite };
 }
 
 function linkError(code: string | null): string {

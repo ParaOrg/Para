@@ -7,6 +7,8 @@ date: 2026-11-30
 
 > Amended 2026-12-02: a row's ride ends at the last box of its own run, not of its place. See [the amendment](#amendment-2026-12-02).
 
+> Amended 2026-12-15: where a direction's own end box is a terminal, its Start or End sits on that terminal, not on the first or last box of its place that the line passes; an end whose own box is a hintuan keeps this ADR's rule. See [ADR 0015](0015-a-place-can-have-many-terminals.md).
+
 A direction's line does not always start and stop at its route's ends. A Novaliches → Philcoa jeep runs on 2 km past its Philcoa box to turn round by Quezon City Hall, and the four Bagong Silang Kanan 5 directions set off from Phase 5, a box of the same place, 450 m before their own Kanlaon box. Until now a direction's Start and End were where its line starts and stops, and the ride, its metres and its fare ran the whole line. When the owner renamed Quezon City Hall (no longer informally "Philcoa") and the NHA Interchange ("Quezon Memorial Circle"), City Hall became a stop the line passes after Philcoa, and the list no longer matched the map. The owner's answers of 2026-11-30 decide it, with the coordinator's calls where the owner left one to us; each is named below.
 
 ## Decision
@@ -17,6 +19,7 @@ A direction's line does not always start and stop at its route's ends. A Novalic
 - **The End mirrors the Start** (the owner, 2026-11-30): it sits on the last box of the tail's place along the line, the middle of the line's last pass of it. It replaces the coordinator's first call, to keep the End on the route's own tail box.
 - **Every route, 2026-11-30** (the owner): the Start and the End sit on those boxes whether or not the line passes the route's own head or tail box. Only a line that passes no box of the place keeps its label at its own point. This replaces the first rule's gate, under which a line that never passed the route's own box kept the label at its own point. It came from Bagong Silang Kanan 5 → Philcoa, whose End sat at its tip near Old Capitol: its own tail box, "Philcoa underpass to Memorial Circle", lies close to the line but is never passed, while the line passes the Philcoa box on Commonwealth. The End now sits on that box, and the line is still drawn on past it.
 - Each stays at the line's own point when the line starts or stops in the box, and both stay when the End would come before the Start. One rule, mirrored, for the map's labels and the ride: `src/features/routes/model/end-boxes.ts`.
+- Amended 2026-12-22 by [ADR 0021](0021-a-box-can-say-its-bound-and-a-station-marks-its-entrances.md): a box of the place bound the other way is passed over; the route's own box never is.
 
 ### The ride and its fare
 

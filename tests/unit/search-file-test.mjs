@@ -25,7 +25,7 @@ import {
 } from '../../scripts/search/search-file.mjs';
 import { basemapCacheRules } from '../../src/shared/config/basemap-cache-rules.ts';
 
-const ORIGIN = 'https://www.para-commute.org';
+const ORIGIN = 'https://para.ph';
 const BOX = { west: 120.6, south: 13.6, east: 121.5, north: 15.05 };
 const OVERTURE = { license: OVERTURE_FILES.license, attribution: OVERTURE_FILES.attribution };
 const OSM = { license: OSM_LICENSE, attribution: OSM_ATTRIBUTION };

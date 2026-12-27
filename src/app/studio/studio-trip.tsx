@@ -7,14 +7,13 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
   StudioRouteLineDetail,
-  StudioTripCard,
   type useDeleteActions,
   type useDrawing,
   type useFollow,
   type AddWay,
 } from '@/features/studio';
 
-import { LeftPanelDetail } from './left-panel-detail';
+import { TripLibrary } from './trip-library';
 
 interface StudioTripProps {
   trip: OpenTrip<DirectionRow, HotspotRow>;
@@ -23,23 +22,19 @@ interface StudioTripProps {
   saved: ReturnType<typeof useSavedRoutes<DirectionRow>>;
   hotspots: ReturnType<typeof useSavedHotspots<HotspotRow>>;
   canEdit: boolean;
-  /** A computer's screen: the route line detail in the left panel area, not the trip card. */
-  isWideScreen: boolean;
-  /** The left panel area's host for the route line detail. */
-  leftPanel: HTMLElement | null;
+  /** The Playground is the map on show, not another over it. */
+  isPlayground: boolean;
   opening: ReturnType<typeof useFollow>['opening'];
   deletes: ReturnType<typeof useDeleteActions>;
+  /** Where a stop looked at should sit on the map, clear of what is open. */
+  clearOfOpen: () => [number, number];
   /** Closes every card: Edit, Extend and drawing the other way start a drawing. */
   onCloseAll: () => void;
-  /** Adds the route's undrawn way: drawn by hand, or from a line picked ("+ Add route"). */
+  /** Adds the route's undrawn way: drawn by hand, or from a line picked. */
   onAddOtherWay: (routeId: string, how: AddWay) => void;
 }
 
-/**
- * The studio's trip (RouteCardLayer's `renderTrip`): on a phone the public map's trip card with
- * the editor's extras; on a computer the route line detail in the left panel area, beside the
- * map. Keyed on the route: switching direction keeps it and its colour.
- */
+/** The approved route that is open, read over the map. Keyed on the route: switching direction keeps it. */
 export function StudioTrip({
   trip,
   map,
@@ -47,10 +42,10 @@ export function StudioTrip({
   saved,
   hotspots,
   canEdit,
-  isWideScreen,
-  leftPanel,
+  isPlayground,
   opening,
   deletes,
+  clearOfOpen,
   onCloseAll,
   onAddOtherWay,
 }: StudioTripProps) {
@@ -59,39 +54,39 @@ export function StudioTrip({
     onCloseAll();
     onAddOtherWay(direction.routeId, how);
   };
-  if (!isWideScreen)
-    return (
-      <StudioTripCard
-        key={direction.routeId}
-        trip={trip}
-        saved={saved}
-        hotspots={hotspots}
-        draw={draw}
-        canEdit={canEdit}
-        opening={opening}
-        onDelete={deletes.onDelete}
-        onDrawOtherWay={() => handleAddOtherWay('draw')}
-        onCloseAll={onCloseAll}
-      />
-    );
-  if (!leftPanel) return null;
   return (
-    <LeftPanelDetail leftPanel={leftPanel} onLeave={trip.leaveTrip}>
-      <StudioRouteLineDetail
-        key={direction.routeId}
-        map={map}
-        direction={direction}
-        saved={saved}
-        hotspots={hotspots}
-        draw={draw}
-        timeline={trip.timeline}
-        canEdit={canEdit}
-        opening={opening}
-        onDelete={deletes.onDelete}
-        onShow={(v) => (v.routeId === direction.routeId ? trip.switchTrip(v) : trip.otherRoute(v))}
-        onAddOtherWay={handleAddOtherWay}
-        onClose={onCloseAll}
-      />
-    </LeftPanelDetail>
+    <TripLibrary
+      key={direction.routeId}
+      isPlayground={isPlayground}
+      map={map}
+      direction={direction}
+      directions={saved.directions}
+      hotspots={hotspots}
+    >
+      {(signboardLibrary, isBehind) => (
+        <StudioRouteLineDetail
+          ref={trip.tripDock}
+          hidden={isBehind}
+          height={trip.height}
+          map={map}
+          direction={direction}
+          saved={saved}
+          hotspots={hotspots}
+          draw={draw}
+          timeline={trip.timeline}
+          canEdit={canEdit}
+          opening={opening}
+          signboardLibrary={signboardLibrary}
+          deletes={deletes}
+          onShow={(v) =>
+            v.routeId === direction.routeId ? trip.switchTrip(v) : trip.otherRoute(v)
+          }
+          onAddOtherWay={handleAddOtherWay}
+          clearOfOpen={clearOfOpen}
+          onBack={trip.leaveTrip}
+          onClose={onCloseAll}
+        />
+      )}
+    </TripLibrary>
   );
 }

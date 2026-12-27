@@ -1,6 +1,7 @@
 import { cn } from '@/shared/utils/cn';
 
-import type { RecordingCardState } from './recording-card';
+/** What the edges tell: the mode recording now, or paused. */
+export type RecordingTintState = 'lakad' | 'sakay' | 'paused';
 
 // Figma's OverlayIndicator (4493:1697): each state's colour at 10% at the edge, the blue and green
 // of the mode bars, and Paused in neutral/900.
@@ -8,7 +9,7 @@ const FROM = {
   lakad: 'from-blue-700/10',
   sakay: 'from-green-700/10',
   paused: 'from-neutral-900/10',
-} satisfies Record<RecordingCardState, string>;
+} satisfies Record<RecordingTintState, string>;
 
 // Its four gradients, each fading to nothing: from the left edge a quarter of the way in, from
 // the other three an eighth.
@@ -20,7 +21,7 @@ const EDGES = [
 ];
 
 interface RecordingTintProps {
-  state: RecordingCardState;
+  state: RecordingTintState;
 }
 
 /** The map's edges tinted for the state the recording is in, so it shows at a glance. */

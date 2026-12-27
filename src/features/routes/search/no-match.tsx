@@ -1,0 +1,37 @@
+import { useRef } from 'react';
+
+import { CategoryChips } from './category-chips';
+import { NoMatchWords } from './no-match-words';
+import type { ChipKind } from './search-chips';
+
+interface NoMatchProps {
+  /** What was looked for, trimmed. */
+  typed: string;
+  /** Whether a chip has somewhere to list near yet (CategoryChips). */
+  canListNear: boolean;
+  /** A chip tapped: its places take this one's place, the text let go. */
+  onChip: (kind: ChipKind) => void;
+  /** Puts the caret back in the field: where focus goes as the chip it was on leaves. */
+  onFocusField: () => void;
+}
+
+/**
+ * Nothing matched in any group (Figma frame 4a, 5389:3096): what was typed, what to try, and the
+ * chips, to browse instead.
+ */
+export function NoMatch({ typed, canListNear, onChip, onFocusField }: NoMatchProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const handleChip = (kind: ChipKind) => {
+    if (root.current?.contains(document.activeElement)) onFocusField();
+    onChip(kind);
+  };
+  return (
+    <div ref={root}>
+      <NoMatchWords
+        typed={typed}
+        tip="Check the spelling, or try a nearby landmark, a hintuan, or a route’s signboard like “Cubao – Divisoria”."
+      />
+      <CategoryChips picked={null} canListNear={canListNear} onToggle={handleChip} />
+    </div>
+  );
+}

@@ -1,15 +1,15 @@
 // The route line detail's facts and stops (src/features/studio/panels/route-line-facts.ts): a
-// loop's tip listed once, not as two stops of the same name, the summary card and the Transit
-// line rows.
+// loop's tip listed once, not as two stops of the same name, its length, fare and vehicle, and the
+// line that says what it is.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/route-line-facts-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  aboutLine,
+  routeFacts,
   routeStatus,
   routeStops,
-  routeSummaryFacts,
-  transitLineFacts,
 } from '../../src/features/studio/panels/route-line-facts.ts';
 
 const row = (id, label) => ({ id, label, kind: 'hintuan' });
@@ -91,42 +91,33 @@ const TIMELINE = {
   ...NO_ROWS,
   span: WHOLE_LINE,
 };
-const asRecord = (facts) => Object.fromEntries(facts.map((f) => [f.label, f.value]));
+const factsOf = (direction, timeline = TIMELINE) => routeFacts(direction, [direction], timeline);
 
-test('the summary card: where it runs, the via in the destination and its own row, and Status', () => {
-  const draft = routeSummaryFacts(DIRECTION, [DIRECTION], TIMELINE, 'draft');
-  const facts = asRecord(draft);
-  assert.deepEqual(Object.keys(facts), ['Origin', 'Destination', 'Via', 'Status']);
-  assert.equal(facts.Origin, 'Tala');
-  assert.equal(facts.Destination, 'SM Fairview via Maligaya');
-  assert.equal(facts.Via, 'Maligaya');
-  assert.equal(facts.Status, 'Draft');
-  assert.equal(draft.at(-1).isAlert, true);
-  const published = routeSummaryFacts(DIRECTION, [DIRECTION], TIMELINE, 'published');
-  assert.equal(published.at(-1).value, 'Published');
-  assert.equal(published.at(-1).isAlert, false);
+test('the facts: the length, the regular fare, what rides it as the public map says it, the stops', () => {
+  const { fare, ...facts } = factsOf(DIRECTION);
+  assert.deepEqual(facts, { distance: '11.3 km', mode: 'Jeep', stops: 3, isLoop: false });
+  assert.match(fare, /^₱\d/);
 });
 
-test('Transit line information: fare, mode as a trip names it, distance and stops, no EAT', () => {
-  const facts = asRecord(transitLineFacts(DIRECTION, [DIRECTION], TIMELINE));
-  assert.deepEqual(Object.keys(facts), ['Regular fare', 'Transport mode', 'Distance', 'Stops']);
-  assert.equal(facts['Transport mode'], 'Jeep');
-  assert.equal(facts.Distance, '11.3km');
-  assert.equal(facts.Stops, '3');
-});
-
-test('Transit line information: the distance and the fare run from the Start to the End', () => {
+test('the distance and the fare run from the Start to the End', () => {
   // Measured on a 10 km line: 1.3 km of it before the Start, 1 km after the End.
   const span = { fromM: 1_300, toM: 9_000, lineM: 10_000 };
-  const cut = asRecord(transitLineFacts(DIRECTION, [DIRECTION], { ...TIMELINE, span }));
-  assert.equal(cut.Distance, '9.0km', 'the index’s 11.3 km, less 2.3 km');
-  const whole = asRecord(transitLineFacts(DIRECTION, [DIRECTION], TIMELINE));
-  assert.notEqual(cut['Regular fare'], whole['Regular fare']);
+  const cut = factsOf(DIRECTION, { ...TIMELINE, span });
+  assert.equal(cut.distance, '9.0 km', 'the index’s 11.3 km, less 2.3 km');
+  assert.notEqual(cut.fare, factsOf(DIRECTION).fare);
 });
 
-test('a mode with no vehicle of its own keeps the studio word', () => {
-  const p2p = { ...DIRECTION, route: { ...DIRECTION.route, mode: 'p2p' } };
-  assert.equal(asRecord(transitLineFacts(p2p, [p2p], TIMELINE))['Transport mode'], 'P2P bus');
+test('a mode with no vehicle of its own keeps the studio word, and one not known is left unsaid', () => {
+  const riding = (mode) => ({ ...DIRECTION, route: { ...DIRECTION.route, mode } });
+  assert.equal(factsOf(riding('p2p')).mode, 'P2P bus');
+  assert.equal(factsOf(riding(null)).mode, undefined);
+  assert.equal(factsOf(riding(null)).fare, undefined);
+});
+
+test('what a route is, in a line: its vehicle, its via, and that a loop goes round', () => {
+  assert.equal(aboutLine(DIRECTION), 'Jeep · via Maligaya');
+  const loop = { ...DIRECTION, route: { ...DIRECTION.route, via: null, isLoop: true } };
+  assert.equal(aboutLine(loop), 'Jeep · goes round, one direction');
 });
 
 test('Status: a draft only, or a stored draft, is Draft; none is Published; unread is unknown', () => {
@@ -134,5 +125,4 @@ test('Status: a draft only, or a stored draft, is Draft; none is Published; unre
   assert.equal(routeStatus(false, true), 'draft');
   assert.equal(routeStatus(false, false), 'published');
   assert.equal(routeStatus(false, undefined), 'unknown');
-  assert.equal(routeSummaryFacts(DIRECTION, [DIRECTION], TIMELINE, 'unknown').at(-1).value, '--');
 });

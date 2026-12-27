@@ -1,0 +1,8 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"jc","places":["Manila","Maybunga","Nagcarlan","Nanhaya","Pasig","Poblacion","Santa Maria","Victoria"],
+"streets":[
+["w30162350","J. C. Coolidge",2,4,1,121.08988,14.57459,121.09245,14.57482,121.09173,14.57468],
+["w253761033","J. C. Cruz Street",2,0,-1,120.982,14.6359,120.98204,14.63736,120.98202,14.63669],
+["w97511290","J. C. Lirio Street",2,2,-1,121.41677,14.13727,121.4181,14.13767,121.41758,14.13751],
+["w96680247","J. C. Rebong Street",2,7,3,121.33014,14.22806,121.33161,14.22878,121.33094,14.22844],
+["w28933545","Jose Corazon de Jesus Street",0,6,5,120.95826,14.81739,120.96257,14.81937,120.96051,14.81848,["J.C. De Jesus Street"]]
+]}

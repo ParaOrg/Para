@@ -1,11 +1,10 @@
 import type { LngLat } from '@/shared/utils/geo';
 
 import { beside } from './beside-slot';
-import { hotspotRing, type Hotspot } from './hotspots';
+import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { isLoop, type Direction } from './routes';
-import { listedAlong } from './timeline';
-import { passesAlong } from '../geo/passes-along';
+import { stopsOn } from './skips-box';
 
 /*
  * Where a ride to a row ends. A place may be passed twice with another place's
@@ -52,8 +51,7 @@ export function endPlaces(v: Direction, hotspots: readonly Hotspot[]): Set<strin
 
 /**
  * Where along `ride` the direction stops at places other than `place` and its
- * own ends: the middle of the first pass of each box it lists (listedAlong),
- * and each stop beside its line (beside-slot.ts).
+ * own ends: each box it lists where a ride to it ends (stopsOn), and each stop beside its line (beside-slot.ts).
  */
 export function otherStopsM(
   v: Direction,
@@ -63,10 +61,7 @@ export function otherStopsM(
 ): number[] {
   const skip = endPlaces(v, hotspots).add(place);
   const isOther = (s: Hotspot | undefined) => !!s && !skip.has(placeKey(s));
-  const passed = hotspots
-    .filter((s) => listedAlong(s, v.route) && isOther(s))
-    .flatMap((s) => passesAlong(ride, hotspotRing(s)).slice(0, 1))
-    .map((p) => (p.from + p.to) / 2);
+  const passed = stopsOn(ride, hotspots.filter(isOther), v).map((s) => s.metres);
   const besides = (beside()?.dots(v, ride, hotspots, null) ?? [])
     .filter((d) => isOther(hotspots.find((s) => s.id === d.hotspotId)))
     .map((d) => d.metres);

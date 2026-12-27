@@ -5,3 +5,6 @@
 # differed from Cloudflare (Linux) builds by a few bytes. Index already held
 # LF; this makes the working tree agree on next checkout.
 * text=auto eol=lf
+
+# Glyph files and tiles are bytes: never diffed or normalised as text.
+*.pbf binary

@@ -27,7 +27,7 @@ async function isAnonymous(client: ContributeClient): Promise<boolean> {
  * One-time token for this anonymous identity's claim; it is good for 10 minutes. Null when the
  * database says the phone is not anonymous after all (a stale session): there is nothing to claim.
  */
-async function beginClaim(client: ContributeClient): Promise<string | null> {
+export async function beginClaim(client: ContributeClient): Promise<string | null> {
   const result = await callRpc(client, 'begin_claim');
   if (result.kind === 'failure') {
     if (result.isOffline) throw new AccountError('offline', result.message);

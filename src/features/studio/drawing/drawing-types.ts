@@ -3,6 +3,7 @@ import type { DirectionDrawing } from '@/features/routes/model/routes';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import type { LineSpot } from './borrow';
+import type { StationEntryPoints } from './station-entry-points';
 
 /**
  * The drawing's shared types: what a save writes to, which hotspot an outline
@@ -49,6 +50,15 @@ export interface Borrow {
 export interface Picking {
   direction: DirectionDrawing;
   spot: LineSpot | null;
+  /** The part whose Keep button is pointed at: shown apart from the rest of the line. */
+  shownPart?: BorrowPart | null;
+}
+
+/** The upload a drawing began from, whose contributor may yet withdraw their consent. */
+export interface DrawnUpload {
+  id: string;
+  /** Not from an upload was said: its use is not recorded, though each save still asks about it. */
+  isDenied: boolean;
 }
 
 /**
@@ -65,14 +75,12 @@ export interface DrawingStart {
   picking?: Picking | null;
   /** Begin in Move, where clicks select and drag but add nothing: a saved line opened to edit. */
   moving?: boolean;
-}
-
-/** One Undo's step (useDrawing's undo and redo): the drawing before it, and the arrays it left. */
-export interface RedoStep {
-  points: LngLat[];
-  segments: Segment[];
-  pointsAfter: LngLat[];
-  segmentsAfter: Segment[];
+  /** Begin in Draw, straight from point to point, instead of Snap. */
+  isStraight?: boolean;
+  /** The upload the drawing begins from. */
+  uploadId?: string | null;
+  /** The entry points of the station whose box it is. */
+  station?: StationEntryPoints | null;
 }
 
 /** The handle the last point, placed smooth, sends the stretch to come (curves.ts, outHandle). */

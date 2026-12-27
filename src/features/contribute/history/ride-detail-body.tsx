@@ -1,11 +1,11 @@
 import { useId, type RefObject } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
+import { DeleteIcon } from '@/shared/ui/delete-icon';
 
 import type { CardStatus } from './card-status';
 import { CardStatusLine } from './card-status-line';
 import type { RideDetailRow } from './ride-details';
-import { DeleteIcon } from '../common/history-icons';
 import { StopNotesEntry } from '../stop-notes/stop-notes-entry';
 import type { Recording } from '../storage/recording-schema';
 

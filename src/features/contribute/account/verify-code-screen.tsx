@@ -28,14 +28,17 @@ interface VerifyCodeScreenProps {
   captcha: Captcha;
   onSubmit: (fields: CodeFields) => void;
   onResend: () => void;
+  /** A sign-up's: the person opened the email's link instead of typing its code. */
+  onLinkOpened?: () => void;
   /** The back arrow: to the email. */
   onBack: () => void;
 }
 
 /**
- * A password reset's second step (Figma 4461:4762): the 6-digit code from the email. There is no
- * Verify button (the owner's call over Figma): the code is checked as soon as the sixth digit is
- * in, typed or pasted.
+ * A password reset's second step (Figma 4461:4762), and a sign-up's where the email must be
+ * confirmed: the 6-digit code from the email. There is no Verify button (the owner's call over
+ * Figma): the code is checked as soon as the sixth digit is in, typed or pasted. A sign-up's also
+ * goes on from the email's link, opened instead (a stand-in line until the owner designs it).
  */
 export function VerifyCodeScreen({
   email,
@@ -47,6 +50,7 @@ export function VerifyCodeScreen({
   captcha,
   onSubmit,
   onResend,
+  onLinkOpened,
   onBack,
 }: VerifyCodeScreenProps) {
   const [code, setCode] = useState('');
@@ -92,17 +96,32 @@ export function VerifyCodeScreen({
       captcha={captcha}
       onSubmit={() => submit(code)}
       afterFields={
-        <p className="text-center text-base-lower/6 font-medium text-content-quaternary">
-          Didn’t receive a code?{' '}
-          <button
-            type="button"
-            disabled={isBusy || isResending || !captcha.isReady}
-            onClick={onResend}
-            className="rounded-sm text-brand-surface disabled:opacity-60"
-          >
-            {isResending ? 'Sending…' : 'Resend'}
-          </button>
-        </p>
+        <>
+          <p className="text-center text-base-lower/6 font-medium text-content-quaternary">
+            Didn’t receive a code?{' '}
+            <button
+              type="button"
+              disabled={isBusy || isResending || !captcha.isReady}
+              onClick={onResend}
+              className="rounded-sm text-brand-surface disabled:opacity-60"
+            >
+              {isResending ? 'Sending…' : 'Resend'}
+            </button>
+          </p>
+          {onLinkOpened && (
+            <p className="text-center text-base-lower/6 font-medium text-content-quaternary">
+              Opened the link in the email?{' '}
+              <button
+                type="button"
+                disabled={isBusy || isResending}
+                onClick={onLinkOpened}
+                className="rounded-sm text-brand-surface disabled:opacity-60"
+              >
+                Continue
+              </button>
+            </p>
+          )}
+        </>
       }
       actions={
         // Always there, so the line is read out when it appears.

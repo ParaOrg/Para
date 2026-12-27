@@ -59,10 +59,15 @@ export function useRideTo(
      * to. A ride round a loop is measured from it, and its ends are the tip.
      */
     tipId?: string | null;
+    /**
+     * A trip between two boxes the page marks itself (Go here's): the ride is cut at those very
+     * boxes (rideCut's `isExactBox`), and the page's own camera takes it in: no glide to a pick.
+     */
+    isTakenIn?: boolean;
   } = {},
 ) {
-  const { live, liveStart, endPicked, setPicked, setAtEnd, setStartPick, setStart, removeStart } =
-    useRidePicks(selected);
+  const picks = useRidePicks(selected);
+  const { live, liveStart, endPicked, setPicked, setAtEnd, setStartPick } = picks;
 
   // The camera as the first hintuan or end was picked: a second tap on the
   // picked row brings it back. Another row picked meanwhile keeps the first one's;
@@ -82,6 +87,7 @@ export function useRideTo(
   const carried = useRef<string | null>(null);
 
   const tipId = opts.tipId ?? null;
+  const isExactBox = opts.isTakenIn ?? false;
 
   // Called as a glide starts, so a fresh function each render moves nothing.
   // Kept before the glide's effect below, which reads it in the same commit.
@@ -92,8 +98,8 @@ export function useRideTo(
 
   // The picked hintuan on this trip's own line: where the camera glides.
   const cut = useMemo(
-    () => (selected && live ? rideCut(selected, hotspots, live.rowId) : null),
-    [selected, hotspots, live],
+    () => (selected && live ? rideCut(selected, hotspots, live.rowId, isExactBox) : null),
+    [selected, hotspots, live, isExactBox],
   );
 
   // The ride between the picks: from the start (or where the direction
@@ -103,12 +109,13 @@ export function useRideTo(
   // whole until its end is picked (Variant3).
   const span = useMemo(() => {
     if (!selected) return null;
-    if (live) return rideSpan(selected, hotspots, liveStart?.rowId ?? null, live.rowId, tipId);
-    if (liveStart && endPicked) {
-      return rideToEnd(selected, hotspots, liveStart.rowId, endPicked, tipId);
+    const startId = liveStart?.rowId ?? null;
+    if (live) return rideSpan(selected, hotspots, startId, live.rowId, tipId, isExactBox);
+    if (startId !== null && endPicked) {
+      return rideToEnd(selected, hotspots, startId, endPicked, tipId, isExactBox);
     }
     return null;
-  }, [selected, hotspots, live, liveStart, endPicked, tipId]);
+  }, [selected, hotspots, live, liveStart, endPicked, tipId, isExactBox]);
 
   /** Keeps the camera as the first pick is made; a later pick keeps the first one's. */
   const remember = useCallback(() => {
@@ -150,20 +157,6 @@ export function useRideTo(
       );
     },
     [selectedId, liveRow, startRow, remember, goBack, setPicked, setAtEnd, setStartPick],
-  );
-
-  /**
-   * A hintuan picked as the end on a direction as it opens, before it is the selected one (ticket
-   * 07: a trip opened for a landmark ends at the hintuan nearest it). Made for that direction, the
-   * pick survives the opening, as a jeep's SWITCH carries its picks over (carryTo).
-   */
-  const pickOn = useCallback(
-    (directionId: string, rowId: string) => {
-      setAtEnd(null);
-      carried.current = null;
-      setPicked({ directionId, rowId });
-    },
-    [setPicked, setAtEnd],
   );
 
   /**
@@ -221,7 +214,7 @@ export function useRideTo(
   // glide's effect, which reads it in the same commit.
   const isRideFramed = useRef(false);
   useEffect(() => {
-    isRideFramed.current = liveStart !== null && span !== null;
+    isRideFramed.current = isExactBox || (liveStart !== null && span !== null);
   });
   useEffect(() => {
     if (!map || !cut || carried.current === cut.endHotspotId || isRideFramed.current) return;
@@ -315,7 +308,6 @@ export function useRideTo(
      */
     pickedCode: endLabel && isRailLine(line) ? stationCode(line, endLabel) : null,
     pick,
-    pickOn,
     /** The row made the ride's start (Set as start), or null: the ride leaves where the direction does. */
     startId: liveStart?.rowId ?? null,
     /** Where the start is on the map: where the ride leaves on the line, else its hintuan's own point. */
@@ -329,8 +321,10 @@ export function useRideTo(
     startLabel,
     /** On a train line, the start station's code, as `pickedCode` is the end's. */
     startCode: startLabel && isRailLine(line) ? stationCode(line, startLabel) : null,
-    setStart,
-    removeStart,
+    setStart: picks.setStart,
+    removeStart: picks.removeStart,
+    /** A trip opened again with the picks it was left with (useRidePicks). */
+    resume: picks.resume,
     /** The end picked from its row (`toEnd`), or null. */
     endPicked,
     toEnd,

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import { prefersReducedMotion } from '@/shared/utils/motion';
 
-import { applyBasemap, rememberBasemap, type Basemap } from './basemap';
+import { applyBasemap, readBasemap, rememberBasemap, type Basemap } from './basemap';
 import { readLocationLabels, rememberLocationLabels, type LabelsPlace } from './location-labels';
 import { cardOpening, type MapStyleDirection, type MapStyleOpening } from './map-style-opening';
 
@@ -42,16 +42,17 @@ export interface MapStyleCard {
  * The Map Style card's state and its ways out — ✕, Escape, a tap outside —
  * for whichever button opens it. The toggle is the root's
  * `aria-haspopup="dialog"` button, which MapStyleButton and the studio's
- * IconButton both are. A pick switches the map (`applyBasemap`) and is
- * remembered for the next visit, as is the Location Labels switch.
+ * IconButton both are. A pick switches the map (`applyBasemap`) and is remembered for the next
+ * visit, as is the Location Labels switch. The design starts as MapView's: the one remembered.
  */
 export function useMapStyleCard(
   map: MapLibreMap | null,
-  initial: Basemap | (() => Basemap),
+  basemaps: readonly Basemap[],
   opening: MapStyleOpening,
   labelsPlace: LabelsPlace,
+  initial?: Basemap,
 ): MapStyleCard {
-  const [current, setCurrent] = useState<Basemap>(initial);
+  const [current, setCurrent] = useState(() => initial ?? readBasemap(basemaps));
   // The one MapView built the map with: both read the one remembered.
   const [areLabelsShown, setAreLabelsShown] = useState(() => readLocationLabels(labelsPlace));
   const [card, setCard] = useState<CardState>('closed');
@@ -121,7 +122,7 @@ export function useMapStyleCard(
   const select = (b: Basemap) => {
     if (b.id === current.id || !map) return;
     setCurrent(b);
-    rememberBasemap(b);
+    rememberBasemap(b, basemaps);
     applyBasemap(map, b, areLabelsShown);
   };
 

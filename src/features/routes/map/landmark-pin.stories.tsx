@@ -15,8 +15,9 @@ const SECOND: LngLat = [121.0605, 14.7355];
 const ZOOM = 15;
 
 interface OnAnEmptyMapProps {
-  /** Where the first landmark picked is; a button picks the second. */
+  /** The first landmark picked; a button picks the second. */
   at: LngLat;
+  name: string;
 }
 
 /**
@@ -24,10 +25,10 @@ interface OnAnEmptyMapProps {
  * the story fetches no tiles (as HintuanPin's do). The map is centred on the first point; a button
  * under it picks the second landmark, keyed anew as the public map keys it.
  */
-function OnAnEmptyMap({ at }: OnAnEmptyMapProps) {
+function OnAnEmptyMap({ at, name }: OnAnEmptyMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
-  const [picked, setPicked] = useState({ id: 'w2', at });
+  const [picked, setPicked] = useState({ id: 'w2', at, name });
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -48,8 +49,11 @@ function OnAnEmptyMap({ at }: OnAnEmptyMapProps) {
   return (
     <>
       <div ref={containerRef} className="h-[200px] w-full" />
-      {map && <LandmarkPin key={picked.id} map={map} at={picked.at} />}
-      <button type="button" onClick={() => setPicked({ id: 'w4', at: SECOND })}>
+      {map && <LandmarkPin key={picked.id} map={map} at={picked.at} name={picked.name} />}
+      <button
+        type="button"
+        onClick={() => setPicked({ id: 'w4', at: SECOND, name: 'SM City Fairview' })}
+      >
         Pick SM City Fairview
       </button>
     </>
@@ -67,7 +71,7 @@ const meta = {
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { at: FIRST },
+  args: { at: FIRST, name: 'Our Lady of Fatima University' },
 } satisfies Meta<typeof OnAnEmptyMap>;
 
 export default meta;
@@ -103,8 +107,8 @@ const centreOf = async (root: HTMLElement, pin: HTMLElement) => {
 };
 
 /**
- * Where a landmark search landed: the picked hintuan's filled circle in a neutral, neither Start's
- * green nor End's red, on the landmark's point, taking no taps.
+ * Where a search landed: its dot in brand purple on the place's point, and the name
+ * over it, taking no taps.
  */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
@@ -112,16 +116,22 @@ export const Default: Story = {
     const circle = pin.querySelector<HTMLElement>(':scope > span:first-child');
     if (!circle) throw new Error('no circle rendered');
     const colour = getComputedStyle(circle).backgroundColor;
-    await expect(colour).toBe(wornBy('bg-content-primary'));
-    await expect(colour).not.toBe(wornBy('bg-card-red-surface'));
-    await expect(colour).not.toBe(wornBy('bg-map-hotspots-card-hintuan-surface'));
+    await expect(colour).toBe(wornBy('bg-brand-surface'));
     await expect(getComputedStyle(pin).pointerEvents).toBe('none');
     const map = canvasElement.querySelector('.maplibregl-map')?.getBoundingClientRect();
     if (!map) throw new Error('no map rendered');
     const centre = await centreOf(canvasElement, pin);
     await expect(centre.x).toBeCloseTo(map.left + map.width / 2, 0);
     await expect(centre.y).toBeCloseTo(map.top + map.height / 2, 0);
+    const name = within(pin).getByText('Our Lady of Fatima University').getBoundingClientRect();
+    await expect(name.bottom).toBeLessThan(centre.y);
+    await expect(name.left + name.width / 2).toBeCloseTo(centre.x, 0);
   },
+};
+
+/** A name too long for its pill is cut short; the place card has it whole. */
+export const LongName: Story = {
+  args: { name: 'Polytechnic University of the Philippines Sta. Mesa Main Campus' },
 };
 
 /** Another landmark picked: one pin still, now on the second point, south of the first. */

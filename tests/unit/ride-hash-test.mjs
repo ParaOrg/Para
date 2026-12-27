@@ -30,9 +30,13 @@ test('a hash that is not a ride, or names no recording, opens none', () => {
   assert.equal(rideIdOf(`#rides/${ID}`), null);
 });
 
-test('a ride hash is the ride screen, past History and short of Account', () => {
+test('a ride hash is the ride screen, past History and short of Account settings', () => {
   assert.equal(screenHashOf(rideHashOf(ID)), '#ride');
   assert.equal(screenHashOf('#history'), '#history');
   assert.ok(orderOf(rideHashOf(ID)) > orderOf('#history'));
-  assert.ok(orderOf(rideHashOf(ID)) < orderOf('#profile'));
+  assert.ok(orderOf(rideHashOf(ID)) < orderOf('#account-settings'));
+});
+
+test('History, inside Account, stands past it', () => {
+  assert.ok(orderOf('#history') > orderOf('#profile'));
 });

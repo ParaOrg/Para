@@ -1,0 +1,7 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"mv","places":["Dulangan","Loyola Heights","Manila","Parañaque","Quezon City","San Luis","Sun Valley"],
+"streets":[
+["w22694539","M. V. del Rosario Street",2,4,1,121.07034,14.64087,121.07124,14.6425,121.07079,14.64164],
+["w740677853","M. V. delos Santos Street",2,2,-1,120.99042,14.601,120.99161,14.60476,120.99069,14.60345],
+["w53256767","M. V. Matro Street",1,5,0,120.91587,13.83652,120.91813,13.85602,120.91774,13.84733,["San Luis Coastal Road"]],
+["w28068692","M. V. Oliphindo Street",2,3,6,121.03208,14.49421,121.03217,14.49543,121.03213,14.49476]
+]}

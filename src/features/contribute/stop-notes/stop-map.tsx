@@ -2,14 +2,13 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useState } from 'react';
 
 import { MapView } from '@/features/routes/map/map-view';
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
-import { useRecordingTrail } from '@/features/routes/map/use-recording-trail';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { STOP_MAP_SPAN_M, zoomForSpan } from './map-span';
 import { BASEMAP_REQUESTS, MAKE_STYLE } from '../map/basemap-options';
-
-const NO_TRAIL: RecordingTrail = { lines: [], markers: [], marks: [] };
+import { useLateDressings } from '../map/late-dressings';
+import { NO_TRAIL, type RecordingTrail } from '../map/recording-trail';
+import { useRecordingTrail } from '../map/use-recording-trail';
 
 interface StopMapProps {
   /** The ride's trail with its flags, as the page's map draws it; null when there is none. */
@@ -27,6 +26,7 @@ interface StopMapProps {
 export function StopMap({ trail, at }: StopMapProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   useRecordingTrail(map, trail ?? NO_TRAIL);
+  useLateDressings(map, map !== null);
 
   const handleReady = (made: MapLibreMap) => {
     for (const gesture of [

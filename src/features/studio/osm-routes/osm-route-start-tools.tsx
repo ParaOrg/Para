@@ -1,9 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import { lookAt } from '@/features/routes/map/look-at';
+import { centerOf } from '@/features/routes/map/look-at';
 
 import { CheckSpotMarks } from './check-spot-marks';
-import { OsmRouteHint } from './osm-route-hint';
 import { OsmRoutePicker } from './osm-route-picker';
 import type { OsmRouteStart } from './use-osm-route-start';
 import { useOsmStartFromAddress } from './use-osm-start-from-address';
@@ -13,7 +12,7 @@ interface OsmRouteStartToolsProps {
   osmStart: OsmRouteStart;
   isDrawing: boolean;
   /** Says something in the Playground's toast. */
-  setNotice: (text: string | null) => void;
+  setNotice: (notice: { kind: 'problem'; text: string } | null) => void;
 }
 
 /** Said when the OSM routes page asked for a start whose route file could not be read. */
@@ -22,8 +21,8 @@ const START_FAILED =
 
 /**
  * "Start from OSM route" over the Playground (.scratch/osm-route-start/plan.md): the picker while
- * it is open and nothing is drawn, then, while a drawing from a route lasts, its hint and the dots
- * at the places to check. A start the OSM routes page asks for by address begins here too.
+ * it is open and nothing is drawn, then, while a drawing from a route lasts, the dots at the
+ * places to check, which its panel lists (DrawnFrom). A start the OSM routes page asks for by address begins here too.
  */
 export function OsmRouteStartTools({
   map,
@@ -31,30 +30,17 @@ export function OsmRouteStartTools({
   isDrawing,
   setNotice,
 }: OsmRouteStartToolsProps) {
-  useOsmStartFromAddress(map, osmStart, () => setNotice(START_FAILED));
+  useOsmStartFromAddress(map, osmStart, () => setNotice({ kind: 'problem', text: START_FAILED }));
   if (!isDrawing && osmStart.isPickerOpen)
     return (
       <OsmRoutePicker
         key={osmStart.slot?.routeId ?? 'new'}
-        mapCentre={() => {
-          if (!map) return null;
-          const { lng, lat } = map.getCenter();
-          return [lng, lat];
-        }}
+        map={map}
+        mapCentre={() => centerOf(map)}
         onStart={osmStart.begin}
         onClose={osmStart.closePicker}
       />
     );
-  if (!isDrawing || !osmStart.route) return null;
-  return (
-    <>
-      <OsmRouteHint
-        route={osmStart.route}
-        spots={osmStart.spots}
-        onLookAt={(at) => lookAt(map, at)}
-        onForget={osmStart.forget}
-      />
-      {map && <CheckSpotMarks map={map} spots={osmStart.spots} />}
-    </>
-  );
+  if (!isDrawing || !map) return null;
+  return <CheckSpotMarks map={map} spots={osmStart.spots} />;
 }

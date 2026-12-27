@@ -30,8 +30,8 @@ const loadFromFile: LoadLandmarks = () =>
 
 /**
  * The OpenStreetMap landmarks for place search (decision 7): nothing until `ask`, which the
- * search calls as the first letter is typed. A failure stays a failure until `retry`, so a
- * commuter offline is not refetching on every keystroke.
+ * search calls as the first letter is typed (the studio's as its field takes focus). A failure
+ * stays a failure until `retry`, so a commuter offline is not refetching on every keystroke.
  */
 export function useLandmarks(load: LoadLandmarks = loadFromFile) {
   const [state, setState] = useState<LandmarksState>({ status: 'idle' });

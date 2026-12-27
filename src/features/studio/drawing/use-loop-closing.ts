@@ -1,19 +1,15 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useCallback, useEffect, useMemo } from 'react';
 
-import { MAP_PAINT } from '@/design-system/foundation/map-colours';
-import { LAYERS } from '@/features/routes/map/layers';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import { isLoop, type DirectionRow } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { ROUTE_COLOUR, isGeoJSON } from './draw-layers';
-import {
-  loopClosingPoint,
-  outboundFeatures,
-  outboundFor,
-  whyCannotCloseLoop,
-} from './loop-closing';
+import { whyCannotCloseLoop } from './close-ikot';
+import { isGeoJSON } from './draw-layers';
+import type { LineJoins } from './line-joins-on-map';
+import { loopClosingPoint, outboundFor } from './loop-closing';
+import { OUTBOUND_SRC, addOutboundLayers, outboundFeatures } from './outbound-layers';
 import { useConnectHint } from './use-connect-hint';
 import type { Drawing } from './use-drawing';
 
@@ -25,71 +21,10 @@ import type { Drawing } from './use-drawing';
  * the map and hands the studio what it needs.
  */
 
-const OUTBOUND_SRC = 'draw-outbound';
-const OUTBOUND_LINE = 'draw-outbound-line';
-const OUTBOUND_START = 'draw-outbound-start';
-const OUTBOUND_END = 'draw-outbound-end';
-
-/** The outbound line's source and layers, laid once, under the drawing's own. */
-function addOutboundLayers(map: MapLibreMap): void {
-  if (map.getSource(OUTBOUND_SRC)) return;
-  map.addSource(OUTBOUND_SRC, {
-    type: 'geojson',
-    data: { type: 'FeatureCollection', features: [] },
-  });
-  const under = map.getLayer(LAYERS.drawCasing) ? LAYERS.drawCasing : undefined;
-  map.addLayer(
-    {
-      id: OUTBOUND_LINE,
-      type: 'line',
-      source: OUTBOUND_SRC,
-      filter: ['==', ['get', 'role'], 'line'],
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ROUTE_COLOUR, 'line-width': 5, 'line-opacity': 0.3 },
-    },
-    under,
-  );
-  // Where it began (the loop closes here): a ring. Where it ended (a return trip's
-  // start is measured from here): a dot. Shape tells them apart, not colour.
-  map.addLayer(
-    {
-      id: OUTBOUND_START,
-      type: 'circle',
-      source: OUTBOUND_SRC,
-      filter: ['==', ['get', 'role'], 'start'],
-      paint: {
-        'circle-radius': 10,
-        'circle-color': MAP_PAINT['Paint/casing'],
-        'circle-opacity': 0.7,
-        'circle-stroke-color': ROUTE_COLOUR,
-        'circle-stroke-width': 3,
-        'circle-stroke-opacity': 0.6,
-      },
-    },
-    under,
-  );
-  map.addLayer(
-    {
-      id: OUTBOUND_END,
-      type: 'circle',
-      source: OUTBOUND_SRC,
-      filter: ['==', ['get', 'role'], 'end'],
-      paint: {
-        'circle-radius': 7,
-        'circle-color': ROUTE_COLOUR,
-        'circle-opacity': 0.6,
-        'circle-stroke-color': MAP_PAINT['Paint/casing'],
-        'circle-stroke-width': 2,
-      },
-    },
-    under,
-  );
-}
-
-/** What the toolbar needs to end a line where something began. */
+/** Where a line ends when it ends where something began. */
 export interface LoopPlan {
   closeAt: LngLat;
-  /** The way already drawn, which the toolbar's words name; null for a line that closes on its own first point. */
+  /** The way already drawn; null for a line that closes on its own first point. */
   other: 'papunta' | 'pabalik' | null;
 }
 
@@ -111,7 +46,10 @@ export function useLoopClosing(
   slotReversed: boolean | null,
   directions: readonly DirectionRow[],
   hotspots: readonly Hotspot[],
-): { loop: LoopPlan | null; startReturnTrip: (routeId: string) => void } {
+): LineJoins & {
+  loop: LoopPlan | null;
+  startReturnTrip: (routeId: string) => void;
+} {
   const { drawing, area, picking, start, target, controlPoints, hasJoin } = draw;
   const outbound = useMemo(
     () =>
@@ -149,12 +87,12 @@ export function useLoopClosing(
         ? { closeAt: outboundStart, other: slotReversed === false ? 'pabalik' : 'papunta' }
         : null;
 
-  // Where a click closes the line: only while the toolbar's button could.
+  // Where a click closes the line: only once it has enough points, and is open.
   const closable =
     loop && !whyCannotCloseLoop(controlPoints, loop.closeAt, loop.other === null)
       ? loop.closeAt
       : null;
   useConnectHint(map, closable);
 
-  return { loop, startReturnTrip };
+  return { loop, ikotCloseAt: loop?.other === null ? closable : null, outbound, startReturnTrip };
 }

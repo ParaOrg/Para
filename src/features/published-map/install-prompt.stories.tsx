@@ -16,8 +16,6 @@ type Story = StoryObj<typeof meta>;
 /** Over the page, centred, at most 384 wide (3732:2512). On a phone, 16 in from each side. */
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
-    // Found, not got: the dialog opens in an effect, which a built Storybook
-    // (no act() in production) runs only after the play has begun.
     const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
       name: 'Welcome to Para',
     });

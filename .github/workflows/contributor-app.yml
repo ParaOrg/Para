@@ -1,19 +1,16 @@
-# Builds the contributor app, the Android APK (docs/adr/0006, .scratch/contributor-app/).
+# Builds the contributor app, the Android APK (docs/adr/0006, .scratch/contributor-app/). The app
+# is shelved for launch, its code kept (docs/adr/0019): the workflow runs only by hand.
 #
-#   - A pull request that touches the app, a push to `staging` that does, or "Run workflow", builds
-#     a DEBUG APK (`apk`, about 2 minutes) and attaches it as an artifact. These jobs never see a
-#     secret.
+#   - "Run workflow" builds a DEBUG APK (`apk`, about 2 minutes) and attaches it as an artifact.
+#     These jobs never see a secret.
 #   - The two emulator jobs, `emulator-ride` (about 26 minutes) and `emulator-notification` (about
-#     12), do not run on a pull request. They run on every push to `staging` that touches the app,
-#     after each merge, and by hand ("Run workflow"). A change reaches `staging` only through a
-#     pull request, so every change still gets the emulator run, once it has landed. If it fails,
-#     merges stop until the cause is named (docs/agents/staging-protection.md).
-#   - On `staging`, once that APK's emulator checks pass, `test-latest` puts it on the pre-release
+#     12), run with it, but for a tag or the signing dry run below.
+#   - Run on `staging`, once that APK's emulator checks pass, `test-latest` puts it on the pre-release
 #     tagged test-latest as para-test.apk, replacing the last one, so
 #     releases/download/test-latest/para-test.apk is always the newest test build. A pre-release is
 #     never the "latest" Release, so the app's update check (releases/latest/download/latest.json)
 #     never sees it.
-#   - A tag `app-v*` (app-v1.2.3) runs four jobs. `build-release` builds the RELEASE APK,
+#   - Run on a tag `app-v*` (app-v1.2.3), it runs four jobs. `build-release` builds the RELEASE APK,
 #     unsigned. `sign` signs it and checks the signature against the key's recorded fingerprint.
 #     `release-files` lays out the two files of a release, and `publish` creates a GitHub Release
 #     with them, para-contributor.apk and latest.json (the app's update check reads it). The tag
@@ -42,57 +39,10 @@
 # The runner's own Android SDK is used: android-actions/setup-android failed on it.
 name: Contributor app
 
+# Only by hand ("Run workflow"): the contributor app is shelved for launch, its code kept
+# (docs/adr/0019), so no push, pull request or tag starts it. Run on a tag (`--ref app-v1.2.3`),
+# the release jobs run as a tag's push ran them.
 on:
-  push:
-    tags: ['app-v*']
-    # The newest test build (test-latest, below). GitHub reads no paths for a tag's push, so the
-    # release tags still run whatever they change.
-    branches: [staging]
-    paths:
-      - '.github/workflows/contributor-app.yml'
-      - '.github/actions/prepare-app-build/**'
-      - '.github/actions/prepare-emulator/**'
-      - 'android/**'
-      - 'scripts/android/**'
-      - 'scripts/apk/**'
-      - 'scripts/publish/app-release*'
-      - 'capacitor.config.ts'
-      - 'vite.apk.config.ts'
-      - '.env.apk'
-      - 'contribute/**'
-      - 'src/app/contribute/**'
-      - 'src/features/contribute/**'
-      - 'src/features/locator/**'
-      - 'src/features/routes/**'
-      - 'src/shared/**'
-      - 'src/design-system/**'
-      - 'src/styles/**'
-      - 'tsconfig.json'
-      - 'package.json'
-      - 'package-lock.json'
-  pull_request:
-    paths:
-      - '.github/workflows/contributor-app.yml'
-      - '.github/actions/prepare-app-build/**'
-      - '.github/actions/prepare-emulator/**'
-      - 'android/**'
-      - 'scripts/android/**'
-      - 'scripts/apk/**'
-      - 'scripts/publish/app-release*'
-      - 'capacitor.config.ts'
-      - 'vite.apk.config.ts'
-      - '.env.apk'
-      - 'contribute/**'
-      - 'src/app/contribute/**'
-      - 'src/features/contribute/**'
-      - 'src/features/locator/**'
-      - 'src/features/routes/**'
-      - 'src/shared/**'
-      - 'src/design-system/**'
-      - 'src/styles/**'
-      - 'tsconfig.json'
-      - 'package.json'
-      - 'package-lock.json'
   workflow_dispatch:
     inputs:
       sign_dry_run:

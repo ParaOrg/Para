@@ -59,7 +59,12 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
 });
 after(() => vite.close());
+// Every module is loaded before the first test: a load between two tests lets the runner finish the
+// first ones, close Vite under it, and leave the rest unrun.
 const { useRideTo } = await vite.ssrLoadModule('/src/features/routes/map/use-ride-to.ts');
+const { routeTimeline } = await vite.ssrLoadModule('/src/features/routes/model/ride.ts');
+const { hintuansAlong } = await vite.ssrLoadModule('/src/features/routes/model/stops-along.ts');
+const { directionLine } = await vite.ssrLoadModule('/src/features/routes/model/routes.ts');
 
 let n = 0;
 /** A hintuan box of the place people call `informal`, at [lng, 14.7]. */
@@ -475,10 +480,6 @@ test('a jeep’s SWITCH back by other streets, reaching the end’s place first:
 // is SM Gate 1 there and SM Gate 2 back. The pick carried over lands on the
 // row of its place the other way, or no row would show it picked while the
 // map still drew the ride.
-const { routeTimeline } = await vite.ssrLoadModule('/src/features/routes/model/ride.ts');
-const { hintuansAlong } = await vite.ssrLoadModule('/src/features/routes/model/stops-along.ts');
-const { directionLine } = await vite.ssrLoadModule('/src/features/routes/model/routes.ts');
-
 test('a jeep’s SWITCH lands a place with a box on each side of the road on its row the other way', async () => {
   const gate1 = { ...stop('g1', 0.02, 'SM'), name: 'SM Gate 1' };
   const gate2 = { ...stop('g2', 0.021, 'SM'), name: 'SM Gate 2' };

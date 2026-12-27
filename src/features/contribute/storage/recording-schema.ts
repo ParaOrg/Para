@@ -10,9 +10,8 @@ export const RECORDING_VERSION = 2;
 
 /**
  * What the contributor says they rode; optional, so a recording may have none. Only ever added
- * to: a recording kept with any of these still reads. The save form offers RIDE_CHOICES
- * (ride-choices.ts), which leaves Tricycle out: it is under Others now, and stays here so a
- * recording kept with it still reads and uploads as a tricycle.
+ * to: a recording kept with any of these still reads. The Save form offers RIDE_CHOICES
+ * (ride-choices.ts), without Tricycle: it is under Others now, and stays here to still be read.
  */
 export const RIDE_KINDS = [
   'Jeep',
@@ -73,6 +72,9 @@ export const uploadMarkSchema = z.union([
   }),
 ]);
 
+export const RIDE_ENDS = ['start', 'end'] as const;
+export type RideEnd = (typeof RIDE_ENDS)[number];
+
 /** What every version of a stored recording holds. */
 const recordingShape = {
   id: z.string(),
@@ -89,6 +91,8 @@ const recordingShape = {
   failedFixWrites: z.optional(z.number()),
   startPointName: z.string(),
   endPointName: z.string(),
+  /** The ends whose name Para filled in, not the contributor; absent when it filled none. */
+  filledNames: z.optional(z.array(z.enum(RIDE_ENDS))),
   description: z.string(),
   rideKind: z.nullable(z.enum(RIDE_KINDS)),
   /** What the ride cost, in pesos, as the contributor typed it; absent when they said nothing. */

@@ -193,3 +193,20 @@ export const ShortPhone: Story = {
     ),
   ],
 };
+
+/** A sign-up's, where the email must be confirmed: its link, opened instead, goes on too. */
+export const ForSignUp: Story = {
+  args: { onLinkOpened: fn() },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Continue' }));
+    await expect(args.onLinkOpened).toHaveBeenCalledOnce();
+  },
+};
+
+/** The link not opened yet: the line says what to do. */
+export const ForSignUpNotConfirmed: Story = {
+  args: {
+    onLinkOpened: fn(),
+    error: 'Your email isn’t confirmed yet. Enter the code from the email, or open its link.',
+  },
+};

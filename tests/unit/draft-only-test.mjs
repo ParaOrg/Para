@@ -172,3 +172,35 @@ test('a draft of an approved hotspot, and a route draft, are not hotspots that a
     [],
   );
 });
+
+test("a hotspot that is a draft only keeps its draft's bound and entry points", () => {
+  const stop = {
+    name: 'X',
+    informal: null,
+    aliases: [],
+    kind: 'hintuan',
+    note: null,
+    area: square,
+    point: { type: 'Point', coordinates: [121, 14] },
+  };
+  const point = { type: 'Point', coordinates: [121.0001, 14] };
+  const rows = draftOnlyHotspots(
+    [
+      hotspotDraft('box', { version: 1, stop: { ...stop, bound: 'Eastbound' }, links: [] }),
+      hotspotDraft('station', {
+        version: 1,
+        stop: { ...stop, line: 'LRT-2', bound: null },
+        links: [],
+        entry_points: [{ bound: 'Westbound', point }],
+      }),
+    ],
+    new Set(),
+  );
+  assert.deepEqual(
+    rows.map((h) => [h.bound, h.entryPoints]),
+    [
+      ['Eastbound', undefined],
+      [undefined, [{ bound: 'Westbound', at: [121.0001, 14] }]],
+    ],
+  );
+});

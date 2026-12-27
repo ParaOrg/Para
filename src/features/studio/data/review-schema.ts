@@ -22,7 +22,6 @@ const reviewCodeSchema = z.enum([
   'subject_gone',
   'ends_taken',
   'loop_taken',
-  'terminal_place_taken',
   'direction_clash',
   'direction_elsewhere',
   'payload_incomplete',
@@ -59,4 +58,11 @@ export const reviewResultSchema = z.object({
   /** With draft_too_recent: when another editor's draft may be discarded. */
   discardable_from: z.optional(z.string()),
 });
-export type ReviewResult = z.infer<typeof reviewResultSchema>;
+type Answer = z.infer<typeof reviewResultSchema>;
+
+export interface ReviewResult extends Answer {
+  /** With refused: what is said of a draft drawn from a recording withdrawn since. */
+  withdrawn?: string;
+  /** With discarded: why the recordings it came from may still be recorded as used. */
+  usesLeft?: string;
+}

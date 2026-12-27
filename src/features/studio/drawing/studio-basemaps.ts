@@ -6,17 +6,27 @@ import {
   type Elevation,
   type Imagery,
 } from '@/features/routes/map/basemap';
-import { BASEMAP_THUMBNAILS } from '@/features/routes/map/basemap-thumbnails';
 
-import satellite from './basemap-thumbnails/satellite.webp';
-import terrain from './basemap-thumbnails/terrain.webp';
+import { warmStyle } from './warm';
 
 /*
- * Only the studio has Satellite and Terrain: a photo and the ground's shape help
- * trace a route, and commuters keep the drawn maps. Kept here so their hosts
- * never reach the public page (scripts/checks/check-build.mjs proves no studio
- * module does).
+ * Only the studio has Warm, Satellite and Terrain: yellow main roads, a photo and the
+ * ground's shape help trace a route, and commuters keep the drawn maps. Kept here so
+ * Warm's palette and the others' hosts never reach the public page
+ * (scripts/checks/check-build.mjs proves no studio module does).
  */
+
+/** Where the studio keeps the map style picked in it, apart from the public map's. */
+export const STUDIO_BASEMAP_KEY = 'para.studio.basemap.v1';
+
+/** Monochrome's drawing in the owner's warm palette (warm.ts). */
+const WARM: Basemap = {
+  id: 'warm',
+  label: 'Warm',
+  url: MONOCHROME.url,
+  dressing: (style) => warmStyle(MONOCHROME.dressing(style)),
+  storageKey: STUDIO_BASEMAP_KEY,
+};
 
 /*
  * Esri's World Imagery, sharp to z19 over Metro Manila, is the one
@@ -44,16 +54,13 @@ const AWS_TERRAIN_TILES: Elevation = {
     '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noreferrer">Terrain Tiles</a>',
 };
 
-/** The public map's designs, then Terrain (Colour with the hills) and Satellite. */
+/**
+ * Warm, the studio's default as it is the first (basemap.ts, readBasemap), then the public map's
+ * designs, Terrain (Colour with the hills) and Satellite.
+ */
 export const STUDIO_BASEMAPS: readonly Basemap[] = [
+  WARM,
   ...BASEMAPS,
   { ...COLOUR, id: 'terrain', label: 'Terrain', elevation: AWS_TERRAIN_TILES },
   { id: 'satellite', label: 'Satellite', url: MONOCHROME.url, imagery: ESRI_WORLD_IMAGERY },
 ];
-
-/** The Map Style card's pictures: the public map's, then Terrain's and Satellite's, cropped as they are. */
-export const STUDIO_BASEMAP_THUMBNAILS: Readonly<Record<string, string>> = {
-  ...BASEMAP_THUMBNAILS,
-  terrain,
-  satellite,
-};

@@ -1,0 +1,91 @@
+# Route lines by mode
+
+Status: planned. The owner approved the design and every recommendation on 2026-12-15. Nothing is built yet.
+
+The owner's idea (15 Dec 2026): "Instead of showing only the violet route line, what if multiple lines instead that correspond to its transport mode colour? If that transport mode is not on the route line, don't show it." On the resting public map, a road that carries jeeps and buses shows a blue stripe and an orange stripe side by side, like a transit map's parallel lines. It shows only the modes that run on that stretch. Words as in `CONTEXT.md`: a **stripe** is one road mode's line on a road, and its **lane** is where it sits across the road.
+
+## Design
+
+Figma `MGPQFPjemLbzjNqAI5Ny4D`, page "Proposal: Route lines by mode" (`5178:2964`): <https://www.figma.com/design/MGPQFPjemLbzjNqAI5Ny4D/Para?node-id=5178-2964>. The four zoom columns, the notes column (rules, build note, questions), the three options, the corridor cross-sections and the accessibility blocks.
+
+### The approved decisions, as approved
+
+- Option C "middle path" with B's fixed lanes (jeep in the centre lane): below z15 the public map keeps today's single pale-violet resting line; from z15 each road shows a stripe per road mode that runs on it (jeep, bus, EDSA Carousel, UV Express, E-Jeep), in fixed lanes; turning on a mode filter chip colours that mode's lines at every zoom; a picked card fades everything else to 25%; an open trip hides everything else.
+- Trains (LRT-1, LRT-2, MRT-3) and the ferry get no stripes; they keep their own track lines.
+- City zoom keeps one violet line. The studio map is unchanged for now.
+- UV Express and E-Jeep stripes get a neutral-800 casing; the Carousel stripe a white dash.
+- Build note: the public page's JS is at its 416 kB gz budget, so the work belongs in the published data and the map style, not new client code. MapLibre's line-offset is measured along each line's own drawing direction, so resting lines must be published in one agreed direction (else a route's two directions land on opposite sides).
+
+### The rules, from the notes column ("Rules (proposed)", approved with the rest)
+
+| Rule | Value |
+| --- | --- |
+| Lanes, centre out | jeep 0 · UV Express +1 · bus −1 · E-Jeep +2 · EDSA Carousel −2 (in stripe widths) |
+| Stripe width | 2.5 px at z15, 3.5 px at z16, 5 px at z18; no gap between stripes |
+| Below z15 | one line in Map/RouteLine/surface-default, as today; the stripes fade in across z14.5–z15 |
+| Casing | UV Express and E-Jeep: 1 px of Map/RouteLine/casing (neutral-800) each side; the others none |
+| EDSA Carousel | red/800 (Card/Red/Red-surface in code) with a thin white dash down its middle. In the legend the dash is 4 px on a 10 px stripe, dashes 16 on, 20 off |
+| Mode filter on | lines of that mode in its colour at every zoom, the others at 25% |
+| Picked card | the other stripes at 25% |
+| Open trip | the other stripes hidden |
+| Most stripes | five road stripes (12.5 px at z15); no merge rule |
+
+## What the code does today
+
+- **The published map** (`scripts/publish/publish-map.mjs` → `assemble.mjs` → `shapes.mjs`): every direction is its own row in the index (`public/data/index.v6.json`), drawn from its 5 m overview, and has its own line file (`public/data/lines/<id>.json`) with the full line. Nothing works out which routes share a road. Adding a field to a row is not a new shape (`src/features/routes/published/map-file.ts`).
+- **The resting lines** (`src/features/routes/map/saved-routes-layers.ts`, `rail-rest-layers.ts`): one source, `saved-routes`. Every road route rests in one layer, `saved-routes-line`, in `ROUTES_LINE_COLOUR` (Map/RouteLine/surface-default), width `roadWidth(0)` (`line-style.ts`). Each train rests in its own pale layer (`RAIL_AT_REST`). The ferry and the EDSA Carousel rest in the violet with the road routes. Each feature carries `id`, `routeId`, `mode` and `line` (`saved-routes-data.ts`).
+- **One direction per route at rest.** The public map's idle map draws one direction of each route, the way round its list shows it (`restingDirections` in `model/compass-way.ts`, set as a filter by `useFacingRoutes` in `map/resting-map.ts`). Which one depends on where the commuter is, and Vice Versa turns them all (CONTEXT.md, Way round).
+- **From z15 the resting lines are full lines** (`FULL_LINES_FROM` in `use-saved-routes.ts`): the directions on screen get their line files, patched into the source by `updateData`.
+- **The mode filter hides.** `useFacingRoutes` keeps only the directions that pass the picks (`passesModePicks`, `model/mode-filter.ts`), on the resting layers and the tap target. `tests/e2e/commuter-test.mjs` checks the map "draws that kind alone".
+- **A picked card and an open trip** draw their routes again on top, in the card's colour (`LIVERY_LINE`, `livery-line.ts`; `useLitLineColour`, `use-card-stack.ts`), on the neutral-800 casing. The resting lines stay as they are: "nothing fades (the owner's call)" (`lighting.ts`).
+- **Shared with the studio and the contributor page:** `addSavedRoutes`, `RESTING_LAYERS` and `RESTING_FILTER` are used by the studio too, and `RESTING_FILTER` by the contributor page (`features/contribute/map/published-routes.ts`).
+- **Today's data:** 75 directions; road ones are 55 jeepney, 8 bus and 4 E-Jeep. No UV Express, P2P or EDSA Carousel route is published yet, so those lanes can only be checked on fixtures for now.
+
+## What the code changes in the design's assumptions
+
+1. **"Publish each resting line in one agreed direction" can't be done as written. Each direction gets a lane side instead.** The same line, in its own direction, also draws the lit line, its chevrons, the ride and the babaan sides, so it can't be reversed. At rest the map draws one direction per route, chosen by the commuter's place, so the drawing direction of a road's lines changes as the commuter moves or presses Vice Versa. The fix is in the data: the publish gives each off-centre direction a **lane side** (+1 or −1). The style multiplies the lane's offset by it. A route's two directions get opposite sides, so either one lands its stripe on the same side of the road. Different routes that share a stretch agree as well, across modes, since a bus at −1 and a UV Express at +1 must not swap. Measured on today's data (`index.v6.json`, the 11 bus and E-Jeep directions, about 243 km of shared stretches): the publish works out the sides from the stretches the directions share, which leaves 2.1% of shared metres split. Giving each line a side by its ends alone (north, or east on an east–west line) leaves 4.2% split. Jeeps sit in the centre lane and need no side.
+2. **The mode filter changes behaviour, not only colour.** Today a narrowed filter hides the other kinds on the map. The approved design shows them at 25%. The route list keeps filtering as today.
+3. **Fading is new.** The design's 25% for a picked card replaces the earlier "nothing fades" call for the resting layers (`lighting.ts`). The lit layers keep their on/off switch.
+4. **The stripes are the public map's alone.** The studio and the contributor page share the resting layers' code, so the stripes are added by public-only code and never put in `RESTING_LAYERS`. The studio's hiding filter loops over that list, and a filter on a layer the studio doesn't have is a MapLibre error.
+5. **The ferry has no track line of its own today.** It rests in the violet. "Keep their own track lines" is read as: from z15 the ferry keeps today's violet line, the only one left violet (question 2).
+
+## Sequencing
+
+Five tickets, one pull request each, in order. Each is a vertical slice that ships on its own.
+
+| # | Ticket | What a commuter sees when it lands | Status |
+| --- | --- | --- | --- |
+| 01 | [Lane sides in the published map](issues/01-lane-sides.md) | Nothing: the data and its reader | ready-for-agent |
+| 02 | [Stripes from z15](issues/02-stripes-from-z15.md) | From z15 the road routes as stripes in their lanes | blocked by 01 |
+| 03 | [A picked card fades the rest, an open trip hides it](issues/03-picked-card-and-trip.md) | The picked route wins over a coloured map | blocked by 02 |
+| 04 | [The mode filter colours instead of hiding](issues/04-filter-colours.md) | A filter paints its kind and fades the rest, at every zoom | blocked by 03 |
+| 05 | [The legend and the screen-reader summary](issues/05-legend-and-summary.md) | A small legend at z15; the modes per road in words | blocked by 04 and the owner's design |
+
+01 touches the publish and the data, so it runs on Opus (`docs/agents/how-we-work.md`). 02 to 04 are map-style work on Opus too. Every one is a medium change: `npm run check` before pushing, and the commuter suite on CI.
+
+## Risks
+
+- **The size budget.** MapLibre, React and the shared code must stay under 416 kB gzipped together (`scripts/checks/build-weight.mjs`, `SHARED_MAX_GZ_KB`). It measured 415.7 kB in the 2026-12-15c release, so about 0.3 kB is left. New code goes in public-only modules, which the build keeps out of `shared` (a module joins `shared` when two chunks import it, `vite.config.ts`). The stripes are only needed from z15, so they can go in a lazy chunk loaded at the first idle, as the dressings are (`dressings-loader.ts`). Each PR states the build's weight line.
+- **Long files.** `src/app/public-map/public-map-app.tsx` (342 of 343), `saved-routes-layers.ts` (176 of 176) and `use-saved-routes.ts` (400 of 400) are held to their lengths (`scripts/checks/long-files-baseline.json`). New code goes in new files. The public map's wiring goes through `useFacingRoutes` (`resting-map.ts`, public-only), which the page already calls.
+- **Line-offset and the lane side.** A missing or wrong side puts a stripe on the wrong side of its road. Where routes can't agree (2.1% of shared metres today), the publish names the stretches in the data report. The map reads a missing side as +1, so data without it still draws.
+- **Main's publish overwrites staging's data.** The scheduled publish runs `main`'s code and copies `public/data` into `staging`. Until 01 is released, staging's index loses `lane_side` at each publish. So the data check only warns about a missing side, and 01 should reach `main` soon after it lands.
+- **Frame rate.** Today there is one resting road layer. The stripes add five, plus two casings and a dash. MapLibre compiles their GL programs the first time it draws them (the data-driven offset and the dash are new ones). The phone-speed measurement (`scripts/research/phone-speed-parts.mjs`) runs before 02 merges. The warm-up compiles the new programs at idle (`warm-programs.ts`).
+- **Re-layout on a filter change.** Colouring by kind changes data-driven paint, and MapLibre then lays the source out again. Today's filter change already does this through `setFilter`, so it costs nothing new. A card pick or a trip uses a layer-wide opacity (`line-layer-opacity`), which costs no re-layout. Taps must stay free of it (`lighting.ts`).
+
+## Questions for the owner
+
+Sent in one batch. Each has a recommendation, which the tickets follow until answered.
+
+1. **P2P's and the tricycle's lanes.** Recommended: by the colour each wears today (`liveries.ts`). P2P goes in the UV Express lane, cased, and the tricycle in the jeep lane.
+2. **The ferry from z15.** Recommended: today's violet line, its own way, unchanged. Alternative: its pale, Map/Ferry/surface-pale, as the trains have theirs.
+3. **Do the trains' and the ferry's lines fade behind a picked card, and hide behind an open trip?** Recommended: yes, "everything else", as Citymapper's trip hides every other line. The trip's own line is drawn lit over them.
+4. **What counts as a picked card?** Recommended: whenever the lit routes wear a card's colour with no trip open. That is a RouteCard picked in a list or a hotspot's card, or a list's only card. A list of several with none picked stays in the blue, with nothing faded.
+5. **Under a narrowed filter, can a faded line be tapped?** Recommended: no, as today, where a tap finds only the kinds picked and what is lit.
+6. **The casing's colour.** The notes say Map/RouteLine/casing (neutral-800, #262626). The Figma vectors are bound to color/neutral/12 (#1e1e1e). Recommended: Map/RouteLine/casing, the rim the lit lines wear.
+7. **The Carousel's dash colour.** The Figma binds color/white. The map has no white for a route line (Map/RouteLine/Arrow/Rest is the chevrons'). Recommended: a Figma variable for it, mirrored in `map-colours.ts` before 02 builds the dash. Until then, the chevrons' white.
+8. **Lit lines stay centred.** A picked bus route is drawn lit along the road's centre, as today, over its faded stripe in the bus lane. Recommended: keep it.
+
+## Owner to design later
+
+- The legend (ticket 05): its look, where it shows at z15 and from the layers button. The design's grey block lists only what it holds.
+- The mode filter's look is unchanged ("the chips stay as they are").

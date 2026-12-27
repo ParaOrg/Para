@@ -1,8 +1,8 @@
 // Which jobs of the contributor app's workflow run for which trigger
-// (.github/workflows/contributor-app.yml, ADR 0006). A release tag builds, signs, lays out and
-// publishes. A dry run, "Run workflow" on main with its box ticked, builds and signs and stops
-// there: it publishes nothing, and from any other branch it never reaches the job that holds
-// the key.
+// (.github/workflows/contributor-app.yml, ADR 0006). "Run workflow" on a release tag builds,
+// signs, lays out and publishes. A dry run, "Run workflow" on main with its box ticked, builds
+// and signs and stops there: it publishes nothing, and from any other branch it never reaches
+// the job that holds the key.
 //
 //   node --test tests/unit/app-sign-dry-run-test.mjs
 import { test } from 'node:test';
@@ -60,7 +60,7 @@ const runs = (job, trigger) => {
   return holds && needs(job).every((needed) => runs(needed, trigger));
 };
 
-const RELEASE = { ref: 'refs/tags/app-v0.4.1', event: 'push' };
+const RELEASE = { ref: 'refs/tags/app-v0.4.1', event: 'workflow_dispatch' };
 const DRY_RUN = {
   ref: 'refs/heads/main',
   event: 'workflow_dispatch',

@@ -14,10 +14,13 @@
 import { basename } from 'node:path';
 
 import { chromium } from 'playwright';
+import { answerQuestion } from './answer-question.mjs';
 import { readPublished } from './big-map.mjs';
 import { BASE, bareStyle, harness, waitFor } from './harness.mjs';
 import { fakeTurnstile } from './fake-turnstile.mjs';
 import { draftWorkflow } from './fake-studio-db.mjs';
+import { SIGNBOARD_TABLES, tableNotThere } from './fake-signboards.mjs';
+import { openDetails } from './open-details.mjs';
 
 /** The project ref in VITE_SUPABASE_URL, which names the storage key. */
 const PROJECT_REF = 'smzwbqxttdyvohuizynl';
@@ -96,6 +99,7 @@ export const tables = {
     stop_id: l.stop_id,
     stop_sequence: l.stop_sequence,
   })),
+  stop_entry_point: [],
   draft: [],
   editor_name: [],
   // Read by the studio only with uploads on (VITE_CONTRIBUTIONS=1, as profile-test runs the dev
@@ -186,11 +190,15 @@ const splitTop = (s) => {
   if (cur) out.push(cur);
   return out;
 };
-/** A row as a select asks for it, embedding `route:route(*)` and `route_variant(…)`. */
+/** A row as a select asks for it, embedding `route:route(*)`, `route_variant(…)` and `stop_entry_point(…)`. */
 const shapeRow = (table, row, select) => {
   if (!select || select === '*') return { ...row };
   const out = {};
   for (const item of splitTop(select)) {
+    if (item === '*') {
+      Object.assign(out, row);
+      continue;
+    }
     const emb = item.match(/^(?:(\w+):)?(\w+)\((.*)\)$/);
     if (!emb) {
       if (item in row) out[item] = row[item];
@@ -204,6 +212,10 @@ const shapeRow = (table, row, select) => {
       out[alias ?? rel] = tables.route_variant
         .filter((v) => v.route_id === row.id)
         .map((v) => shapeRow('route_variant', v, inner));
+    } else if (table === 'stop' && rel === 'stop_entry_point') {
+      out[alias ?? rel] = tables.stop_entry_point
+        .filter((e) => e.stop_id === row.id)
+        .map((e) => shapeRow('stop_entry_point', e, inner));
     }
   }
   return out;
@@ -326,6 +338,7 @@ export const remove = (table, rows) => {
   if (table === 'stop') {
     const ids = new Set(rows.map((r) => r.id));
     tables.route_stop = tables.route_stop.filter((l) => !ids.has(l.stop_id));
+    tables.stop_entry_point = tables.stop_entry_point.filter((e) => !ids.has(e.stop_id));
   }
   return null;
 };
@@ -445,6 +458,8 @@ const serve = async (req) => {
   const select = u.searchParams.get('select');
   const one = /vnd\.pgrst\.object/.test(req.headers().accept ?? '');
   const prefer = req.headers().prefer ?? '';
+  // No library here: these suites keep to the signboards of a database without one.
+  if (SIGNBOARD_TABLES.includes(table)) return tableNotThere(table);
   if (!Object.hasOwn(tables, table)) throw new Error(`the stand-in has no table ${table}`);
   const rows = tables[table].filter((r) => matches(r, params));
   const answer = (out) => {
@@ -605,7 +620,6 @@ export async function open(signedIn, path, phone = false) {
     if (msg.type() === 'error' && /Warning|key/.test(msg.text()))
       warnings.push(msg.text().slice(0, 160));
   });
-  page.on('dialog', (d) => d.accept());
   await bareStyle(page, '#e8e8e8');
   await page.route(/\/rest\/v1\//, async (r) => {
     const out = await serve(r.request());
@@ -693,6 +707,19 @@ process.on('uncaughtException', (error) => {
     .finally(() => process.exit(1));
 });
 export const body = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+/**
+ * The account menu's words (who is signed in, and the routes and hotspots counted), read by
+ * opening it from the Studio bar and closed again by its button, so no Escape reaches the page.
+ */
+export async function accountMenuText() {
+  const account = page.getByRole('button', { name: /^Account, / });
+  await account.click();
+  const menu = page.getByRole('menu');
+  const text = (await menu.innerText()).replace(/\s+/g, ' ');
+  await account.click();
+  await menu.waitFor({ state: 'detached' });
+  return text;
+}
 export const since = (n) => log.slice(n);
 export const writesSince = (n) => since(n).filter((w) => w.method !== 'GET' && w.method !== 'HEAD');
 export const said = (ws) =>
@@ -701,7 +728,13 @@ export const said = (ws) =>
 export const go = async (c, zoom) => {
   await page.evaluate(
     ([c, z]) => {
-      window.__map.jumpTo({ center: c, zoom: z });
+      const map = window.__map;
+      map.jumpTo({ center: c, zoom: z });
+      // In the middle of what a drawing's panel leaves of the map.
+      const room = parseFloat(
+        getComputedStyle(map.getContainer()).getPropertyValue('--panel-room'),
+      );
+      if (room) map.panBy([-room / 2, 0], { animate: false });
     },
     [c, zoom],
   );
@@ -717,7 +750,7 @@ export const px = async (ll) => {
   await page
     .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 })
     .catch(() => {});
-  // Measured each time: on a computer the route's form opens left of the map and moves it.
+  // Measured each time: on a computer a hotspot's form opens left of the map and moves it.
   const live = await page.locator('canvas.maplibregl-canvas').boundingBox();
   const p = await page.evaluate((ll) => {
     const q = window.__map.project(ll);
@@ -742,24 +775,16 @@ const countIn = (text) => {
   return Number(detail?.[1] ?? toolbar?.[1] ?? 0);
 };
 export const pointsShown = async () => countIn(await body());
-/**
- * Done: on a computer the sidebar already stands beside the map, a route's or a
- * hotspot's, whose saves are Done, so the toolbar has none; a phone or a
- * signed-out editor still press it.
- */
+/** On to what is saved, once the line has settled. */
 export const done = async () => {
   await idle();
-  if (await page.getByTestId('sidebar').isVisible()) {
-    await page.waitForTimeout(600);
-    return;
-  }
-  await page.getByRole('button', { name: /Done/ }).click();
+  await openDetails(page);
   await page.waitForTimeout(600);
 };
 export const routePanel = () => page.getByTestId('route-panel');
-/** Back to the map from a form that covers it; beside the map there is nothing to go back from. */
+/** Back to the line from a route's details. */
 export const backToMap = async () => {
-  const back = page.getByRole('button', { name: 'Back to map' });
+  const back = page.getByRole('button', { name: 'Back to the line' });
   if (await back.isVisible()) await back.click();
 };
 // The sidebar's save: Save as draft, the footer's last button.
@@ -771,8 +796,12 @@ export const dismissToasts = async () => {
 };
 export const directionsOf = (routeId) => tables.route_variant.filter((v) => v.route_id === routeId);
 
+/** The heading of a route's details: Route details, or the name of the one it changes. */
+export const detailsTitle = async () =>
+  (await routePanel().getByRole('heading').first().innerText()).replace(/\s+/g, ' ');
+
 /** What a save says once its draft is stored. */
-export const DRAFTED = 'Saved as a draft. The map changes once it is approved.';
+export const DRAFTED = 'Saved as a draft. Commuters see it after you approve it.';
 /** Waits for a save's draft to be stored, as the page says. */
 export const drafted = () => waitFor(async () => (await body()).includes(DRAFTED));
 /**
@@ -850,7 +879,7 @@ export async function hintuan(c, name) {
 export async function drawLine(points, onRoutes = async () => {}) {
   await go(at(0, 0), 15);
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
   await page.waitForTimeout(200);
   await onRoutes();
   for (const p of points) await clickAt(p, 300);
@@ -900,25 +929,23 @@ export async function openCard(ll) {
 }
 
 /**
- * The open trip's way back, an undrawn slot, begun: "+ Add route" on a computer's route line
- * detail, the trip card's SWITCH on a phone.
+ * The tab of the open route's way back while it is not drawn: named by where it goes, where a
+ * drawn way's is named by its bound.
  */
+export const undrawnTab = () =>
+  page.getByTestId('route-line-detail').getByRole('tab', { name: /^To / });
+
+/** The open route's way back, an undrawn slot, begun by hand from its tab. */
 export async function addReturnTrip() {
-  const add = page.getByTestId('route-line-detail').getByRole('button', { name: '+ Add route' });
-  if (await add.count()) {
-    // A menu of how to add it: drawn by hand here.
-    await add.click();
-    await page.getByRole('menuitem', { name: 'Draw it' }).click();
-  } else await page.getByTestId('trip-ends-switch').click();
+  await undrawnTab().click();
+  await page.getByRole('button', { name: 'Draw the return trip' }).click();
 }
 
-/** The open trip's Delete: in the ⋮ menu on a computer's route line detail, on a phone's card. */
+/** The open route's Delete, in its panel's ⋮ menu, and its question's yes. Gives back what it asked. */
 export async function pressDelete() {
-  const more = page.getByTestId('route-line-detail').getByRole('button', { name: 'More' });
-  if (await more.count()) {
-    await more.click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-  } else await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByTestId('route-line-detail').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  return answerQuestion(page, 'Delete');
 }
 
 /**

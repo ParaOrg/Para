@@ -16,7 +16,7 @@ import {
 import { mapAttribution, mapCredits } from '../../src/features/routes/map/map-attribution.ts';
 import { OPENFREEMAP_HOST } from '../../src/shared/config/basemap-host.ts';
 
-const OWN = 'https://tiles.para-commute.org';
+const OWN = 'https://tiles.para.ph';
 const glyphsOf = (host) => `${host}/fonts/{fontstack}/{range}.pbf`;
 
 test("a style is drawn from OpenFreeMap when its glyphs are OpenFreeMap's, from the configured host otherwise", () => {
@@ -108,7 +108,7 @@ test("the opening falls back: OpenFreeMap is credited, in the map's corner and i
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.match(corner, /<a href="https:\/\/openfreemap\.org"[^>]*>OpenFreeMap<\/a>/);
-  assert.doesNotMatch(corner, /OpenMapTiles/);
+  assert.match(corner, />© OpenMapTiles</);
   const [, , tiles] = mapCredits(hostDrawingNow(OWN));
   assert.deepEqual([tiles.title, tiles.href], ['OpenFreeMap', 'https://openfreemap.org']);
 });

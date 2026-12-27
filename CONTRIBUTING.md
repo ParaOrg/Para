@@ -50,13 +50,15 @@ default; if it is busy, Vite tells you the port it picked.
 3. Before you push, run:
 
    ```bash
-   npm run check
+   npm run format
+   npm run lint
+   npm run typecheck
    ```
 
-   This is the same thing CI runs first. It checks formatting (Prettier),
-   lint (ESLint), the generated architecture page, the TypeScript build with
-   its guards, and the unit checks. It takes a few minutes. If formatting
-   fails, `npm run format` fixes it for you.
+   and the unit checks that cover the files you changed. They import the code
+   by its path, so `grep -rl "<your file's name>" tests/unit` finds them, and
+   `tests/unit/README.md` says how to run one. You do not have to run
+   everything: CI does, before your change reaches `staging`.
 4. Push your branch to your fork and open a pull request **into `staging`**. The pull
    request form has a checklist.
 
@@ -69,8 +71,8 @@ CI is `.github/workflows/ci.yml`. For a pull request:
 
 - **Build and lint**, and **Formatting and the unit checks** beside it: lint,
   the architecture page and the build in one job, formatting and
-  `npm run test:unit` in the other. Together they are `npm run check`, so if it
-  passes on your computer it passes there.
+  `npm run test:unit` in the other. If one of them fails, `npm run check` runs
+  the same checks on your computer.
 - **Headless browser suites** (Playwright, in `tests/e2e/`): they open the
   app in a hidden browser and click through it. Only the suites your files can
   reach run. A change to docs alone runs none. You do not have to run them

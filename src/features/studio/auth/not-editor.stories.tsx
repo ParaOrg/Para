@@ -13,8 +13,8 @@ const meta = {
       <div
         className={
           ctx.parameters.phone
-            ? 'relative h-160 w-[390px] bg-surface-quaternary'
-            : 'relative h-160 bg-surface-quaternary'
+            ? 'relative h-160 w-[390px] bg-para-surface-pressed'
+            : 'relative h-160 bg-para-surface-pressed'
         }
       >
         <Story />

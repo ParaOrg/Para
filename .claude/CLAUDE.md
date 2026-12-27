@@ -76,7 +76,7 @@ src/
 └── assets/                     # Not yet: static images, icons. Today a feature keeps its own beside its code.
 ```
 
-Outside `src/`, `android/` is the contributor app's native Android project (Capacitor; ADR 0006). Edit it with `npx cap`, not by hand where Capacitor generates it. `.github/workflows/contributor-app.yml` builds it, and `vite.apk.config.ts` builds its web side.
+Outside `src/`, `android/` is the contributor app's native Android project (Capacitor; ADR 0006). Edit it with `npx cap`, not by hand where Capacitor generates it. `.github/workflows/contributor-app.yml` builds it, and `vite.apk.config.ts` builds its web side. `router/` is the walking router's own files, not app code: the OSRM foot profile (`para-foot.lua`), the pinned OSRM image and the walk cases. CI builds it into the walking service (`workers/walk/`; ADR 0018, `.scratch/walking-router/`).
 
 Create only the folders a feature actually needs. Don't scaffold empty ones. A small feature may stay flat, with no kind folders, until about 30 files (`locator` and `published-map` are flat).
 
@@ -127,6 +127,7 @@ Other naming rules:
 - The only extra file-name suffixes allowed are `.stories.tsx` and `.d.ts`. Name everything else by what it is: `route-schema.ts`, `route-keys.ts`. Unit checks live in `tests/unit/*-test.mjs` under Node's test runner with the TypeScript hook; headless suites in `tests/e2e/`. The `.test.ts` suffix is reserved for colocated tests if they are ever adopted. `README.md` and a licence's own file (`OFL.txt`) keep their names, and `database.types.ts` keeps the name Supabase's generator gives it.
 - A file whose only export is a hook is `use-x.ts`. A file that exports a hook beside the rules and constants it reads is named for what it is about (`layers.ts`, `dot-gaze.ts`), not `use-…`.
 - Names use the words in `CONTEXT.md`. Database names (`stop`, `route_variant`) are translated to the glossary's (hotspot, direction) at the `api/` boundary, together with snake_case to camelCase, so neither reaches components.
+- A unit test goes in the file that already covers its subject; a new file needs a new subject. `tests/unit/README.md` says what is worth testing.
 
 ## Components
 
@@ -367,10 +368,10 @@ Never disable a lint rule for a whole file. A single-line disable needs a commen
 
 Before calling a change finished, confirm all of these:
 
-- [ ] For a medium or hard change, or whenever the owner asks, `npm run check` passes: formatting, lint, the build with its guards and the unit checks. A simple change relies on its PR's CI.
+- [ ] For a medium or hard change, formatting, lint, the type check and the unit and browser suites that cover the part you changed pass here (`docs/agents/how-we-work.md` says how to find them). A simple change relies on its PR's CI. The whole `npm run check` runs here only when the owner asks: GitHub runs everything before anything reaches `staging`.
 - [ ] No new `any`, `!` or `as`.
 - [ ] New and changed files follow the naming and folder rules above.
-- [ ] Imports flow `app → pages → features → shared → design-system`, through a leaf feature's `index.ts` and routes' concern folders; `npm run build` proves it.
+- [ ] Imports flow `app → pages → features → shared → design-system`, through a leaf feature's `index.ts` and routes' concern folders; lint checks it, and CI's build proves it.
 - [ ] Loading, error and empty states are handled for any data-driven UI.
 - [ ] UI is keyboard-accessible and labelled.
 - [ ] Stories are added or updated for UI components.

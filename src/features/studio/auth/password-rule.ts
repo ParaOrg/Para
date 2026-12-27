@@ -1,4 +1,4 @@
-import { authErrorMessage } from './auth-error-message';
+import { authProblem, type AuthProblem } from './auth-problem';
 
 /** The shortest password the project takes (Supabase Auth, "Minimum password length"). */
 export const PASSWORD_MIN_LENGTH = 8;
@@ -8,6 +8,9 @@ export const PASSWORD_RULE_HINT = 'At least 8 characters, with letters and numbe
 
 /** Said when a new password breaks the rule, before sending or as Supabase's `weak_password`. */
 export const PASSWORD_RULE_ERROR = 'Use at least 8 characters, with letters and numbers';
+
+/** The code of a reset whose link's account is not the one signed in any more (setPasswordOf). */
+export const LINK_ACCOUNT_GONE = 'link_account_gone';
 
 /**
  * Whether a new password meets the project's rule (Supabase Auth's "Letters
@@ -21,14 +24,16 @@ export function meetsPasswordRule(password: string): boolean {
   );
 }
 
-/** What to say for an error Supabase gave on setting a password: the rule for `weak_password`. */
-export function setPasswordErrorMessage(error: {
+/** What an error Supabase gave on setting a password is about: the rule for `weak_password`. */
+export function setPasswordProblem(error: {
   name?: string;
   code?: string;
   message: string;
   status?: number;
-}): string {
-  if (error.code === 'weak_password') return PASSWORD_RULE_ERROR;
-  if (error.code === 'same_password') return 'The new password is the same as the current one.';
-  return authErrorMessage(error, 'That password was not accepted. Try again.');
+}): AuthProblem {
+  if (error.code === 'weak_password') return { kind: 'refused', message: PASSWORD_RULE_ERROR };
+  if (error.code === 'same_password')
+    return { kind: 'refused', message: 'The new password is the same as the current one.' };
+  if (error.code === LINK_ACCOUNT_GONE) return { kind: 'link', message: error.message };
+  return authProblem(error, 'That password was not accepted. Try again.');
 }

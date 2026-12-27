@@ -13,8 +13,8 @@ export const ROUTES_FRAMING = { padding: 100, maxZoom: 13 } as const;
 
 /**
  * The box round every point of `directions`' lines (directionLine: the
- * overviews the map draws first): the studio's fit, and the middle of Para's
- * routes the public map's directions face. Null with fewer than two points.
+ * overviews the map draws first): the studio's fit, and where the public map
+ * opens with no hotspot linked (opening-view.ts). Null with fewer than two points.
  */
 export function routesBounds(directions: readonly Direction[]): Bounds | null {
   const coords = directions.flatMap(directionLine);
@@ -100,7 +100,7 @@ interface Styled {
  * later in the cheap-phone timer's first visit (8.16 -> 9.52 s), and on a map
  * of thousands of directions later by the time MapLibre's worker takes to cut
  * them. One 12 s from the map's making could run out over a map already
- * drawn, its routes on it, with "The map failed to load". So the style still
+ * drawn, its routes on it, and call it slow ("Still loading"). So the style still
  * has 12 s from the map's making, and what comes after it 12 s of its own. A
  * basemap whose tiles never come is said so later, by the time its style
  * took. The studio's map (no `fromStyle`; its routes go on at 'load') keeps
@@ -133,7 +133,7 @@ interface Rendered {
 }
 
 /**
- * When MapView's "Loading map…" goes: `lift` runs once, and the function
+ * When MapView's loader goes: `lift` runs once, and the function
  * returned stops it from running at all (the map gone).
  *
  * The studio's map (no `drawn`): at its 'load'.

@@ -100,6 +100,8 @@ Comments), so flag a new comment that records them. Figma node ids may
 stay. A test file only if the component has
 real logic — a lookup table over an element does not need one; the
 repo's unit tests live in `tests/unit/` and run through `npm run test:unit`.
+Report a new test file whose subject already has one, a pasted copy of old
+code in a test, and a regex on app source (`tests/unit/README.md`).
 
 ## How to work
 

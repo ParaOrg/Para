@@ -4,28 +4,24 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { mirror, penStretch } from './curves';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
-import { handleLines, lineFeatures } from './draw-features';
-import {
-  HANDLE_DOT_LAYER,
-  HANDLE_SRC,
-  HIT_LAYER,
-  LINE_SRC,
-  POINT_LAYER,
-  isGeoJSON,
-} from './draw-layers';
-import { isKeyedPress } from './selection';
+import { lineFeatures } from './draw-features';
+import { HIT_LAYER, LINE_SRC, isGeoJSON } from './draw-layers';
+import { POINT_LAYER } from './draw-point-layers';
+import { handleLines } from './handle-features';
+import { HANDLE_DOT_LAYER, HANDLE_SRC } from './handle-layers';
+import { isBehindDialog } from './is-behind-dialog';
+import { isModifiedPress } from './selection';
 import { isTyping } from './toolbar-text';
 import { isNearClose, closeTargetOf } from './use-connect-hint';
 
 /**
  * Draw's pen: a press on empty map and a drag places a smooth point where the press was, its
  * handles mirrored, the drag pulling the one toward the next stretch, as a pen tool does. A press
- * let go without a drag is a click, and places a corner (draw-clicks.ts). While the drag pulls,
- * the stretch in bends live under the pointer, as the release will write it. In Draw a drag on
- * empty map therefore shapes a curve rather than panning: hold Space to pan, as in a pen tool, or
- * pan in Snap; with Ctrl/⌘ held it draws a selection's box. A mouse's: a finger places corners.
+ * let go without a drag is a click, and places a corner (draw-clicks.ts). While the drag pulls, the
+ * stretch in bends live under the pointer, as the release writes it. In Draw a drag on empty map
+ * therefore shapes a curve rather than panning: hold Space to pan, as in a pen tool, or pan in
+ * Snap; with Shift or Ctrl/⌘ held it draws a selection's box. A mouse's alone.
  */
-
 export function penHandlers(ctx: DrawContext) {
   const { map, canvas, refs } = ctx;
   const { addSmoothPoint } = ctx.actions;
@@ -38,7 +34,6 @@ export function penHandlers(ctx: DrawContext) {
     clientY: number;
     out: LngLat | null;
   } | null = null;
-
   /** The point being placed and its two handles, the only ones shown while the drag shapes them. */
   const showHandles = (at: LngLat, out: LngLat) => {
     const src = map.getSource(HANDLE_SRC);
@@ -93,7 +88,7 @@ export function penHandlers(ctx: DrawContext) {
   const onDown = (e: MapMouseEvent) => {
     if (e.originalEvent.button !== 0 || ctx.pan.isSpaceHeld) return;
     if (!refs.freehand.current || refs.moving.current) return;
-    if (refs.area.current || refs.picking.current || isKeyedPress(e.originalEvent)) return;
+    if (refs.area.current || refs.picking.current || isModifiedPress(e.originalEvent)) return;
     // A point is dragged, the line inserted into, the first point clicked to close.
     const under = [POINT_LAYER, HIT_LAYER, HANDLE_DOT_LAYER];
     if (map.queryRenderedFeatures(e.point, { layers: under }).length > 0) return;
@@ -114,7 +109,8 @@ export function penHandlers(ctx: DrawContext) {
   };
 
   // Space held pans, unless it is typed into a field, presses or ticks a control (button, link,
-  // input) or falls on a page over the map; let go, or the window left, and the pen is back.
+  // input) or falls on a page or a dialog over the map; let go, or the window left, and the pen is
+  // back.
   const release = () => {
     if (!ctx.pan.isSpaceHeld) return;
     ctx.pan.isSpaceHeld = false;
@@ -122,7 +118,8 @@ export function penHandlers(ctx: DrawContext) {
       canvas.style.cursor = restCursor(ctx);
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.code !== 'Space' || isTyping(e.target) || canvas.closest('[inert]')) return;
+    if (e.code !== 'Space' || isTyping(e.target)) return;
+    if (canvas.closest('[inert]') || isBehindDialog()) return;
     if (e.target instanceof Element && e.target.closest('button, a, [role="button"], input'))
       return;
     // Not a scroll of the page under the map.

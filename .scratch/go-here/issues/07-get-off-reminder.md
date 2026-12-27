@@ -1,8 +1,8 @@
 # 07: The get-off reminder
 
-Status: waits for the owner's design ("Owner designs first" 7)
+Status: needs-info (waits for the owner's design, "Owner designs first" 7)
 Type: task
-Blocked by: 06, and the owner's Figma
+Blocked by: 06, the owner's Figma, and the launch (Phase 2 is after launch, the owner 2026-12-21)
 
 ## What to build, once designed
 

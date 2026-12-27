@@ -2,7 +2,7 @@
 
 Ground-truthed jeepney routes for Metro Manila, on a map anyone can open.
 
-- **The map:** https://www.para-commute.org — on an Android
+- **The map:** https://para.ph — on an Android
   phone, Chrome offers to install it as **Para**; it then opens full screen
   and keeps working without a signal, showing the routes it last saw. It is
   `main`, and changes only when a release is merged.
@@ -34,7 +34,8 @@ them. SWITCH turns the card to the other direction, and names it: Pabalik on
 a Papunta card, the other bound on a train. The layers button at the top
 right opens the Map Style card: Monochrome, Colour (Apple Maps' light
 palette) or Fiord. Each route's row on a card ends with its vehicle, and
-the map's credits start folded to their ⓘ; a tap opens them. "Where am I"
+the map's credits show in one line as it opens, then from the Map Style
+card's last row. "Where am I"
 shows the commuter as a blue dot with a heading cone, in a circle the size of
 the fix's accuracy; the position never leaves the phone. It installs
 as an app and keeps the last map it saw, so it works offline.
@@ -98,9 +99,10 @@ run's artifact. Details in `tests/e2e/README.md`.
 
 The map is published from `main`, every night at 04:00 Manila and on "Run
 workflow" (`.github/workflows/publish-map.yml`). `scripts/publish/publish-map.mjs`
-reads the public tables, keeps each line within half a metre of what was
-drawn and rounds to 6 decimals — the app's own rules, imported from `src/`
-— refuses a map that suddenly shrank, and writes the same bytes for the
+reads the published rows, signed in as a login that can read nothing else
+(with the publishable key until that login's secret is set), keeps each line
+within half a metre of what was drawn and rounds to 6 decimals — the app's
+own rules, imported from `src/` — refuses a map that suddenly shrank, and writes the same bytes for the
 same data, so a quiet night commits nothing.
 `scripts/checks/check-map-data.mjs` then reads it back against the app's own
 rules: a link to a hotspot that is not there stops the publish; a line that
@@ -191,8 +193,17 @@ not need to write code.
 **The code** is under the [MIT licence](LICENSE): use it for anything, keep
 the copyright notice.
 
-**The route and hotspot data** — `public/data/`, and the database it
-is published from — is under the
+**The name "Para" and the Para logo**, app icons included, are not covered by
+any licence here. Do not use them for your own app, product or copy of Para, or
+in a way that suggests Para made or approved it, unless Para has agreed. You may
+still use the name to talk about Para and to give the credit asked for below.
+
+**The signboard drawings** in `public/data/signboards/` are © Para, under
+[CC BY-NC-ND 4.0](public/data/signboards/LICENSE.md): share them unchanged,
+with credit, and not commercially. They are not part of the route data below.
+
+**The route and hotspot data** (the rest of `public/data/`, and the
+database it is published from) is under the
 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
 (ODbL). You may copy, use and adapt it, including commercially, as long as
 you:

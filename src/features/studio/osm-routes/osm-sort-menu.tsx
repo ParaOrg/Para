@@ -30,7 +30,7 @@ export function OsmSortMenu({ sort, onSortBy }: OsmSortMenuProps) {
         variant="secondary"
         size="small"
         label={`Sort: ${SORT_LABELS[sort.key]}`}
-        lastIcon={<ChevronDownIcon />}
+        firstIcon={<ChevronDownIcon />}
         aria-expanded={isOpen}
         onClick={toggle}
       />
@@ -39,7 +39,7 @@ export function OsmSortMenu({ sort, onSortBy }: OsmSortMenuProps) {
           role="group"
           aria-label="Sort by"
           tabIndex={-1}
-          className={cn(POPOVER_PANEL, 'right-0 left-auto flex w-44 flex-col gap-0.5 p-2')}
+          className={cn(POPOVER_PANEL, 'flex w-44 flex-col gap-0.5 lg:right-0 lg:left-auto')}
         >
           {SORT_KEYS.map((key, index) => {
             const isChosen = key === sort.key;
@@ -49,7 +49,7 @@ export function OsmSortMenu({ sort, onSortBy }: OsmSortMenuProps) {
                 type="button"
                 aria-pressed={isChosen}
                 data-autofocus={index === 0 ? true : undefined}
-                className={cn(MENU_ROW, isChosen && MENU_ROW_CHOSEN)}
+                className={isChosen ? MENU_ROW_CHOSEN : MENU_ROW}
                 onClick={() => {
                   if (!isChosen) onSortBy(key);
                   close();

@@ -1,8 +1,7 @@
 import type { Ref } from 'react';
 
 import { IconButton } from '@/design-system/primitives/icon-button';
-
-import { ArrowLeftIcon } from './arrow-left-icon';
+import { ArrowLeftIcon } from '@/shared/ui/arrow-left-icon';
 
 interface SettingsHeaderProps {
   /** The screen's name, centred: its heading. */

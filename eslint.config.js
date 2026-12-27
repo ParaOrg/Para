@@ -20,6 +20,7 @@ import tseslint from 'typescript-eslint';
 const NODE_GLOBALS = [
   'AbortController',
   'AbortSignal',
+  'atob',
   'Blob',
   'btoa',
   'Buffer',
@@ -78,6 +79,7 @@ const BROWSER_GLOBALS = [
   'sessionStorage',
   'StorageManager',
   'window',
+  'Worker',
 ];
 const readonly = (names) => Object.fromEntries(names.map((name) => [name, 'readonly']));
 
@@ -550,10 +552,13 @@ export default defineConfig([
   {
     // These hand code to a page to run there, so it reads the browser's globals.
     files: [
+      'scripts/assets/make-card-blobs.mjs',
       'scripts/preview/browser-demo.mjs',
+      'scripts/research/card-scroll.mjs',
       'scripts/research/phone-speed.mjs',
       'scripts/research/shots.mjs',
       'scripts/research/tab-speed.mjs',
+      'scripts/tiles/make-own-fonts.mjs',
       'tests/e2e/**/*.mjs',
     ],
     languageOptions: { globals: { ...readonly(NODE_GLOBALS), ...readonly(BROWSER_GLOBALS) } },

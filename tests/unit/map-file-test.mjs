@@ -210,6 +210,27 @@ test('fields the app does not know are ignored, not a new shape', async () => {
   assert.equal(file.fares.length, 1);
 });
 
+test("a direction's lane side reads as laneSide; absent, or any value but ±1, it has none", async () => {
+  index({
+    ...base,
+    variants: [
+      { ...direction, id: 'd1', lane_side: -1 },
+      { ...direction, id: 'd2', lane_side: 1 },
+      { ...direction, id: 'd3' },
+      { ...direction, id: 'd4', lane_side: 2 },
+      { ...direction, id: 'd5', lane_side: 'left' },
+    ],
+  });
+  const { fetchIndex } = await fresh();
+  const { directions } = await fetchIndex();
+  assert.deepEqual(
+    directions.map((v) => v.laneSide),
+    [-1, 1, undefined, undefined, undefined],
+  );
+  // No key at all, so a row without a side is the direction it always was.
+  assert.ok(directions.slice(2).every((v) => !('laneSide' in v)));
+});
+
 // zod/mini carries no locale, so the message is terse; the path says which row and field.
 test('a row the app cannot read is refused, saying which, and no stored copy stands in', async () => {
   index({ ...base, variants: [{ ...direction, reversed: 'yes' }] });

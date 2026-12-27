@@ -1,6 +1,5 @@
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
-
 import { TrailSketch } from './trail-sketch';
+import type { RecordingTrail } from '../map/recording-trail';
 
 interface CardPictureProps {
   /** The picture of the whole trail on the map, taken as its form opened; null for none. */

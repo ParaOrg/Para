@@ -18,16 +18,16 @@ const meta = {
   // Phone story sets the viewport (as InstallPrompt's do), not a box.
   decorators: [
     (Story) => (
-      <div className="h-160 bg-surface-quaternary">
+      <div className="h-160 bg-para-surface-pressed">
         <Story />
       </div>
     ),
   ],
   parameters: { layout: 'fullscreen' },
   args: {
-    signingIn: false,
+    isSigningIn: false,
     onSignInDismiss: fn(),
-    resetting: false,
+    resettingFor: null,
     onResetDone: fn(),
     changingPasswordFor: null,
     onPasswordDone: fn(),
@@ -44,9 +44,9 @@ export const None: Story = {
   },
 };
 
-/** Sign in, from the pill or asked for at Done: a dialog, so it has Cancel. */
+/** Sign in, from the bar or asked for at Done: a dialog, so it has Cancel. */
 export const SigningIn: Story = {
-  args: { signingIn: true },
+  args: { isSigningIn: true },
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'Sign in to save' })).toBeVisible();
@@ -54,9 +54,32 @@ export const SigningIn: Story = {
   },
 };
 
+/** Asked for at Done: the drawing behind stays. */
+export const SigningInOverADrawing: Story = {
+  args: { isSigningIn: true, isDrawing: true },
+  play: async ({ canvasElement }) => {
+    const canvas = await openDialog(canvasElement);
+    await expect(
+      canvas.getByText('Your drawing stays open behind this. Nothing is lost.'),
+    ).toBeVisible();
+  },
+};
+
+/** Someone was signed in and is not any more: it says so, and that the drawing is safe. */
+export const SignedOut: Story = {
+  args: { isSigningIn: true, isDrawing: true, wasSignedIn: true },
+  play: async ({ canvasElement }) => {
+    const canvas = await openDialog(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'You were signed out' })).toBeVisible();
+    await expect(
+      canvas.getByText('Sign in again to save. Your drawing is still here.'),
+    ).toBeVisible();
+  },
+};
+
 /** Back from a reset link: choose a new password. */
 export const Resetting: Story = {
-  args: { resetting: true },
+  args: { resettingFor: 'editor-1' },
   play: async ({ canvasElement }) => {
     await expect(
       (await openDialog(canvasElement)).getByRole('heading', { name: 'Choose a new password' }),
@@ -66,7 +89,7 @@ export const Resetting: Story = {
 
 /** Back from an invite: set the account's first password. */
 export const Invited: Story = {
-  args: { resetting: true, isInvite: true },
+  args: { resettingFor: 'editor-1', isInvite: true },
   play: async ({ canvasElement }) => {
     await expect(
       (await openDialog(canvasElement)).getByRole('heading', { name: 'Set your password' }),
@@ -74,18 +97,17 @@ export const Invited: Story = {
   },
 };
 
-/** From the pill's Password: change it, for the signed-in email. */
+/** From the account menu: change it, for the signed-in email. */
 export const ChangingPassword: Story = {
   args: { changingPasswordFor: 'owner@example.com' },
   play: async ({ canvasElement }) => {
     const canvas = await openDialog(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'Change password' })).toBeVisible();
-    await expect(canvas.getByText('Signed in as owner@example.com.')).toBeVisible();
   },
 };
 
 /** At phone width, signing in. */
 export const Phone: Story = {
-  args: { signingIn: true },
+  args: { isSigningIn: true },
   globals: { viewport: { value: 'mobile1', isRotated: false } },
 };

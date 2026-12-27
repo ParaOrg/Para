@@ -1,6 +1,6 @@
 // The studio's contribution marks: the `mark` events read out of an upload's
 // events array, where each lands on the ride by its time, and the pins the
-// opened upload's map layer is handed.
+// map is handed.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/contribution-marks-test.mjs
 import { test } from 'node:test';
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 import { marksOf } from '../../src/features/studio/data/contribution-events.ts';
 import { placeMark } from '../../src/features/studio/contributors/mark-placement.ts';
-import { openedData } from '../../src/features/studio/contributors/opened-data.ts';
+import { flagPins } from '../../src/features/studio/contributors/opened-data.ts';
 
 import { T0 } from './fixtures/contribution-ride.mjs';
 
@@ -77,17 +77,16 @@ test('a ride with no fixes places nothing', () => {
   assert.equal(placeMark([], T0), null);
 });
 
-test('the opened upload gets one pin per mark, and none when it has none', () => {
+test('a recording gets one pin per stop flagged, and none when it has none', () => {
   const marks = [
     { at: T0 + 5_000, note: null },
     { at: T0 + 20_000, note: 'Corner' },
   ];
-  const detail = { trail, hintos: [], marks, parts: [] };
-  const pins = openedData(detail).features.filter((f) => f.properties.kind === 'mark');
-  assert.equal(pins.length, 2);
-  assert.deepEqual(pins[1].geometry.coordinates, [121.2, 14.2]);
-  const none = openedData({ ...detail, marks: [] }).features.filter(
-    (f) => f.properties.kind === 'mark',
+  const pins = flagPins({ trail, marks });
+  assert.deepEqual(
+    pins.map(({ kind }) => kind),
+    ['flag', 'flag'],
   );
-  assert.equal(none.length, 0);
+  assert.deepEqual(pins[1].at, [121.2, 14.2]);
+  assert.deepEqual(flagPins({ trail, marks: [] }), []);
 });

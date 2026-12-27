@@ -1,6 +1,6 @@
 // The Map Data Source sheet's rows (src/features/routes/map/data-source-credits.ts): the map's
-// credits with Overture's, which its licences ask for wherever its places show. The sheet takes
-// the map corner's place on every page with its own ⓘ, so the credit must be there.
+// credits with Overture's. The sheet takes the map corner's place on every page that opens it, so
+// the credit must be there.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/data-source-credits-test.mjs
 import { test } from 'node:test';
@@ -14,7 +14,7 @@ import { OVERTURE_ATTRIBUTION } from '../../src/features/routes/map/establishmen
 import { mapAttribution, mapCredits } from '../../src/features/routes/map/map-attribution.ts';
 import { OPENFREEMAP_HOST } from '../../src/shared/config/basemap-host.ts';
 
-const OURS = 'https://tiles.para-commute.org';
+const OURS = 'https://tiles.para.ph';
 
 test("the sheet names Overture after OpenStreetMap, as the Overture source's own credit", () => {
   for (const host of [OURS, OPENFREEMAP_HOST]) {

@@ -149,3 +149,15 @@ release="$(node -e "console.log(JSON.parse(require('fs').readFileSync('$root/pub
 "${OVERTURE_PYTHON:-python3}" -I "$root/scripts/search/pull-search.py" "$box" "$work/search.ndjson" "$release"
 (cd "$root" && node --experimental-strip-types scripts/search/search-file.mjs \
   "$work/search.ndjson" public/data/search/v1)
+
+# The studio's street files (scripts/search/streets.mjs): every named street in the box, one per
+# city, with its city and barangay from the committed area files, split into small files by the
+# first two letters of each word of its name, so a search reads only the one its query needs. Two
+# filters, as osmium joins its expressions with "or": the highways, then those with a name.
+osmium tags-filter --overwrite "$extract" w/highway -o "$work/highways.osm.pbf"
+osmium tags-filter --overwrite "$work/highways.osm.pbf" w/name -o "$work/named-highways.osm.pbf"
+osmium export --overwrite "$work/named-highways.osm.pbf" -f geojsonseq --add-unique-id=type_id \
+  -o "$work/named-highways.geojsonseq"
+(cd "$root" && node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs \
+  scripts/search/streets.mjs "$work/named-highways.geojsonseq" "$extract_at" \
+  public/data/search/v1/streets)

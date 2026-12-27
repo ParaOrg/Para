@@ -42,6 +42,7 @@ test('the names are read from the source, so a renamed cache is checked too', ()
     'footbridges',
     'terminals',
     'map-landmarks',
+    'whats-new',
     'basemap-meta',
     'basemap-tiles',
   ]);

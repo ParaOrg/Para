@@ -4,8 +4,8 @@ import { useState } from 'react';
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { OldParaRoute, OldParaRouteSummary } from './old-para-route-schema';
+import { fitToLine } from '../common/fit-to-line';
 import { checkSpots } from '../osm-routes/check-spots';
-import { fitToLine } from '../osm-routes/fit-to-line';
 import { seedPoints, type RouteLine } from '../osm-routes/seed-points';
 import type { StartableDrawing, StartSlot } from '../osm-routes/use-osm-route-start';
 
@@ -13,9 +13,7 @@ interface UseOldParaRouteStartOptions {
   map: MapLibreMap | null;
   draw: StartableDrawing;
   /** Says something in the Playground's toast. */
-  setNotice: (text: string | null) => void;
-  /** Hears a drawing begun into a slot, with the line it was seeded from. */
-  onSlotStart?: (routeId: string, line: readonly LngLat[]) => void;
+  setNotice: (notice: { kind: 'problem'; text: string } | null) => void;
 }
 
 /** The route a drawing came from: the part of its line it was seeded with, or, with no line, its end. */
@@ -33,12 +31,7 @@ export interface OldParaStart {
  * line seeds the drawing's control points from it; one without places its start, and its end is
  * marked for the editor to draw to. Held only while that drawing lasts; nothing is saved by it.
  */
-export function useOldParaRouteStart({
-  map,
-  draw,
-  setNotice,
-  onSlotStart,
-}: UseOldParaRouteStartOptions) {
+export function useOldParaRouteStart({ map, draw, setNotice }: UseOldParaRouteStartOptions) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [slot, setSlot] = useState<StartSlot | null>(null);
   const [start, setStart] = useState<OldParaStart | null>(null);
@@ -53,18 +46,20 @@ export function useOldParaRouteStart({
 
   const canBegin = () => {
     if (!draw.drawing) return true;
-    setNotice('Finish or cancel the drawing in progress first, then start again.');
+    setNotice({
+      kind: 'problem',
+      text: 'Finish or cancel the drawing in progress first, then start again.',
+    });
     return false;
   };
 
   /** Begins the drawing from a route's line, or one half of one that goes out and back. */
   const beginFromLine = (route: OldParaRoute, part: RouteLine = route) => {
     if (!canBegin()) return;
-    fitToLine(map, part.line);
+    fitToLine(map, part.line, { isSheetOpen: true });
     setIsPickerOpen(false);
     setStart({ paraId: route.paraId, name: route.name, part, end: null });
     draw.startWithPoints(seedPoints(part), slot?.routeId ?? null);
-    if (slot) onSlotStart?.(slot.routeId, part.line);
   };
 
   /** Begins the drawing of a route with no line: its start placed, where the old app knew it. */
@@ -73,15 +68,11 @@ export function useOldParaRouteStart({
     fitToLine(
       map,
       [route.start, route.end].filter((end) => end !== null),
+      { isSheetOpen: true },
     );
     setIsPickerOpen(false);
     setStart({ paraId: route.paraId, name: route.name, part: null, end: route.end });
     draw.startWithPoints(route.start ? [route.start] : [], slot?.routeId ?? null);
-    if (slot)
-      onSlotStart?.(
-        slot.routeId,
-        [route.start, route.end].filter((end) => end !== null),
-      );
   };
 
   return {

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { NO_CAPTCHA } from './account-stories-args';
+import { ContinueWithGoogle } from './continue-with-google';
 import { CreateAccountScreen } from './create-account-screen';
 import { waitForHeadingFocus } from '../common/heading-focus-play';
 
@@ -83,4 +84,16 @@ export const ShortPhone: Story = {
 /** Waiting on the bot check: its box above Continue, which stays off until the check passes. */
 export const WaitingForCheck: Story = {
   args: { captcha: { ...NO_CAPTCHA, siteKey: '1x00000000000000000000AA', isReady: false } },
+};
+
+/** A build that offers Google: Continue with Google under Continue, which still sends the form. */
+export const WithGoogle: Story = {
+  args: {
+    googleButton: <ContinueWithGoogle isOpening={false} isDisabled={false} onClick={fn()} />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Continue with Google' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  },
 };

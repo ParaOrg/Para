@@ -4,7 +4,7 @@
  */
 export type TutorialDemo = 'recording' | 'paused' | null;
 
-/** The control a step points at, found on the page by these words (tutorial.tsx). */
+/** The control a step points at, found on the page by its name (tutorial.tsx). */
 export type TutorialTarget = { kind: 'start' } | { kind: 'button'; name: string };
 
 export interface TutorialStep {
@@ -14,7 +14,7 @@ export interface TutorialStep {
   target: TutorialTarget;
 }
 
-/** The tutorial's seven steps, as Figma's Tutorial frames have them (4530:3552). */
+/** The tutorial's six steps (Figma's Tutorial frames, 4530:3552), on the recording card as it is. */
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     title: 'Start tracking',
@@ -26,7 +26,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     title: 'Lakad or Sakay',
     body: 'You start on Lakad (walking). Tap Sakay when you board a jeep or bus, and Lakad again when you get off.',
     demo: 'recording',
-    target: { kind: 'button', name: 'Switch to Sakay' },
+    target: { kind: 'button', name: 'Sakay' },
   },
   {
     title: 'Flag a stop',
@@ -47,14 +47,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     target: { kind: 'button', name: 'Hide the recording card' },
   },
   {
-    title: 'Stop without saving',
-    body: 'Changed your mind? Tap ✕ to stop. Para asks first, so nothing is lost by accident.',
-    demo: 'recording',
-    target: { kind: 'button', name: 'Discard recording' },
-  },
-  {
     title: 'Finish and save',
-    body: 'Arrived? Pause, then Finish, and add your start and end points so we can map your route.',
+    body: 'Arrived? Pause, then Finish. You see the whole ride first, then save it or discard it.',
     demo: 'paused',
     target: { kind: 'button', name: 'Finish' },
   },

@@ -25,7 +25,11 @@ import {
 // page opens by a tap (sign-in, Profile, History) are chunks of their own and count toward neither.
 // 31: the onboarding's field primitives, shared with the account pages, and the app check that
 // hides Back to the map took it to the edge of 30; the onboarding screens themselves stay lazy.
-const CONTRIBUTE_OWN_MAX_GZ_KB = 31;
+// 33: raised to 33 by the owner to carry the recording trail, moved off the public page's
+// shared code (features/contribute/map/recording-trail.ts and its flag and foot).
+// 34: the owner's, to carry the commuter's dot it draws, whose eyes the public map's ghost
+// shares (features/locator/locator-eyes.tsx).
+const CONTRIBUTE_OWN_MAX_GZ_KB = 34;
 const CONTRIBUTE_UPLOAD_MAX_GZ_KB = 60;
 
 export function proveWeight(build, check) {

@@ -47,6 +47,12 @@ createServer(async (req, res) => {
               ...process.env,
               SUPABASE_URL: 'http://127.0.0.1:4180/api',
               SUPABASE_PUBLISHABLE_KEY: previewToken('anon'),
+              // `?as=anon` publishes with the publishable key instead, as a run without the
+              // secret does (review-publication-test.mjs).
+              PUBLISH_DATABASE_URL:
+                url.searchParams.get('as') === 'anon'
+                  ? ''
+                  : 'postgresql://publish_reader:preview@127.0.0.1:4192/para_preview',
             },
             maxBuffer: 1024 * 1024,
           },

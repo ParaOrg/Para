@@ -1,6 +1,7 @@
 import { passIndex } from '@/features/routes/geo/pass';
 import { firstTouchIndex, type Ring } from '@/features/routes/geo/ring';
 import { travelEndsOf } from '@/features/routes/model/beside-source';
+import { boundIndex, type Bounded } from '@/features/routes/model/bound-rule';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import { servedBy, directionLine, isLoop, type DirectionRow } from '@/features/routes/model/routes';
 import { besideIndex } from '@/features/routes/model/stops-along';
@@ -18,30 +19,28 @@ import { entryDistance } from './hotspot-ring';
  * null for any other hintuan: a direction that does not stop here is not
  * linked however near it runs (servedBy). With `beside`, the box's own
  * names and every saved hotspot, a road direction whose line passes no box of
- * its place and runs beside this one is linked too (stops-along.ts).
+ * its place and runs beside this one is linked too (stops-along.ts). With a
+ * `bound`, the box's own, a direction going the other way is not linked
+ * (bound-rule.ts, ADR 0021), unless the box is its own start or end.
  */
 export function linksThrough(
   ring: Ring,
   directions: DirectionRow[],
   line: string | null,
   beside?: { box: Pick<Hotspot, 'id' | 'name' | 'informal'>; hotspots: readonly Hotspot[] },
+  bound: Bounded['bound'] = null,
 ): { directionId: string; sequence: number }[] {
   const out: { directionId: string; sequence: number }[] = [];
   for (const v of directions) {
     if (!servedBy({ line }, v.route)) continue;
     const shape = directionLine(v);
-    const passed = passIndex(shape, ring);
+    const ends = beside && travelEndsOf(v, beside.hotspots);
+    const box = { id: beside?.box.id ?? '', bound };
+    const passed = boundIndex(shape, ring, box, passIndex(shape, ring), v.route, ends);
     const idx =
       passed >= 0 || !beside
         ? passed
-        : besideIndex(
-            shape,
-            ring,
-            { ...beside.box, line },
-            beside.hotspots,
-            v.route,
-            travelEndsOf(v, beside.hotspots),
-          );
+        : besideIndex(shape, ring, { ...beside.box, line, bound }, beside.hotspots, v.route, ends);
     if (idx >= 0) out.push({ directionId: v.id, sequence: idx });
   }
   return out;
@@ -74,12 +73,14 @@ export function besideOnly(
  * like a hintuan and is linked by the line (the ticks never carry one, and a
  * stale link to an ikot the outline no longer meets is dropped). `sequence`
  * is where the direction first meets the outline, 0 when a ticked route never
- * enters it.
+ * enters it. A `bound`, the terminal's own, takes no tick away: it is asked
+ * of the ikots only.
  */
 export function terminalLinks(
   ring: Ring,
   ticked: readonly string[],
   directions: DirectionRow[],
+  bound: Bounded['bound'] = null,
 ): { directionId: string; sequence: number }[] {
   const byId = new Map(directions.map((v) => [v.id, v]));
   const chosen = ticked.flatMap((id) => {
@@ -87,7 +88,7 @@ export function terminalLinks(
     if (!v || isLoop(v)) return [];
     return [{ directionId: id, sequence: Math.max(0, firstTouchIndex(directionLine(v), ring)) }];
   });
-  const loops = linksThrough(ring, directions.filter(isLoop), null);
+  const loops = linksThrough(ring, directions.filter(isLoop), null, undefined, bound);
   return [...chosen, ...loops];
 }
 

@@ -8,10 +8,10 @@ import type { SwitchOption } from './studio-map';
 const meta = {
   title: 'Features/Studio/MapSwitch',
   component: MapSwitch,
-  // The switch floats over the map at the top; the grey stands in for it.
+  // The switch stands in the middle of the white Studio bar (StudioTopBar).
   decorators: [
     (Story) => (
-      <div className="flex h-40 justify-center bg-surface-quaternary p-4">
+      <div className="flex h-40 justify-center bg-para-surface-default p-4">
         <Story />
       </div>
     ),
@@ -23,12 +23,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The Playground, where editors work: filled, with a check, and the other three left plain. */
+/**
+ * The Playground, where editors work: lifted onto white, its words semibold; the other three left
+ * plain on the grey ground.
+ */
 export const Playground: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('radio', { name: 'Playground' })).toBeChecked();
     await expect(canvas.getByRole('radio', { name: 'Public' })).not.toBeChecked();
+    const look = (name: string) =>
+      getComputedStyle(canvas.getByRole('radio', { name }).closest('label') ?? canvasElement);
+    await expect(look('Playground').backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    await expect(look('Public').backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    // Not by colour alone: the current one's words are semibold, the others medium.
+    await expect(look('Playground').fontWeight).toBe('600');
+    await expect(look('Public').fontWeight).toBe('500');
   },
 };
 
@@ -42,20 +52,6 @@ export const WithFocus: Story = {
     await userEvent.keyboard('{ArrowRight}');
     await expect(args.onChange).toHaveBeenCalledWith('playground');
   },
-};
-
-/**
- * A phone: `max-sm:` reads the viewport, not this box, so the phone viewport
- * is set as well as the width.
- */
-export const Phone: Story = {
-  globals: { viewport: { value: 'mobile1', isRotated: false } },
-};
-
-/** The longest word with the check, which on a phone stands in for its icon. */
-export const PhoneContributors: Story = {
-  args: { value: 'contributors' },
-  globals: { viewport: { value: 'mobile1', isRotated: false } },
 };
 
 export const Contributors: Story = {
@@ -105,16 +101,6 @@ export const OsmRoutesArrowLeft: Story = {
     await userEvent.keyboard('{ArrowLeft}');
     await expect(args.onChange).toHaveBeenCalledWith('public');
   },
-};
-
-/**
- * The narrowest phone, 320 px (mobile1): with four options the longer words truncate, as the owner
- * chose for phones under 360 px; OSM routes keeps its name. StudioTopBar's OsmRoutesOnAPhone
- * shows them whole at 390.
- */
-export const PhoneOsmRoutes: Story = {
-  args: { value: 'osm-routes' },
-  globals: { viewport: { value: 'mobile1', isRotated: false } },
 };
 
 /** On a map, choosing OSM routes only says so: the page that shows the switch opens it. */

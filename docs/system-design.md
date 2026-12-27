@@ -29,7 +29,7 @@ flowchart LR
   editor --> studio
   studio -- "reads and saves" --> db
   studio -- "snap requests" --> osrm
-  db -- "public tables, read-only" --> publish
+  db -- "published rows, read-only" --> publish
   publish -- "commits files" --> repo
   repo -- "every push deploys" --> site
   commuter --> publicmap
@@ -60,7 +60,7 @@ sequenceDiagram
   S->>DB: Write rows, signed in
   DB->>DB: RLS: is the caller on the editor list?
   Note over DB: Saved. Commuters do not see it yet.
-  P->>DB: 04:00 Manila, read public tables with the publishable key
+  P->>DB: 04:00 Manila, read the published rows as publish_reader (the publishable key until its secret is set)
   P->>P: Thin each line, check it stays within 0.5 m
   P->>P: Refuse if a table or the signboards shrank by over 30 percent
   P->>P: check-map-data: a broken link or a missing end stops it
@@ -128,19 +128,21 @@ What is cached where on the phone:
 
 | Data                                     | Owner   | Format                                | Who can read it                          |
 | ---------------------------------------- | ------- | ------------------------------------- | ---------------------------------------- |
-| Routes, directions, hotspots, links      | Studio  | Supabase tables                       | Anyone with the publishable key          |
-| Control points and road segments         | Studio  | Columns on the direction table        | Anyone with the publishable key          |
+| Routes, directions, hotspots, links      | Studio  | Supabase tables                       | Editors, the publish, the backup; until `close_map_reads` is applied, anyone with the publishable key |
+| Control points and road segments         | Studio  | Columns on the direction table        | Editors, the backup; until `close_map_reads` is applied, anyone with the publishable key |
 | Signboards                               | Studio  | SVG files in a public bucket          | Anyone with the file's name              |
 | Editor list                              | Owner   | `private.editor`, not exposed         | Nobody through the API                   |
 | GPS traces (`gps_session`)               | Studio  | Table, unused today                   | The editor who recorded it               |
 | Drawing draft                            | Studio  | The browser's local storage           | That browser only                        |
-| Index, line files, signboard copies      | Publish | JSON and SVG in `public/data/`, in git | Everyone; served by Cloudflare          |
+| Index, line files                        | Publish | JSON in `public/data/`, in git        | Everyone; served by Cloudflare          |
+| Signboard copies                         | Publish | SVG in the R2 bucket `para-signboards`, and in `public/data/signboards/` until they are untracked (ADR 0016) | Everyone; served at `/data/signboards/` by the site Worker |
 | Older indexes for installed apps         | Publish | `index.v5.json`, `index.v4.json`, `index.v3.json`, `index.json` | Everyone                            |
 | Cached map, lines, tiles                 | Phone   | Service worker caches                 | That phone only                          |
 | The commuter's position                  | Phone   | Memory only                           | That phone only; never sent to Para or stored |
 
-**RLS in a line:** anyone may read the public tables; only signed-in editors on the editor list
-may write them; GPS traces are each editor's own.
+**RLS in a line:** only signed-in editors on the editor list may read or write the route tables, and
+`publish_reader` may read what the published files are made of (until `close_map_reads` is applied,
+anyone may read the approved rows; `.scratch/close-database-reads/spec.md`); GPS traces are each editor's own.
 
 ## 5. Decisions
 

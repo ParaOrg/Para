@@ -10,7 +10,13 @@ const meta = {
   // handset's width.
   decorators: [
     (Story, ctx) => (
-      <div className={ctx.parameters.phone ? 'w-97.5 bg-surface p-6' : 'w-95 bg-surface p-4'}>
+      <div
+        className={
+          ctx.parameters.phone
+            ? 'w-97.5 bg-para-surface-default p-6'
+            : 'w-95 bg-para-surface-default p-4'
+        }
+      >
         <Story />
       </div>
     ),

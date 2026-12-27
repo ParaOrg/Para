@@ -26,6 +26,23 @@ export interface CheckSpot {
   metres: number;
 }
 
+/** A place to check with the number its dot on the map and its row in the hint both show. */
+export interface NumberedSpot extends CheckSpot {
+  /** 1 for the first place the drawn line passes, and so on. */
+  number: number;
+  /** Stable while the spot stays where it is: the dot's and the row's list key. */
+  key: string;
+}
+
+/** The places to check numbered in the order given, the order the drawn line passes them. */
+export function numberedSpots(spots: readonly CheckSpot[]): NumberedSpot[] {
+  return spots.map((spot, index) => ({
+    ...spot,
+    number: index + 1,
+    key: `${spot.kind}-${spot.at.join(',')}`,
+  }));
+}
+
 const middle = (a: LngLat, b: LngLat): LngLat => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 
 /** The gaps in OSM's line, each where it is and how wide. */

@@ -5,13 +5,14 @@ import { useTabLoop } from '@/shared/hooks/use-tab-loop';
 import { CloseIcon } from '@/shared/ui/route-icons';
 
 import type { Basemap } from './basemap';
+import { MapStyleCreditsRow } from './map-style-credits-row';
 import type { MapStyleDirection } from './map-style-opening';
 import { MapStyleRows } from './map-style-rows';
 
 import './map-style.css';
 
 interface MapStyleProps {
-  /** The designs offered, in order: three on the public map, five in the studio. */
+  /** The designs offered, in order: three on the public map, six in the studio. */
   basemaps: readonly Basemap[];
   /** The design the map shows now, ringed. */
   selectedId: string;
@@ -27,6 +28,8 @@ interface MapStyleProps {
   /** Whether the basemap's own labels show: the Location Labels switch. */
   areLabelsShown: boolean;
   onLabelsToggle: () => void;
+  /** The way to the map's credits at the card's foot; none where the page has an ⓘ of its own. */
+  onOpenCredits?: () => void;
   onClose: () => void;
   /** Its leaving is over, or was cut short: the control lets it go. */
   onClosed: () => void;
@@ -35,8 +38,9 @@ interface MapStyleProps {
 /**
  * The MapStyle card (Figma 4179:10790): "Map Style" and ✕ over a picture of
  * each design, its name under it, the one shown ringed in Brand/surface (the
- * frame draws no ring). Three a row, so the studio's five wrap onto a second.
- * Under them, Location Labels and the page's own rows (MapStyleRows).
+ * frame draws no ring). Three a row, so the studio's six fill two.
+ * Under them, Location Labels and the page's own rows (MapStyleRows),
+ * then the way to the map's credits.
  * A pick switches the map behind and moves the ring; the card stays until ✕,
  * Escape or a tap outside, so whoever picked sees it.
  *
@@ -54,6 +58,7 @@ export function MapStyle({
   onSelect,
   areLabelsShown,
   onLabelsToggle,
+  onOpenCredits,
   onClose,
   onClosed,
 }: MapStyleProps) {
@@ -129,6 +134,7 @@ export function MapStyle({
         ))}
       </div>
       <MapStyleRows areLabelsShown={areLabelsShown} onLabelsToggle={onLabelsToggle} />
+      {onOpenCredits && <MapStyleCreditsRow onOpen={onOpenCredits} />}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { draftOf } from './drafts';
 import { hotspotToEdit, type HotspotToEdit } from './hotspot-to-edit';
 import { reviewKeys } from './review-keys';
+import { useStudioSession } from '../auth/use-studio-session';
 
 /**
  * The hotspot as Edit opens it (hotspot-to-edit.ts), read under the key the
@@ -13,11 +14,12 @@ import { reviewKeys } from './review-keys';
  * no hotspot.
  */
 export function useHotspotToEditQuery(hotspot: HotspotRow | null) {
+  const userId = useStudioSession()?.user.id ?? null;
   const hotspotId = hotspot?.id ?? '';
   return useQuery({
     queryKey: reviewKeys.draftOf('hotspot', hotspotId),
     queryFn: () => draftOf('hotspot', hotspotId),
-    select: (draft) => (hotspot ? hotspotToEdit(hotspot, draft) : null),
+    select: (draft) => (hotspot ? hotspotToEdit(hotspot, draft, userId) : null),
     enabled: hotspot !== null,
   });
 }
@@ -30,12 +32,13 @@ export function useHotspotToEditQuery(hotspot: HotspotRow | null) {
  */
 export function useFetchHotspotToEdit() {
   const client = useQueryClient();
+  const userId = useStudioSession()?.user.id ?? null;
   return async (hotspot: HotspotRow): Promise<HotspotToEdit> => {
     const draft = await client.fetchQuery({
       queryKey: reviewKeys.draftOf('hotspot', hotspot.id),
       queryFn: () => draftOf('hotspot', hotspot.id),
       staleTime: 0,
     });
-    return hotspotToEdit(hotspot, draft);
+    return hotspotToEdit(hotspot, draft, userId);
   };
 }

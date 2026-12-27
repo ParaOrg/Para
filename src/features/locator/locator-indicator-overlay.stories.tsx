@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState, type PointerEvent } from 'react';
 
-import { BEAM_DRAWN_DEG, LocatorIndicatorOverlay } from './locator-indicator-overlay';
+import { cursorDeg, cursorOffset } from './cursor-gaze';
+import { BEAM_DRAWN_DEG, DOT_PX, LocatorIndicatorOverlay } from './locator-indicator-overlay';
 import type { Face, Mood } from './locator-mood';
 
 const meta = {
@@ -45,20 +47,14 @@ const face = (mood: Mood, f: Face): Story => ({
 export const NeutralGlance = face('neutral', 'glance');
 /** Neutral: a curious look up, one eye wider. */
 export const NeutralCurious = face('neutral', 'curious');
-/** Neutral: a wink. */
-export const NeutralWink = face('neutral', 'wink');
 /** Neutral: wide-eyed. */
 export const NeutralSurprised = face('neutral', 'surprised');
-/** Neutral, a minute standing still: dozing. */
+/** Neutral, five minutes standing still: dozing, its eyes nearly shut. */
 export const NeutralSleepy = face('neutral', 'sleepy');
 /** Happy: smiling eyes. */
 export const HappySmile = face('happy', 'smile');
 /** Happy: smiling, hopping. */
 export const HappyHop = face('happy', 'hop');
-/** Happy: squeezed > <. */
-export const HappySquee = face('happy', 'squee');
-/** Happy: a smile and a wink. */
-export const HappyWinkSmile = face('happy', 'wink-smile');
 /** Cross, at a run of taps: scowling eyes, sloping down to the middle, a shake. */
 export const AngryGlare = face('angry', 'glare');
 /** A tap on the button, glad: squashed, up with smiling eyes, landing with a wobble. */
@@ -69,13 +65,10 @@ export const TapHuff = face('angry', 'huff');
 const ALL: [Mood, Face][] = [
   ['neutral', 'glance'],
   ['neutral', 'curious'],
-  ['neutral', 'wink'],
   ['neutral', 'surprised'],
   ['neutral', 'sleepy'],
   ['happy', 'smile'],
   ['happy', 'hop'],
-  ['happy', 'squee'],
-  ['happy', 'wink-smile'],
   ['angry', 'glare'],
   ['happy', 'boing'],
   ['angry', 'huff'],
@@ -244,4 +237,36 @@ export const AllFacesLookingEast: Story = {
       ))}
     </div>
   ),
+};
+
+/*
+ * On a computer, the eyes follow the mouse over the map (cursor-gaze.ts),
+ * here over the box: toward the cursor, as far as a gaze, straight out with
+ * the cursor on the dot, and back to wandering once it leaves.
+ */
+function FollowingTheCursor() {
+  const [look, setLook] = useState<{ x: number; y: number } | null>(null);
+  const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const middle = { x: box.width / 2, y: box.height / 2 };
+    const cursor = { x: e.clientX - box.left, y: e.clientY - box.top };
+    setLook(cursorOffset(cursorDeg(middle, cursor, 0, 0, DOT_PX / 2)));
+  };
+  return (
+    <div
+      onPointerMove={handlePointerMove}
+      onPointerLeave={() => setLook(null)}
+      data-cursor={look ? '' : undefined}
+      style={look ? { '--cursor-x': `${look.x}px`, '--cursor-y': `${look.y}px` } : undefined}
+      className="grid size-80 place-items-center"
+    >
+      <LocatorIndicatorOverlay haloPx={0} beamDeg={null} />
+    </div>
+  );
+}
+
+/** Move the mouse over the box: the eyes follow it. */
+export const FollowsTheCursor: Story = {
+  args: { haloPx: 0, beamDeg: null },
+  render: () => <FollowingTheCursor />,
 };

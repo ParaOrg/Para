@@ -14,9 +14,10 @@
 -- the same reason (it points at private.editor); the editors write it again.
 --
 -- Covered:
---   contributor, contribution, point_batch and every monthly piece and the
+--   contributor, contributor_consent, contribution, point_batch and every monthly piece and the
 --   default, hinto, contribution_use
---   route, route_variant, stop, route_stop, draft, takedown, gps_session
+--   route, route_variant, stop, stop_entry_point, route_stop, draft, takedown, gps_session
+--   signboard, signboard_stop
 --
 -- A new monthly piece of point_batch (private.add_months) has no grant or
 -- policy for the role yet. After each `select private.add_months(12);` run
@@ -63,8 +64,9 @@ begin
       and c.relkind in ('r', 'p')
       and (
         c.relname in (
-          'contributor', 'contribution', 'hinto', 'contribution_use',
-          'route', 'route_variant', 'stop', 'route_stop', 'draft', 'takedown', 'gps_session'
+          'contributor', 'contributor_consent', 'contribution', 'hinto', 'contribution_use',
+          'route', 'route_variant', 'stop', 'stop_entry_point', 'route_stop', 'draft', 'takedown',
+          'gps_session', 'signboard', 'signboard_stop'
         )
         or c.relname = 'point_batch'
         or c.relname like 'point\_batch\_%'

@@ -98,6 +98,24 @@ test('a taken-down hotspot takes its links with it', () => {
   assert.equal(shrinkRefusals({ was, now, takenDown: none, maxShrink }).length, 2);
 });
 
+test('every entrance gone from stations still published is refused; fewer, or a station taken down, is not', () => {
+  const withEntrances = (ids) => {
+    const m = map();
+    const entry_points = [{ bound: 'Both', at: [121, 14.6] }];
+    return { ...m, stops: m.stops.map((s) => (ids.includes(s.id) ? { ...s, entry_points } : s)) };
+  };
+  const was = withEntrances(['s0a', 's1a', 's2a']);
+  const refusals = (now, takenDown = none) => shrinkRefusals({ was, now, takenDown, maxShrink });
+  assert.equal(refusals(map()).length, 1);
+  assert.match(refusals(map())[0], /^entry points: 3 station\(s\) had .* run with --force\.$/);
+  assert.deepEqual(refusals(withEntrances(['s2a'])), []);
+  assert.deepEqual(shrinkRefusals({ was: map(), now: map(), takenDown: none, maxShrink }), []);
+  // The stations went, and their entrances with them.
+  const gone = ['s0a', 's1a', 's2a'];
+  const now = { ...map(), stops: map().stops.filter((s) => !gone.includes(s.id)) };
+  assert.deepEqual(refusals(now, { routes: new Set(), hotspots: new Set(gone) }), []);
+});
+
 test('no published map yet: nothing to compare', () => {
   assert.deepEqual(shrinkRefusals({ was: null, now: map(), takenDown: none, maxShrink }), []);
 });

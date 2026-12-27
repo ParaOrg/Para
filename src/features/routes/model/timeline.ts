@@ -37,15 +37,6 @@ export function passedAlong<S extends Hotspot>(
   });
 }
 
-/** The first hintuan the line passes by the 5 m rule, or undefined. */
-export function firstPassed<S extends Hotspot>(
-  line: readonly LngLat[],
-  hotspots: readonly S[],
-  route: ServedRoute,
-): S | undefined {
-  return passedAlong(line, hotspots, route).sort(inPassingOrder)[0]?.hotspot;
-}
-
 /**
  * Where along the line this box (`ring`, the hotspot's own) is passed: its
  * `index` (passIndex), and `at`, how far along that segment the hotspot's

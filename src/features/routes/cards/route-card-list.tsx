@@ -6,7 +6,7 @@ import type { RouteCardStack } from './route-card-stack';
 import { RouteListCards } from './route-list-cards';
 import { routeListShown } from './route-list-shown';
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
-import type { Listing } from '../model/departures';
+import type { Listing, WayRule } from '../model/departures';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
 import type { ModeFilterControl } from '../model/mode-filter';
@@ -17,12 +17,15 @@ interface Props {
   routes: readonly Direction[];
   /** The hotspots under the tap, listed first. */
   hotspots?: readonly Hotspot[];
-  /** Whether the way back is showing rather than the way there. */
+  /** Whether the routes are turned (Vice Versa) rather than each its default way, by `way`. */
   back: boolean;
+  /** Which way round each route goes by default (WayRule): the page's; without one, head first. */
+  way?: WayRule;
   /**
    * Under a tap, `every-line`: a route with nothing drawn the way round
    * showing is listed by its drawn direction (chooserDepartures). Behind a
-   * trip opened on its own, `way-round`: the routes sharing its end its way.
+   * trip opened on its own, `way-round`: the routes sharing its end its way. A route picked in
+   * search, `both-ways`: its two directions, a card each.
    */
   listing: Listing;
   /** The Selected card and what picks or lets one go, where a page selects cards (RouteCardStack). */
@@ -41,6 +44,8 @@ interface Props {
    * cards follow it. Without one, every route is listed.
    */
   modeFilter?: ModeFilterControl;
+  /** Its bar, over the cards: "‹ Results" on a route picked in search. Without one, no bar. */
+  head?: ReactNode;
   /** After the last card: the public map's DonationCard (4885:42554). */
   end?: ReactNode;
 }
@@ -75,6 +80,7 @@ export function RouteCardList({
   routes,
   hotspots = [],
   back,
+  way,
   listing,
   selection,
   onRoute,
@@ -83,10 +89,11 @@ export function RouteCardList({
   hidden,
   height,
   modeFilter,
+  head = null,
   end,
 }: Props) {
   const picks = modeFilter?.picks ?? [];
-  const shown = routeListShown(routes, hotspots, back, listing, picks);
+  const shown = routeListShown(routes, hotspots, back, listing, picks, way);
 
   return (
     <BottomSheet
@@ -101,7 +108,7 @@ export function RouteCardList({
       // list taller than the screen scrolls (the owner, 2026-11-23).
       fits
       handle="hidden"
-      header={null}
+      header={head}
     >
       {/* The list ends at its last card, the sheet's own surface below it (the owner, 2026-11-22). */}
       <div className="flex flex-col">
@@ -110,6 +117,7 @@ export function RouteCardList({
           hotspots={hotspots}
           back={back}
           listing={listing}
+          way={way}
           modeFilter={modeFilter}
           selection={selection}
           onRoute={onRoute}

@@ -7,7 +7,7 @@ import { CommuteStats, type CommuteStatsState } from './commute-stats';
 import { GeneralBar } from './general-bar';
 import { LogoutConfirm } from './logout-confirm';
 import { ProfileCard } from './profile-card';
-import { SCREEN_HASH_ATTR } from '../common/data-attributes';
+import { SCREEN_HASH_ATTR, YOUR_RECORDINGS_ATTR } from '../common/data-attributes';
 import { useClosedWhenHidden } from '../common/use-closed-when-hidden';
 import { useScreenEntry } from '../motion/use-screen-entry';
 import { SCREENS } from '../navigation/screen-routes';
@@ -24,6 +24,8 @@ interface AccountScreenProps {
   isLoggingOut: boolean;
   /** One line about the last Logout, or null. */
   error: string | null;
+  /** Your recordings: History, inside Account. */
+  onOpenHistory: () => void;
   onOpenSettings: () => void;
   onLogout: () => void;
   /** The Logout question opens: a last Logout's error is not carried into it. */
@@ -31,9 +33,9 @@ interface AccountScreenProps {
 }
 
 /**
- * Account (Figma 4496:10455): the profile card, the Commute Statistics, and General: Account
- * settings and Logout, which asks first, under the page's toolbar (contribute-page.tsx) with
- * Account marked.
+ * Account (Figma 4496:10455): the profile card, the Commute Statistics, and General: Your
+ * recordings (History), Account settings and Logout, which asks first, under the page's toolbar
+ * (contribute-page.tsx) with Account marked.
  */
 export function AccountScreen({
   name,
@@ -42,6 +44,7 @@ export function AccountScreen({
   unsentCount,
   isLoggingOut,
   error,
+  onOpenHistory,
   onOpenSettings,
   onLogout,
   onLogoutAsked,
@@ -76,6 +79,14 @@ export function AccountScreen({
               General
             </h2>
             <div className="flex flex-col">
+              <div {...{ [YOUR_RECORDINGS_ATTR]: '' }} className="contents">
+                <GeneralBar
+                  icon="history"
+                  label="Your recordings"
+                  hasChevron
+                  onClick={onOpenHistory}
+                />
+              </div>
               <GeneralBar
                 icon="settings"
                 label="Account settings"

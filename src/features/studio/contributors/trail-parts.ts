@@ -1,7 +1,7 @@
 import { lineLength, type LngLat } from '@/shared/utils/geo';
 
 import type { ContributionMode, ContributionPart } from '../data/contribution-events';
-import type { TrailPoint } from '../data/contributions-read';
+import type { TrailPoint } from '../data/point-batches';
 
 /**
  * A fix less certain than this is too vague to place a ride: the recorder's

@@ -56,14 +56,14 @@ export function readBuild(root) {
     return [...files];
   }
 
-  /** Source modules of ours (under src/) inside the given chunks, relative to the repo. */
+  /** Source modules of ours (under src/ or workers/) inside the given chunks, relative to the repo. */
   function sourceModules(files) {
     const out = new Set();
     for (const file of files) {
       for (const id of modules[file] ?? []) {
-        const at = id.indexOf('/src/');
-        if (at >= 0 && !id.includes('/node_modules/'))
-          out.add(id.slice(at + 1).replace(/\?.*$/, ''));
+        if (id.includes('/node_modules/')) continue;
+        const ours = /\/((?:workers\/[\w-]+\/)?src\/.*?)(?:\?.*)?$/.exec(id);
+        if (ours) out.add(ours[1]);
       }
     }
     return [...out].sort();

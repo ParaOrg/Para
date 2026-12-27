@@ -1,218 +1,141 @@
-import { useCallback, useId, useState, type ReactNode } from 'react';
+import { useCallback, useState } from 'react';
 
-import { Button } from '@/design-system/primitives/button';
-import { SelectField } from '@/design-system/primitives/select-field';
+import { noop } from '@/shared/utils/noop';
 
-import { OpenedActions } from './actions/opened-actions';
-import { OpenedExtras } from './actions/opened-extras';
-import { ContributionDetails } from './contribution-details';
-import { ContributionList } from './contribution-list';
+import { tabCounts } from './contribution-tabs';
+import type { ContributorsNotice } from './contributors-notice';
+import { ContributorsPanel } from './contributors-panel';
 import type { StudioContributorsProps } from './contributors-props';
+import { MapCard } from './map-card';
+import { MapChoicesSheet } from './map-choices-sheet';
+import { OpenedView } from './opened-view';
+import { RecordingsListView } from './recordings-list-view';
+import { StaleNotice } from './stale-notice';
+import { staleWords } from './stale-words';
 import { useContributionLayers } from './use-contribution-layers';
-import { useRideHighlight } from './use-ride-highlight';
-import {
-  CONTRIBUTION_LIMIT,
-  CONTRIBUTION_PERIODS,
-  type ContributionPeriod,
-} from '../data/contributions-read';
-import { useContributionDetailQuery, useContributionsQuery } from '../data/use-contributions-query';
-
-const PANEL =
-  'absolute inset-x-0 bottom-0 z-10 flex max-h-[55%] flex-col overflow-hidden rounded-t-2xl bg-surface shadow-lg ring-1 ring-content-primary/10 sm:inset-y-4 sm:right-auto sm:left-4 sm:max-h-none sm:w-96 sm:rounded-2xl';
+import { useListedRecordings } from './use-listed-recordings';
+import { useOnTheMap } from './use-on-the-map';
+import { useOpenedRecording } from './use-opened-recording';
+import { useOwnRoutes } from './use-own-routes';
+import { usePanelPlace } from './use-panel-place';
+import { useRecordingsFilters } from './use-recordings-filters';
+import { useMessage } from '../common/messages';
 
 /**
- * The Contributors map: the uploads of a period on the studio's map and in a
- * list beside it, both from the one query, and one upload opened with its
- * whole trail. Provisional layout until the owner's design.
+ * The Contributors map: the recordings of a period on the studio's map and in the list beside it,
+ * both from the one query, and one of them opened with its whole line.
  */
 export function ContributorsView({
   map,
+  hotspots,
+  leftPanel,
   isSignedIn,
   onSignIn,
   onOpenPlayground,
   onStart,
 }: StudioContributorsProps) {
-  const headingId = useId();
-  const periodId = useId();
-  const hiddenId = useId();
-  const [showHidden, setShowHidden] = useState(false);
-  const [days, setDays] = useState<ContributionPeriod>(30);
-  const [openedId, setOpenedId] = useState<string | null>(null);
-  const [notice, setNotice] = useState('');
-  const list = useContributionsQuery(days, showHidden, isSignedIn);
-  const contributions = list.data?.contributions ?? [];
-  const opened = contributions.find((c) => c.id === openedId) ?? null;
-  const detail = useContributionDetailQuery(opened ? opened.id : null);
-  const { highlightedPiece, highlightRide, clearRideHighlight } = useRideHighlight(openedId);
-  // Closed, the upload's ride highlight goes with it: reopened, it starts with none.
-  const handleClose = () => {
-    setOpenedId(null);
-    clearRideHighlight();
+  const filters = useRecordingsFilters();
+  const [pointedId, setPointedId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ContributorsNotice | null>(null);
+  const place = usePanelPlace();
+  const { list, standIn, hasList, isCut, all, rows } = useListedRecordings(filters, isSignedIn);
+  const recording = useOpenedRecording(hasList ? all : null, hotspots);
+  const { opened, open } = recording;
+  const onTheMap = useOnTheMap(rows, recording);
+
+  const handleOpen = useCallback(
+    (id: string) => {
+      open(id);
+      setPointedId(null);
+      setNotice(null);
+    },
+    [open],
+  );
+  const handleRetry = () => {
+    void list.refetch();
+    if (recording.hasFailed) recording.retry();
   };
-  const handleOpen = useCallback((id: string) => {
-    setOpenedId(id);
-    setNotice('');
-  }, []);
-  useContributionLayers(
-    map,
-    contributions,
-    opened?.id ?? null,
-    detail.data ?? null,
-    handleOpen,
-    highlightedPiece,
+  const handleDismiss = useCallback(() => setNotice(null), []);
+  useMessage(
+    'contributors',
+    notice && {
+      tone: notice.kind === 'done' ? 'done' : 'problem',
+      text: notice.text,
+      onDismiss: handleDismiss,
+    },
+    notice,
+  );
+  const isStale =
+    hasList &&
+    (standIn !== null || list.isError || (recording.hasFailed && recording.detail !== null));
+
+  useOwnRoutes(map, onTheMap.shown.routes);
+  useContributionLayers(map, {
+    contributions: rows,
+    // The one opened too, until its own line is read and drawn.
+    areUploadsShown: onTheMap.shown.recordings || (opened !== null && !recording.detail),
+    pointedId,
+    opened,
+    detail: recording.detail,
+    pins: onTheMap.pins,
+    highlightedPiece: recording.highlightedPiece,
+    place,
+    // Not while a part is taken: a press beside its line would leave it.
+    onOpen: recording.isTakingPart ? noop : handleOpen,
+  });
+  const stale = isStale && (
+    <StaleNotice
+      words={staleWords(filters, standIn)}
+      isReading={list.isFetching}
+      onRetry={handleRetry}
+    />
   );
 
-  return (
-    <section aria-labelledby={headingId} className={PANEL}>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-primary p-4">
-        <h2 id={headingId} className="text-base font-bold text-content-primary">
-          Contributors
-        </h2>
-        <div className="w-44">
-          <SelectField
-            id={periodId}
-            label="Uploaded in the last"
-            value={days}
-            onChange={(event) => {
-              const next = CONTRIBUTION_PERIODS.find((d) => String(d) === event.target.value);
-              if (next) setDays(next);
-              handleClose();
-            }}
-          >
-            {CONTRIBUTION_PERIODS.map((d) => (
-              <option key={d} value={d}>
-                {d} days
-              </option>
-            ))}
-          </SelectField>
-        </div>
-        <label
-          htmlFor={hiddenId}
-          className="flex items-center gap-2 text-sm text-content-secondary"
-        >
-          <input
-            id={hiddenId}
-            type="checkbox"
-            checked={showHidden}
-            onChange={(event) => setShowHidden(event.target.checked)}
-          />
-          Show hidden
-        </label>
-      </header>
-      <p role="status" className="px-4 pt-2 text-sm text-content-primary empty:hidden">
-        {notice}
-      </p>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <PanelBody
-          isSignedIn={isSignedIn}
-          onSignIn={onSignIn}
-          onOpenPlayground={onOpenPlayground}
-          isLoading={list.isPending}
-          error={list.error?.message ?? null}
-          onRetry={() => void list.refetch()}
-          count={contributions.length}
-          isCut={list.data?.isCut ?? false}
-          days={days}
-        >
-          {opened ? (
-            <ContributionDetails
-              contribution={opened}
-              detail={detail.data}
-              isDetailLoading={detail.isPending}
-              detailError={detail.error?.message ?? null}
-              onClose={handleClose}
-              actions={
-                <OpenedActions
-                  contribution={opened}
-                  detail={detail.data}
-                  isDetailLoading={detail.isPending}
-                  showHidden={showHidden}
-                  onClose={handleClose}
-                  onNotice={setNotice}
-                  onStart={onStart}
-                  onHighlightRide={highlightRide}
-                />
-              }
-              extras={<OpenedExtras contribution={opened} detail={detail.data} onStart={onStart} />}
-            />
-          ) : (
-            <ContributionList
-              contributions={contributions}
-              openedId={openedId}
-              onOpen={handleOpen}
-            />
-          )}
-        </PanelBody>
-      </div>
-    </section>
-  );
-}
-
-interface PanelBodyProps {
-  isSignedIn: boolean;
-  onSignIn: () => void;
-  onOpenPlayground: () => void;
-  isLoading: boolean;
-  error: string | null;
-  onRetry: () => void;
-  count: number;
-  isCut: boolean;
-  days: number;
-  children: ReactNode;
-}
-
-function PanelBody({
-  isSignedIn,
-  onSignIn,
-  onOpenPlayground,
-  isLoading,
-  error,
-  onRetry,
-  count,
-  isCut,
-  days,
-  children,
-}: PanelBodyProps) {
-  const body = 'flex flex-col gap-3 p-4 text-sm text-content-secondary';
-  if (!isSignedIn) {
-    return (
-      <div className={body}>
-        <p>Uploads are private: sign in as an editor to see them.</p>
-        <Button variant="primary" label="Sign in" onClick={onSignIn} />
-        <Button variant="secondary" label="Back to the Playground" onClick={onOpenPlayground} />
-      </div>
-    );
-  }
-  if (isLoading)
-    return (
-      <p className={body} aria-live="polite">
-        Reading uploads…
-      </p>
-    );
-  if (error) {
-    return (
-      <div className={body} role="alert">
-        <p>The uploads could not be read. {error}</p>
-        <Button variant="secondary" label="Try again" onClick={onRetry} />
-      </div>
-    );
-  }
-  if (count === 0) {
-    return (
-      <p className={body}>
-        No uploads in the last {days} days. Only editors see uploads; a phone's own are not shown
-        here until it has sent them.
-      </p>
-    );
-  }
   return (
     <>
-      <p className="px-4 pt-3 text-xs text-content-quaternary" aria-live="polite">
-        {isCut
-          ? `The newest ${CONTRIBUTION_LIMIT} uploads of the last ${days} days. Choose a shorter period to see the rest.`
-          : `${count} ${count === 1 ? 'upload' : 'uploads'} in the last ${days} days, newest first.`}
-      </p>
-      {children}
+      {opened ? (
+        <OpenedView
+          key={opened.id}
+          map={map}
+          contribution={opened}
+          recording={recording}
+          host={leftPanel}
+          place={place}
+          notice={stale}
+          showHidden={filters.showHidden}
+          onStart={onStart}
+          onClose={() => recording.close(opened.id)}
+          onNotice={setNotice}
+        />
+      ) : (
+        <ContributorsPanel host={leftPanel} place={place} holds="list">
+          <RecordingsListView
+            notice={stale}
+            isPhone={place.isPhone}
+            counts={hasList ? tabCounts(all, filters.ride) : null}
+            returnToId={recording.closedId}
+            isSignedIn={isSignedIn}
+            onSignIn={onSignIn}
+            onOpenPlayground={onOpenPlayground}
+            isLoading={list.isPending && !hasList}
+            hasFailed={list.isError && !hasList}
+            onRetry={() => void list.refetch()}
+            filters={filters}
+            listedDays={standIn?.days ?? filters.days}
+            rows={rows}
+            countRead={all.length}
+            isCut={isCut}
+            onOpen={handleOpen}
+            onPoint={setPointedId}
+          />
+        </ContributorsPanel>
+      )}
+      {all.length > 0 &&
+        (place.isPhone ? (
+          <MapChoicesSheet {...onTheMap.choices} />
+        ) : (
+          <MapCard {...onTheMap.choices} isFolding={place.strip !== 'beside'} />
+        ))}
     </>
   );
 }

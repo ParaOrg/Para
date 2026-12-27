@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 
 import { useEscape } from '@/shared/hooks/use-escape';
 
+import type { SheetChildren } from './map-data-source-sheet';
 import type { MapCredits } from './use-map-credits';
 
 interface SheetProps {
@@ -10,6 +11,7 @@ interface SheetProps {
   onClosed: () => void;
   /** The sheet's code could not be fetched: the page shows the credits another way. */
   onUnavailable: () => void;
+  children?: SheetChildren;
 }
 
 interface CreditsOnTheirWayProps {
@@ -40,7 +42,7 @@ function CreditsUnavailable({ onUnavailable }: SheetProps) {
   return null;
 }
 
-// The Map Data Source sheet, fetched on the ⓘ's first tap: the opening page does not carry it.
+// The Map Data Source sheet, fetched as it is first opened: the opening page does not carry it.
 // Precached, so it opens offline too; a fetch that fails all the same never blanks the page: the
 // credits go back to MapLibre's corner (CreditsUnavailable). Caught here rather than by an error
 // boundary, which would add its code to what the pages share.
@@ -56,13 +58,15 @@ const MapDataSourceSheet = lazy<ComponentType<SheetProps>>(() =>
 
 interface MapCreditsSheetProps {
   credits: MapCredits;
+  /** What the sheet holds above the credits: the public map's What's new row. */
+  children?: SheetChildren;
 }
 
 /**
- * The Map Data Source sheet the map's ⓘ opens (useMapCredits), over the whole page: its caller
- * makes what is under it inert while it is open.
+ * The Map Data Source sheet (useMapCredits), over the whole page: its caller makes what is under
+ * it inert while it is open.
  */
-export function MapCreditsSheet({ credits }: MapCreditsSheetProps) {
+export function MapCreditsSheet({ credits, children }: MapCreditsSheetProps) {
   if (credits.state === 'shut') return null;
   return (
     <Suspense fallback={<CreditsOnTheirWay onCancel={credits.cancel} />}>
@@ -71,7 +75,9 @@ export function MapCreditsSheet({ credits }: MapCreditsSheetProps) {
         onClose={credits.close}
         onClosed={credits.handleGone}
         onUnavailable={credits.handleSheetMissing}
-      />
+      >
+        {children}
+      </MapDataSourceSheet>
     </Suspense>
   );
 }

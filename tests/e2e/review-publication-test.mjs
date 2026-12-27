@@ -1,5 +1,8 @@
 // Real SQL/API publication checks on disposable data only; no browser or Supabase.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { previewToken } from '../../scripts/preview/review-fixture.mjs';
 import { indexSchema } from '../../src/features/routes/published/index-schema.ts';
 import { waitingForPublication } from '../../src/features/studio/data/publication.ts';
@@ -100,4 +103,64 @@ assert.ok(
 );
 console.log(
   'PASS: exact publication versions, late approval, identical-content approval, take-down publication and put-back publication',
+);
+
+// The two ways the publisher reads the map, over the whole sample map. The preview is closed to the
+// publishable key, as live is once close_map_reads is applied, and publishes as publish_reader.
+const TABLES = ['route', 'route_variant', 'stop', 'route_stop', 'stop_entry_point', 'takedown'];
+const FILES = '/tmp/para-review-publish/public/data';
+const files = () =>
+  Object.fromEntries(
+    readdirSync(FILES, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name))
+      .map((path) => [path, readFileSync(path).toString('base64')]),
+  );
+const run = (sql) =>
+  execFileSync(
+    'docker',
+    'exec -i para-review-db psql -U postgres -d para_preview -v ON_ERROR_STOP=1 -q'.split(' '),
+    { input: sql, stdio: 'pipe' },
+  );
+const runFile = (name) =>
+  run(readFileSync(new URL(`../../supabase/${name}`, import.meta.url), 'utf8'));
+const publishAsAnon = async () =>
+  (await fetch(`${BASE}/preview-admin/publish?as=anon`, { method: 'POST' })).ok;
+const readAs = async (token, table) => {
+  const response = await fetch(`${BASE}/api/rest/v1/${table}?select=*&limit=5`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return { status: response.status, body: await response.json() };
+};
+
+// The sample map has no station with entrances.
+run(`insert into public.stop_entry_point (stop_id, position, bound, point)
+  select id, 1, 'Both', point from public.stop where line is not null and status = 'approved'
+  order by id limit 3 on conflict do nothing`);
+await publish();
+assert.equal((await snapshot()).hotspots.filter((h) => h.entryPoints?.length).length, 3);
+const asReader = files();
+assert.equal(await publishAsAnon(), false, 'closed, the publishable key publishes nothing');
+assert.deepEqual(files(), asReader, 'and a refused publish touches no file');
+for (const table of TABLES) {
+  const anon = await readAs(previewToken('anon'), table);
+  assert.deepEqual([anon.status, anon.body.code], [401, '42501'], `anon reads ${table}`);
+  const stranger = await readAs(previewToken('authenticated', crypto.randomUUID()), table);
+  assert.deepEqual(stranger, { status: 200, body: [] }, `someone signed in reads ${table}`);
+  assert.ok((await readAs(previewToken(), table)).body.length > 0, `an editor reads ${table}`);
+}
+
+runFile('apply/20261224090100_close_map_reads_revert.sql');
+try {
+  assert.equal(await publishAsAnon(), true, 'open again, the publishable key publishes');
+  assert.deepEqual(files(), asReader, 'the same files, byte for byte, published_at too');
+  await publish();
+  assert.deepEqual(files(), asReader, 'and so does publish_reader');
+} finally {
+  runFile('migrations/20261224090100_close_map_reads.sql');
+}
+assert.equal(await publishAsAnon(), false, 'closed again');
+console.log(
+  `PASS: ${Object.keys(asReader).length} files the same read as publish_reader and with the publishable key; ` +
+    'closed, the key and a stranger read none of the six tables, an editor does',
 );

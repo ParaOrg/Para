@@ -57,8 +57,14 @@ async function send(
   };
   const first = await attempt();
   const res = first.status === 429 ? await attempt() : first;
-  // A refusal arrives as JSON on a 400, so the body is read whatever the status.
-  const body: unknown = await res.json().catch(() => null);
+  // A refusal arrives as JSON on a 400, so the body is read whatever the status. Called off while
+  // the body is read, the request throws the abort: read as an answer that is not JSON, its gap
+  // would be drawn straight and kept as the router's answer, and an Undo bringing the gap back
+  // would get that straight line, not a new request (use-router-requests.ts).
+  const body: unknown = await res.json().catch(() => {
+    sendSignal?.throwIfAborted();
+    return null;
+  });
   return { status: res.status, isOk: res.ok, body };
 }
 

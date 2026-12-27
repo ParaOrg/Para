@@ -26,7 +26,8 @@ const NOTHING_OVER = {
   tutorialDemo: null,
   isCreditsOpen: false,
   isCreditsLeaving: false,
-  isStopShown: false,
+  isStopNotesOpen: false,
+  isSavedCardOpen: false,
 };
 
 function layoutOf(state, overlays = {}) {
@@ -41,6 +42,26 @@ test('Ready with nothing open shows Start, Record marked, the map uncovered', ()
   assert.equal(layout.isMapCovered, false);
   assert.equal(layout.hasCreditsButton, true);
   assert.equal(layout.isStartOutOfReach, false);
+});
+
+test('a recording just saved shows its card in place of Start, under the same toolbar', () => {
+  const layout = layoutOf({}, { isSavedCardOpen: true });
+  assert.equal(layout.isSavedCardShown, true);
+  assert.equal(layout.isStartShown, false);
+  assert.equal(layout.toolbarTab, 'record');
+  assert.equal(layout.isMapCovered, false);
+  assert.equal(layout.hasCreditsButton, true);
+});
+
+test('the card of a recording just saved waits under any other screen', () => {
+  const waiting = { isSavedCardOpen: true };
+  for (const state of [
+    { isHistoryOpen: true },
+    { isRideDetailOpen: true },
+    { phase: 'recording' },
+  ]) {
+    assert.equal(layoutOf(state, waiting).isSavedCardShown, false);
+  }
 });
 
 test('#history on Ready shows History over the map, History marked', () => {
@@ -175,8 +196,8 @@ test('a recording left open (unfinished) leaves the map uncovered, with the ⓘ'
   assert.equal(layout.isMapCovered, false);
 });
 
-test("✕'s question covers the map and puts the recording screen out of reach", () => {
-  const layout = layoutOf({ phase: 'paused' }, { hasFigures: true, isStopShown: true });
+test("a stop's note card or Stops notes covers the map and puts the recording screen out of reach", () => {
+  const layout = layoutOf({ phase: 'paused' }, { hasFigures: true, isStopNotesOpen: true });
   assert.equal(layout.isMapCovered, true);
   assert.equal(layout.isRecordingOutOfReach, true);
   assert.equal(layout.isStartOutOfReach, false);

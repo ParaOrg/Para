@@ -11,9 +11,10 @@
 // studio-scale and save-studio. waitForSource: commuter, phone, hotspot,
 // regression-gestures, extend, group and studio-phone. takeHeldReload: phone.
 // mapIdle, cardsSettled and until, the waits on the state a check reads: commuter.
-// waitForMapSettled, the map loaded while chevrons flow: extend and regression-gestures.
-// waitFor: save-studio, save, save-ikot, save-edit, save-drafts and
-// studio-contributors.
+// waitForMapSettled, the map loaded while chevrons flow: extend, regression-gestures and
+// studio-osm-start.
+// waitFor: save-studio, save, save-ikot, save-edit, save-drafts,
+// studio-contributors, studio-recording-strip and studio-recording-drafts.
 
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -337,6 +338,17 @@ export const waitFor = async (holds, ms = 15000) => {
 };
 
 /**
+ * The editor coming back to the page's tab, which reads again what may have changed meanwhile:
+ * told until `isRead` holds, since one told while a read is still out starts none.
+ */
+export const comeBackTo = (page, isRead) =>
+  waitFor(async () => {
+    if (isRead()) return true;
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    return isRead();
+  });
+
+/**
  * The dev server's HMR socket, as `clientCode` — what `${base}/@vite/client`
  * serves — connects to it: `base`'s host and port, its token if the client
  * carries one. Null for anything that is not Vite's client (a preview build
@@ -430,12 +442,15 @@ export const takeHeldReload = async (base = BASE, ms = 3000) => {
   });
 };
 
+/** The public map's way out of an open trip: the round button at the map's top left (TripBackButton). */
+export const tripBack = (page) => page.getByTestId('trip-back');
+
 /**
  * A page point on the map where a tap lands on nothing: no line, no hotspot (the hit layers a tap
  * asks, tap.ts, within the finger's 20 px), no marker or control over it, and above every sheet on
- * show. The public map's open trip has no ‹ or ✕: the empty map tapped takes it back to what it was
- * opened from, and closes the route list (the owner, 2026-11-21). Null when no such point is in
- * sight.
+ * show. Tapped, it closes the route list, and takes the studio's open trip back to what it was opened
+ * from; the public map's open trip it leaves as it is (tripBack is that one's way out). Null when no
+ * such point is in sight.
  */
 export const emptyMapPoint = async (page) => {
   const { point, why } = await page.evaluate(() => {
@@ -445,10 +460,10 @@ export const emptyMapPoint = async (page) => {
     const sheets = [...document.querySelectorAll('[data-testid="card"], [data-testid="chooser"]')]
       .filter((el) => !el.hidden && el.getClientRects().length > 0)
       .map((el) => el.getBoundingClientRect());
-    // A sheet floating on the left of a wide map leaves the map to its right.
-    const floats = sheets.filter((r) => r.top <= box.top + 1 && r.bottom >= box.bottom - 1);
+    // A card floating on the left of a wide map leaves the map to its right.
+    const floats = sheets.filter((r) => r.right < box.right - 1);
     const left = Math.max(box.left, ...floats.map((r) => r.right)) + 16;
-    const tops = sheets.map((r) => r.top).filter((t) => t > box.top + 1);
+    const tops = sheets.filter((r) => !floats.includes(r) && r.top > box.top + 1).map((r) => r.top);
     const bottom = Math.min(box.bottom, ...tops) - 24;
     // Clear by a little more than the app's own reach for a tap (tap.ts's TAP_HALF_PX: 20 for a
     // finger, 5 for a mouse), so the tap is the page's empty map, not a line's or a box's.

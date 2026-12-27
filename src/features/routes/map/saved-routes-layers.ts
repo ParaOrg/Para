@@ -158,10 +158,10 @@ export function addSavedRoutes(
  * when the style is in before the map file, and an empty GeoJSON source loads
  * like any other. In this order, each part only once the one before holds:
  * isSourceLoaded fires an 'error' on the map for a source it does not have,
- * and MapView says "The map failed to load" for an 'error' before the map's
- * 'load'; and the tiles are read only once they are all in, under 1 ms on an
+ * and MapView takes an 'error' before the map's 'load' with nothing drawn
+ * for a failure; and the tiles are read only once they are all in, under 1 ms on an
  * empty source's and 1.6-6.6 ms at 4x CPU, once, for the opening view's 80
- * routes (measured for the timer). Read by MapView's "Loading map…"
+ * routes (measured for the timer). Read by MapView's loader
  * (framing.ts, loadingLifts; the owner's call).
  */
 export function routesDrawn(

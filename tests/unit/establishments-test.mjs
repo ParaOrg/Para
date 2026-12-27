@@ -7,7 +7,7 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/establishments-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
 import {
@@ -33,6 +33,8 @@ import {
   MALL_ZOOM,
   TIER_ZOOM,
 } from '../../src/features/routes/map/establishment-kinds.ts';
+import { BARANGAY_NAMES } from '../../src/features/routes/map/basemap-name-tiers.ts';
+import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
 import { ESTABLISHMENT_ANCHOR } from '../../src/features/routes/map/establishment-loader.ts';
 import { FAMILY_TEXT_COLOUR } from '../../src/features/routes/map/establishment-name-colour.ts';
 import { EVERYDAY_PLACE_LAYOUT } from '../../src/features/routes/map/establishment-spacing.ts';
@@ -42,7 +44,10 @@ import {
   withEstablishments,
 } from '../../src/features/routes/map/establishments.ts';
 import { RAIL_STOPS } from '../../src/features/routes/map/monochrome.ts';
+import { SCALE_RULE_LAT } from '../../src/features/routes/map/saved-hotspots-labels.ts';
+import { STREET_DETAIL_ZOOM } from '../../src/features/routes/map/street-detail-zoom.ts';
 import { TERMINAL_SOURCE } from '../../src/features/routes/map/terminal-points.ts';
+import { metresPerPixel, SCALE_PX } from '../../src/shared/utils/geo.ts';
 
 // The establishments' chunk (establishment-drawing.ts) as the page loads it, the terminals with
 // it. Their markers' glyphs are imported as `.svg?raw`, which only Vite reads: here each is an empty
@@ -57,6 +62,9 @@ registerHooks({
 globalThis.fetch = () => new Promise(() => {});
 const { addEstablishmentLayers: drawEveryPlace } =
   await import('../../src/features/routes/map/establishment-drawing.ts');
+// Monochrome's dressings, its names in their tiers (basemap-names.ts), as the page awaits them
+// before it makes the map: the order below is the one the map draws.
+await loadDressings();
 
 /** A place as the tiles give it: OpenMapTiles' class and subclass, a name and a rank. */
 const place = (klass, subclass = klass) => ({
@@ -89,11 +97,15 @@ test('each place goes to its tier alone, with its marker and its family colour',
     [place('shop', 'mall'), 0, 'establishment-shop', 'shopping'],
     [place('grocery', 'department_store'), 1, 'establishment-shop', 'shopping'],
     [place('hospital', 'hospital'), 1, 'establishment-hospital', 'health'],
-    [place('atm'), 2, 'establishment-atm', 'money'],
-    [place('shop', 'chemist'), 2, 'establishment-pharmacy', 'health'],
-    [place('shop', 'general'), 2, 'establishment-convenience', 'shopping'],
-    [place('fuel', 'fuel'), 2, 'establishment-fuel', 'transport'],
+    [place('school'), 2, 'establishment-school', 'education'],
+    [place('grocery', 'supermarket'), 2, 'establishment-grocery', 'shopping'],
     [place('police'), 2, 'establishment-police', 'safety'],
+    // Label tier 5 from the street detail: the banks, pharmacies and convenience stores, and the rest.
+    [place('atm'), 3, 'establishment-atm', 'money'],
+    [place('bank'), 3, 'establishment-bank', 'money'],
+    [place('shop', 'chemist'), 3, 'establishment-pharmacy', 'health'],
+    [place('shop', 'general'), 3, 'establishment-convenience', 'shopping'],
+    [place('fuel', 'fuel'), 2, 'establishment-fuel', 'transport'],
     [place('hospital', 'clinic'), 3, 'establishment-doctor', 'health'],
     [place('fast_food', 'food_court'), 3, 'establishment-fast-food', 'food'],
     [place('toilets'), 3, 'establishment-toilet', 'services'],
@@ -125,20 +137,25 @@ test('not ours: a station, a bus stop, a hotel, a charging point, a nursing home
   }
 });
 
-test('every tier: the marker full size and its name together, from the tier’s zoom', () => {
+test('every tier: the marker and its name together, from the tier’s zoom, sized by its label tier', () => {
+  // [tier, a place of it, its label tier's name size, its marker's scale, either side of it]
   const places = [
-    [0, place('shop', 'mall')],
-    [1, place('grocery', 'department_store')],
-    [2, place('atm')],
-    [3, place('cafe')],
+    [0, place('shop', 'mall'), 15, 1.2, true],
+    [1, place('grocery', 'department_store'), 13, 1, false],
+    [2, place('school'), 13, 1, false],
+    [3, place('cafe'), 12, 0.8, false],
   ];
-  for (const [tier, feature] of places) {
+  for (const [tier, feature, textSize, iconSize, isEitherSide] of places) {
     const layer = establishmentLayer(tier);
     const at = TIER_ZOOM[tier];
     assert.equal(layer.minzoom, at);
     assert.equal(takes(tier, feature, at), true);
     assert.equal(evaluate(layer, 'layout', 'text-field', feature, at).toString(), 'A place');
-    assert.equal('icon-size' in layer.layout, false, `tier ${tier}: MapLibre's full size, 1`);
+    assert.equal(layer.layout['text-size'], textSize, `tier ${tier}`);
+    assert.equal(layer.layout['icon-size'], iconSize, `tier ${tier}`);
+    assert.deepEqual(layer.layout['text-font'], ['Livvic Medium', 'Noto Sans Regular']);
+    assert.equal('text-variable-anchor' in layer.layout, isEitherSide, `tier ${tier}`);
+    assert.equal(layer.paint['text-halo-width'], 1.5);
   }
 });
 
@@ -156,9 +173,12 @@ test('a big place keeps its marker without its name; an everyday place gives way
   assert.deepEqual(EVERYDAY_PLACE_LAYOUT, { 'icon-padding': 30, 'text-optional': false });
 });
 
-test('the markers first show where they did: the malls and the big places, then the errands, then the rest', () => {
+test('the malls and the big places show from z14, the errands from z15, the rest once the scale bar reads 50 m', () => {
   assert.equal(MALL_ZOOM, 14);
-  assert.deepEqual(TIER_ZOOM, { 0: MALL_ZOOM, 1: 14, 2: 15, 3: 16 });
+  assert.deepEqual(TIER_ZOOM, { 0: MALL_ZOOM, 1: 14, 2: 15, 3: STREET_DETAIL_ZOOM });
+  // Over Metro Manila the scale bar's 100 px cover 100 m there; closer in, less, and it reads 50 m.
+  assert.ok(Math.abs(STREET_DETAIL_ZOOM - 16.21) < 0.005, `${STREET_DETAIL_ZOOM}`);
+  assert.ok(Math.abs(metresPerPixel(SCALE_RULE_LAT, STREET_DETAIL_ZOOM) * SCALE_PX - 100) < 1e-6);
 });
 
 /**
@@ -204,7 +224,11 @@ const orderedMap = (style) => {
     getStyle: () => ({ version: 8, sources, layers }),
     getLayersOrder: () => map.ids,
     getSource: (id) => sources[id],
-    getLayer: (id) => layers.find((l) => l.id === id),
+    // As MapLibre's StyleLayer, which names its source layer `sourceLayer`.
+    getLayer: (id) => {
+      const layer = layers.find((l) => l.id === id);
+      return layer && { ...layer, sourceLayer: layer['source-layer'] };
+    },
     setFilter: () => {},
     addSource: (id, source) => {
       sources = { ...sources, [id]: source };
@@ -218,7 +242,7 @@ const orderedMap = (style) => {
     _update: () => map,
     moveLayer: (id, before) => {
       map.moves += 1;
-      const layer = map.getLayer(id);
+      const layer = layers.find((l) => l.id === id);
       layers = layers.filter((l) => l !== layer);
       layers.splice(at(before), 0, layer);
     },
@@ -291,90 +315,123 @@ test('after a design switch, and back, the layers are in the order of a map open
     [
       'establishments-overture',
       'establishments-3',
+      'establishments-extra',
       'establishments-2',
       'establishments-1',
-      'establishments-extra',
-      'establishments-0',
       RAIL_STOPS.id,
+      'establishments-0',
       TERMINAL_SOURCE,
       ESTABLISHMENT_ANCHOR.id,
     ],
-    'Monochrome to Dark and back: the rail station names over every place again, and the terminals',
+    'Monochrome to Dark and back: the places in their label tiers again, and the terminals over them',
   );
 });
 
-test('on the map, rail station names are placed before every establishment, and pawnshops after the malls', () => {
-  const map = orderedMap({
-    version: 8,
-    sources: { openmaptiles: { type: 'vector', url: 'https://tiles.example/planet' } },
-    layers: [{ id: 'background', type: 'background' }, RAIL_STOPS, ESTABLISHMENT_ANCHOR],
-  });
-  addEstablishmentLayers(map);
-  drawEstablishmentExtras(map);
-  // MapLibre places the top layer's symbols first: the later in this list, the sooner placed.
-  assert.deepEqual(map.ids, [
-    'background',
-    'establishments-3',
-    'establishments-2',
-    'establishments-1',
-    'establishments-extra',
-    'establishments-0',
-    RAIL_STOPS.id,
-    ESTABLISHMENT_ANCHOR.id,
-  ]);
+/** The served styles, as the tiles server has them (tests/unit/fixtures/basemap-styles). */
+const servedStyle = (name) =>
+  JSON.parse(
+    readFileSync(new URL(`fixtures/basemap-styles/${name}.json`, import.meta.url), 'utf8'),
+  );
+/** A design as the app draws it, its Location Labels shown: the anchor last. */
+const drawnStyle = (b, name) => styleToDraw(b, servedStyle(name), true);
+
+/** The layers the label tiers place: the design's names and its own places (Monochrome's). */
+const TIER_NAMES = new Set([
+  BARANGAY_NAMES,
+  'highway-name-minor',
+  'highway-name-major',
+  'label_other',
+  'label_village',
+  'label_town',
+  'label_city',
+  'highway_name_other',
+  'place_suburb',
+  'place_village',
+  'place_town',
+  'place_city',
+  'detail-house-numbers',
+  'detail-places',
+  'detail-landmarks-minor',
+  'detail-landmarks',
+  RAIL_STOPS.id,
+]);
+/** `ids` in order, kept to the design's names and places, the establishments and the anchor. */
+const tierOrder = (ids) =>
+  ids.filter((id) => id.startsWith('establishments') || TIER_NAMES.has(id));
+
+/**
+ * Monochrome (Positron's names, in their tiers): its barangay and village names under its street
+ * names; the places of tiers 4 and 5 and its own places over the streets, under its main road
+ * names; its district names over those; its rail stations over the districts, under the malls
+ * (tier 2) under its town names.
+ */
+const MONOCHROME_IN_TIERS = [
+  BARANGAY_NAMES,
+  'label_village',
+  'highway-name-minor',
+  'detail-house-numbers',
+  'detail-places',
+  'detail-landmarks-minor',
+  'detail-landmarks',
+  'establishments-3',
+  'establishments-2',
+  'establishments-1',
+  'highway-name-major',
+  'label_other',
+  RAIL_STOPS.id,
+  'establishments-0',
+  'label_town',
+  'label_city',
+  ESTABLISHMENT_ANCHOR.id,
+];
+/**
+ * Dark (Fiord's names), whose one road names layer names the side streets too: the places of tiers
+ * 4 and 5 at the anchor, the malls under its town names.
+ */
+const DARK_IN_TIERS = [
+  'highway_name_other',
+  'place_suburb',
+  'place_village',
+  'establishments-0',
+  'place_town',
+  'place_city',
+  'establishments-3',
+  'establishments-2',
+  'establishments-1',
+  ESTABLISHMENT_ANCHOR.id,
+];
+
+test('on the map, the places go among the names by label tier: the malls under the towns, the rest under the main roads', () => {
+  for (const [b, name, expected] of [
+    [MONOCHROME, 'positron', MONOCHROME_IN_TIERS],
+    [DARK, 'fiord', DARK_IN_TIERS],
+  ]) {
+    const map = orderedMap(drawnStyle(b, name));
+    addEstablishmentLayers(map);
+    drawEstablishmentExtras(map);
+    const withExtras = [...expected];
+    // The pawnshops are tier 5: under the schools, markets and police, over the shops.
+    withExtras.splice(withExtras.indexOf('establishments-2'), 0, 'establishments-extra');
+    assert.deepEqual(tierOrder(map.ids), withExtras, b.label);
+  }
 });
 
-test("a design's place labels give the establishments up, and theirs are drawn last", () => {
-  const style = {
-    version: 8,
-    sources: { openmaptiles: { type: 'vector', url: 'https://tiles.example/planet' } },
-    layers: [
-      { id: 'background', type: 'background' },
-      {
-        id: 'detail-places',
-        type: 'symbol',
-        source: 'openmaptiles',
-        'source-layer': 'poi',
-        filter: ['==', ['geometry-type'], 'Point'],
-      },
-      RAIL_STOPS,
-    ],
-  };
-  const drawn = withEstablishments(style);
-  assert.deepEqual(
-    drawn.layers.map((l) => l.id),
-    [
-      'background',
-      'detail-places',
-      'establishments-3',
-      'establishments-2',
-      'establishments-1',
-      'establishments-0',
-      RAIL_STOPS.id,
-    ],
-  );
-  const places = featureFilter(drawn.layers[1].filter, 'filter');
+test("a design's place labels give the establishments up, and theirs go among its names by label tier", () => {
+  for (const [b, name, expected] of [
+    [MONOCHROME, 'positron', MONOCHROME_IN_TIERS],
+    [DARK, 'fiord', DARK_IN_TIERS],
+  ]) {
+    const drawn = withEstablishments(drawnStyle(b, name));
+    assert.deepEqual(tierOrder(drawn.layers.map((l) => l.id)), expected, b.label);
+  }
+  const drawn = withEstablishments(drawnStyle(MONOCHROME, 'positron'));
+  const places = featureFilter(drawn.layers.find((l) => l.id === 'detail-places').filter, 'filter');
   assert.equal(places.filter({ zoom: 17 }, place('atm')), false, 'the ATM is ours now');
   assert.equal(places.filter({ zoom: 17 }, place('shop', 'mall')), false, 'so is the mall');
   assert.equal(places.filter({ zoom: 17 }, place('lodging', 'hotel')), true, 'the hotel is not');
   const photo = { version: 8, sources: {}, layers: [] };
   assert.equal(withEstablishments(photo), photo, 'a style without the tiles is left alone');
-  // Coloured's ranked place layer, as Liberty has it: an icon by the place's class.
-  const liberty = {
-    ...style,
-    layers: [
-      ...style.layers,
-      {
-        id: 'poi_r1',
-        type: 'symbol',
-        source: 'openmaptiles',
-        'source-layer': 'poi',
-        layout: {
-          'icon-image': ['match', ['get', 'subclass'], ['florist'], 'x', ['get', 'class']],
-        },
-      },
-    ],
-  };
+  const liberty = drawnStyle(COLOUR, 'liberty');
   assert.equal(withEstablishments(liberty), liberty, 'Coloured keeps its own place icons');
 });
 
@@ -404,7 +461,7 @@ const contrast = (a, b) => {
 // and the terminals' too, is the one image markerImage draws (establishment-images.ts): the
 // family's disc inside a white rim, Paint/casing. So what is next to the disc is that rim, never
 // the ground under the marker, and the glyph sits on the disc. The rim and the glyph are both
-// Paint/casing, so one 3:1 against it holds the disc to both. A name is text, small at 11px, so
+// Paint/casing, so one 3:1 against it holds the disc to both. A name is text, small at 12px, so
 // WCAG's text contrast (1.4.3) asks 4.5:1 of it against what is behind it: its white halo, and
 // Map/Label/halo, the basemap names' own.
 

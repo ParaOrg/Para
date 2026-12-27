@@ -25,12 +25,12 @@ export function MapPlaceholder({ map, hasLine, onOpenPlayground }: MapPlaceholde
   const titleId = useId();
   const { title, body } = WORDS[map];
   return (
-    <div className="absolute inset-0 z-5 grid place-items-center bg-surface-secondary p-4">
+    <div className="absolute inset-0 z-5 grid place-items-center bg-para-surface-sunken p-4">
       <section
         aria-labelledby={titleId}
-        className="flex max-w-sm flex-col gap-3 rounded-2xl bg-surface p-5 text-sm text-content-secondary shadow-lg ring-1 ring-content-primary/10"
+        className="flex max-w-sm flex-col gap-3 rounded-2xl bg-para-surface-default p-5 text-sm text-para-text-primary shadow-lg ring-1 ring-para-text-primary/10"
       >
-        <h2 id={titleId} className="text-base font-bold text-content-primary">
+        <h2 id={titleId} className="text-base font-bold text-para-text-primary">
           {title}
         </h2>
         <p>{body}</p>

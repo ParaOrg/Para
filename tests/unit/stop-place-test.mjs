@@ -5,10 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  NO_NEARBY_PLACE,
-  stopPlaceName,
-} from '../../src/features/contribute/stop-notes/stop-place.ts';
+import { endPlaceName } from '../../src/features/contribute/stop-notes/stop-place.ts';
+import { NO_NEARBY_PLACE, nearPlaceName } from '../../src/features/routes/geo/near-place.ts';
 
 /** A square box about 100 m across round [lng, lat], as a published hotspot has. */
 const hotspot = (name, [lng, lat], informal = null) => ({
@@ -35,18 +33,25 @@ const PHILCOA = hotspot('Philcoa Jeepney Terminal', [121.0567, 14.6539], 'Philco
 const UP = hotspot('UP Diliman Shopping Center', [121.0687, 14.6537]);
 
 test('inside a box: the hotspot by the name people say', () => {
-  assert.equal(stopPlaceName([121.0567, 14.6539], [UP, PHILCOA]), 'Philcoa');
+  assert.equal(nearPlaceName([121.0567, 14.6539], [UP, PHILCOA]), 'Philcoa');
 });
 
 test('within 500 m of the nearest box: Near its name', () => {
   assert.equal(
-    stopPlaceName([121.0687, 14.6567], [PHILCOA, UP]),
+    nearPlaceName([121.0687, 14.6567], [PHILCOA, UP]),
     'Near UP Diliman Shopping Center',
   );
 });
 
 test('beyond 500 m of every box, with no hotspots, or with no position: no nearby place', () => {
-  assert.equal(stopPlaceName([121.1, 14.7], [PHILCOA, UP]), NO_NEARBY_PLACE);
-  assert.equal(stopPlaceName([121.0567, 14.6539], []), NO_NEARBY_PLACE);
-  assert.equal(stopPlaceName(null, [PHILCOA]), NO_NEARBY_PLACE);
+  assert.equal(nearPlaceName([121.1, 14.7], [PHILCOA, UP]), NO_NEARBY_PLACE);
+  assert.equal(nearPlaceName([121.0567, 14.6539], []), NO_NEARBY_PLACE);
+  assert.equal(nearPlaceName(null, [PHILCOA]), NO_NEARBY_PLACE);
+});
+
+test("a ride's end takes the nearest hotspot's plain name within 500 m, else none", () => {
+  assert.equal(endPlaceName([121.0687, 14.6567], [PHILCOA, UP]), 'UP Diliman Shopping Center');
+  assert.equal(endPlaceName([121.0567, 14.6539], [UP, PHILCOA]), 'Philcoa');
+  assert.equal(endPlaceName([121.1, 14.7], [PHILCOA, UP]), '');
+  assert.equal(endPlaceName(null, [PHILCOA]), '');
 });

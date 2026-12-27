@@ -23,10 +23,6 @@ export interface OpenTrip<V extends Direction, S extends Hotspot> {
    * How far the ride to the picked hintuan runs: the full line's, none while only its overview is.
    */
   pickedMetres: number | undefined;
-  /**
-   * The walk from the trip's end to the landmark made the goal, in words; null unless it is picked.
-   */
-  walk: Camera<V, S>['walk'];
   tripDock: Camera<V, S>['tripDock'];
   /** The sheets' shared height. */
   height: SheetHeight;
@@ -35,7 +31,7 @@ export interface OpenTrip<V extends Direction, S extends Hotspot> {
    * "Other routes": that route's trip in this one's place, back to what this one was picked from.
    */
   otherRoute: Camera<V, S>['otherRoute'];
-  /** The trip's ‹ or ✕: back to what it was picked from, or everything closed. */
+  /** Back to what the trip was picked from, or everything closed: Escape, and the page's own ways. */
   leaveTrip: () => void;
   /** A row or an end picked, and a ride's start set or removed; null where ride picking is off. */
   picking: {
@@ -62,7 +58,7 @@ export interface OpenPlace<V extends Direction, S extends Hotspot> {
   /** SWITCH on the card: the other way round, a box of the place selected, the camera kept. */
   switchBox: (box: string | null) => void;
   /** A route picked on the card: its trip. */
-  openTrip: Camera<V, S>['openTripFromPlace'];
+  openTrip: Camera<V, S>['openTrip'];
   /** No row Selected: the Selected one tapped again let it go. */
   isDeselected: boolean;
   deselect: () => void;
@@ -87,7 +83,6 @@ export function openTripOf<V extends Direction, S extends Hotspot>(
     livery: cards.tripLivery,
     ride,
     pickedMetres: saved.fullIds.has(saved.selected.id) ? ride.rideTo?.metres : undefined,
-    walk: camera.walk,
     tripDock: camera.tripDock,
     height: cards.height,
     switchTrip: camera.switchTrip,
@@ -121,7 +116,7 @@ export function openPlaceOf<V extends Direction, S extends Hotspot>(
     hotspotDock: camera.hotspotDock,
     showCard: saved.showCard,
     switchBox: (box) => box && hotspots.select(box),
-    openTrip: camera.openTripFromPlace,
+    openTrip: camera.openTrip,
     isDeselected: hotspots.letGone,
     deselect: () => {
       saved.highlightCard(null);

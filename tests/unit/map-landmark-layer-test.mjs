@@ -16,6 +16,7 @@ import { MAP_LANDMARK_KINDS as SCRIPT_KINDS } from '../../scripts/map-landmarks/
 import { ESTABLISHMENT_COLOURS } from '../../src/design-system/foundation/establishment-colours.ts';
 import { FAMILY_COLOUR } from '../../src/features/routes/map/establishment-families.ts';
 import { familyOfGlyph } from '../../src/features/routes/map/establishment-kinds.ts';
+import { PARK_DOT_ZOOM } from '../../src/features/routes/map/street-detail-zoom.ts';
 import {
   MAP_LANDMARK_KINDS,
   mapLandmarkFileSchema,
@@ -31,8 +32,9 @@ registerHooks({
 });
 const { LANDMARK_LOOK, landmarkFeatures } =
   await import('../../src/features/routes/map/landmark-kinds.ts');
-const { LANDMARK_LAYER, LANDMARK_SOURCE, drawLandmarks, isTownNames } =
+const { LANDMARK_LAYER, LANDMARK_SOURCE, drawLandmarks } =
   await import('../../src/features/routes/map/landmark-markers.ts');
+const { isTownNames } = await import('../../src/features/routes/map/establishment-order.ts');
 const { isAirportNames } = await import('../../src/features/routes/map/naia-name.ts');
 
 const ROWS = [
@@ -103,9 +105,10 @@ test('each kind has its marker, a park in its own green and the airport in trans
   assert.equal(FAMILY_COLOUR.park, '#57a700');
 });
 
+/** Whether the layer shows a place at `zoom`: MapLibre reads a filter's zoom by the tile's, whole. */
 const shownAt = (feature, zoom) =>
   featureFilter(LANDMARK_LAYER.filter, 'filter').filter(
-    { zoom },
+    { zoom: Math.floor(zoom) },
     { type: 1, properties: feature.properties },
   );
 
@@ -126,8 +129,8 @@ test('a place shows from its own zoom until its kind gives way', () => {
     [true, true, false],
   );
   assert.deepEqual(
-    [13, 15, 16].map((zoom) => shownAt(park, zoom)),
-    [true, true, false],
+    [13, 15, 16, 16.9, PARK_DOT_ZOOM].map((zoom) => shownAt(park, zoom)),
+    [true, true, true, true, false],
   );
   assert.equal(mall.properties.image, 'establishment-shop');
   assert.equal(park.properties.nameColour, ESTABLISHMENT_COLOURS['Map/Establishment/Park/content']);
