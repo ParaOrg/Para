@@ -2,12 +2,12 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 
+import { drawOnEachStyle, onceStyled } from '@/features/routes/map/on-style';
 import { useMarkerElement } from '@/features/routes/map/use-map-marker';
 import { cn } from '@/shared/utils/cn';
 import { metresPerPixel, sliceLine, type LngLat } from '@/shared/utils/geo';
 
 import { exactKilometres } from './contribution-format';
-import { drawOnEachStyle, onceStyled } from './on-style';
 import { addPart, removePart, setPart } from './part-layers';
 import { useMapHandle } from './use-map-handle';
 import type { TakenPart } from './use-taken-part';

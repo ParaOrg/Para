@@ -2,9 +2,8 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
+import { drawOnEachStyle, onceStyled } from '@/features/routes/map/on-style';
 import type { Hotspot } from '@/features/routes/model/hotspots';
-
-import { drawOnEachStyle, onceStyled } from '../contributors/on-style';
 
 const SOURCE = 'draft-box';
 const FILL = 'draft-box-fill';

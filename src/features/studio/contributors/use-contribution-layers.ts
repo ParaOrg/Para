@@ -2,6 +2,7 @@ import type { MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { firstLayerOfType } from '@/features/routes/map/layers';
+import { drawOnEachStyle, onceStyled } from '@/features/routes/map/on-style';
 
 import {
   UPLOADS_DOT,
@@ -12,7 +13,6 @@ import {
   setUploadsLook,
   showUploads,
 } from './contribution-layers';
-import { drawOnEachStyle, onceStyled } from './on-style';
 import type { RecordingPin } from './opened-data';
 import { addOpened, removeOpened, setOpened, setRideHighlight } from './opened-layers';
 import { imagesOf } from './pin-images';

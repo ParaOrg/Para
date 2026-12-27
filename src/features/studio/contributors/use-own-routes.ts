@@ -1,7 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
-import { onceStyled } from './on-style';
+import { onceStyled } from '@/features/routes/map/on-style';
+
 import { hideOwnRoutes, showOwnRoutes, type HiddenLayers } from './own-routes';
 
 /**

@@ -1,10 +1,11 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useMemo } from 'react';
 
+import { drawOnEachStyle, onceStyled } from '@/features/routes/map/on-style';
+
 import { addMarks, removeMarks, setMarks } from './marks-layer';
 import { useContributionDetailQuery } from '../../data/use-contributions-query';
 import { marksAlong, type WayPoint } from '../along-the-way';
-import { drawOnEachStyle, onceStyled } from '../on-style';
 
 const NONE: readonly WayPoint[] = [];
 
