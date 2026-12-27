@@ -4,6 +4,7 @@ import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
 
 import { draftEntries } from './draft-entries';
 import { DraftsGroup } from './drafts-group';
+import { draftsWords } from './panel-small-words';
 import { useStudioSession } from '../auth/use-studio-session';
 import { RouteSign } from '../common/map-signs';
 import { PanelEmpty } from '../common/panel-empty';
@@ -13,8 +14,6 @@ import { isAnothersDraft } from '../data/draft-lock';
 import type { DraftRow } from '../data/review-schema';
 import { useEditorNamesQuery } from '../data/use-editor-names-query';
 
-/** A phone's sheet opens on the first few of them, under the map that shows them all. */
-const OPENS_AT = 0.45;
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
 
 interface DraftsPanelProps {
@@ -46,16 +45,19 @@ export function DraftsPanel({
   // As of when the panel opened: it is read for a moment, not watched.
   const [now] = useState(Date.now);
   const entries = draftEntries(drafts ?? [], { places, editors, userId, now });
+  const counts = drafts && { yours: entries.yours.length, others: entries.others.length };
+  const small = draftsWords({ counts, hasFailed });
   return (
     <div data-testid="drafts-panel" data-draft-list className="contents">
       <ReadingSheet
         testId="card"
         label="Drafts"
         title="Drafts"
+        smallTitle={small.title}
+        smallLine={small.line}
         backLabel="Back"
         onBack={onClose}
         hidden={hidden}
-        opensAt={OPENS_AT}
       >
         {!drafts && !hasFailed && <RowsLoading words="Reading the drafts…" rows={3} />}
         {!drafts && hasFailed && (

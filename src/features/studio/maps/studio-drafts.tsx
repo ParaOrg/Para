@@ -66,7 +66,7 @@ export function StudioDrafts({
     onOpenDraftRef.current = onOpenDraft;
   }, [onOpenDraft]);
   // Another editor's new route tapped: it has no card, so its panel shows here.
-  const [held, setHeld] = useState<DraftRow | null>(null);
+  const [held, setHeld] = useState<{ draft: DraftRow } | null>(null);
   // A place that is a draft only, tapped: its card shows here.
   const [place, setPlace] = useState<{ draft: DraftRow; hotspot: HotspotRow } | null>(null);
   // What a card takes the panel's place from is let go: the card closed leaves the map, or the list.
@@ -83,20 +83,19 @@ export function StudioDrafts({
       const draft = drafts?.find((d) => d.id === id);
       if (!draft) return;
       const opening = onOpenDraftRef.current(draft, directionId);
-      setHeld(opening === 'held' ? draft : null);
+      setHeld(opening === 'held' ? { draft } : null);
       setPlace(typeof opening === 'object' ? { draft, hotspot: opening.place } : null);
     },
     [drafts],
   );
   const openListed = (id: string) => {
-    const draft = drafts?.find((d) => d.id === id);
     // First, so what opens may take the camera on from there.
-    if (map && draft) showDrafts(map, [draft]);
+    if (map) showDrafts(map, drafts?.filter((d) => d.id === id) ?? []);
     openDraft(id);
   };
   // It goes with its draft, approved or discarded.
   const placeDraft = place && drafts?.find((d) => d.id === place.draft.id);
-  const chosenId = held?.id ?? placeDraft?.id ?? null;
+  const chosenId = held?.draft.id ?? placeDraft?.id ?? null;
   return (
     <>
       {drafts && <DraftLines map={map} drafts={drafts} chosenId={chosenId} onReview={openDraft} />}
@@ -122,9 +121,10 @@ export function StudioDrafts({
       )}
       {held && (
         <HeldDraftPanel
-          key={held.id}
+          key={held.draft.id}
           map={map}
-          draft={held}
+          draft={held.draft}
+          chosen={held}
           places={names}
           onSettled={onApproved}
           onClose={() => setHeld(null)}
@@ -135,6 +135,7 @@ export function StudioDrafts({
           key={placeDraft.id}
           map={map}
           draft={placeDraft}
+          chosen={place}
           hotspot={place.hotspot}
           onEdit={() => {
             setPlace(null);

@@ -11,6 +11,7 @@ import {
   LineSourceContext,
   SaveSourceContext,
   StudioSaveSheets,
+  placesToCheck,
   type DrawPanels,
   type RouteStarts,
   type useContributionStart,
@@ -55,7 +56,9 @@ export function PlaygroundSaveSheets({
   draftHotspots,
 }: PlaygroundSaveSheetsProps) {
   const { onDrafted, onPublished, onUnpublished, onDiscarded } = saveFlow;
-  const lineSource = starts.isFromRoute ? <DrawnFrom starts={starts} draw={draw} /> : null;
+  const lineSource = starts.isFromRoute
+    ? { section: <DrawnFrom starts={starts} draw={draw} />, toCheck: placesToCheck(starts) }
+    : null;
 
   return (
     <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>

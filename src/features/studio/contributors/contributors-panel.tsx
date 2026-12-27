@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { cn } from '@/shared/utils/cn';
@@ -6,7 +6,9 @@ import { cn } from '@/shared/utils/cn';
 import type { PanelPlace } from './use-panel-place';
 import { FLOATING, FLOATING_AWAY } from '../common/floating-look';
 import { FoldTab } from '../common/fold-tab';
+import { SheetBody } from '../common/sheet-body';
 import { SheetGrip } from '../common/sheet-grip';
+import { SMALL_FRAME, SmallSheetContext, useSmallSheet } from '../common/small-sheet';
 import { useDrawRoom } from '../common/use-draw-room';
 import { useFold } from '../common/use-fold';
 
@@ -31,6 +33,8 @@ interface ContributorsPanelProps {
   host: HTMLElement | null;
   place: PanelPlace;
   holds: Holds;
+  /** What was chosen last on the map: a small sheet opens on it, the same one again too. */
+  chosen?: unknown;
   /** A strip lies along the map's foot. */
   hasStrip?: boolean;
   children: ReactNode;
@@ -45,13 +49,15 @@ export function ContributorsPanel({
   host,
   place: { isPhone, strip },
   holds,
+  chosen = holds,
   hasStrip = false,
   children,
 }: ContributorsPanelProps) {
   const frameRef = useRef<HTMLElement>(null);
   const { isFolded, topPx, tabRef, fold, unfold } = useFold(holds);
-  const [wantsTall, setWantsTall] = useState(false);
-  const isTall = wantsTall && holds !== 'place';
+  const sheet = useSmallSheet(isPhone, chosen);
+  const isTall = sheet.rest === 'full' && holds !== 'place';
+  const height = isTall ? TALL : SHEET[holds];
   useDrawRoom(frameRef, isPhone ? (isTall ? null : 'foot') : 'left');
   const floating = cn(
     FLOATING,
@@ -66,15 +72,26 @@ export function ContributorsPanel({
       data-fold-host
       className={
         isPhone
-          ? cn('absolute inset-x-0 bottom-0 z-30 flex', isTall ? TALL : SHEET[holds])
+          ? cn('absolute inset-x-0 bottom-0 z-30 flex', sheet.isSmall ? SMALL_FRAME : height)
           : floating
       }
     >
-      <div hidden={isFolded} className={cn(CARD, isPhone ? 'rounded-t-3xl' : 'rounded-2xl')}>
-        {isPhone && holds !== 'place' && (
-          <SheetGrip isTall={isTall} onTallChange={setWantsTall} holds={holds} />
+      <div
+        hidden={isFolded}
+        className={cn(
+          CARD,
+          isPhone ? 'relative rounded-t-3xl' : 'rounded-2xl',
+          sheet.isSmall && 'overflow-clip',
         )}
-        {children}
+      >
+        <SmallSheetContext value={sheet}>
+          {isPhone && (
+            <SheetBody>
+              <SheetGrip hasFull={holds !== 'place'} holds={holds} />
+            </SheetBody>
+          )}
+          {children}
+        </SmallSheetContext>
       </div>
       {!isPhone && (
         <FoldTab

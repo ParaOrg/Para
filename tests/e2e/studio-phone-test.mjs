@@ -10,10 +10,11 @@
 // (lib/subject-line.mjs), on its own vertices, so the router has a road to snap to. The
 // router's requests are counted as the browser sends them (or as Node serves
 // them, with PARA_NODE_FETCH=1). Last, on made-up tables, a train's station's entry point placed,
-// set and dragged by a finger, and saved.
+// set and dragged by a finger, and saved; and the sheets pulled down to their small bar.
 import { chromium } from 'playwright';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { BASE, bareStyle, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
+import { checkSmallSheets } from './lib/small-sheets.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 import { drawing } from './lib/studio.mjs';
 import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
@@ -965,6 +966,9 @@ await discard();
   );
   await own.close();
 }
+
+// ------------------------------------------------ the sheets pulled down
+await checkSmallSheets(b, PHONE, check);
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await b.close();

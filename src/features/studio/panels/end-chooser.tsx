@@ -14,6 +14,9 @@ import { PlaceSearchField } from './place-search-field';
 import type { EndKind, useSaveEnds } from './use-save-ends';
 import { PlusSign } from '../common/map-signs';
 import { PanelEmpty } from '../common/panel-empty';
+import { SheetBar } from '../common/sheet-bar';
+import { SheetBody } from '../common/sheet-body';
+import { SheetGrip } from '../common/sheet-grip';
 
 interface EndChooserProps {
   /** The heading's id: the form is named by it. */
@@ -68,6 +71,7 @@ export function EndChooser({
     pickChoice(kind, value);
     onDone();
   };
+  const title = making ? `New place for the ${word}` : `Choose the ${word}`;
   const picking = { choice, onPick: handlePick };
   const handleBack = () => (making ? ends.closeMaking() : onDone());
   // Escape is the way back here, and no longer the drawing's.
@@ -85,58 +89,62 @@ export function EndChooser({
       onKeyDown={handleKeyDown}
       className="flex min-h-0 flex-col"
     >
+      <SheetBar title={title} detail={`Near the line’s ${kind}`} />
       <FormHeader
         id={headingId}
-        title={making ? `New place for the ${word}` : `Choose the ${word}`}
+        title={title}
         backLabel={making ? 'Back to the places' : 'Back to the details'}
         onBack={handleBack}
         isPhone={isPhone}
       />
-      <div
-        ref={bodyRef}
-        tabIndex={-1}
-        className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] outline-none sm:pb-4 lg:px-5 lg:pt-5 lg:pb-5"
-      >
-        {making && at ? (
-          <NewPlaceForm
-            end={isHead ? 'Head' : 'Tail'}
-            centre={at}
-            defaultKind={isHead ? 'terminal' : 'hintuan'}
-            hotspots={ends.hotspots}
-            directions={directions}
-            onSaved={(saved) => {
-              ends.handlePlaceSaved(saved);
-              onDone();
-            }}
-            onCancel={ends.closeMaking}
-            isBare
-          />
-        ) : (
-          <>
-            <PlaceSearchField ref={searchRef} value={typed} onChange={setTyped} />
-            <EndOfferList heading={`Near the line’s ${kind}`} offers={near} isNear {...picking} />
-            <EndOfferList heading="Other places" offers={others} {...picking} />
-            {near.length + others.length === 0 && typed.trim() !== '' && (
-              <PanelEmpty
-                icon={<MagnifierIcon />}
-                title={`Nothing found for “${typed.trim()}”`}
-                detail="Check the spelling, or add it as a new place."
-                action={{ label: 'Clear search', onPress: () => setTyped('') }}
-              />
-            )}
-            {at && (
-              <span className="flex shrink-0 self-start">
-                <Button
-                  variant="plain"
-                  label="New place here"
-                  firstIcon={<PlusSign />}
-                  onClick={() => pickChoice(kind, NEW_PLACE_KEY)}
+      <SheetBody>
+        {isPhone && <SheetGrip hasFull={false} />}
+        <div
+          ref={bodyRef}
+          tabIndex={-1}
+          className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] outline-none sm:pb-4 lg:px-5 lg:pt-5 lg:pb-5"
+        >
+          {making && at ? (
+            <NewPlaceForm
+              end={isHead ? 'Head' : 'Tail'}
+              centre={at}
+              defaultKind={isHead ? 'terminal' : 'hintuan'}
+              hotspots={ends.hotspots}
+              directions={directions}
+              onSaved={(saved) => {
+                ends.handlePlaceSaved(saved);
+                onDone();
+              }}
+              onCancel={ends.closeMaking}
+              isBare
+            />
+          ) : (
+            <>
+              <PlaceSearchField ref={searchRef} value={typed} onChange={setTyped} />
+              <EndOfferList heading={`Near the line’s ${kind}`} offers={near} isNear {...picking} />
+              <EndOfferList heading="Other places" offers={others} {...picking} />
+              {near.length + others.length === 0 && typed.trim() !== '' && (
+                <PanelEmpty
+                  icon={<MagnifierIcon />}
+                  title={`Nothing found for “${typed.trim()}”`}
+                  detail="Check the spelling, or add it as a new place."
+                  action={{ label: 'Clear search', onPress: () => setTyped('') }}
                 />
-              </span>
-            )}
-          </>
-        )}
-      </div>
+              )}
+              {at && (
+                <span className="flex shrink-0 self-start">
+                  <Button
+                    variant="plain"
+                    label="New place here"
+                    firstIcon={<PlusSign />}
+                    onClick={() => pickChoice(kind, NEW_PLACE_KEY)}
+                  />
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      </SheetBody>
     </div>
   );
 }
