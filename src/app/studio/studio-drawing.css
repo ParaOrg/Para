@@ -5,6 +5,7 @@
  */
 :root[data-app='studio'] {
   --draw-panel-width: 0px;
+  --screen-top-inset: env(safe-area-inset-top, 0px);
 }
 @media (width >= 40rem) {
   :root[data-app='studio'] {

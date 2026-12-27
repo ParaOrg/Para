@@ -19,7 +19,10 @@ interface DraftMarkProps {
   onOpen: () => void;
 }
 
-/** A draft's name on the map (Figma I1), to open it; whose it is, its sign says beside it. */
+/**
+ * A draft's name on the map (Figma I1), to open it; whose it is, its sign says beside it. A long
+ * one is cut, sooner on a phone, where the map's tools stand beside it: the Drafts list has it whole.
+ */
 export function DraftMark({ map, at, name, isAnothers, isChosen, onOpen }: DraftMarkProps) {
   // The open one stands over the others.
   const el = useMarkerElement('draft-mark', 'has-aria-current:z-10');
@@ -31,7 +34,7 @@ export function DraftMark({ map, at, name, isAnothers, isChosen, onOpen }: Draft
       aria-label={`Draft: ${name}`}
       aria-current={isChosen || undefined}
       className={cn(
-        'flex max-w-64 items-center gap-1.5 rounded-full px-3 py-2 font-sn-pro text-sm/4 font-semibold shadow-lg',
+        'flex max-w-48 items-center gap-1.5 rounded-full px-3 py-2 font-sn-pro text-sm/4 font-semibold shadow-lg sm:max-w-64',
         isChosen
           ? 'bg-para-action-primary text-para-text-on-action'
           : isAnothers

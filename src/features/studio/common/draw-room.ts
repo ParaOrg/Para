@@ -18,6 +18,10 @@ const PANEL_WIDTH = '--draw-panel-width';
 const PHONE_FOOT_PX = 236;
 /** The same with the sheet open, or with the card of what came from a recording in it. */
 const PHONE_OPEN_FOOT_PX = 460;
+/** What a phone's screen keeps at its top, where the map runs under it while something is drawn. */
+const SCREEN_TOP = '--screen-top-inset';
+/** How far the map's tools reach in from a phone's right edge, down from the map's top. */
+const PHONE_TOOLS_PX = 60;
 
 /** MapLibre's fit padding, a side at a time. */
 interface FitPadding {
@@ -57,9 +61,20 @@ export function drawingPadding(map: MapLibreMap, margin: number, isSheetOpen = f
   const isPhone = width === 0;
   // A map too small for the panel and the margins would not be fitted at all.
   return {
-    top: margin,
+    top: isPhone ? margin + pxOf(map, SCREEN_TOP) : margin,
     right: margin,
     left: Math.min(margin + panel, Math.max(margin, clientWidth - 2 * margin)),
     bottom: isPhone ? Math.min(phoneFoot, Math.max(margin, clientHeight - 2.5 * margin)) : margin,
   };
+}
+
+/**
+ * Room for what a list or a card on the map shows: `drawingPadding`, except on a phone, where its
+ * sheet opens over `sheetShare` of the map at most, and what is shown keeps left of the map's
+ * tools, which stand beside it.
+ */
+export function readingPadding(map: MapLibreMap, margin: number, sheetShare: number): FitPadding {
+  if (pxOf(map, PANEL_WIDTH) > 0) return drawingPadding(map, margin);
+  const sheet = map.getContainer().clientHeight * sheetShare;
+  return { top: margin, right: margin + PHONE_TOOLS_PX, left: margin, bottom: sheet + margin / 2 };
 }

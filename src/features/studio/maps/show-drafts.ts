@@ -1,9 +1,10 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
 import { APP_MOVE } from '@/features/routes/map/map-view';
+import { FRAMED_SHARE } from '@/shared/ui/sheet-gesture';
 import { bboxOf } from '@/shared/utils/geo';
 
-import { drawingPadding } from '../common/draw-room';
+import { readingPadding } from '../common/draw-room';
 import { reviewLines } from '../data/review-geometry';
 import type { DraftRow } from '../data/review-schema';
 
@@ -23,7 +24,7 @@ export function showDrafts(map: MapLibreMap, drafts: readonly DraftRow[]): void 
       [east, north],
     ],
     {
-      padding: drawingPadding(map, MARGIN_PX, true),
+      padding: readingPadding(map, MARGIN_PX, FRAMED_SHARE),
       maxZoom: NEAREST_ZOOM,
       duration: 700,
       linear: true,
