@@ -25,3 +25,15 @@ waits for the button, and puts the other draft in place once no such read is on 
 a mutation's `isPending`, which reaches the page just after the request leaves, and the suite began
 dragging as soon as the request had. It now waits for the fields to be locked. The cause is read
 from the code: slowing the page 12 times did not bring the failure back.
+
+## The form behind "Next: details"
+
+`Edit Route has a Signboard for the direction it edits` failed in the merge queue on 2026-12-27
+(#1683, run 52034618939, job 160889038562), and the suite then waited 30 s for `signboard-file`.
+That pull request changes map data only. `lib/open-details.mjs` asked whether Next was on screen,
+and then whether the panel was. Edit route opens the panel once the route's draft is read: opened
+between the two questions, it read as the details already, and Next was never pressed.
+
+With the reads held for 0.5 s and the panel let in between the two, the old helper fails at the
+same check with Next still on screen. The helper now waits for one of the things it knows before
+it asks, and passes with the reads held as well.
