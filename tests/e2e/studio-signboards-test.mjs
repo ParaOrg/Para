@@ -14,7 +14,7 @@
 // stored in the route's draft on top of what it holds, never in the approved
 // row; a refused one goes back and says so; before the library or the draft is
 // read, and when either can't be, nothing is there to switch. In the library:
-// search, No hotspot yet, one board switched on for a way that passes none of
+// search, No area yet, one board switched on for a way that passes none of
 // its places, a hotspot picked on the map, a new board added from the card and
 // switched on, the same picture offered instead of kept twice, and one taken
 // out, which changes no route. A database without the library keeps the card
@@ -24,7 +24,8 @@
 // too. With another editor at work:
 // their change to a signboard is kept, and their draft of the route switches
 // nothing, on the card or in the library, and is not shown as the route's. With Edit route: Approve there
-// publishes the boards switched. A read that fails later keeps what was typed.
+// publishes the boards switched. With no route open: the library from the map's
+// corner and from New, and a signboard on every hintuan of an area. A read that fails later keeps what was typed.
 import { createHash } from 'node:crypto';
 
 import { chromium } from 'playwright';
@@ -500,9 +501,9 @@ check(
   names[0],
 );
 await panel(page).getByRole('searchbox').fill('');
-await filterBy(/No hotspot yet/);
+await filterBy(/No area yet/);
 names = await listed();
-check('and by No hotspot yet', names.length === 1 && names[0].startsWith('Centris'), names[0]);
+check('and by No area yet', names.length === 1 && names[0].startsWith('Centris'), names[0]);
 await page.waitForFunction(
   () => document.querySelectorAll('[data-testid="signboard-mark"]').length >= 1,
 );
@@ -548,7 +549,7 @@ check(
   centris.name === 'Centris EDSA' &&
     db.tables.signboard_stop.some((l) => l.signboard_id === centris.id && l.stop_id === QUIAPO) &&
     (await panel(page)
-      .getByRole('radio', { name: /No hotspot yet/ })
+      .getByRole('radio', { name: /No area yet/ })
       .isChecked()),
 );
 
@@ -598,7 +599,7 @@ await panel(page).getByRole('alert').waitFor();
 check('a picture that is no SVG is refused, in words', uploads.length === 0);
 await pick('new.svg', svg('NEW').replace('<rect', '<script>alert(1)</script><rect'));
 await panel(page).getByRole('textbox', { name: 'Name' }).fill('Bayan Glori');
-await panel(page).getByRole('combobox', { name: 'Add a hotspot' }).fill('bay');
+await panel(page).getByRole('combobox', { name: 'Add a hintuan area' }).fill('bay');
 await page.keyboard.press('Enter');
 await panel(page).getByRole('button', { name: 'Save signboard' }).click();
 await card(page).waitFor({ timeout: 5000 });
@@ -721,7 +722,9 @@ await page.close();
       form.isWhole &&
       save.y + save.height <= 844 &&
       save.y > 750 &&
-      (await panel(page).getByText('Or click one on the map.').count()) === 0,
+      (await panel(page)
+        .getByText('Or click any hintuan on the map: its whole area comes with it.')
+        .count()) === 0,
     `at ${Math.round(form.y)}, Save to ${Math.round(save.y + save.height)}`,
   );
   await page.evaluate(() => window.history.back());
@@ -928,7 +931,7 @@ await page.close();
   await card(page).getByRole('button', { name: 'All signboards' }).click();
   const tala = panel(page).getByRole('button', { name: /^Tala Malaria/ });
   await tala.click();
-  await panel(page).getByRole('combobox', { name: 'Add a hotspot' }).fill('bay');
+  await panel(page).getByRole('combobox', { name: 'Add a hintuan area' }).fill('bay');
   await page.keyboard.press('Enter');
   // Another editor's save, since this page was opened.
   db.tables.signboard[1].name = 'Tala Malaria SM';
@@ -1024,7 +1027,7 @@ await page.close();
       .map((link) => link.stop_id),
   ];
   await name.fill('Wrong');
-  await panel(page).getByRole('combobox', { name: 'Add a hotspot' }).fill('bay');
+  await panel(page).getByRole('combobox', { name: 'Add a hintuan area' }).fill('bay');
   await page.keyboard.press('Enter');
   const saves = /\/rpc\/save_signboard/;
   await page.route(saves, (r) => {
@@ -1111,6 +1114,92 @@ await page.close();
     'a drafted route’s way is named in the library as on its card, and counts as a route',
     /going \w/.test(onCard) && inLibrary === onCard && row.endsWith('1 route'),
     `${onCard} | ${inLibrary} | ${row}`,
+  );
+  await page.close();
+}
+
+// ---- With no route open: the library from the map's corner, on a whole area.
+{
+  const MIRANDA = '11111111-0000-4000-8000-000000000005';
+  const quiapoToo = {
+    ...hotspot(MIRANDA, 'Plaza Miranda', 'hintuan', [AWAY[0] + 0.0015, AWAY[1]]),
+    informal: 'quiapo',
+  };
+  const { page, db } = await studio({ ...map, ...library, stop: [...map.stop, quiapoToo] });
+  const corner = page.getByRole('button', { name: 'Signboards', exact: true });
+  await waitFor(() => corner.isEnabled(), 10000);
+  await corner.click();
+  await panel(page).getByTestId('library-row').first().waitFor({ timeout: 5000 });
+  check(
+    'Signboards opens the library with no route, in the place of New and Drafts',
+    (await panel(page).getByTestId('library-row').count()) === 5 && !(await corner.isVisible()),
+  );
+  const quiapo = panel(page).getByRole('button', { name: /^Quiapo España/ });
+  const row = (await quiapo.innerText()).replace(/\s+/g, ' ');
+  check('a row says what its area is made of', row.includes('Quiapo · 2 hintuans'), row);
+  await quiapo.click();
+  const area = panel(page).getByTestId('chosen-place');
+  const words = (await area.innerText()).replace(/\s+/g, ' ');
+  await area.getByRole('button', { name: 'Show what is in Quiapo' }).click();
+  const inside = await area.getByRole('listitem').allInnerTexts();
+  check(
+    'on one hintuan of an area, a signboard is on the whole of it, and nothing is there to switch',
+    words.startsWith('Quiapo Whole area · 2 hintuans') &&
+      inside.join() === 'Quiapo,Plaza Miranda' &&
+      (await panel(page).getByRole('switch').count()) === 0,
+    `${words} | ${inside.join()}`,
+  );
+  await waitForSource(page, 'signboard-areas');
+  const rings = await page.evaluate(() => {
+    const { geometry } = window.__map.getStyle().sources['signboard-areas'].data;
+    return geometry.coordinates.map(([ring]) => ring);
+  });
+  const isRoundBoth =
+    rings.length === 1 &&
+    Math.min(...rings[0].map(([x]) => x)) < AWAY[0] - 0.0004 &&
+    Math.max(...rings[0].map(([x]) => x)) > AWAY[0] + 0.0019;
+  check('one outline goes round both its hintuans on the map', isRoundBoth);
+  await page.evaluate((c) => {
+    window.__map.jumpTo({ center: c, zoom: 15 });
+  }, MIDDLE);
+  await page.waitForFunction(() => window.__map.loaded());
+  await tapAt(page, MIDDLE);
+  check('a route tapped under the library stays closed', (await card(page).count()) === 0);
+  await page.evaluate(() => window.history.back());
+  await panel(page).getByRole('searchbox').waitFor({ timeout: 5000 });
+  check(
+    'back on the list, the outline is off the map',
+    await waitFor(() => page.evaluate(() => !window.__map.getSource('signboard-areas')), 3000),
+  );
+  await page.keyboard.press('Escape');
+  await panel(page).waitFor({ state: 'detached', timeout: 5000 });
+  check(
+    'closed, New and Drafts are back, the focus on Signboards',
+    await waitFor(() => corner.evaluate((el) => el === document.activeElement), 3000),
+  );
+
+  await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+  await page.getByRole('menuitem', { name: /^Signboard/ }).click();
+  await panel(page)
+    .getByTestId('new-signboard-file')
+    .setInputFiles({
+      name: 'miranda.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(svg('MIRANDA')),
+    });
+  await panel(page).getByRole('textbox', { name: 'Name' }).fill('Miranda');
+  await panel(page).getByRole('combobox', { name: 'Add a hintuan area' }).fill('miranda');
+  await page.keyboard.press('Enter');
+  await panel(page).getByRole('button', { name: 'Save signboard' }).click();
+  await panel(page).getByRole('searchbox').waitFor({ timeout: 5000 });
+  const made = db.tables.signboard.find((s) => s.name === 'Miranda');
+  const on = db.tables.signboard_stop.filter((l) => l.signboard_id === made?.id);
+  check(
+    'New makes a signboard on the whole area, back in the list, with no route changed',
+    isList(on.map((l) => l.stop_id).sort(), [QUIAPO, MIRANDA].sort()) &&
+      (await waitFor(async () => (await panel(page).innerText()).includes('Miranda'), 3000)) &&
+      db.tables.draft.length === 0,
+    JSON.stringify(on),
   );
   await page.close();
 }

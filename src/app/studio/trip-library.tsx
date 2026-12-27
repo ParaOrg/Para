@@ -5,7 +5,7 @@ import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots'
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
-  SignboardLibrary,
+  RouteSignboardLibrary,
   useSignboardLibrary,
   type SignboardLibraryDoor,
 } from '@/features/studio';
@@ -37,7 +37,7 @@ export function TripLibrary({
     <>
       {children(library, screen !== null)}
       {screen && (
-        <SignboardLibrary
+        <RouteSignboardLibrary
           library={library}
           screen={screen}
           direction={direction}

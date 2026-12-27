@@ -24,6 +24,8 @@ interface NewMenuProps {
   /** Start from an old Para route (.scratch/old-para-routes); without it, not offered. */
   onNewFromOldPara?: () => void;
   onNewHotspot: (kind: HotspotKind) => void;
+  /** Without it, signed out, a signboard is not offered. */
+  onNewSignboard?: () => void;
 }
 
 /**
@@ -38,21 +40,23 @@ export function NewMenu({
   onNewFromOsm,
   onNewFromOldPara,
   onNewHotspot,
+  onNewSignboard,
 }: NewMenuProps) {
   const menuId = useId();
   const { rootRef, triggerRef, menuRef, handleMenuKeyDown } = useNewMenu(isOpen, onOpenChange);
   const isWide = useMedia('(width >= 40rem)');
-  // The "start from" choices, each offered only when its handler is given.
-  const startFrom: Partial<Record<NewChoice, () => void>> = {
+  // Offered only when its handler is given.
+  const onlyIfGiven: Partial<Record<NewChoice, () => void>> = {
     osm: onNewFromOsm,
     'old-para': onNewFromOldPara,
+    signboard: onNewSignboard,
   };
 
   const handleChoose = (choice: NewChoice) => {
     onOpenChange(false);
     if (choice === 'route') onNewRoute();
-    else if (choice === 'osm' || choice === 'old-para') startFrom[choice]?.();
-    else onNewHotspot(choice);
+    else if (choice === 'terminal' || choice === 'hintuan') onNewHotspot(choice);
+    else onlyIfGiven[choice]?.();
   };
   // In the sheet Tab goes on to its ✕, as in any dialog; from the menu it leaves and closes it.
   const handleSheetKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -63,7 +67,7 @@ export function NewMenu({
     <NewMenuList
       id={menuId}
       ref={menuRef}
-      isOffered={(choice) => !(choice in startFrom) || !!startFrom[choice]}
+      isOffered={(choice) => !(choice in onlyIfGiven) || !!onlyIfGiven[choice]}
       onChoose={handleChoose}
       onKeyDown={isWide ? handleMenuKeyDown : handleSheetKeyDown}
     />

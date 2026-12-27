@@ -29,7 +29,7 @@
 }
 
 /*
- * New and Drafts stand on the map itself (Figma 66:4930), so they are lifted off it, which the flat
+ * New, Drafts and Signboards stand on the map itself (Figma 66:4930), so they are lifted off it, which the flat
  * Button is not; New stays pressed while its menu is open.
  */
 [data-app='studio'] [data-start-here] [data-button] {
@@ -42,6 +42,19 @@
 }
 [data-app='studio'] [data-start-here] [data-button='primary'][aria-expanded='true'] {
   background: var(--para-action-primary-pressed);
+}
+
+/*
+ * On a phone the three of them, signed in, run along the foot nearly from side to side: the
+ * credits' ⓘ (studio-drawing.css) and the scale stand over them.
+ */
+@media (width < 40rem) {
+  [data-app='studio'] [data-map-box]:has(> :not([inert]) > [data-start-here] > :nth-child(3)) {
+    --start-at-foot: calc(4.25rem + env(safe-area-inset-bottom));
+    & .maplibregl-ctrl-bottom-left {
+      bottom: var(--start-at-foot);
+    }
+  }
 }
 
 /* Try again on the map's own failure card (makeStudioMapLoader): Secondary, its word alone, where
