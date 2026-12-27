@@ -46,13 +46,14 @@
 
 /*
  * On a phone the three of them, signed in, run along the foot nearly from side to side: the
- * credits' ⓘ (studio-drawing.css) and the scale stand over them.
+ * credits' ⓘ (studio-drawing.css) and the scale stand over them. The ⓘ keeps clear of the home bar
+ * by itself, so only what its own 12 px did not already cover of the bar is added to it here.
  */
 @media (width < 40rem) {
   [data-app='studio'] [data-map-box]:has(> :not([inert]) > [data-start-here] > :nth-child(3)) {
-    --start-at-foot: calc(4.25rem + env(safe-area-inset-bottom));
+    --start-at-foot: calc(4.25rem + min(env(safe-area-inset-bottom), 0.75rem));
     & .maplibregl-ctrl-bottom-left {
-      bottom: var(--start-at-foot);
+      bottom: calc(4.25rem + env(safe-area-inset-bottom));
     }
   }
 }

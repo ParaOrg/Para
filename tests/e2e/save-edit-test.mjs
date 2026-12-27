@@ -744,13 +744,16 @@ const overlap = (a, z) =>
   a.y < z.y + z.height &&
   z.y < a.y + a.height;
 const phoneInfo = await rect(phone.getByRole('button', { name: 'Map data sources' }));
+const phoneSignboards = await rect(phone.getByRole('button', { name: 'Signboards', exact: true }));
 check(
-  "phone: the map's ⓘ sits at the bottom left, just clear of the home bar",
+  "phone: the map's ⓘ sits at the left, 12 px over New, Drafts and Signboards, which clear the home bar",
   !!phoneInfo &&
+    !!phoneSignboards &&
     Math.abs(phoneInfo.x - 12) < 1 &&
-    Math.abs(844 - (phoneInfo.y + phoneInfo.height) - 34) < 1 &&
+    Math.abs(phoneSignboards.y - (phoneInfo.y + phoneInfo.height) - 12) < 1 &&
+    phoneSignboards.y + phoneSignboards.height <= 844 - 34 &&
     !(await phone.locator('.maplibregl-ctrl-attrib').isVisible()),
-  JSON.stringify(phoneInfo),
+  JSON.stringify({ phoneInfo, phoneSignboards }),
 );
 // The Studio bar clears the notch itself, 48 under it, so the map's own offsets must not add it
 // again; on a phone its views fold into one menu button beside "Studio".
