@@ -68,4 +68,8 @@
     outline: 2px solid var(--para-border-focus);
     outline-offset: 2px;
   }
+  /* The map fills a box that clips a ring drawn around it. */
+  :root[data-app='studio'] .maplibregl-canvas:focus-visible {
+    outline-offset: -4px;
+  }
 }
