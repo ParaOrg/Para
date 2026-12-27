@@ -7,7 +7,7 @@ import { LibraryMarks } from './library-marks';
 import { PictureBox } from './picture-box';
 import { SignboardFields } from './signboard-fields';
 import { SignboardFormFoot } from './signboard-form-foot';
-import type { SignboardRoute } from './signboard-routes';
+import { routeCount, type SignboardRoute } from './signboard-routes';
 import { SignboardRoutesList } from './signboard-routes-list';
 import { SignboardWaySwitch, type WaySwitch } from './signboard-way-switch';
 import { TakeOutDialog } from './take-out-dialog';
@@ -70,10 +70,10 @@ export function SignboardPage({
         testId="card"
         label={signboard.name}
         title={signboard.name}
+        smallLine={`On ${routeCount(routes.length)}`}
         backLabel="Back"
         onBack={onDone}
         opensAt="full"
-        closesOnPull={false}
         menu={
           <MenuButton
             label="More"

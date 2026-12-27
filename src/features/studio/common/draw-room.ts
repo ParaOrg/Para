@@ -21,6 +21,10 @@ const PHONE_FOOT_PX = 236;
  * strip's note over the strip, which takes two lines on the narrowest phone.
  */
 const PHONE_OPEN_FOOT_PX = 524;
+/** The strip over a small bar, with the gaps round it: the room under a line is the bar's and this. */
+const PHONE_STRIP_PX = 88;
+/** A form's sheet pulled down to its bar (SheetBar); a card's behind the drawing is not the drawing's. */
+const SMALL_SHEET = '[data-fold-host] [data-sheet-small]';
 /** What a phone's screen keeps at its top, where the map runs under it while something is drawn. */
 const SCREEN_TOP = '--screen-top-inset';
 /** How far the map's tools reach in from a phone's right edge, down from the map's top. */
@@ -53,12 +57,19 @@ export const roomOffset = (map: MapLibreMap): [number, number] => [
   -footRoom(map) / 2,
 ];
 
+/** The room a phone's sheet leaves a drawn line at the map's foot. */
+function phoneFoot(map: MapLibreMap, isSheetOpen: boolean): number {
+  const host = map.getContainer().closest('[data-draw-host]');
+  if (host?.querySelector(SMALL_SHEET)) return footRoom(map) + PHONE_STRIP_PX;
+  return isSheetOpen ? PHONE_OPEN_FOOT_PX : PHONE_FOOT_PX;
+}
+
 /**
  * Room for a drawn line whole, `margin` clear of the map's edges and of the drawing's panel.
- * `isSheetOpen`: on a phone its sheet opens with the drawing.
+ * `isSheetOpen`: on a phone its sheet opens with the drawing. One pulled down to its small bar
+ * leaves the line that much more of the map.
  */
 export function drawingPadding(map: MapLibreMap, margin: number, isSheetOpen = false): FitPadding {
-  const phoneFoot = isSheetOpen ? PHONE_OPEN_FOOT_PX : PHONE_FOOT_PX;
   const { clientWidth, clientHeight } = map.getContainer();
   const width = pxOf(map, PANEL_WIDTH);
   // Its own width where it is not on the page yet: the camera moves as the drawing begins.
@@ -71,7 +82,9 @@ export function drawingPadding(map: MapLibreMap, margin: number, isSheetOpen = f
     top: isPhone ? margin + pxOf(map, SCREEN_TOP) : margin,
     right: margin,
     left: Math.min(margin + panel, Math.max(margin, clientWidth - 2 * margin)),
-    bottom: isPhone ? Math.min(phoneFoot, Math.max(margin, clientHeight - 2 * margin)) : margin,
+    bottom: isPhone
+      ? Math.min(phoneFoot(map, isSheetOpen), Math.max(margin, clientHeight - 2 * margin))
+      : margin,
   };
 }
 

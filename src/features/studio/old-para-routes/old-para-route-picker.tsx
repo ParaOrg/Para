@@ -11,6 +11,7 @@ import { oldParaRoutesNear, searchOldParaRoutes } from './search-old-para-routes
 import { useOldParaRouteIndexQuery } from './use-old-para-route-index-query';
 import type { RouteLine } from '../osm-routes/seed-points';
 import { StartPickerField } from '../osm-routes/start-picker-field';
+import { startPickerLine } from '../osm-routes/start-picker-line';
 import { StartPickerNear } from '../osm-routes/start-picker-near';
 import { StartPickerResults, type StartPickerRow } from '../osm-routes/start-picker-results';
 import { StartPickerSheet } from '../osm-routes/start-picker-sheet';
@@ -71,10 +72,20 @@ export function OldParaRoutePicker({
     if (centre) picker.showNear(oldParaRoutesNear(centre, routes));
   };
 
+  const smallLine = startPickerLine({
+    words: WORDS,
+    status: index.status,
+    query,
+    isAsked: picker.isAsked,
+    found: results.length,
+    chosen: chosen && chosen.name,
+  });
+
   return (
     <>
       <StartPickerSheet
         title="Start from an old Para route"
+        smallLine={smallLine}
         backLabel={chosen ? 'Back to the list' : 'Close'}
         onBack={chosen ? picker.unchoose : onClose}
         ref={sheetRef}

@@ -4,6 +4,7 @@ import { DraftLockNotice } from './draft-lock-notice';
 import { draftedRouteOf, draftNameOf } from './drafted-route';
 import { DraftedRouteFields } from './drafted-route-fields';
 import { FormFacts } from './form-facts';
+import { heldWords } from './panel-small-words';
 import { RouteStatusPill } from './route-status-pill';
 import { useDraftRowLock } from './use-draft-lock';
 import { useStoredDraft } from './use-stored-draft';
@@ -12,13 +13,12 @@ import { ReadingSheet } from '../common/reading-sheet';
 import type { DraftRow } from '../data/review-schema';
 import { LinePreview } from '../maps/line-preview';
 
-/** A phone's sheet opens on who has it and where it runs, under the map that shows its line. */
-const OPENS_AT = 0.45;
-
 interface HeldDraftPanelProps {
   map: MapLibreMap | null;
   /** Another editor's draft of a route with no approved row: it has no card to open. */
   draft: DraftRow;
+  /** A new value each time it is tapped, which opens its small sheet. */
+  chosen?: unknown;
   /** The places' names, for its ends and its title (useDraftPlaces). */
   places: ReadonlyMap<string, string>;
   /** Approved or discarded: the map's routes and places are read again. */
@@ -31,7 +31,14 @@ interface HeldDraftPanelProps {
  * says, all of it locked, and its ends on the map. Any editor may approve it as it stands; Discard
  * waits until it has gone 7 days without a change.
  */
-export function HeldDraftPanel({ map, draft, places, onSettled, onClose }: HeldDraftPanelProps) {
+export function HeldDraftPanel({
+  map,
+  draft,
+  chosen,
+  places,
+  onSettled,
+  onClose,
+}: HeldDraftPanelProps) {
   const { lock: known, retry } = useDraftRowLock(draft);
   const lock = known ?? { state: 'checking' as const };
   const handleSettled = () => {
@@ -47,6 +54,7 @@ export function HeldDraftPanel({ map, draft, places, onSettled, onClose }: HeldD
   const route = draftedRouteOf(draft, places);
   const title = draftNameOf(draft, places);
   const isBusy = stored.isApproving || stored.isDiscarding;
+  const small = heldWords(lock, title);
   const isAnothers = lock.state === 'other';
   return (
     <div data-testid="held-draft" data-map-foot-card className="contents">
@@ -54,9 +62,11 @@ export function HeldDraftPanel({ map, draft, places, onSettled, onClose }: HeldD
         testId="card"
         label={title}
         title={title}
+        smallTitle={small.title}
+        smallLine={small.line}
         backLabel="Back"
+        chosen={chosen}
         onBack={onClose}
-        opensAt={OPENS_AT}
         foot={
           <div className="flex w-full gap-2 *:flex-1">
             <BusyButton

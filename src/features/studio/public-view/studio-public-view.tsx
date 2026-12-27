@@ -8,6 +8,7 @@ import { cn } from '@/shared/utils/cn';
 import { PublicPanel } from './public-panel';
 import { nowState, waitingState } from './publication-states';
 import { PublishedNow } from './published-now';
+import { nowLine, waitingLine } from './published-words';
 import { useKeptFocus } from './use-kept-focus';
 import { useReturnFocus } from './use-return-focus';
 import { WaitingList, waitingKey } from './waiting-list';
@@ -71,6 +72,8 @@ export function StudioPublicView({ map, directions, hotspots, onLook }: StudioPu
     setChosen(null);
   };
   const height = { snap, onSnap: setSnap };
+  const publishedNow = nowState(query);
+  const waitingNow = waitingState(query);
 
   return (
     <section
@@ -98,12 +101,13 @@ export function StudioPublicView({ map, directions, hotspots, onLook }: StudioPu
       <PublicPanel
         ref={nowRef}
         title="What commuters see now"
+        smallLine={nowLine(publishedNow)}
         hidden={isWaitingOpen}
         fold={fold}
         height={height}
       >
         <PublishedNow
-          state={nowState(query)}
+          state={publishedNow}
           isReloading={isReloading}
           onReload={() => void handleReload()}
           onOpenWaiting={() => setIsWaitingOpen(true)}
@@ -114,12 +118,13 @@ export function StudioPublicView({ map, directions, hotspots, onLook }: StudioPu
         <PublicPanel
           ref={panelRef}
           title="Waiting for tonight’s publish"
+          smallLine={waitingLine(waitingNow)}
           onBack={handleBack}
           fold={fold}
           height={height}
         >
           <WaitingList
-            state={waitingState(query)}
+            state={waitingNow}
             chosen={chosen}
             onChoose={(next) =>
               setChosen((now) => (now === waitingKey(next) ? null : waitingKey(next)))

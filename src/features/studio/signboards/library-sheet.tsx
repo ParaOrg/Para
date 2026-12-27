@@ -7,6 +7,7 @@ import { LibraryList } from './library-list';
 import { PanelEmpty } from '../common/panel-empty';
 import { ReadingSheet } from '../common/reading-sheet';
 import { RowsLoading } from '../common/rows-loading';
+import { counted } from '../common/small-words';
 import type { Signboard } from '../data/signboard-library-read';
 import { AddIcon } from '../panels/new-menu-icons';
 
@@ -22,11 +23,13 @@ interface LibrarySheetProps extends Omit<ComponentProps<typeof LibraryList>, 'si
 
 /** The library's own panel: its list, or that it is being read or can't be (Figma 69:765, 69:1247). */
 export function LibrarySheet({ signboards, onRetry, hidden, onBack, ...list }: LibrarySheetProps) {
+  const unread = onRetry ? 'Couldn’t read the signboards' : 'Loading signboards…';
   return (
     <ReadingSheet
       testId="card"
       label="Signboards"
       title="Signboards"
+      smallLine={signboards ? counted(signboards.length, 'signboard') : unread}
       backLabel="Back"
       onBack={onBack}
       hidden={hidden}

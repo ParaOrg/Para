@@ -1,7 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useEffect } from 'react';
 
-import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import { RideMarks } from '@/features/routes/map/ride-marks';
 import { openPlaceOf, openTripOf } from '@/features/routes/map/route-card-slots';
 import type { RouteCardsState } from '@/features/routes/map/use-route-cards';
@@ -24,6 +22,7 @@ import {
 import { PlaygroundDraftTrip } from './playground-draft-trip';
 import { StudioTrip } from './studio-trip';
 import { useIsInView } from './use-is-in-view';
+import { useOpenOnTap } from './use-open-on-tap';
 
 interface PlaygroundCardsProps {
   map: MapLibreMap | null;
@@ -62,9 +61,7 @@ export function PlaygroundCards({
 }: PlaygroundCardsProps) {
   const { cards, camera } = routeCards;
   const { overviewButton } = camera;
-  const { setIdleSnap } = cards;
-  // On a phone the first sheet a tap opens rests at about half, whatever was tapped.
-  useEffect(() => setIdleSnap(TRIP_OPENS_AT), [setIdleSnap]);
+  useOpenOnTap(map, cards);
   const trip = openTripOf(saved, routeCards);
   const place = openPlaceOf(saved, hotspots, routeCards);
   const framed = saved.selected ? [saved.selected] : cards.choosing ? saved.candidates : [];

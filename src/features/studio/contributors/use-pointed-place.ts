@@ -11,6 +11,7 @@ export type PointedBy = 'mouse' | 'focus';
 interface Opened {
   key: string;
   isByKeyboard: boolean;
+  openings: number;
 }
 
 /**
@@ -26,7 +27,7 @@ export function usePointedPlace(way: readonly WayPoint[]) {
 
   const open = useCallback((key: string, isByKeyboard = false) => {
     window.clearTimeout(resting.current);
-    setOpened({ key, isByKeyboard });
+    setOpened((was) => ({ key, isByKeyboard, openings: (was?.openings ?? 0) + 1 }));
   }, []);
   const point = useCallback(
     (key: string | null, by: PointedBy) => {
@@ -48,6 +49,8 @@ export function usePointedPlace(way: readonly WayPoint[]) {
   return {
     lit: find(pointedKey) ?? openPlace,
     openPlace,
+    /** Counts the cards opened, the same place's again too; 0 with none open. */
+    openings: openPlace && opened ? opened.openings : 0,
     /** The open card was asked for with the keyboard, and takes the focus. */
     isByKeyboard: opened?.isByKeyboard ?? false,
     point,

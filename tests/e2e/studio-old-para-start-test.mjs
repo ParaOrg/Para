@@ -111,7 +111,7 @@ await result.first().waitFor();
 check(
   '  the Para ID finds the route, with its mode and whether it was verified',
   (await result.count()) === 1 &&
-    (await result.first().innerText()).includes('Jeepney · PARA-9001 · Unverified'),
+    (await result.first().innerText()).includes('Jeep · PARA-9001 · Unverified'),
 );
 await field.fill('Katipunan');
 check(

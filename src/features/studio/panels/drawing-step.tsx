@@ -7,6 +7,7 @@ import { cn } from '@/shared/utils/cn';
 import { BroughtBackNotice } from './brought-back-notice';
 import { DrawHeader } from './draw-header';
 import { DrawSummary } from './draw-summary';
+import { DrawingBar } from './drawing-bar';
 import { DrawingOriginContext } from './drawing-origin';
 import { countedPoints, drawingTitle, lineBetween } from './drawing-title';
 import { DrawnLineSections, type DrawnLine } from './drawn-line-sections';
@@ -18,6 +19,7 @@ import type { OtherStart } from './start-choices';
 import { StraightNotice } from './straight-notice';
 import { useLinePoints } from './use-line-points';
 import type { useSavePanel } from './use-save-panel';
+import { SheetBody } from '../common/sheet-body';
 import { lineRuns } from '../drawing/line-runs';
 import { distanceAlong } from '../drawing/point-places';
 
@@ -90,6 +92,7 @@ export function DrawingStep({
           : 'gap-6 p-4 lg:p-5',
       )}
     >
+      <DrawingBar draw={draw} start={start} end={end} isLoop={isLoop} />
       <DrawHeader
         id={headingId}
         title={drawingTitle({ isEdit, isReturnTrip, isLoop, ikotName: signboard, isPhone })}
@@ -98,10 +101,10 @@ export function DrawingStep({
         isReturnTrip={isReturnTrip}
         onClose={onLeave}
       />
-      <div inert={isUnderCard} className="contents">
+      <SheetBody isCovered={isUnderCard}>
         {isPhone && <SheetToggle isOpen={isOpen} onOpenChange={setIsOpen} />}
         <BroughtBackNotice draw={draw} />
-        {isListShown && lineSource}
+        {isListShown && lineSource?.section}
         {isListShown ? (
           <DrawnLineSections
             draw={draw}
@@ -141,7 +144,7 @@ export function DrawingStep({
             />
           </div>
         )}
-      </div>
+      </SheetBody>
     </div>
   );
 }

@@ -1,10 +1,12 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
 import type { BoxStep } from './box-step';
 import { FoldTab } from '../common/fold-tab';
+import { SheetBody } from '../common/sheet-body';
 import { SheetGrip } from '../common/sheet-grip';
+import { SMALL_FRAME, SmallSheetContext, useSmallSheet } from '../common/small-sheet';
 import { useDrawRoom } from '../common/use-draw-room';
 import { useFold } from '../common/use-fold';
 
@@ -45,29 +47,39 @@ export function HotspotFormFrame({
 }: HotspotFormFrameProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const { isFolded, topPx, tabRef, fold, unfold } = useFold(step);
-  const [isTall, setIsTall] = useState(false);
   useDrawRoom(frameRef, isPhone ? 'foot' : 'left');
 
-  const isLow = step === 'details' && isPlacing;
-  const height = SHEET_HEIGHT[isTall && !isLow ? 'tall' : 'low'];
-  const hasGrip = isPhone && step === 'details' && !isLow;
+  const canBeTall = step === 'details' && !isPlacing;
+  const sheet = useSmallSheet(isPhone, canBeTall ? step : `${step}: low`);
+  const height = SHEET_HEIGHT[sheet.had === 'full' && canBeTall ? 'tall' : 'low'];
   return (
     <div
       ref={frameRef}
       data-fold-host
       data-testid={isPhone ? undefined : 'sidebar'}
-      className={isPhone ? cn(SHEET, height) : cn(FLOATING, isFolded && 'left-0! w-0!')}
+      className={
+        isPhone
+          ? cn(SHEET, sheet.isSmall ? SMALL_FRAME : height)
+          : cn(FLOATING, isFolded && 'left-0! w-0!')
+      }
     >
       {/* One card for both screens, or turning the screen would lose what was typed. */}
       <div
         className={cn(
           CARD,
-          isPhone ? 'rounded-t-3xl' : 'overflow-clip rounded-2xl',
+          isPhone ? 'relative rounded-t-3xl' : 'overflow-clip rounded-2xl',
+          sheet.isSmall && 'overflow-clip',
           isFolded ? 'hidden' : 'flex',
         )}
       >
-        {hasGrip && <SheetGrip isTall={isTall} onTallChange={setIsTall} />}
-        {children}
+        <SmallSheetContext value={sheet}>
+          {isPhone && (
+            <SheetBody>
+              <SheetGrip hasFull={canBeTall} />
+            </SheetBody>
+          )}
+          {children}
+        </SmallSheetContext>
       </div>
       {!isPhone && (
         <FoldTab

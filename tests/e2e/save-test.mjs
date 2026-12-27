@@ -566,7 +566,7 @@ check(
   await newPanel.waitFor({ state: 'detached' });
   await openSettings();
   await settings.getByText('Follow streets').click();
-  await vehicle.selectOption({ label: 'Jeepney' });
+  await vehicle.selectOption({ label: 'Jeep' });
   const labels = (within) => within.getByRole('switch', { name: 'Location Labels' });
   const stateOf = (within) => labels(within).getAttribute('aria-checked');
   const labelsAtFirst = await stateOf(settings);

@@ -1,11 +1,13 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
 import type { DrawStep } from './draw-step';
 import { FLOATING, FLOATING_AWAY } from '../common/floating-look';
 import { FoldTab } from '../common/fold-tab';
+import { SheetBody } from '../common/sheet-body';
 import { SheetGrip } from '../common/sheet-grip';
+import { SMALL_FRAME, SmallSheetContext, useSmallSheet } from '../common/small-sheet';
 import { useDrawRoom } from '../common/use-draw-room';
 import { useFold } from '../common/use-fold';
 
@@ -32,7 +34,7 @@ const SHEET_HEIGHT = {
 const TALL_LIST =
   'has-[[data-needs-room]]:h-[calc(100%-5.5rem-env(safe-area-inset-top))] has-[[data-needs-room]]:max-h-none';
 const SHEET_CARD =
-  'flex min-h-0 w-full flex-col rounded-t-3xl bg-para-surface-raised font-sn-pro text-para-text-primary shadow-large';
+  'relative flex min-h-0 w-full flex-col rounded-t-3xl bg-para-surface-raised font-sn-pro text-para-text-primary shadow-large';
 
 /**
  * What holds a route's form while it is drawn (the studio's Figma, D1 and E1): a panel floating
@@ -44,24 +46,34 @@ const SHEET_CARD =
 export function RouteFormFrame({ step, isPhone, children }: RouteFormFrameProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const { isFolded, topPx, tabRef, fold, unfold } = useFold(step);
-  const [isTall, setIsTall] = useState(false);
+  const sheet = useSmallSheet(isPhone, step);
   useDrawRoom(frameRef, isPhone ? 'foot' : 'left');
 
-  const height = SHEET_HEIGHT[step === 'drawing' ? 'drawing' : isTall ? 'tall' : 'low'];
+  const height =
+    SHEET_HEIGHT[step === 'drawing' ? 'drawing' : sheet.had === 'full' ? 'tall' : 'low'];
+  const phoneHeight = sheet.isSmall ? SMALL_FRAME : cn(height, TALL_LIST);
   return (
     <div
       ref={frameRef}
       data-fold-host
       data-testid={isPhone ? undefined : 'sidebar'}
-      className={isPhone ? cn(SHEET, height, TALL_LIST) : cn(FLOATING, isFolded && FLOATING_AWAY)}
+      className={isPhone ? cn(SHEET, phoneHeight) : cn(FLOATING, isFolded && FLOATING_AWAY)}
     >
-      <div hidden={isFolded} className={isPhone ? SHEET_CARD : FLOATING_CARD}>
-        {isPhone && step === 'details' && (
-          <div className="shrink-0 group-has-[[data-needs-room]]/sheet:pointer-events-none group-has-[[data-needs-room]]/sheet:invisible">
-            <SheetGrip isTall={isTall} onTallChange={setIsTall} />
-          </div>
-        )}
-        {children}
+      <div
+        hidden={isFolded}
+        className={cn(isPhone ? SHEET_CARD : FLOATING_CARD, sheet.isSmall && 'overflow-clip')}
+      >
+        <SmallSheetContext value={sheet}>
+          {isPhone && step === 'details' && (
+            <SheetBody>
+              {/* The list of places has a handle of its own: it is as tall as it goes. */}
+              <div className="shrink-0 group-has-[[data-needs-room]]/sheet:hidden">
+                <SheetGrip />
+              </div>
+            </SheetBody>
+          )}
+          {children}
+        </SmallSheetContext>
       </div>
       {!isPhone && (
         <FoldTab
