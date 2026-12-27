@@ -3,16 +3,21 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import { EntryPointsSection } from './entry-points-section';
 import { fitsItsWidth } from './sample-directions';
-import { PANEL } from './sheet';
 import { sampleEntryPoints, sampleStation, STATION_RING } from '../drawing/entry-points-story-data';
 
 const meta = {
   title: 'Features/Studio/EntryPointsSection',
   component: EntryPointsSection,
-  // The sidebar's own width, less its padding; with the `phone` parameter, the full-screen sheet.
+  // The sidebar's own width, less its padding; with the `phone` parameter, a phone's sheet.
   decorators: [
     (Story, { parameters }) => (
-      <div className={parameters.phone ? PANEL : 'w-87 bg-para-surface-default font-sn-pro'}>
+      <div
+        className={
+          parameters.phone
+            ? 'w-full max-w-96 bg-para-surface-default p-4 font-sn-pro'
+            : 'w-87 bg-para-surface-default font-sn-pro'
+        }
+      >
         <Story />
       </div>
     ),

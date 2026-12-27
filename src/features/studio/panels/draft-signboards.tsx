@@ -9,8 +9,6 @@ import { useDraftSignboardsQuery } from '../data/use-draft-signboards-query';
 
 interface DraftSignboardsProps {
   direction: DirectionRow;
-  /** A board added, moved or removed; the drafted list is read again either way. */
-  onChanged?: () => void;
 }
 
 /**
@@ -19,7 +17,7 @@ interface DraftSignboardsProps {
  * list would drop the boards the draft added. Shown only once the draft is
  * read, so nothing is changed on a list about to be replaced.
  */
-export function DraftSignboards({ direction, onChanged }: DraftSignboardsProps) {
+export function DraftSignboards({ direction }: DraftSignboardsProps) {
   const client = useQueryClient();
   const drafted = useDraftSignboardsQuery(direction.routeId, direction.id);
   if (drafted.isPending) return <DraftSignboardsNotice state="loading" />;
@@ -27,7 +25,6 @@ export function DraftSignboards({ direction, onChanged }: DraftSignboardsProps) 
     return <DraftSignboardsNotice state="error" onRetry={() => void drafted.refetch()} />;
   const handleChanged = () => {
     void client.invalidateQueries({ queryKey: reviewKeys.draftOf('route', direction.routeId) });
-    onChanged?.();
   };
   return (
     <SignboardEditor

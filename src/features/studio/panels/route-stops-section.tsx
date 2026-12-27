@@ -1,4 +1,4 @@
-import { Fragment, useId, type ReactNode } from 'react';
+import { Fragment, useId } from 'react';
 
 import { PAST_END_WORDS } from '@/features/routes/model/trip-timeline';
 import { EndIcon, HintuanIcon, StartIcon } from '@/shared/ui/route-icons';
@@ -16,8 +16,6 @@ interface RouteStopsSectionProps {
   title?: string;
   /** How many of them to list, from the first. */
   shownCount?: number;
-  /** Said in the list's place when the line passes nothing. */
-  empty?: ReactNode;
   testId?: string;
 }
 
@@ -47,7 +45,6 @@ export function RouteStopsSection({
   onStop,
   title = 'Stops',
   shownCount = stops.length,
-  empty = 'No stops yet. Hintuans along the line show here.',
   testId = 'route-stops',
 }: RouteStopsSectionProps) {
   const heading = useId();
@@ -62,7 +59,9 @@ export function RouteStopsSection({
         {title}
       </h3>
       {stops.length === 0 ? (
-        <p className="text-sm/5 text-para-text-secondary">{empty}</p>
+        <p className="text-sm/5 text-para-text-secondary">
+          No stops yet. Hintuans along the line show here.
+        </p>
       ) : (
         <ol data-testid={testId} className="flex w-full flex-col">
           {stops.slice(0, shownCount).map((stop, i) => {

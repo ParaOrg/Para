@@ -6,7 +6,6 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 import { groupBySignboard } from './hotspot-checks';
 import { PassesThrough } from './passes-through';
 import { sampleDirection } from './sample-directions';
-import { PANEL } from './sheet';
 
 /** One route's two ways, under its name. Sample directions only, not read from Supabase. */
 function route(from: string, to: string): DirectionRow[] {
@@ -23,7 +22,7 @@ const meta = {
   component: PassesThrough,
   decorators: [
     (Story) => (
-      <div className={PANEL}>
+      <div className="w-full max-w-96 bg-para-surface-default p-4 font-sn-pro">
         <Story />
       </div>
     ),

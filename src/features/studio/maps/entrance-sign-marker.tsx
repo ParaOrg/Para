@@ -1,7 +1,6 @@
 import type { ComponentPropsWithRef } from 'react';
 
 import { EntranceSign } from '@/features/routes/cards/entrance-sign';
-import type { EntranceSignSize } from '@/features/routes/cards/entrance-sign-svg';
 import type { Entrance } from '@/features/routes/model/entrance';
 import { cn } from '@/shared/utils/cn';
 
@@ -16,7 +15,6 @@ interface EntranceSignMarkerProps extends Omit<
   | 'disabled'
 > {
   entrance: Entrance;
-  size?: EntranceSignSize;
   /** Picked, or being dragged: the brand's frame. */
   isSelected?: boolean;
 }
@@ -34,7 +32,6 @@ const FRAME = {
  */
 export function EntranceSignMarker({
   entrance,
-  size,
   isSelected = false,
   ...button
 }: EntranceSignMarkerProps) {
@@ -49,7 +46,7 @@ export function EntranceSignMarker({
         isSelected ? FRAME.selected : FRAME.rest,
       )}
     >
-      <EntranceSign entrance={entrance} size={size} />
+      <EntranceSign entrance={entrance} />
     </button>
   );
 }
