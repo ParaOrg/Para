@@ -2,8 +2,8 @@
 // (lib/save-studio.mjs): a route's life, from two hintuans and its first save
 // to its delete and its redraw. Every save is a draft, and the stand-in
 // approves it (approveAll) before the next step, as an editor's Approve
-// would. One of three parts, each a CI job of its own; save-ikot-test and
-// save-edit-test are the others.
+// would. One of four parts, each a CI job of its own; save-ikot-test,
+// save-edit-test and save-approve-test are the others.
 //
 //   npm run dev                          (in another terminal)
 //   node tests/e2e/save-test.mjs         # against http://localhost:5173
