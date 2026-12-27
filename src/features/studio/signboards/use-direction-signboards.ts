@@ -24,6 +24,8 @@ export interface DirectionBoards {
   status: 'ready';
   shown: readonly ShownSignboard[];
   offered: readonly Signboard[];
+  /** Every signboard of the library at a place it passes, on or off, in the order it passes them. */
+  fitting: readonly Signboard[];
   /** The hotspots it passes, its two ends among them, in the order it reaches them. */
   passed: readonly Hotspot[];
   /** Why the last change was refused; null once another is made. */
@@ -107,6 +109,7 @@ export function useDirectionSignboards(
     status: 'ready',
     shown,
     offered: offeredSignboards(shown, signboards, passed, hotspots),
+    fitting: offeredSignboards([], signboards, passed, hotspots),
     passed,
     problem: refusal?.directionId === direction.id ? refusal.text : null,
     lockedReason: lock && lockedReason(lock),

@@ -78,7 +78,11 @@ export { useRouteStarts, type RouteStarts } from './panels/use-route-starts';
 export { RouteSignboardLibrary } from './signboards/route-signboard-library';
 export { SignboardLibrary } from './signboards/signboard-library';
 export { useLibraryBack } from './signboards/library-back';
-export { useSignboardLibrary, type SignboardLibraryDoor } from './signboards/use-signboard-library';
+export {
+  isLibraryInPlace,
+  useSignboardLibrary,
+  type SignboardLibraryDoor,
+} from './signboards/use-signboard-library';
 export { StudioPublicView } from './public-view/studio-public-view';
 export { StudioContributors } from './contributors/studio-contributors';
 export { ContributionHint } from './contributors/actions/contribution-hint';

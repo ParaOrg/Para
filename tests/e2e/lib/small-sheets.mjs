@@ -124,20 +124,22 @@ export function smallSheets(page, cdp) {
       return Math.min(...shown);
     });
   const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-  const drag = async ([x, y], [toX, toY]) => {
+  /** `restMs`: held still that long before it lifts, for a sheet let go at speed coasts on. */
+  const drag = async ([x, y], [toX, toY], restMs = 0) => {
     await touch('touchStart', [{ x, y, id: 0 }]);
     for (let i = 1; i <= 12; i++) {
       const at = { x: x + ((toX - x) * i) / 12, y: y + ((toY - y) * i) / 12, id: 0 };
       await touch('touchMove', [at]);
       await page.waitForTimeout(16);
     }
+    await page.waitForTimeout(restMs);
     await touch('touchEnd', []);
     await page.waitForTimeout(800);
   };
   /** The sheet taken by its handle and moved by `dy`. */
-  const pull = async (dy) => {
+  const pull = async (dy, restMs) => {
     const [x, y] = [page.viewportSize().width / 2, (await top()) + 10];
-    await drag([x, y], [x, Math.min(page.viewportSize().height - 2, y + dy)]);
+    await drag([x, y], [x, Math.min(page.viewportSize().height - 2, y + dy)], restMs);
   };
   const pullDown = () => pull(600);
   /** The bar pressed on its words, away from its arrow. */
@@ -231,7 +233,7 @@ export async function checkSmallSheets(browser, phone, check) {
     `${await top()}, was ${half}`,
   );
   await pullDown();
-  await sheet.pull(-150);
+  await sheet.pull(-150, 150);
   check('and so does a short pull up', !(await isSmall()) && isNear(await top(), half));
   await pullDown();
   await look(ON_LINE, 15);

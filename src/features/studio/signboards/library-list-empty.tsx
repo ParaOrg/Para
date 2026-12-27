@@ -4,11 +4,9 @@ import { PanelEmpty } from '../common/panel-empty';
 import { StudioIcon } from '../common/studio-icon';
 
 type LibraryListEmptyProps =
-  | { reason: 'no-signboards'; onAdd: () => void }
-  | { reason: 'no-match'; search: string }
-  | { reason: 'all-have-areas' };
+  { reason: 'no-signboards'; onAdd: () => void } | { reason: 'no-match' };
 
-/** Why the library lists nothing (Figma 69:1124). */
+/** Why the library lists nothing (Figma 186:2230). */
 export function LibraryListEmpty(props: LibraryListEmptyProps) {
   switch (props.reason) {
     case 'no-signboards':
@@ -24,16 +22,8 @@ export function LibraryListEmpty(props: LibraryListEmptyProps) {
       return (
         <PanelEmpty
           icon={<MagnifierIcon />}
-          title={`No signboard matches “${props.search}”`}
-          detail="Try another name, or an area it belongs to."
-        />
-      );
-    case 'all-have-areas':
-      return (
-        <PanelEmpty
-          icon={<StudioIcon sign="picture" />}
-          title="Every signboard has an area"
-          detail="So every one is offered on the routes that pass it."
+          title="No signboard by that name"
+          detail="Check the spelling, or add it as a new signboard."
         />
       );
   }

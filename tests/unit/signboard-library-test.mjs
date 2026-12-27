@@ -1,7 +1,8 @@
 // The signboard library's rules: what a switch does to a direction's list of
 // files (signboard-list-change.ts), which signboards a way shows and is
 // offered (shown-signboards.ts), how the library is searched and its hotspots
-// chosen (signboard-places.ts), and which routes list one (signboard-routes.ts).
+// chosen (signboard-places.ts), the city it is in (signboard-cities.ts), and
+// which routes list one (signboard-routes.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -14,6 +15,10 @@ import {
   shownSignboards,
 } from '../../src/features/studio/signboards/shown-signboards.ts';
 import {
+  citiesOfSignboards,
+  groupedByCity,
+} from '../../src/features/studio/signboards/signboard-cities.ts';
+import {
   areaBoxes,
   boardsByPlace,
   boxToPointAt,
@@ -23,6 +28,7 @@ import {
   withPlaceToggled,
 } from '../../src/features/studio/signboards/signboard-places.ts';
 import {
+  boardDetail,
   byRoutes,
   routesListing,
   shownTo,
@@ -115,6 +121,77 @@ test('the library is searched by name or hotspot, accents and case aside', () =>
   assert.deepEqual(found('SM main'), ['SM Fairview']);
   assert.deepEqual(found('penafrancia'), ['Naga']);
   assert.equal(found('').length, 4);
+  // By its city too, which neither its name nor its hotspot says.
+  const cityOf = (s) => (s === pena ? 'Parañaque' : undefined);
+  const inCity = matchingSignboards([...LIBRARY, pena], HOTSPOTS, 'paranaque', cityOf);
+  assert.deepEqual(
+    inCity.map((s) => s.id),
+    ['Naga'],
+  );
+});
+
+const cityBox = (id, name, [west, south, east, north]) => ({
+  id,
+  name,
+  outline: {
+    type: 'MultiPolygon',
+    coordinates: [
+      [
+        [
+          [west, south],
+          [east, south],
+          [east, north],
+          [west, north],
+          [west, south],
+        ],
+      ],
+    ],
+  },
+});
+
+test('a signboard is in the city most of its hotspots stand in, and in no other', () => {
+  const at = (id, lng) => hotspot(id, id, { point: { type: 'Point', coordinates: [lng, 14] } });
+  const hotspots = [at('w1', 1), at('w2', 2), at('e1', 11), at('far', 50)];
+  const cities = [
+    cityBox('west', 'West', [0, 13, 5, 15]),
+    cityBox('east', 'East', [10, 13, 15, 15]),
+  ];
+  const boards = [
+    signboard('mostly west', ['a'], ['e1', 'w1', 'w2']),
+    signboard('as many in each', ['b'], ['w1', 'e1']),
+    signboard('outside', ['c'], ['far']),
+    signboard('no area', ['d']),
+  ];
+  const cityOf = citiesOfSignboards(boards, hotspots, cities);
+  assert.deepEqual(
+    boards.map((board) => cityOf.get(board.id)?.name ?? null),
+    ['West', 'East', null, null],
+  );
+});
+
+test('cities go by how many boards they have, then by name, and those with none are last', () => {
+  const boards = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ signboard: { id } }));
+  const city = (name) => ({ id: name.toLowerCase(), name });
+  const cityOf = new Map([
+    ['b', city('Pasig')],
+    ['c', city('Makati')],
+    ['d', city('Quezon City')],
+    ['e', city('Quezon City')],
+  ]);
+  const shape = (groups) => groups.map((g) => [g.key, g.boards.map((b) => b.signboard.id)]);
+  assert.deepEqual(shape(groupedByCity(boards, cityOf)), [
+    ['quezon city', ['d', 'e']],
+    ['makati', ['c']],
+    ['pasig', ['b']],
+    ['no-city', ['a']],
+  ]);
+  assert.deepEqual(shape(groupedByCity(boards.slice(1, 2), cityOf)), [['pasig', ['b']]]);
+});
+
+test("a card says a board's first area, how many more, and its routes", () => {
+  assert.equal(boardDetail(['sm-n', 'sm-s', 'tala'], HOTSPOTS, 3), 'SM Fairview +1 · 3 routes');
+  assert.equal(boardDetail(['sm-n', 'sm-s'], HOTSPOTS, 1), 'SM Fairview · 1 route');
+  assert.match(boardDetail([], HOTSPOTS, 2), /^No area yet · 2 routes$/);
 });
 
 test("a signboard's places are named once each, however many boxes they have", () => {

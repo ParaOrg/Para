@@ -5,6 +5,7 @@ import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots'
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
+  isLibraryInPlace,
   RouteSignboardLibrary,
   useSignboardLibrary,
   type SignboardLibraryDoor,
@@ -18,11 +19,11 @@ interface TripLibraryProps {
   direction: DirectionRow;
   directions: readonly DirectionRow[];
   hotspots: Pick<ReturnType<typeof useSavedHotspots<HotspotRow>>, 'hotspots' | 'hotspotsAlong'>;
-  /** The route's panel, `isBehind` the library while that is open. */
+  /** The route's panel, `isBehind` one of the library's while that has its place. */
   children: (library: SignboardLibraryDoor, isBehind: boolean) => ReactNode;
 }
 
-/** A route's panel, and the signboard library opened from it, which takes its place on the map. */
+/** A route's panel, and the signboard library opened from it. */
 export function TripLibrary({
   isPlayground,
   map,
@@ -35,7 +36,7 @@ export function TripLibrary({
   const { screen } = library;
   return (
     <>
-      {children(library, screen !== null)}
+      {children(library, isLibraryInPlace(screen))}
       {screen && (
         <RouteSignboardLibrary
           library={library}
