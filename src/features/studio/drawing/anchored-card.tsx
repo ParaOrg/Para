@@ -72,12 +72,12 @@ export function AnchoredCard({
     <div ref={roomRef} className={`pointer-events-none absolute z-10 ${ROOM[room]}`}>
       <div
         ref={cardRef}
-        className={`pointer-events-auto absolute ${WIDTH[room]} max-w-full rounded-2xl bg-bg-surface shadow-large`}
+        className={`pointer-events-auto absolute ${WIDTH[room]} max-w-full rounded-2xl bg-para-surface-default shadow-large`}
         // Until it has its place only see-through: hidden, it could not take the focus as it opens.
         style={place ? { left: place.left, top: place.top } : { opacity: 0 }}
       >
         {place && room === 'recording' && <Pointer place={place} />}
-        <div className="relative rounded-2xl bg-bg-surface">{children}</div>
+        <div className="relative rounded-2xl bg-para-surface-default">{children}</div>
       </div>
     </div>
   );
@@ -94,7 +94,7 @@ function Pointer({ place: { side, pointerAt } }: { place: CardPlace }) {
   return (
     <span
       aria-hidden
-      className={`absolute size-4 -translate-1/2 rotate-45 bg-bg-surface ${POINTER_EDGE[side]}`}
+      className={`absolute size-4 -translate-1/2 rotate-45 bg-para-surface-default ${POINTER_EDGE[side]}`}
       style={isAcross ? { left: pointerAt } : { top: pointerAt }}
     />
   );

@@ -9,7 +9,7 @@ const meta = {
   // At the sidebar's width, 348 inside its 16 each side.
   decorators: [
     (Story) => (
-      <div className="w-95 bg-surface p-4">
+      <div className="w-95 bg-para-surface-default p-4">
         <Story />
       </div>
     ),

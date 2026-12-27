@@ -12,9 +12,9 @@ const meta = {
   // Beside "Studio" in the white bar, the map below; a 390 px phone.
   decorators: [
     (Story) => (
-      <div className="h-80 w-97.5 bg-surface-quaternary">
-        <div className="@container/bar relative flex h-12 items-center bg-surface px-2">
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border-primary" />
+      <div className="h-80 w-97.5 bg-para-surface-pressed">
+        <div className="@container/bar relative flex h-12 items-center bg-para-surface-default px-2">
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-para-border-default" />
           <Story />
         </div>
       </div>

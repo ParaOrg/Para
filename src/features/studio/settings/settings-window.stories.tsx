@@ -30,7 +30,7 @@ const meta = {
   component: SettingsWindow,
   decorators: [
     (Story) => (
-      <div className="h-200 bg-surface-quaternary">
+      <div className="h-200 bg-para-surface-pressed">
         <Story />
       </div>
     ),

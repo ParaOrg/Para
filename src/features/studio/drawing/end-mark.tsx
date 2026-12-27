@@ -22,7 +22,7 @@ const COLOUR = {
 
 /** The name under the mark, read over any map: a white rim round its letters. */
 const NAME =
-  'max-w-40 truncate px-1 font-sn-pro text-xs/4 font-semibold text-text-primary [paint-order:stroke_fill] [-webkit-text-stroke:3px_var(--color-white)]';
+  'max-w-40 truncate px-1 font-sn-pro text-xs/4 font-semibold text-para-text-primary [paint-order:stroke_fill] [-webkit-text-stroke:3px_var(--color-white)]';
 
 /**
  * The note's bubble, to the name's right: the gap is padding, so the pointer can cross to it.
@@ -47,7 +47,7 @@ export function EndMark({ kind, name, note = null }: EndMarkProps) {
     <div data-part="mark" className="pointer-events-none relative size-7">
       <span
         className={cn(
-          'flex size-full items-center justify-center rounded-full border-[2.5px] border-white font-sn-pro text-sm/none font-bold text-text-on-fill shadow-sm',
+          'flex size-full items-center justify-center rounded-full border-[2.5px] border-white font-sn-pro text-sm/none font-bold text-para-text-inverse shadow-sm',
           COLOUR[kind],
         )}
       >

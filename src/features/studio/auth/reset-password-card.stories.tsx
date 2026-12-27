@@ -20,7 +20,7 @@ const meta = {
   component: ResetPasswordCard,
   decorators: [
     (Story) => (
-      <div className="h-160 bg-surface">
+      <div className="h-160 bg-para-surface-default">
         <Story />
       </div>
     ),

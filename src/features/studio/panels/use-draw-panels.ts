@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import type { DrawStep } from './draw-step';
 import { useIsPhoneScreen } from '../common/use-is-phone-screen';
 import type { Drawing } from '../drawing/use-drawing';
@@ -44,6 +46,23 @@ export function useDrawPanels({
   const hasPanel = hasRoutePanel || hasHotspotPanel || isExtending;
   const isOverRoute = hasRoutePanel || isExtending;
   const step: DrawStep = isSaving ? 'details' : 'drawing';
+
+  // What a drawing was opened from, a card's Edit or New, goes as it opens, and its form as it
+  // closes: the map has the focus then, not the page, once every card has given back what it held.
+  const { drawing: isDrawing, focusMap } = draw;
+  const focusMapRef = useRef(focusMap);
+  useEffect(() => {
+    focusMapRef.current = focusMap;
+  });
+  useEffect(() => {
+    if (!isDrawing) return;
+    const keepFocus = () =>
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) focusMapRef.current();
+      });
+    keepFocus();
+    return keepFocus;
+  }, [isDrawing]);
 
   const handleDone = () => {
     draw.entryPoints.stopPlacing();

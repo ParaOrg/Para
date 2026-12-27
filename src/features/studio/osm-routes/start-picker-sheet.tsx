@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { useEffect, type ReactNode, type Ref } from 'react';
 
 import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
@@ -20,6 +20,17 @@ interface StartPickerSheetProps {
  * on a phone. The OSM and old Para pickers share it.
  */
 export function StartPickerSheet({ title, children, ...sheet }: StartPickerSheetProps) {
+  // Opened from an empty drawing, what it was pressed on is gone with it: closed, New has the focus,
+  // not the page. Last, once the sheet has given back what it held.
+  useEffect(
+    () => () => {
+      queueMicrotask(() => {
+        if (document.activeElement === document.body)
+          document.querySelector<HTMLButtonElement>('[data-start-here] button')?.focus();
+      });
+    },
+    [],
+  );
   return (
     // The Playground's New and Drafts, and the search's card, read the mark: they step aside.
     <div data-start-picker className="contents">

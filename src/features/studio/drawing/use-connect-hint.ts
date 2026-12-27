@@ -43,7 +43,7 @@ export function badge(): HTMLDivElement {
   el.dataset.testid = 'connect-hint';
   el.setAttribute('aria-hidden', 'true');
   el.className =
-    'pointer-events-none grid size-6 place-items-center rounded-full bg-surface text-blue-9 shadow-sm ring-2 ring-blue-9';
+    'pointer-events-none grid size-6 place-items-center rounded-full bg-para-surface-default text-blue-9 shadow-sm ring-2 ring-blue-9';
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 20 20');
   svg.setAttribute('width', '16');

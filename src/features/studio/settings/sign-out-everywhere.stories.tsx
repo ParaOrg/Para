@@ -13,7 +13,7 @@ const meta = {
   component: SignOutEverywhere,
   decorators: [
     (Story) => (
-      <div className="h-160 bg-surface-quaternary">
+      <div className="h-160 bg-para-surface-pressed">
         <Story />
       </div>
     ),

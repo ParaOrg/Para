@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 
 import { fitsItsWidth, SAMPLE_LONG, SAMPLE_SKIPPED } from './sample-directions';
-import { PANEL } from './sheet';
 import { SkippedDirections } from './skipped-directions';
 
 /** The directions that skip a box of a bound, in the bound's section of the hotspot panel (BoxBoundField). */
@@ -11,7 +10,7 @@ const meta = {
   component: SkippedDirections,
   decorators: [
     (Story) => (
-      <div className={PANEL}>
+      <div className="w-full max-w-96 bg-para-surface-default p-4 font-sn-pro">
         <Story />
       </div>
     ),

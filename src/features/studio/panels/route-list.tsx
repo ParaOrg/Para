@@ -108,7 +108,7 @@ export function RouteList({
           />
         </div>
       )}
-      <ul className="-mx-2 flex flex-col gap-1 empty:hidden">
+      <ul className="flex flex-col gap-1 empty:hidden">
         <HotspotRows hotspots={hotspots.candidates} onHotspot={onHotspot} />
         {shown.map((v) => (
           <li key={v.id}>

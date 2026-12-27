@@ -14,8 +14,8 @@ const meta = {
   decorators: [
     (Story, ctx) => (
       <div className={ctx.parameters.phone ? 'h-80 w-97.5' : 'h-80'}>
-        <div className="@container relative flex h-14 items-center justify-end bg-surface px-4">
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border-primary" />
+        <div className="@container relative flex h-14 items-center justify-end bg-para-surface-default px-4">
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-para-border-default" />
           <Story />
         </div>
       </div>

@@ -17,7 +17,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="relative h-80 w-96 bg-bg-surface-secondary">
+      <div className="relative h-80 w-96 bg-para-surface-sunken">
         <Story />
       </div>
     ),

@@ -9,7 +9,7 @@ const meta = {
   component: SignboardsNotice,
   decorators: [
     (Story) => (
-      <div className="w-88 bg-bg-surface">
+      <div className="w-88 bg-para-surface-default">
         <Story />
       </div>
     ),

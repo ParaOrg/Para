@@ -14,7 +14,7 @@ const meta = {
   // On its pin it stands 300 wide (AnchoredCard).
   decorators: [
     (Story) => (
-      <div className="bg-surface-quaternary p-6">
+      <div className="bg-para-surface-pressed p-6">
         <div className="w-75 rounded-2xl bg-para-surface-raised shadow-large">
           <Story />
         </div>

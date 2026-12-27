@@ -11,7 +11,7 @@ const meta = {
   decorators: [
     (Story) => (
       // Over the map, as its marker holds it, with room for the name below and the tooltip right.
-      <div className="flex w-[48rem] bg-surface-quaternary px-24 pt-6 pb-10 font-sn-pro">
+      <div className="flex w-[48rem] bg-para-surface-pressed px-24 pt-6 pb-10 font-sn-pro">
         <Story />
       </div>
     ),

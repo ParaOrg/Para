@@ -13,7 +13,8 @@ interface DrawHintProps {
 
 /**
  * The line beside the strip that says what the next click does (the studio's Figma, D1). Only
- * words: a click on it reaches the map, and it steps aside while a tool's tooltip shows in its place.
+ * words: a click on it reaches the map, and it steps aside while a tool's tooltip shows in its
+ * place. A finger opens no tooltip and leaves its last tool hovered, so there the line stays.
  */
 export function DrawHint({ text, sign = <InformationIcon /> }: DrawHintProps) {
   return (
@@ -22,7 +23,7 @@ export function DrawHint({ text, sign = <InformationIcon /> }: DrawHintProps) {
       className={
         STRIP_NOTE +
         ' pointer-events-none transition-opacity duration-quick ' +
-        'group-has-[[data-strip-tool]_:focus-visible]/strip:opacity-0 group-has-[[data-strip-tool]:hover]/strip:opacity-0 group-has-[[data-strip-tool]:hover]/strip:delay-tooltip'
+        'group-has-[[data-strip-tool]_:focus-visible]/strip:opacity-0 [@media(hover:hover)]:group-has-[[data-strip-tool]:hover]/strip:opacity-0 [@media(hover:hover)]:group-has-[[data-strip-tool]:hover]/strip:delay-tooltip'
       }
     >
       <span aria-hidden className="size-4.5 shrink-0 *:size-full">

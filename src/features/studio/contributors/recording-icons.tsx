@@ -1,12 +1,6 @@
 import { FLAG_GRID, FLAG_PATH } from '@/features/routes/map/trail-flag-image';
 
-import {
-  CUT_PATHS,
-  PAUSE_PATHS,
-  RECORD_PATHS,
-  ROUTE_PATHS,
-  WALK_PATHS,
-} from './recording-icon-paths';
+import { PAUSE_PATHS, RECORD_PATHS, ROUTE_PATHS, WALK_PATHS } from './recording-icon-paths';
 
 interface PathsIconProps {
   paths: readonly string[];
@@ -46,9 +40,4 @@ export function RoutesIcon() {
 /** Figma's walk: Lakad. */
 export function WalkIcon() {
   return <PathsIcon paths={WALK_PATHS} />;
-}
-
-/** Figma's history: a recording that may have been cut. */
-export function CutIcon() {
-  return <PathsIcon paths={CUT_PATHS} />;
 }

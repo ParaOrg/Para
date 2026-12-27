@@ -11,7 +11,7 @@ const meta = {
   // The switch stands in the middle of the white Studio bar (StudioTopBar).
   decorators: [
     (Story) => (
-      <div className="flex h-40 justify-center bg-surface p-4">
+      <div className="flex h-40 justify-center bg-para-surface-default p-4">
         <Story />
       </div>
     ),

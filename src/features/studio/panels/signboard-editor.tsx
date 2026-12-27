@@ -95,10 +95,10 @@ export function SignboardEditor({
       className={cn(
         'flex w-full flex-col gap-2 rounded-lg px-3 pb-4 font-sn-pro',
         isDragging &&
-          'bg-brand-surface-pale outline-2 -outline-offset-2 outline-para-border-focus outline-dashed',
+          'bg-para-surface-selected outline-2 -outline-offset-2 outline-para-border-focus outline-dashed',
       )}
     >
-      <h3 id={heading} className="text-sm/5 font-medium text-content-tertiary">
+      <h3 id={heading} className="text-sm/5 font-medium text-para-text-secondary">
         Signboard · {way}
         {isDragging && ' · Drop SVG to add'}
       </h3>
@@ -120,7 +120,7 @@ export function SignboardEditor({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-content-quaternary">No signboard yet for this way.</p>
+        <p className="text-sm text-para-text-secondary">No signboard yet for this way.</p>
       )}
       <div className="flex items-center gap-3">
         <BusyButton
@@ -131,7 +131,7 @@ export function SignboardEditor({
           disabled={busy}
           onClick={() => input.current?.click()}
         />
-        <span className="text-xs text-content-quaternary">
+        <span className="text-xs text-para-text-secondary">
           Drag SVGs here or add them. Up to 100 kB each; outline the text before exporting.
         </span>
       </div>
@@ -149,7 +149,7 @@ export function SignboardEditor({
         }}
       />
       {problem && (
-        <p role="alert" className="text-sm text-content-error">
+        <p role="alert" className="text-sm text-para-text-danger">
           {problem}
         </p>
       )}

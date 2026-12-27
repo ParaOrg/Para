@@ -75,7 +75,7 @@ export function PlacesStrip({
           <span
             aria-hidden
             data-testid="strip-lit"
-            className="absolute top-12.5 z-2 size-10 -translate-1/2 rounded-full border-3 border-parabrand-600 bg-para-surface-selected"
+            className="absolute top-12.5 z-2 size-10 -translate-1/2 rounded-full border-3 border-parabrand-9 bg-para-surface-selected"
             style={{ left: pxAt(pointed.at, widthPx) }}
           />
         )}
