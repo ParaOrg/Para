@@ -76,7 +76,7 @@ export const ByParaId: Story = {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByLabelText(FIELD), 'para-0001');
     const list = canvas.getByRole('list', { name: 'Old Para routes' });
-    await expect(within(list).getByText('Jeepney · PARA-0001 · Verified')).toBeVisible();
+    await expect(within(list).getByText('Jeep · PARA-0001 · Verified')).toBeVisible();
   },
 };
 

@@ -6,7 +6,7 @@ import type { OsmRouteKind } from './osm-route-schema';
 interface StartPickerTitleProps {
   kind: OsmRouteKind;
   name: string;
-  /** "Jeepney · T110 · LTFRB". */
+  /** "Jeep · T110 · LTFRB". */
   detail: string;
 }
 

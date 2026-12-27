@@ -16,7 +16,7 @@ interface OsmModeTabsProps {
 const LABELS: Record<ModeTab, string> = { all: 'All', ...MODE_LABELS };
 
 /**
- * The count tabs, the page's one mode choice (Figma 71:9): All, Jeepney, UV Express, Bus and Rail,
+ * The count tabs, the page's one mode choice (Figma 71:9): All, Jeep, UV Express, Bus and Rail,
  * each with what it would list. A radio group, so Tab reaches it once and the arrow keys move
  * between the modes. The chosen one is underlined as well as bold. On a phone they run past the
  * screen's edge and scroll sideways.

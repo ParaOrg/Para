@@ -40,7 +40,7 @@ export const ByName: Story = {
     await expect(panel.getByText(/Being changed by Ana Reyes/)).toBeVisible();
     await expect(panel.getByText('4 points · 2.7 km')).toBeVisible();
     await expect(panel.getByLabelText('Origin')).toBeDisabled();
-    await expect(panel.getByLabelText('Vehicle')).toHaveValue('Jeepney');
+    await expect(panel.getByLabelText('Vehicle')).toHaveValue('Jeep');
     await expect(panel.getByRole('button', { name: 'Approve' })).toBeEnabled();
     await expect(panel.getByRole('button', { name: 'Discard…' })).toBeDisabled();
     await expect(
