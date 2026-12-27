@@ -2,9 +2,8 @@ import type { FilterSpecification, MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { drawOnEachStyle, onceStyled } from '@/features/routes/map/on-style';
 import type { BBox } from '@/shared/utils/geo';
-
-import { drawOnEachStyle, onceStyled } from '../contributors/on-style';
 
 /** A street a search picked: its name, and the box the whole of it lies in. */
 export interface PickedStreet {

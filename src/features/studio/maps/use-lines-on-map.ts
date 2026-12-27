@@ -3,9 +3,8 @@ import { useEffect } from 'react';
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
+import { drawOnEachStyle, onceStyled } from '@/features/routes/map/on-style';
 import type { LngLat } from '@/shared/utils/geo';
-
-import { drawOnEachStyle, onceStyled } from '../contributors/on-style';
 
 const SOURCE = 'line-preview';
 const CASING = 'line-preview-casing';

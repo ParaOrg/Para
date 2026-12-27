@@ -5,6 +5,7 @@ import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 import type { BBox } from '@/shared/utils/geo';
 
 import { APP_MOVE } from './map-view';
+import { drawOnEachStyle, onceStyled } from './on-style';
 import type { AreaOutlineGeometry } from '../published/area-file-schema';
 
 const AREA_SOURCE = 'area-outline';
@@ -72,19 +73,20 @@ function hideAreaOutline(map: MapLibreMap): void {
 }
 
 /**
- * `outline` drawn on `map` while given; gone when null, or when the caller unmounts. A map whose
- * style is still loading (a basemap switch) cannot take a source yet: it is drawn once the style
- * has loaded, unless the outline is gone by then.
+ * `outline` drawn on `map` while given; gone when null, or when the caller unmounts. Drawn as soon
+ * as the map has a style, whatever tiles are still coming: the pick that asks for it moves the
+ * camera, so they often are, and isStyleLoaded is false until they are in.
  */
 export function useAreaOutline(map: MapLibreMap | null, outline: AreaOutlineGeometry | null): void {
   useEffect(() => {
     if (!map || !outline) return;
-    const show = () => showAreaOutline(map, outline);
-    if (map.isStyleLoaded()) show();
-    else map.once('style.load', show);
+    const stop = drawOnEachStyle(map, () => {
+      // A basemap switch carries it across.
+      if (!map.getSource(AREA_SOURCE)) showAreaOutline(map, outline);
+    });
     return () => {
-      map.off('style.load', show);
-      hideAreaOutline(map);
+      stop();
+      onceStyled(map, () => hideAreaOutline(map));
     };
   }, [map, outline]);
 }
