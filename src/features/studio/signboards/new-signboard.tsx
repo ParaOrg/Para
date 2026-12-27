@@ -8,6 +8,7 @@ import { NewPictureBox } from './new-picture-box';
 import { SamePictureBox } from './same-picture-box';
 import { SignboardFields } from './signboard-fields';
 import { SignboardFormFoot } from './signboard-form-foot';
+import { useAreaRings } from './use-area-rings';
 import { usePickedPicture } from './use-picked-picture';
 import { useSignboardForm } from './use-signboard-form';
 import { ReadingSheet } from '../common/reading-sheet';
@@ -66,6 +67,7 @@ export function NewSignboard({
       save.mutate({ id: null, picture, ...facts }, { onSuccess: () => onSaved(picture.fileName) });
     },
   });
+  useAreaRings(isNew ? map : null, form.hotspotIds, hotspots);
   const take = (files: readonly File[]) => {
     save.reset();
     void pick(files);

@@ -21,13 +21,13 @@ interface LibraryListProps {
   onAdd: () => void;
 }
 
-/** All signboards (Figma 69:765): searched by name or hotspot, those most used first. */
+/** All signboards (Figma 69:765): searched by name or area, those most used first. */
 export function LibraryList({ signboards, hotspots, directions, onOpen, onAdd }: LibraryListProps) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<LibraryFilter>('all');
-  const withoutHotspot = signboards.filter((s) => s.hotspotIds.length === 0);
+  const withoutArea = signboards.filter((s) => s.hotspotIds.length === 0);
   const listed = byRoutes(
-    matchingSignboards(filter === 'all' ? signboards : withoutHotspot, hotspots, search),
+    matchingSignboards(filter === 'all' ? signboards : withoutArea, hotspots, search),
     directions,
   );
   if (signboards.length === 0) return <LibraryListEmpty reason="no-signboards" onAdd={onAdd} />;
@@ -38,7 +38,7 @@ export function LibraryList({ signboards, hotspots, directions, onOpen, onAdd }:
         <LibrarySearchField value={search} onChange={setSearch} />
         <LibraryFilterTabs
           value={filter}
-          counts={{ all: signboards.length, 'no-hotspot': withoutHotspot.length }}
+          counts={{ all: signboards.length, 'no-area': withoutArea.length }}
           onChange={setFilter}
         />
       </div>
@@ -61,7 +61,7 @@ export function LibraryList({ signboards, hotspots, directions, onOpen, onAdd }:
           (search.trim() ? (
             <LibraryListEmpty reason="no-match" search={search.trim()} />
           ) : (
-            <LibraryListEmpty reason="all-have-hotspots" />
+            <LibraryListEmpty reason="all-have-areas" />
           ))}
       </div>
     </div>

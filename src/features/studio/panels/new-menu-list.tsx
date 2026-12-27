@@ -2,7 +2,7 @@ import type { KeyboardEventHandler, Ref } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
-import { PLACE_CHOICES, ROUTE_CHOICES, type NewChoice } from './new-menu-choices';
+import { PLACE_CHOICES, ROUTE_CHOICES, SIGNBOARD_CHOICE, type NewChoice } from './new-menu-choices';
 
 interface NewMenuListProps {
   id: string;
@@ -14,8 +14,8 @@ interface NewMenuListProps {
 }
 
 /**
- * The things an editor can add (Figma B4, 66:5738): three kinds of route and two kinds of place, a
- * rule between them, each with one line that says what it is.
+ * The things an editor can add (Figma B4, 66:5738; N3, 170:519): three kinds of route, two kinds of
+ * place and a signboard, a rule between them, each with one line that says what it is.
  */
 export function NewMenuList({ id, ref, isOffered, onChoose, onKeyDown }: NewMenuListProps) {
   const rowOf = ({ choice, title, description, icon, tileClassName }: (typeof ROUTE_CHOICES)[0]) =>
@@ -52,8 +52,14 @@ export function NewMenuList({ id, ref, isOffered, onChoose, onKeyDown }: NewMenu
       className="flex flex-col gap-1 font-sn-pro outline-none"
     >
       {ROUTE_CHOICES.map(rowOf)}
-      <div role="separator" className="mx-2 border-t border-para-border-subtle" />
+      <MenuRule />
       {PLACE_CHOICES.map(rowOf)}
+      {isOffered('signboard') && <MenuRule />}
+      {rowOf(SIGNBOARD_CHOICE)}
     </div>
   );
+}
+
+function MenuRule() {
+  return <div role="separator" className="mx-2 border-t border-para-border-subtle" />;
 }

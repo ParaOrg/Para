@@ -4,6 +4,7 @@ import type { HotspotKind } from '@/features/routes/model/hotspots';
 
 import { draftedRouteOf, draftNameOf } from './drafted-route';
 import { agoWords } from '../common/ago-words';
+import type { Ride } from '../common/ride-tones';
 import { editorNameOf } from '../data/draft-lock';
 import type { DraftRow } from '../data/review-schema';
 
@@ -11,7 +12,8 @@ import type { DraftRow } from '../data/review-schema';
 export interface DraftEntry {
   id: string;
   name: string;
-  sign: 'vehicle' | HotspotKind;
+  /** What it is drawn as: a kind of hotspot, or a route's ride; null for a route's not known. */
+  sign: HotspotKind | Ride | null;
   /** "Changed 2 hours ago"; another editor's says whose first. */
   detail: string;
 }
@@ -56,13 +58,12 @@ function entryOf(
   return {
     id: draft.id,
     name: draftNameOf(draft, places),
-    sign: signOf(draft),
+    sign: draft.kind === 'route' ? (route?.ride ?? null) : hotspotKindOf(draft),
     detail: sentence([maker, route?.via && `via ${route.via}`, ago && `changed ${ago}`]),
   };
 }
 
-function signOf(draft: DraftRow): DraftEntry['sign'] {
-  if (draft.kind === 'route') return 'vehicle';
+function hotspotKindOf(draft: DraftRow): HotspotKind {
   const kind = z.safeParse(kindSchema, draft.payload);
   return kind.success ? kind.data.stop.kind : 'hintuan';
 }

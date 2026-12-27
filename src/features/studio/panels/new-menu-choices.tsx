@@ -4,11 +4,12 @@ import { HistoryIcon } from '@/features/routes/search/search-icons';
 import { HintuanIcon, TerminalIcon } from '@/shared/ui/route-icons';
 
 import { RouteLetterIcon } from './new-menu-icons';
+import { StudioIcon } from '../common/studio-icon';
 import type { HotspotKind } from '../drawing/drawing-types';
 import { SearchIcon } from '../osm-routes/osm-table-icons';
 
-/** What New offers (NewMenu), in its order: three kinds of route, then two kinds of place. */
-export type NewChoice = 'route' | 'osm' | 'old-para' | HotspotKind;
+/** What New offers (NewMenu), in its order: three kinds of route, two of place, and a signboard. */
+export type NewChoice = 'route' | 'osm' | 'old-para' | 'signboard' | HotspotKind;
 
 interface Choice {
   choice: NewChoice;
@@ -16,11 +17,11 @@ interface Choice {
   /** One line that says what it is, or where it starts from. */
   description: string;
   icon: ReactNode;
-  /** The tile the icon stands on: a place's own colour on the map, and grey for a route. */
+  /** The tile the icon stands on: a place's own colour on the map, and grey for the rest. */
   tileClassName: string;
 }
 
-const ROUTE_TILE = 'bg-para-surface-sunken text-para-icon-primary';
+const GREY_TILE = 'bg-para-surface-sunken text-para-icon-primary';
 
 export const ROUTE_CHOICES: Choice[] = [
   {
@@ -28,21 +29,21 @@ export const ROUTE_CHOICES: Choice[] = [
     title: 'Route',
     description: 'Lines you can ride by jeep, e-jeep, UV Express or bus.',
     icon: <RouteLetterIcon />,
-    tileClassName: ROUTE_TILE,
+    tileClassName: GREY_TILE,
   },
   {
     choice: 'osm',
     title: 'Route from OSM',
     description: 'Start a route from an OpenStreetMap route’s line.',
     icon: <SearchIcon />,
-    tileClassName: ROUTE_TILE,
+    tileClassName: GREY_TILE,
   },
   {
     choice: 'old-para',
     title: 'Route from old Para',
     description: 'Start a route from one of the old Para app’s routes.',
     icon: <HistoryIcon />,
-    tileClassName: ROUTE_TILE,
+    tileClassName: GREY_TILE,
   },
 ];
 
@@ -62,3 +63,11 @@ export const PLACE_CHOICES: Choice[] = [
     tileClassName: 'bg-map-hotspots-card-hintuan-surface text-para-icon-on-action',
   },
 ];
+
+export const SIGNBOARD_CHOICE: Choice = {
+  choice: 'signboard',
+  title: 'Signboard',
+  description: 'The board a jeep shows, for a whole hintuan area.',
+  icon: <StudioIcon sign="picture" />,
+  tileClassName: GREY_TILE,
+};

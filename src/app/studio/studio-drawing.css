@@ -49,7 +49,7 @@
  * and over the strip and its hint where they stand along the foot.
  */
 [data-app='studio'] [data-clear-of-drawing] {
-  bottom: calc(var(--dock-foot, 0px) + var(--strip-at-foot, 0px));
+  bottom: calc(max(var(--dock-foot, 0px), var(--start-at-foot, 0px)) + var(--strip-at-foot, 0px));
   left: var(--panel-room, 0px);
 }
 [data-app='studio']

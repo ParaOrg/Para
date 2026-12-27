@@ -64,6 +64,18 @@ export const WithOldParaRoute: Story = {
   },
 };
 
+/** Signed in, a signboard too, under a rule of its own. */
+export const WithSignboard: Story = {
+  args: { isOpen: true, onNewSignboard: fn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('menuitem')).toHaveLength(4);
+    await userEvent.click(canvas.getByRole('menuitem', { name: /^Signboard/ }));
+    await expect(args.onNewSignboard).toHaveBeenCalledOnce();
+    await expect(args.onNewHotspot).not.toHaveBeenCalled();
+  },
+};
+
 /** Open: a route, a terminal and a hintuan under the button, a rule between them. */
 export const Open: Story = {
   args: { isOpen: true },

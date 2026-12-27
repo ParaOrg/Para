@@ -10,21 +10,28 @@ import { LibrarySheet } from './library-sheet';
 import { NewSignboard } from './new-signboard';
 import { SignboardPage } from './signboard-page';
 import { routesListing } from './signboard-routes';
-import { useDirectionSignboards, type MapHotspots } from './use-direction-signboards';
+import type { WaySwitch } from './signboard-way-switch';
 import { useHeldTaps } from './use-hotspot-picking';
 import { useLibraryFocus } from './use-library-focus';
 import type { LibraryScreen, OpenLibrary } from './use-signboard-library';
-import { waySwitches } from './way-switch';
 import { useIsPhoneScreen } from '../common/use-is-phone-screen';
 import type { Signboard } from '../data/signboard-library-read';
 import { useSignboardLibraryQuery } from '../data/use-signboard-library-query';
 
-export interface SignboardLibraryProps extends Pick<MapHotspots, 'hotspotsAlong'> {
+/** What the library does for the way a route's card has on show (RouteSignboardLibrary). */
+export interface LibraryWay {
+  /** A signboard's switch for the way; null while its list can't be changed. */
+  switchOf: (signboard: Signboard) => WaySwitch | null;
+  /** Switches a board on for the way whose card asked for one. */
+  switchOn: (signboard: Pick<Signboard, 'fileName' | 'fileNames'>) => void;
+}
+
+export interface SignboardLibraryProps {
   library: OpenLibrary;
   screen: LibraryScreen;
-  /** The way the route card has on show: what a signboard is switched on for. */
-  direction: DirectionRow;
-  /** Every direction on the map, the way's own among them. */
+  /** Opened from a route's card, the way it has on show; nothing to switch without one. */
+  way?: LibraryWay;
+  /** Every direction on the map: which routes list a signboard. */
   directions: readonly DirectionRow[];
   hotspots: HotspotRow[];
   map: MapLibreMap | null;
@@ -36,45 +43,30 @@ export interface SignboardLibraryProps extends Pick<MapHotspots, 'hotspotsAlong'
 }
 
 /**
- * The signboard library (Figma 69:765 to 69:1957), in the place of the route panel it was opened
- * from: its list, one signboard, or a new one. The boards on show stand over their hotspots on the
- * map. The list keeps its search while a signboard is open over it.
+ * The signboard library (Figma 69:765 to 69:1957, 171:2091): its list, one signboard, or a new one,
+ * in the place of the route panel it was opened from, or on its own from the map's corner. The
+ * boards on show stand over their hotspots on the map. The list keeps its search while a signboard
+ * is open over it.
  */
 export function SignboardLibrary({
   library,
   screen,
-  direction,
+  way,
   directions,
   hotspots,
-  hotspotsAlong,
   map,
   isMapItsOwn = true,
 }: SignboardLibraryProps) {
   const ownMap = isMapItsOwn ? map : null;
   const panelRef = useRef<HTMLDivElement>(null);
   const query = useSignboardLibraryQuery();
-  const boards = useDirectionSignboards(direction, { hotspots, hotspotsAlong }, library);
-  const wayOf = waySwitches(boards, direction, directions, library.refusal);
   useHeldTaps(map);
   useLibraryFocus(panelRef, screen, library.openedFrom);
   useBackSteps(screen, library.back);
 
-  /** Switches a board on for the way whose card asked for one; not possible, the card says so. */
-  const switchOnCard = (signboard: Pick<Signboard, 'fileName' | 'fileNames'>) => {
-    if (boards.status === 'ready' && boards.lockedReason === null) boards.switchOn(signboard);
-    else
-      library.setRefusal({
-        directionId: direction.id,
-        fileNames: signboard.fileNames,
-        text: `It is in the library, but it was not switched on. ${
-          boards.status === 'ready'
-            ? boards.lockedReason
-            : 'This route’s signboards were not read yet. Switch it on from All signboards.'
-        }`,
-      });
-  };
-
   const signboards = query.data?.isInPlace ? query.data.signboards : null;
+  // A database without the library yet has nothing to list either.
+  const isUnread = query.isError || query.data?.isInPlace === false;
   const inLibrary = signboards?.filter((s) => !s.isTakenOut) ?? [];
   const opened =
     screen.name === 'signboard' ? signboards?.find((s) => s.id === screen.signboardId) : undefined;
@@ -87,7 +79,7 @@ export function SignboardLibrary({
     <div ref={panelRef} data-testid="signboard-library" className="contents">
       <LibrarySheet
         signboards={signboards && inLibrary}
-        onRetry={query.isError ? () => void query.refetch() : undefined}
+        onRetry={isUnread ? () => void query.refetch() : undefined}
         hotspots={hotspots}
         directions={directions}
         hidden={!isListShown}
@@ -103,7 +95,7 @@ export function SignboardLibrary({
           map={ownMap}
           canPickOnMap={canPickOnMap}
           routes={routesListing(opened, directions)}
-          way={wayOf(opened)}
+          way={way?.switchOf(opened) ?? null}
           onDone={library.back}
         />
       )}
@@ -115,12 +107,12 @@ export function SignboardLibrary({
           canPickOnMap={canPickOnMap}
           routesOf={(signboard) => routesListing(signboard, directions).length}
           onSaved={(fileName) => {
-            if (library.isFromCard) switchOnCard({ fileName, fileNames: [fileName] });
+            if (library.isFromCard) way?.switchOn({ fileName, fileNames: [fileName] });
             library.back();
           }}
           onUse={(signboard) => {
             if (library.isFromCard) {
-              switchOnCard(signboard);
+              way?.switchOn(signboard);
               library.back();
             } else library.replaceWith(signboard.id);
           }}

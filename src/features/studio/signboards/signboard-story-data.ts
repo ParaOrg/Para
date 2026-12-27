@@ -12,10 +12,15 @@ export const sampleSvg = (top: string, under: string): string =>
 export const sampleSrc = (top: string, under: string): string =>
   `data:image/svg+xml,${encodeURIComponent(sampleSvg(top, under))}`;
 
-const hotspot = (id: string, name: string, kind: HotspotRow['kind'] = 'hintuan'): HotspotRow => ({
+const hotspot = (
+  id: string,
+  name: string,
+  kind: HotspotRow['kind'] = 'hintuan',
+  informal: string | null = null,
+): HotspotRow => ({
   id,
   name,
-  informal: null,
+  informal,
   aliases: [],
   kind,
   point: { type: 'Point', coordinates: [121.05, 14.7] },
@@ -31,6 +36,9 @@ export const SAMPLE_HOTSPOTS: HotspotRow[] = [
   hotspot('philcoa', 'Philcoa'),
   hotspot('quiapo', 'Quiapo', 'terminal'),
   hotspot('tala', 'Tala'),
+  hotspot('cubao-terminal', 'Farmers Cubao', 'terminal', 'Cubao'),
+  hotspot('cubao-n', 'Aurora corner EDSA', 'hintuan', 'Cubao'),
+  hotspot('cubao-s', 'Gateway', 'hintuan', 'Cubao'),
 ];
 
 const signboard = (
@@ -54,6 +62,7 @@ export const SAMPLE_SIGNBOARDS: Signboard[] = [
   signboard('bayan-simbahan', 'Bayan Simbahan', ['BAYAN', 'SIMBAHAN'], ['bayan']),
   signboard('litex-philcoa', 'Litex Philcoa', ['LITEX', 'PHILCOA'], ['litex', 'philcoa']),
   signboard('buendia', 'Buendia Taft NBI PGH Quiapo', ['BUENDIA', 'TAFT NBI PGH'], ['quiapo']),
+  signboard('cubao', 'Cubao Ali Mall', ['CUBAO', 'ALI MALL'], ['cubao-n']),
   signboard('centris', 'Centris', ['CENTRIS', 'EDSA'], []),
 ];
 

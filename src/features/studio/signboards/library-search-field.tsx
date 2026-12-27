@@ -11,7 +11,7 @@ interface LibrarySearchFieldProps {
   onChange: (search: string) => void;
 }
 
-/** The library's search (Figma 69:765), by a signboard's name or its hotspots'. */
+/** The library's search (Figma 69:765), by a signboard's name or its areas'. */
 export function LibrarySearchField({ value, onChange }: LibrarySearchFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -28,7 +28,7 @@ export function LibrarySearchField({ value, onChange }: LibrarySearchFieldProps)
         ref={input}
         type="search"
         aria-label="Search signboards"
-        placeholder="Search a name or a hotspot"
+        placeholder="Search a name or an area"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className="min-w-0 flex-1 bg-transparent text-base/6 font-medium text-ellipsis text-para-text-primary outline-none placeholder:text-para-text-secondary [&::-webkit-search-cancel-button]:hidden"

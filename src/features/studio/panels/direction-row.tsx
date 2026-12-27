@@ -8,11 +8,15 @@ import { directionRowParts } from '@/features/routes/model/row-name';
 import { wholeRideMetres } from '@/features/routes/model/trip-timeline';
 
 import { RouteRow } from './route-row';
-import { DirectionIcon } from '../common/direction-icon';
 import { directionTitle } from '../common/direction-title';
 import { kmWords, modeWord } from '../common/direction-words';
+import { RideIcon } from '../common/ride-icon';
+import { rideTone } from '../common/ride-tones';
 
-type DirectionRowProps = Omit<ComponentProps<typeof RouteRow>, 'detail' | 'icon' | 'name'> & {
+type DirectionRowProps = Omit<
+  ComponentProps<typeof RouteRow>,
+  'detail' | 'icon' | 'name' | 'tone'
+> & {
   direction: Direction;
   hotspots: Pick<ReturnType<typeof useSavedHotspots<HotspotRow>>, 'hotspots' | 'hotspotsAlong'>;
   /** Last in its line: "both ways". */
@@ -34,7 +38,8 @@ export function DirectionRow({ direction, hotspots, extra, ...row }: DirectionRo
     <RouteRow
       data-direction={direction.id}
       {...row}
-      icon={<DirectionIcon direction={direction} />}
+      tone={rideTone(direction.route)}
+      icon={<RideIcon mode={direction.route?.mode} />}
       name={directionTitle(direction)}
       detail={detail.filter(Boolean).join(' · ')}
     />

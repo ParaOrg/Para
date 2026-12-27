@@ -75,6 +75,7 @@ export { useSaveTarget } from './panels/use-save-target';
 export { useIsWideScreen } from './panels/use-is-wide-screen';
 export type { AddWay } from './panels/add-way';
 export { useRouteStarts, type RouteStarts } from './panels/use-route-starts';
+export { RouteSignboardLibrary } from './signboards/route-signboard-library';
 export { SignboardLibrary } from './signboards/signboard-library';
 export { useLibraryBack } from './signboards/library-back';
 export { useSignboardLibrary, type SignboardLibraryDoor } from './signboards/use-signboard-library';

@@ -55,20 +55,20 @@ export const NoMatch: Story = {
   },
 };
 
-export const NoHotspotYet: Story = {
+export const NoAreaYet: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('radio', { name: /No hotspot yet/ }));
+    await userEvent.click(canvas.getByRole('radio', { name: /No area yet/ }));
     await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
   },
 };
 
-export const EveryOneHasAHotspot: Story = {
+export const EveryOneHasAnArea: Story = {
   args: { signboards: SAMPLE_SIGNBOARDS.filter((s) => s.hotspotIds.length > 0) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('radio', { name: /No hotspot yet/ }));
-    await expect(canvas.getByRole('status')).toHaveTextContent('Every signboard has a hotspot');
+    await userEvent.click(canvas.getByRole('radio', { name: /No area yet/ }));
+    await expect(canvas.getByRole('status')).toHaveTextContent('Every signboard has an area');
   },
 };
 

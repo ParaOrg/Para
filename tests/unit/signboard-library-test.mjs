@@ -5,13 +5,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { pointInRing } from '../../src/features/routes/geo/ring.ts';
 import { withSignboardChange } from '../../src/features/studio/data/signboard-list-change.ts';
 import { groupPlaces } from '../../src/features/studio/panels/places.ts';
+import { areaRing } from '../../src/features/studio/signboards/area-ring.ts';
 import {
   offeredSignboards,
   shownSignboards,
 } from '../../src/features/studio/signboards/shown-signboards.ts';
 import {
+  areaBoxes,
   boardsByPlace,
   boxToPointAt,
   matchingPlaces,
@@ -24,6 +27,7 @@ import {
   routesListing,
   shownTo,
 } from '../../src/features/studio/signboards/signboard-routes.ts';
+import { haversine } from '../../src/shared/utils/geo.ts';
 
 const hotspot = (id, name, over = {}) => ({
   id,
@@ -115,7 +119,9 @@ test('the library is searched by name or hotspot, accents and case aside', () =>
 
 test("a signboard's places are named once each, however many boxes they have", () => {
   assert.equal(placesLine(['sm-n', 'sm-s', 'tala'], HOTSPOTS), 'SM Fairview, Tala');
-  assert.equal(placesLine([], HOTSPOTS), 'No hotspot yet');
+  assert.equal(placesLine(['sm-n'], HOTSPOTS), 'SM Fairview · 1 terminal, 1 hintuan');
+  assert.equal(placesLine(['tala'], HOTSPOTS), 'Tala');
+  assert.equal(placesLine([], HOTSPOTS), 'No area yet');
 });
 
 test('a place is chosen and taken off whole', () => {
@@ -123,9 +129,32 @@ test('a place is chosen and taken off whole', () => {
   const [fairview] = matchingPlaces(places, new Set(), 'fairview');
   assert.deepEqual(withPlaceToggled(['tala'], fairview), ['tala', 'sm-n', 'sm-s']);
   assert.deepEqual(withPlaceToggled(['tala', 'sm-n', 'sm-s'], fairview), ['tala']);
-  // One of its boxes in: the rest join it.
-  assert.deepEqual(withPlaceToggled(['sm-s'], fairview), ['sm-n', 'sm-s']);
-  assert.deepEqual(matchingPlaces(places, new Set(['sm-n', 'sm-s']), 'fairview'), []);
+  // One of its boxes stands for all of them: a box drawn since is not in the list yet.
+  assert.deepEqual(withPlaceToggled(['tala', 'sm-s'], fairview), ['tala']);
+  assert.deepEqual(matchingPlaces(places, new Set(['sm-s']), 'fairview'), []);
+  assert.deepEqual(
+    areaBoxes(['sm-s'], HOTSPOTS).map((h) => h.id),
+    ['sm-n', 'sm-s'],
+  );
+});
+
+test("an area's outline holds every box of it, a little outside, and nothing with no box", () => {
+  const boxes = [
+    hotspot('a', 'A', { point: { type: 'Point', coordinates: [121, 14] } }),
+    hotspot('b', 'B', { point: { type: 'Point', coordinates: [121.002, 14] } }),
+    hotspot('c', 'C', { point: { type: 'Point', coordinates: [121.001, 14.001] } }),
+  ];
+  const ring = areaRing(boxes);
+  assert.deepEqual(ring[0], ring.at(-1));
+  for (const box of [
+    ...boxes,
+    hotspot('mid', 'Mid', { point: { coordinates: [121.001, 14.0002] } }),
+  ])
+    assert.ok(pointInRing(box.point.coordinates, ring), box.id);
+  assert.ok(!pointInRing([121, 14.0005], ring));
+  const west = Math.min(...ring.map(([lng]) => lng));
+  assert.ok(haversine([west, 14], [121, 14]) > 10 && haversine([west, 14], [121, 14]) < 30);
+  assert.equal(areaRing([]), null);
 });
 
 test('the map has one mark a place, its other signboards counted', () => {
@@ -164,7 +193,7 @@ const way = (id, routeId, reversed, signboards, over = {}) => ({
           [121, 14.1],
         ],
   },
-  route: { name: routeId, isLoop: false },
+  route: { name: routeId, mode: 'jeepney', routeCode: null, isLoop: false },
   ...over,
 });
 
@@ -176,13 +205,23 @@ test('the routes that list a signboard, each once by its ends, with which way ro
     way('4', 'Buendia', true, ['malaria.svg', 'sm.svg']),
     way('5', 'Ikot', false, ['sm.svg'], {
       name: 'Ikot',
-      route: { name: 'Ikot', isLoop: true },
+      route: { name: 'Ikot', mode: 'bus', routeCode: null, isLoop: true },
     }),
   ];
   assert.deepEqual(routesListing(SM, ways), [
-    { routeId: 'Buendia', name: 'Bayan to Buendia', ways: 'Southbound' },
-    { routeId: 'Ikot', name: 'Ikot', ways: 'Ikot' },
-    { routeId: 'Tala', name: 'Tala to Bayan', ways: 'Both ways' },
+    {
+      routeId: 'Buendia',
+      name: 'Bayan to Buendia',
+      ways: 'Southbound',
+      ride: { mode: 'jeepney', routeCode: null },
+    },
+    { routeId: 'Ikot', name: 'Ikot', ways: 'Ikot', ride: { mode: 'bus', routeCode: null } },
+    {
+      routeId: 'Tala',
+      name: 'Tala to Bayan',
+      ways: 'Both ways',
+      ride: { mode: 'jeepney', routeCode: null },
+    },
   ]);
   assert.deepEqual(
     byRoutes(LIBRARY, ways).map(({ signboard: { id }, routes }) => [id, routes]),

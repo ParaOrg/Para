@@ -8,14 +8,10 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
   DrawToolbar,
-  DrawnFrom,
-  LINE_SOURCE_HINT,
   saveMessage,
   RouteNameHint,
   StudioDrafts,
   ContributionHint,
-  OsmRouteStartTools,
-  OldParaRouteStartTools,
   type DrawPanels,
   type RouteStarts,
   type useAuthFlow,
@@ -27,6 +23,7 @@ import {
   useStudioView,
 } from '@/features/studio';
 
+import { PlaygroundRouteStarts } from './playground-route-starts';
 import { PlaygroundStart } from './playground-start';
 
 interface PlaygroundToolsProps {
@@ -53,7 +50,7 @@ interface PlaygroundToolsProps {
 
 /**
  * The Playground's tools over the map: the drafts on the map, an upload's hint, and the
- * drawing's toolbar or New and Drafts; what a save says goes to the studio's messages.
+ * drawing's toolbar or New, Drafts and Signboards; what a save says goes to the studio's messages.
  */
 export function PlaygroundTools({
   map,
@@ -109,19 +106,13 @@ export function PlaygroundTools({
         <ContributionHint onForget={contribution.forget} />
       )}
 
-      <OsmRouteStartTools
+      <PlaygroundRouteStarts
         map={map}
-        osmStart={osmStart}
-        isDrawing={draw.drawing}
+        draw={draw}
+        starts={starts}
+        hasPanel={panels.hasPanel}
         setNotice={setNotice}
       />
-      <OldParaRouteStartTools map={map} oldParaStart={oldParaStart} isDrawing={draw.drawing} />
-      {/* The drawing's panel says it; signed out there is none. */}
-      {draw.drawing && !panels.hasPanel && starts.isFromRoute && (
-        <div className={LINE_SOURCE_HINT}>
-          <DrawnFrom starts={starts} draw={draw} />
-        </div>
-      )}
 
       {draw.drawing ? (
         <DrawToolbar
@@ -140,7 +131,11 @@ export function PlaygroundTools({
           auth={auth}
           draw={draw}
           starts={starts}
-          onOpenDrafts={() => setIsDraftListOpen(true)}
+          onDraftListOpenChange={setIsDraftListOpen}
+          isCardOpen={isCardOpen}
+          isPlayground={isPlayground}
+          directions={saved.directions}
+          hotspots={hotspots.hotspots}
           isNewMenuOpen={isNewMenuOpen}
           onNewMenuOpenChange={setIsNewMenuOpen}
         />

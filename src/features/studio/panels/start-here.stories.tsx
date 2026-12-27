@@ -13,6 +13,7 @@ const meta = {
     isSignedIn: true,
     draftCount: 4,
     onShowDrafts: fn(),
+    onShowSignboards: fn(),
     onSignIn: fn(),
     children: (
       <NewMenu isReady isOpen={false} onOpenChange={fn()} onNewRoute={fn()} onNewHotspot={fn()} />
@@ -34,13 +35,15 @@ export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Drafts · 4' }));
     await expect(args.onShowDrafts).toHaveBeenCalledOnce();
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Signboards' }));
+    await expect(args.onShowSignboards).toHaveBeenCalledOnce();
   },
 };
 
 /** None, or not read yet: no count. */
 export const NoDrafts: Story = { args: { draftCount: 0 } };
 
-/** Drawing needs no account, so New stays; the drafts do. */
+/** Drawing needs no account, so New stays; the drafts and the signboards do. */
 export const SignedOut: Story = {
   args: { isSignedIn: false, draftCount: null },
   play: async ({ canvasElement, args }) => {
