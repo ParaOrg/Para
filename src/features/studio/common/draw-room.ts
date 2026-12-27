@@ -71,7 +71,7 @@ export function drawingPadding(map: MapLibreMap, margin: number, isSheetOpen = f
     top: isPhone ? margin + pxOf(map, SCREEN_TOP) : margin,
     right: margin,
     left: Math.min(margin + panel, Math.max(margin, clientWidth - 2 * margin)),
-    bottom: isPhone ? Math.min(phoneFoot, Math.max(margin, clientHeight - 2.5 * margin)) : margin,
+    bottom: isPhone ? Math.min(phoneFoot, Math.max(margin, clientHeight - 2 * margin)) : margin,
   };
 }
 
