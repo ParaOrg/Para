@@ -1106,7 +1106,8 @@ test('each ride opens the form on its own mode, and says where that came from', 
     else assert.equal(modeHint(ride, mode), 'From the recording. You can change it.', ride);
   }
   assert.equal(modeOfRide(null), null);
-  assert.equal(modeHint(null, 'jeepney'), 'The recording does not say. Choose the one you know.');
+  for (const chosen of [null, 'jeepney'])
+    assert.equal(modeHint(null, chosen), 'The recording does not say. Choose the one you know.');
   assert.equal(modeHint('bus', 'jeepney'), undefined, 'changed by the editor');
 });
 

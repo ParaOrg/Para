@@ -4,6 +4,7 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/save-checks-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { routeRefusal } from '../../src/features/studio/panels/route-refusal.ts';
 import {
   fixWords,
   loopSaveRefusal,
@@ -43,6 +44,20 @@ test('each refusal on its own, in the words the panel shows', () => {
   assert.equal(saveRefusal({ ...ok, tailPlace: tala })?.text, SAME_PLACE);
   assert.equal(saveRefusal({ ...ok, endsTaken: true })?.text, ENDS_TAKEN);
   assert.equal(saveRefusal({ ...ok, turnedRound: true })?.text, TURNED);
+});
+
+test('a route whose vehicle is still to be chosen is refused, after what else is wrong', () => {
+  const asked = (over, facts = {}) =>
+    routeRefusal({
+      ...{ isLoop: false, signboard: 'UP – Ikot', isModeMissing: true },
+      ends: ok,
+      facts: { ...ok, loopGapM: 0, loopPlacesCount: 2, signboardTaken: false, ...facts },
+      ...over,
+    });
+  assert.equal(fixWords(asked({})), 'Choose the vehicle to save this route.');
+  assert.equal(fixWords(asked({ isLoop: true })), 'Choose the vehicle to save this route.');
+  assert.equal(asked({}, { endsTaken: true })?.text, ENDS_TAKEN);
+  assert.equal(asked({ isModeMissing: false }), null);
 });
 
 test('a refusal names the fields to fix, and the saves say which', () => {

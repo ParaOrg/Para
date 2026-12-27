@@ -96,6 +96,12 @@ export function loopSaveRefusal(check: LoopSaveCheck): SaveRefusal | null {
   return null;
 }
 
+/** Said over the saves of a route whose vehicle is still to be chosen, once nothing else is wrong. */
+export const NO_VEHICLE: SaveRefusal = {
+  text: 'Choose the vehicle to save this route.',
+  fields: [],
+};
+
 const FIELD_WORD = {
   origin: 'origin',
   destination: 'destination',

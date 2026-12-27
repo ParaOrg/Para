@@ -7,7 +7,7 @@ export interface DrawingOrigin {
   /** The mode the form opens on; null where it says none. */
   mode: TransportMode | null;
   /** Under the Vehicle, by the one that is picked. */
-  hintOf: (mode: TransportMode) => string | undefined;
+  hintOf: (mode: TransportMode | null) => string | undefined;
   /** What came along with the line and what did not. */
   section: ReactNode;
 }

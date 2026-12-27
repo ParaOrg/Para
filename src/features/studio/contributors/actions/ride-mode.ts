@@ -26,7 +26,7 @@ export const modeOfRide = (ride: string | null): TransportMode | null =>
   ride !== null && isContributionVehicle(ride) ? MODE_OF_RIDE[ride] : null;
 
 /** Under the Vehicle while a route is drawn from a recording. */
-export function modeHint(ride: string | null, mode: TransportMode): string | undefined {
+export function modeHint(ride: string | null, mode: TransportMode | null): string | undefined {
   const own = modeOfRide(ride);
   if (own !== null) return own === mode ? 'From the recording. You can change it.' : undefined;
   return ride === null || ride === 'other'
