@@ -83,10 +83,10 @@ export function NewSignboard({
         testId="card"
         label="New signboard"
         title="New signboard"
+        smallLine={picture ? 'Not saved' : 'Its picture first'}
         backLabel="Back"
         onBack={onBack}
         opensAt="full"
-        closesOnPull={false}
         foot={
           isNew && (
             <SignboardFormFoot

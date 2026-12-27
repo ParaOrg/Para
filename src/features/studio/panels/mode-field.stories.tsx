@@ -22,7 +22,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** A new jeepney route: the lines and P2P are left out of the choices. Picking one hands it back. */
-export const Jeepney: Story = {
+export const Jeep: Story = {
   play: async ({ args, canvasElement }) => {
     const mode = within(canvasElement).getByRole('combobox', { name: 'Vehicle' });
     await expect(mode).toBeEnabled();
@@ -42,7 +42,7 @@ export const ToChoose: Story = {
     await expect(mode).toHaveAccessibleDescription(
       'The recording does not say. Choose the one you know.',
     );
-    await userEvent.selectOptions(mode, 'Jeepney');
+    await userEvent.selectOptions(mode, 'Jeep');
     await expect(args.onChange).toHaveBeenCalledWith('jeepney');
   },
 };

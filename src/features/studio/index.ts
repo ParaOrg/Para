@@ -53,6 +53,7 @@ export { NewMenu } from './panels/new-menu';
 export { StartHere } from './panels/start-here';
 export { DrawnFrom } from './panels/drawn-from';
 export { LineSourceContext } from './panels/line-source-context';
+export { placesToCheck } from './panels/places-to-check';
 export { SaveSourceContext } from './panels/save-source';
 export { LINE_SOURCE_HINT } from './drawing/draw-toolbar-look';
 export { saveMessage } from './panels/save-toast';

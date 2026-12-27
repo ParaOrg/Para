@@ -7,7 +7,7 @@ import type { OsmRouteKind } from './osm-route-schema';
 
 /** Each OSM route kind as the page names it. */
 export const MODE_LABELS: Record<OsmRouteKind, string> = {
-  jeepney: 'Jeepney',
+  jeepney: 'Jeep',
   uv: 'UV Express',
   bus: 'Bus',
   rail: 'Rail',

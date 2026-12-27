@@ -7,6 +7,8 @@ import { ReadingSheet } from '../common/reading-sheet';
 interface StartPickerSheetProps {
   /** The panel's title and its name: "Start from an OSM route". */
   title: string;
+  /** What its small bar says of the list, or of the route chosen. */
+  smallLine: string;
   /** What its arrow does: closes the picker, or goes back to the list from a chosen route. */
   backLabel: string;
   onBack: () => void;

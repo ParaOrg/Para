@@ -40,7 +40,7 @@ type Story = StoryObj<typeof meta>;
 export const WithLine: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Jeepney · PARA-0018')).toBeVisible();
+    await expect(canvas.getByText('Jeep · PARA-0018')).toBeVisible();
     await expect(canvas.getByText(/Never reviewed in the old app/)).toBeVisible();
     await expect(canvas.getByText('End to end · both ways · 11.2 km')).toBeVisible();
     await expect(canvas.getByText(/^1 gap in its line/)).toBeVisible();

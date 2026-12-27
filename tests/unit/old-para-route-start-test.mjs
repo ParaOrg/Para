@@ -108,7 +108,7 @@ test('a search finds routes by name, a place in it, and a typo, at most 20', () 
 });
 
 test('a result names its mode, whether it was verified, and "No line" where there is none', () => {
-  assert.equal(oldParaRouteFacts(routes[0]), 'Jeepney · PARA-0001 · Verified');
+  assert.equal(oldParaRouteFacts(routes[0]), 'Jeep · PARA-0001 · Verified');
   const noLine = routes.find((route) => route.paraId === 'PARA-0049');
   assert.match(oldParaRouteFacts(noLine), /· Unverified · No line$/);
 });

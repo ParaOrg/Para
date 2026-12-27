@@ -11,6 +11,7 @@ import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import { DirectionRow } from './direction-row';
 import { HotspotRows } from './hotspot-rows';
+import { routeListLine } from './panel-small-words';
 import { RouteListEmpty } from './route-list-empty';
 import { RouteListWay } from './route-list-way';
 import { goingWords, listedDirections, listTitle, vehiclesIn } from './route-list-words';
@@ -73,6 +74,7 @@ export function RouteList({
   const shown = isWhole ? listed : listed.slice(0, FIRST_ROWS);
   const turning = listWay(candidates, back, listing, modePicks, way);
   const title = listTitle(listed.length || all.length, hotspots.candidates.length, listing);
+  const going = goingWords(listed);
 
   const point = (v: Direction) => highlightCard(rowLight(v));
   const letGo = () => highlightCard(null);
@@ -86,6 +88,7 @@ export function RouteList({
       testId="chooser"
       label={title}
       title={title}
+      smallLine={routeListLine({ going, isLoading: saved.loading, hasFailed: !!saved.error })}
       backLabel="Close"
       onBack={onClose}
       hidden={hidden}
@@ -94,7 +97,7 @@ export function RouteList({
       {all.length > 0 && (
         <div className="-mt-3 flex flex-col gap-3 @float:-mt-5">
           <RouteListWay
-            going={goingWords(listed)}
+            going={going}
             wayTo={turning.way && turning.wayTo}
             isSwitchable={turning.isSwitchable}
             isBack={back}

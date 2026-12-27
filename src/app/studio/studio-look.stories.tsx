@@ -101,7 +101,7 @@ export const Fields: Story = {
       <TextField label="Ikot name" value="UP – Ikot" disabled onChange={fn()} />
       <PasswordField label="Password" value="commuter" onChange={fn()} />
       <SelectField label="Vehicle" value="jeepney" onChange={fn()}>
-        <option value="jeepney">Jeepney</option>
+        <option value="jeepney">Jeep</option>
       </SelectField>
     </div>
   ),

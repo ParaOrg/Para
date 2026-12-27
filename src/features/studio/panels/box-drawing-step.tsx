@@ -5,9 +5,12 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { boxNote, cornersWords } from './box-note';
 import { FormHeader } from './form-header';
+import { boxWords } from './form-small-words';
 import type { LineStatus } from './line-detail';
 import { RouteStatusPill } from './route-status-pill';
 import { PanelNote } from '../common/panel-note';
+import { SheetBar } from '../common/sheet-bar';
+import { SheetBody } from '../common/sheet-body';
 import { EntryPointRefusal } from '../drawing/entry-point-refusal';
 import type { Refusal } from '../drawing/entry-point-words';
 
@@ -46,8 +49,10 @@ export function BoxDrawingStep({
   onNext,
 }: BoxDrawingStepProps) {
   const note = boxNote(ring, coarsePointer());
+  const small = boxWords(ring.length, status);
   return (
     <>
+      <SheetBar title={small.title} detail={small.line} />
       <FormHeader
         id={headingId}
         title={`${isEdit ? 'Edit' : 'New'} ${kind}`}
@@ -55,27 +60,29 @@ export function BoxDrawingStep({
         onBack={onLeave}
         isPhone={isPhone}
       />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 lg:gap-6 lg:px-5 lg:pt-5 lg:pb-5">
-        <div className="flex items-center gap-2">
-          <RouteStatusPill status={status} />
-          <p className="text-sm/5 text-para-text-secondary">{cornersWords(ring.length)}</p>
+      <SheetBody>
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pt-4 sm:pb-4 lg:gap-6 lg:px-5 lg:pt-5 lg:pb-5">
+          <div className="flex items-center gap-2">
+            <RouteStatusPill status={status} />
+            <p className="text-sm/5 text-para-text-secondary">{cornersWords(ring.length)}</p>
+          </div>
+          {refusal ? (
+            <EntryPointRefusal refusal={refusal} />
+          ) : (
+            <PanelNote tone={note.tone}>{note.text}</PanelNote>
+          )}
+          <div className="flex gap-2 *:flex-1">
+            <Button variant="secondary" label="Discard" onClick={onLeave} />
+            <Button
+              variant="primary"
+              label="Next: details"
+              onClick={onNext}
+              disabled={nextBlocked !== null}
+              title={nextBlocked ?? undefined}
+            />
+          </div>
         </div>
-        {refusal ? (
-          <EntryPointRefusal refusal={refusal} />
-        ) : (
-          <PanelNote tone={note.tone}>{note.text}</PanelNote>
-        )}
-        <div className="flex gap-2 *:flex-1">
-          <Button variant="secondary" label="Discard" onClick={onLeave} />
-          <Button
-            variant="primary"
-            label="Next: details"
-            onClick={onNext}
-            disabled={nextBlocked !== null}
-            title={nextBlocked ?? undefined}
-          />
-        </div>
-      </div>
+      </SheetBody>
     </>
   );
 }

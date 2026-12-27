@@ -57,7 +57,7 @@ export function OpenedView({
     onRefused: (text) => panel.onNotice({ kind: 'problem', text }),
   });
   const place = usePointedPlace(way);
-  const { lit, openPlace, isByKeyboard, point, open, close } = place;
+  const { lit, openPlace, openings, isByKeyboard, point, open, close } = place;
   const offer = isTakingPart ? partOffer(lineOffer(contribution, stretches)) : null;
   const isTaking = offer !== null && detail !== null;
   usePlaceOnMap(map, { lit, isActive: !isTaking, onPoint: point, onOpen: open });
@@ -106,6 +106,7 @@ export function OpenedView({
         host={host}
         place={panelPlace}
         holds={isPlaceInSheet ? 'place' : 'recording'}
+        chosen={`${recording.openings}, ${openings}`}
         hasStrip={!!strip}
       >
         {isPlaceInSheet && <PlaceSheet key={shown.place.key} {...shown} />}

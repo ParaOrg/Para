@@ -12,6 +12,7 @@ import { gapsText, osmRouteName } from './osm-route-words';
 import { osmRoutesNear, searchOsmRoutes } from './search-osm-routes';
 import type { RouteLine } from './seed-points';
 import { StartPickerField } from './start-picker-field';
+import { startPickerLine } from './start-picker-line';
 import { StartPickerNear } from './start-picker-near';
 import { StartPickerResults, type StartPickerRow } from './start-picker-results';
 import { StartPickerSheet } from './start-picker-sheet';
@@ -64,10 +65,20 @@ export function OsmRoutePicker({ map, mapCentre, onStart, onClose }: OsmRoutePic
     if (centre) picker.showNear(osmRoutesNear(centre, routes));
   };
 
+  const smallLine = startPickerLine({
+    words: WORDS,
+    status: index.status,
+    query,
+    isAsked: picker.isAsked,
+    found: results.length,
+    chosen: chosen && osmRouteName(chosen),
+  });
+
   return (
     <>
       <StartPickerSheet
         title="Start from an OSM route"
+        smallLine={smallLine}
         backLabel={chosen ? 'Back to the list' : 'Close'}
         onBack={chosen ? picker.unchoose : onClose}
         ref={sheetRef}

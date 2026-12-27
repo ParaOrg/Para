@@ -1,3 +1,5 @@
+import type { PublishedNowState } from './published-now';
+import type { WaitingListState } from './waiting-list';
 import type { PublicationState, PublicationSubject } from '../data/publication';
 
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -36,4 +38,19 @@ export function waitingWords(waiting: readonly PublicationSubject[]): string {
   const leave = `${leaving.length} ${leaving.length === 1 ? 'leaves' : 'leave'}`;
   if (leaving.length === 0) return reach;
   return reaching.length === 0 ? `${leave} the map` : `${reach}, ${leave} it`;
+}
+
+/** Under "What commuters see now" while its sheet is small. */
+export function nowLine(state: PublishedNowState): string {
+  if (state.status === 'loading') return 'Loading the published map…';
+  if (state.status === 'failed') return 'Couldn’t load the published map';
+  if (state.status === 'unknown') return 'The waiting list could not be read';
+  return `Published ${publishedWords(state.publication.publishedAt)}`;
+}
+
+/** Under the waiting list's name while its sheet is small. */
+export function waitingLine(state: WaitingListState): string {
+  if (state.status === 'loading') return 'Loading the waiting list…';
+  if (state.status === 'error') return 'The waiting list could not be read';
+  return state.subjects.length === 0 ? 'Nothing is waiting' : waitingWords(state.subjects);
 }

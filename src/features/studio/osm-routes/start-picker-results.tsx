@@ -13,7 +13,7 @@ export interface StartPickerRow {
   id: string;
   kind: OsmRouteKind;
   name: string;
-  /** "Jeepney · T110 · 1 gap". */
+  /** "Jeep · T110 · 1 gap". */
   detail: string;
 }
 
