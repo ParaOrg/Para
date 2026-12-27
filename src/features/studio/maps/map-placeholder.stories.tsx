@@ -8,7 +8,7 @@ const meta = {
   component: MapPlaceholder,
   decorators: [
     (Story) => (
-      <div className="relative h-96 bg-surface-quaternary">
+      <div className="relative h-96 bg-para-surface-pressed">
         <Story />
       </div>
     ),

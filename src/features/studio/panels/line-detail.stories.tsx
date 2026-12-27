@@ -11,7 +11,10 @@ const meta = {
   decorators: [
     (Story, ctx) => (
       <div
-        className={'bg-surface font-sn-pro ' + (ctx.parameters.phone ? 'w-97.5 p-6' : 'w-95 p-4')}
+        className={
+          'bg-para-surface-default font-sn-pro ' +
+          (ctx.parameters.phone ? 'w-97.5 p-6' : 'w-95 p-4')
+        }
       >
         <Story />
       </div>

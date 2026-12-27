@@ -30,7 +30,7 @@ export function DraggedFrom({ map, entrance, from, to }: DraggedFromProps) {
           y2={end.y - start.y}
           strokeWidth={2}
           strokeDasharray="4 4"
-          className="stroke-brand-surface"
+          className="stroke-para-action-primary"
         />
       </svg>
     </div>,

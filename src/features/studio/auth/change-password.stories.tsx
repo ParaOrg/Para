@@ -41,7 +41,7 @@ const meta = {
   // Phone story sets the viewport (as InstallPrompt's do), not a box.
   decorators: [
     (Story) => (
-      <div className="h-160 bg-surface-quaternary">
+      <div className="h-160 bg-para-surface-pressed">
         <Story />
       </div>
     ),

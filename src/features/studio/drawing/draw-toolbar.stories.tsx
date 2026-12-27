@@ -79,8 +79,8 @@ const meta = {
       <div
         className={
           ctx.parameters.phone
-            ? '@container relative h-160 w-97.5 bg-surface-quaternary'
-            : '@container relative h-96 bg-surface-quaternary'
+            ? '@container relative h-160 w-97.5 bg-para-surface-pressed'
+            : '@container relative h-96 bg-para-surface-pressed'
         }
       >
         <Story />

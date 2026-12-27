@@ -12,7 +12,7 @@ const meta = {
   // The sidebar's own width, less its padding; with the `phone` parameter, the full-screen sheet.
   decorators: [
     (Story, { parameters }) => (
-      <div className={parameters.phone ? PANEL : 'w-87 bg-surface font-sn-pro'}>
+      <div className={parameters.phone ? PANEL : 'w-87 bg-para-surface-default font-sn-pro'}>
         <Story />
       </div>
     ),

@@ -30,7 +30,7 @@ export function MoveHint({ id }: MoveHintProps) {
   return (
     <p
       aria-hidden
-      className="rounded-full bg-bg-fill-inverse px-3.5 py-2 text-sm/5 font-medium text-text-on-fill"
+      className="rounded-full bg-para-surface-inverse px-3.5 py-2 text-sm/5 font-medium text-para-text-inverse"
     >
       {isOnSign ? MOVE_HINT_KEYS : MOVE_HINT}
     </p>

@@ -44,4 +44,4 @@ export const LINE_SOURCE_HINT =
   'top-[calc(1rem+var(--map-safe-top)+var(--draw-head-room,0px))] max-h-[calc(100%-2rem)] ' +
   'md:top-[calc(8.25rem+var(--map-safe-top))] md:max-h-[calc(100%-9.25rem)] ' +
   '@min-[93rem]:top-[calc(1rem+var(--map-safe-top))] @min-[93rem]:max-h-[calc(100%-2rem)] ' +
-  'rounded-2xl bg-surface p-4 text-sm text-content-secondary shadow-large';
+  'rounded-2xl bg-para-surface-default p-4 text-sm text-para-text-primary shadow-large';

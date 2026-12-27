@@ -93,7 +93,8 @@ export function NewPlaceForm({
           ref={nameRef}
           label={
             <>
-              Ground name <span className="text-content-disabled">(as written on the ground)</span>
+              Ground name{' '}
+              <span className="text-para-text-tertiary">(as written on the ground)</span>
             </>
           }
           required
@@ -108,7 +109,8 @@ export function NewPlaceForm({
           id={`${ids}-informal`}
           label={
             <>
-              Stop name <span className="text-content-disabled">(what people say — optional)</span>
+              Stop name{' '}
+              <span className="text-para-text-tertiary">(what people say — optional)</span>
             </>
           }
           value={informal}

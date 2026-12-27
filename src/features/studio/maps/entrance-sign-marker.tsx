@@ -45,7 +45,7 @@ export function EntranceSignMarker({
       aria-pressed={isSelected}
       className={cn(
         // No pan or scroll from a finger on the sign: the page may be dragging it.
-        'block touch-none rounded-xl ring-stroke-light outline-stroke-dark focus-visible:ring-2 focus-visible:outline-2 focus-visible:outline-offset-3',
+        'block touch-none rounded-xl ring-para-surface-default outline-para-surface-inverse focus-visible:ring-2 focus-visible:outline-2 focus-visible:outline-offset-3',
         isSelected ? FRAME.selected : FRAME.rest,
       )}
     >

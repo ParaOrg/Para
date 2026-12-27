@@ -22,7 +22,7 @@ const meta = {
   component: StripNote,
   decorators: [
     (Story) => (
-      <div className="@container flex min-w-160 justify-center bg-surface-quaternary p-6">
+      <div className="@container flex min-w-160 justify-center bg-para-surface-pressed p-6">
         <Story />
       </div>
     ),

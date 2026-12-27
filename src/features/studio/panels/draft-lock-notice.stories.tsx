@@ -94,8 +94,8 @@ export const DiscardLaterLinePhone: Story = {
   args: { onApprove: fn(), onDiscard: fn(), otherDiscard: { state: 'wait', from: FROM } },
   decorators: [
     (Story) => (
-      <div className="@container w-[390px] bg-surface-quaternary p-3">
-        <div className="rounded-xl bg-surface p-4">
+      <div className="@container w-[390px] bg-para-surface-pressed p-3">
+        <div className="rounded-xl bg-para-surface-default p-4">
           <Story />
         </div>
       </div>

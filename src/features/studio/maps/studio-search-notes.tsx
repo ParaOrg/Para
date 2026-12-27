@@ -64,7 +64,7 @@ export function StudioSearchNotes({
       {/* The stores' and the streets' credits are laid out for a list with no inset of its own. */}
       <div className="-mx-2 pt-1 empty:hidden">
         {osmCredit && (
-          <p className="px-4 pt-1 pb-2 text-xs text-content-tertiary">
+          <p className="px-4 pt-1 pb-2 text-xs text-para-text-secondary">
             {osmCredit}{' '}
             <a
               href="https://www.openstreetmap.org/copyright"

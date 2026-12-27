@@ -31,7 +31,7 @@ const meta = {
     (Story, ctx) => (
       <div className={cn('flex h-160 flex-col', ctx.parameters.phone)}>
         <Story />
-        <div className="flex-1 bg-surface-quaternary" />
+        <div className="flex-1 bg-para-surface-pressed" />
       </div>
     ),
   ],

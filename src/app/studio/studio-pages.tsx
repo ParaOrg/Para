@@ -58,7 +58,7 @@ export function StudioPages({ children }: StudioPagesProps) {
         <div
           ref={pageRef}
           className={cn(
-            'fixed inset-x-0 bottom-0 z-20 flex flex-col bg-bg-surface',
+            'fixed inset-x-0 bottom-0 z-20 flex flex-col bg-para-surface-default',
             UNDER_STUDIO_BAR,
           )}
         >

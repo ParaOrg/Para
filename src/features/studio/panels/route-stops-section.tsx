@@ -129,7 +129,7 @@ function StopRow({ stop, part, isFirst, isLast, onStop }: StopRowProps) {
       <span
         aria-hidden
         className={cn(
-          'pointer-events-none absolute left-4.5 z-10 w-0.75 bg-parabrand-800',
+          'pointer-events-none absolute left-4.5 z-10 w-0.75 bg-map-route-line-surface-selected',
           isFirst ? 'top-1/2' : 'top-0',
           isLast ? 'bottom-1/2' : 'bottom-0',
         )}

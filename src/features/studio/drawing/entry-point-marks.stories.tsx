@@ -36,7 +36,7 @@ function OnAnEmptyMap({ entryPoints }: OnAnEmptyMapProps) {
     return () => made.remove();
   }, []);
   return (
-    <div className="relative h-100 w-full bg-surface-quaternary">
+    <div className="relative h-100 w-full bg-para-surface-pressed">
       <div ref={containerRef} className="h-full w-full" />
       <EntryPointMarks map={map} draw={{ controlPoints: STATION_RING, entryPoints }} />
     </div>
