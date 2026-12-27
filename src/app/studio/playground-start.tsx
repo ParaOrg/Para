@@ -3,6 +3,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
+  isLibraryInPlace,
   NewMenu,
   SignboardLibrary,
   StartHere,
@@ -35,7 +36,7 @@ interface PlaygroundStartProps {
 /**
  * New, Drafts and Signboards over the Playground's map. Drawing needs no account; saving does, and
  * asks for it at Done. Drafts lists the drafts and brings them, which the map draws, into view.
- * Signboards opens the library in their place; it closes with them, as a line is drawn.
+ * Signboards opens the library over them; it closes with them, as a line is drawn.
  */
 export function PlaygroundStart({
   map,
@@ -75,7 +76,7 @@ export function PlaygroundStart({
         draftCount={drafts.count}
         onShowDrafts={handleShowDrafts}
         onShowSignboards={handleShowSignboards}
-        isAway={library.screen !== null}
+        isAway={isLibraryInPlace(library.screen)}
         onSignIn={auth.openSignIn}
       >
         <NewMenu

@@ -14,7 +14,7 @@ import type { Signboard } from '../data/signboard-library-read';
 import { AddIcon } from '../panels/new-menu-icons';
 
 interface SignboardSwitchesProps {
-  boards: Omit<DirectionBoards, 'status' | 'passed'>;
+  boards: Omit<DirectionBoards, 'status' | 'passed' | 'fitting'>;
   hotspots: readonly Hotspot[];
   /** Whom the boards on are shown to: "Shown to commuters going northbound". */
   shownTo: string;

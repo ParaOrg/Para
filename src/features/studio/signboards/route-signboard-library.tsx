@@ -1,8 +1,9 @@
 import type { DirectionRow } from '@/features/routes/model/routes';
 
-import { SignboardLibrary, type LibraryWay, type SignboardLibraryProps } from './signboard-library';
+import type { LibraryWay } from './library-way';
+import { SignboardLibrary, type SignboardLibraryProps } from './signboard-library';
 import { useDirectionSignboards, type MapHotspots } from './use-direction-signboards';
-import { waySwitches } from './way-switch';
+import { waySwitches, wayTitle } from './way-switch';
 
 interface RouteSignboardLibraryProps
   extends Omit<SignboardLibraryProps, 'way'>, Pick<MapHotspots, 'hotspotsAlong'> {
@@ -34,10 +35,24 @@ export function RouteSignboardLibrary({
       });
   };
 
+  const { refusal } = door;
+  const isReady = boards.status === 'ready';
   return (
     <SignboardLibrary
       {...library}
-      way={{ switchOf: waySwitches(boards, direction, directions, door.refusal), switchOn }}
+      way={{
+        title: wayTitle(direction, directions),
+        // A database without the library has nothing of the way's to wait for: the window says so.
+        status: boards.status === 'no-library' ? 'ready' : boards.status,
+        retry: () => {
+          if (boards.status === 'failed') boards.retry();
+        },
+        fitting: isReady ? boards.fitting : [],
+        lockedReason: isReady ? boards.lockedReason : null,
+        problem: refusal?.directionId === direction.id ? refusal.text : null,
+        switchOf: waySwitches(boards, direction, directions, refusal),
+        switchOn,
+      }}
     />
   );
 }

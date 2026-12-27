@@ -114,6 +114,7 @@ _Avoid_: route name, label
 The studio's own list of signboard pictures, each kept once, with a name and
 the hotspots it belongs to. A direction that passes one of them is
 **offered** the signboard; it **shows** it only once an editor switches it on.
+It is listed by city: the one most of a signboard's hotspots stand in.
 Taking a signboard out hides it from the library and changes no route.
 [ADR 0022](docs/adr/0022-a-signboard-picture-is-kept-once-and-offered-by-hotspot.md)
 _Avoid_: gallery, catalogue, assets

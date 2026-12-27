@@ -48,20 +48,19 @@ export function placesLine(ids: readonly string[], hotspots: readonly Hotspot[])
     : names.join(', ');
 }
 
-/** Which signboards the library lists: all of them, or those with no area yet. */
-export type LibraryFilter = 'all' | 'no-area';
-
-/** The signboards whose name, or a hotspot's, has what was typed, accents and case aside. */
+/** The signboards whose name, a hotspot's or their city's has what was typed, accents and case aside. */
 export function matchingSignboards(
   signboards: readonly Signboard[],
   hotspots: readonly Hotspot[],
   search: string,
+  cityOf: (signboard: Signboard) => string | undefined = () => undefined,
 ): Signboard[] {
   const typed = foldForSearch(search);
   if (!typed) return [...signboards];
   return signboards.filter((signboard) =>
     [
       signboard.name,
+      cityOf(signboard) ?? '',
       ...hotspotsOf(signboard.hotspotIds, hotspots).flatMap((h) => [h.name, hotspotLabel(h)]),
     ].some((name) => foldForSearch(name).includes(typed)),
   );

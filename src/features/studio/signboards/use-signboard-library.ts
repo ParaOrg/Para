@@ -55,6 +55,13 @@ function focusedNow(): HTMLElement[] {
   return outliving ? [focused, outliving] : [focused];
 }
 
+/**
+ * Whether the library has the place of what it was opened from. Its list is a window over the map:
+ * what is behind stays as it was.
+ */
+export const isLibraryInPlace = (screen: LibraryScreen | null): boolean =>
+  screen !== null && screen.name !== 'list';
+
 /** The signboard library, over a route's card or on its own: closed, or the screens opened, the last on show. */
 export function useSignboardLibrary(): OpenLibrary {
   const [screens, setScreens] = useState<readonly LibraryScreen[]>([]);

@@ -19,13 +19,16 @@ const SHEET =
 /**
  * Where a window stands on a computer or a tablet, and how wide: in the middle, or `beside` the
  * button that opened it, whose place it is given in variables (use-beside-button.ts). A `question`
- * is a card in the middle of a phone too.
+ * is a card in the middle of a phone too. The `collection` is as large as the screen lets it be, and
+ * scrolls inside.
  */
 const PLACE = {
   card: SHEET + ' sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-100 sm:p-6',
   question:
     'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-3rem)] max-w-112 rounded-2xl p-6 sm:w-112',
   settings: SHEET + ' sm:m-auto sm:max-h-[calc(100dvh-2rem)] sm:w-120 sm:p-6',
+  collection:
+    'mx-0 mt-auto mb-0 h-[calc(100dvh-3.5rem)] max-h-none w-full max-w-none rounded-t-3xl pt-2 open:flex open:flex-col sm:m-auto sm:h-[min(50rem,calc(100dvh-2rem))] sm:w-[min(73.5rem,calc(100%-4rem))] sm:rounded-2xl sm:pt-0',
   beside:
     SHEET +
     ' sm:top-auto sm:right-(--beside-right) sm:bottom-(--beside-bottom) sm:left-(--beside-left) sm:m-0 sm:max-h-(--beside-room) sm:w-90 sm:p-4',
@@ -115,7 +118,7 @@ export function StudioDialog({
       {place !== 'question' && (
         <span
           aria-hidden
-          className="mx-auto mb-4 block h-1 w-10 rounded-full bg-para-border-strong sm:hidden"
+          className="mx-auto mb-4 block h-1 w-10 shrink-0 rounded-full bg-para-border-strong sm:hidden"
         />
       )}
       {children}
