@@ -22,7 +22,7 @@ export function LoopToggle({ isLoop, isLocked, isShort = false, onChange }: Loop
     <div>
       <label
         htmlFor={ids}
-        className="flex items-center gap-2 text-sm/5 font-medium text-para-text-primary"
+        className="flex items-center gap-2 text-base/6 font-medium text-para-text-primary"
       >
         <input
           id={ids}
@@ -32,7 +32,7 @@ export function LoopToggle({ isLoop, isLocked, isShort = false, onChange }: Loop
           checked={isLoop}
           disabled={isLocked}
           onChange={(e) => onChange(e.target.checked)}
-          className="size-4.5 accent-para-action-primary"
+          className="size-5 accent-para-action-primary"
         />
         {LOOP_WORD}: goes round, no ends
       </label>

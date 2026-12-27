@@ -1,18 +1,11 @@
 import { useId, useState, type FormEvent } from 'react';
 
-import { BoxDetailsStep } from './box-details-step';
 import { BoxDrawingStep } from './box-drawing-step';
-import { cornersWords, stationWords } from './box-note';
 import type { BoxStep } from './box-step';
-import { FormFacts } from './form-facts';
-import { FormHeader } from './form-header';
-import { FormMessages } from './form-messages';
+import { HotspotDetailsStep } from './hotspot-details-step';
 import type { HotspotFormOptions } from './hotspot-form-options';
-import { HotspotSaves } from './hotspot-saves';
-import { RouteStatusPill } from './route-status-pill';
 import { useHotspotForm } from './use-hotspot-form';
 import { useUnpublish } from './use-unpublish';
-import { PanelNote } from '../common/panel-note';
 import { LeaveDialog } from '../drawing/leave-dialog';
 import { leaveWords } from '../drawing/leave-words';
 import { whyCannotSave } from '../drawing/toolbar-text';
@@ -33,7 +26,7 @@ interface HotspotPanelProps extends HotspotFormOptions {
 
 /**
  * A hotspot's form, up the whole time its box is drawn (HotspotFormFrame), in two steps: the box
- * (BoxDrawingStep), then its names and what it links (BoxDetailsStep), with its saves. One form for
+ * (BoxDrawingStep), then its names and what it links (HotspotDetailsStep), with its saves. One form for
  * both, so going back to move a corner loses nothing that was typed.
  */
 export function HotspotPanel({
@@ -70,10 +63,6 @@ export function HotspotPanel({
   // The lines the outline reaches are read before a save can say what it links.
   const isReading = tooFew === null && !form.areLinesRead;
   const blocked = tooFew ?? (isReading ? 'Reading the lines near it…' : null);
-  const unnamed = form.names.name.trim() ? null : 'Fill in the ground name first';
-  const isPlacingOnPhone = isPhone && draw.entryPoints.isPlacing;
-  const size = stationWords(form.station) ?? cornersWords(form.corners);
-  const pill = <RouteStatusPill status={status} />;
 
   return (
     <form
@@ -96,43 +85,17 @@ export function HotspotPanel({
           onNext={onNext}
         />
       ) : (
-        <>
-          <FormHeader
-            id={headingId}
-            title={existing?.name ?? (kind === 'terminal' ? 'Terminal details' : 'Hintuan details')}
-            backLabel="Back to the box"
-            onBack={onBack}
-            isDisabled={form.busy !== null}
-            isPhone={isPhone}
-            pill={pill}
-          />
-          <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-4 pt-3 pb-1 lg:px-5 lg:pt-5">
-            {!isPhone && <FormFacts pill={pill}>{size}</FormFacts>}
-            <BoxDetailsStep draw={draw} existing={existing} form={form} isPhone={isPhone} />
-            <FormMessages
-              failure={form.error}
-              onTryAgain={form.tryAgain}
-              isRetryOff={(blocked ?? unnamed) !== null || unpublishing.isBusy}
-              stored={stored}
-              unpublishError={unpublishing.error}
-              onKeep={stored.keeping.onKeep}
-            />
-            {isReading && <PanelNote tone="busy">Reading the lines near it…</PanelNote>}
-          </div>
-          {!isPlacingOnPhone && (
-            <HotspotSaves
-              busyIntent={form.busy}
-              saveBlocked={blocked ?? unnamed}
-              isUnpublishing={unpublishing.isBusy}
-              onUnpublish={
-                status === 'published'
-                  ? () => void unpublishing.unpublish(existing?.name ?? `this ${kind}`)
-                  : undefined
-              }
-              {...stored.footer}
-            />
-          )}
-        </>
+        <HotspotDetailsStep
+          headingId={headingId}
+          draw={draw}
+          existing={existing}
+          form={form}
+          isPhone={isPhone}
+          blocked={blocked}
+          isReading={isReading}
+          unpublishing={unpublishing}
+          onBack={onBack}
+        />
       )}
 
       {unpublishing.confirmDialog}

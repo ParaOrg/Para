@@ -23,7 +23,7 @@ const meta = {
   // In the room an end's row leaves it: the row is EndRow.
   decorators: [
     (Story) => (
-      <div className="relative flex h-10 w-64 items-center bg-surface">
+      <div className="relative flex h-10 w-64 items-center bg-para-surface-default">
         <Story />
       </div>
     ),

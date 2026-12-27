@@ -28,12 +28,12 @@ const meta = {
     const mapRef = useRef<HTMLDivElement>(null);
     const credits = useMapCredits(mapRef);
     return (
-      <div ref={mapRef} className="relative h-160 bg-surface-quaternary">
+      <div ref={mapRef} className="relative h-160 bg-para-surface-pressed">
         <button
           ref={credits.buttonRef}
           type="button"
           onClick={credits.open}
-          className="absolute bottom-4 left-4 bg-surface p-2"
+          className="absolute bottom-4 left-4 bg-para-surface-default p-2"
         >
           Sources
         </button>

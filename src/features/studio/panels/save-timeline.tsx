@@ -36,6 +36,7 @@ export function SaveTimeline({ isLoop, loopPlacesCount, preview }: SaveTimelineP
       {stops.length > 0 && (
         <RouteStopsSection
           title="Passes through"
+          isInForm
           testId="passes-through"
           stops={stops}
           shownCount={isCut ? FOLDED_COUNT : stops.length}

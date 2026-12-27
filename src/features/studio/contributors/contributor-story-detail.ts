@@ -88,6 +88,7 @@ export const storyOpened = (
   'opened' | 'open' | 'close' | 'closedId' | 'pins' | 'isTakingPart' | 'takePart'
 > => ({
   detail,
+  openings: 1,
   isAvailable: c.isAvailable,
   isReading: false,
   hasFailed: false,

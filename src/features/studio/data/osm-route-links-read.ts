@@ -73,7 +73,7 @@ export function drawnRoutesByRelation(
     if (!route) continue;
     // Named as the review list names a route (publication.ts), its fallbacks too.
     const name = route.isLoop
-      ? loopName(route.signboard || 'Unnamed loop', route.via)
+      ? loopName(route.signboard || 'Unnamed ikot', route.via)
       : routeName(
           hotspotNames.get(route.headHotspotId ?? '') ?? 'Unknown head',
           hotspotNames.get(route.tailHotspotId ?? '') ?? 'Unknown tail',

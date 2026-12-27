@@ -109,7 +109,7 @@ export async function fetchPublicationState(): Promise<PublicationState> {
         id: row.id,
         kind: 'route' as const,
         label: row.is_loop
-          ? loopName(row.signboard || 'Unnamed loop', row.via)
+          ? loopName(row.signboard || 'Unnamed ikot', row.via)
           : routeName(
               placeNames.get(row.head_stop_id ?? '') ?? 'Unknown head',
               placeNames.get(row.tail_stop_id ?? '') ?? 'Unknown tail',

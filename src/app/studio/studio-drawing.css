@@ -5,6 +5,7 @@
  */
 :root[data-app='studio'] {
   --draw-panel-width: 0px;
+  --screen-top-inset: env(safe-area-inset-top, 0px);
 }
 @media (width >= 40rem) {
   :root[data-app='studio'] {
@@ -62,4 +63,8 @@
     :is([data-route-drawing], [data-hotspot-drawing='drawing']):not([data-strip-away]) {
     --strip-at-foot: 7.25rem;
   }
+}
+/* The scale can stand over a corner or a point; with nothing in it to press, the tap goes through. */
+[data-app='studio'] .maplibregl-ctrl.maplibregl-ctrl-scale {
+  pointer-events: none;
 }

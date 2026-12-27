@@ -49,12 +49,12 @@ export function StudioTopBar({
     <header
       ref={barRef ?? undefined}
       data-testid="studio-top-bar"
-      className="group/bar @container/bar relative z-30 shrink-0 bg-surface pt-[env(safe-area-inset-top)]"
+      className="group/bar @container/bar relative z-30 shrink-0 bg-para-surface-default pt-[env(safe-area-inset-top)]"
     >
       <div className="relative flex h-12 items-center gap-2 pr-[calc(0.5rem+env(safe-area-inset-right))] pl-[calc(0.5rem+env(safe-area-inset-left))] @bar-wide:h-14 @bar-wide:gap-3 @bar-wide:pr-[calc(1rem+env(safe-area-inset-right))] @bar-wide:pl-[calc(1rem+env(safe-area-inset-left))]">
         {/* The bar's foot line, drawn inside it rather than as a border, so the menus hung from
             the bar's foot (top: 100%) start at its very edge. */}
-        <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border-primary" />
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-para-border-default" />
         <div className={cn('flex shrink-0', STEPS_ASIDE_ON_A_PHONE)}>
           <StudioBrand />
         </div>

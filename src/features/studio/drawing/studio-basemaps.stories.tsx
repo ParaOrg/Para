@@ -14,7 +14,7 @@ const meta = {
   // Over a map-coloured box, as it floats over the map.
   decorators: [
     (Story) => (
-      <div className="inline-block bg-surface-quaternary p-6">
+      <div className="inline-block bg-para-surface-pressed p-6">
         <Story />
       </div>
     ),

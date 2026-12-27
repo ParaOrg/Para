@@ -5,8 +5,8 @@ export type PointLabel = 'A' | 'B' | number;
 
 /** A mark's colours, in the list and on the map: A green, B orange, the points between them white. */
 export function pointMarkColour(label: PointLabel): string {
-  if (label === 'A') return 'bg-direction-start-fill text-text-on-fill';
-  if (label === 'B') return 'bg-orange-10 text-text-on-fill';
+  if (label === 'A') return 'bg-direction-start-fill text-para-text-inverse';
+  if (label === 'B') return 'bg-orange-10 text-para-text-inverse';
   return 'border-2 border-para-surface-inverse bg-para-surface-default text-para-text-primary';
 }
 

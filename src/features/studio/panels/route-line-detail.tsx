@@ -88,6 +88,7 @@ export function RouteLineDetail({
         testId="card"
         label={label}
         title={title}
+        smallLine={about}
         menu={menu}
         backLabel="Back"
         onBack={onBack}

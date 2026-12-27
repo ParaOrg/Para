@@ -9,7 +9,13 @@ const meta = {
   // At the trip card's width, where the signboards go; `phone` at a handset's.
   decorators: [
     (Story, ctx) => (
-      <div className={ctx.parameters.phone ? 'w-[390px] bg-surface' : 'w-[369px] bg-surface'}>
+      <div
+        className={
+          ctx.parameters.phone
+            ? 'w-[390px] bg-para-surface-default'
+            : 'w-[369px] bg-para-surface-default'
+        }
+      >
         <Story />
       </div>
     ),

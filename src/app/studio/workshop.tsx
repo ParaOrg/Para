@@ -71,7 +71,6 @@ interface WorkshopProps {
  */
 export function Workshop({ session, recovery }: WorkshopProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
-  const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
   const [contributorsPanel, setContributorsPanel] = useState<HTMLDivElement | null>(null);
   const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null);
   // Which of the three maps is shown. Only the Playground has tools: the others
@@ -359,8 +358,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 extendEnds={target.extendEnds}
                 isPlayground={isPlayground}
                 isChoosing={cards.choosing}
-                isNewMenuOpen={isNewMenuOpen}
-                onNewMenuOpenChange={setIsNewMenuOpen}
+                isCardOpen={cards.open || !!draftTrip.trip}
                 panels={panels}
               />
               <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target, joins }} />

@@ -35,5 +35,6 @@ The studio at `/studio/` in the look of its own Figma file, `uycUbCF0hKb8ORnzUCI
 | 9 | Signboards: boards on a route, the library, adding and changing one (H) | 6, and the database change |
 | 10 | OSM, old Para and Public (K, L) | 3 |
 | 11 | Last check on every size, by keyboard alone, then the old look is removed | 1 to 10 |
+| 12 | On a phone, sheets that pull down to a small bar and are never closed by a pull; "Jeep", not "Jeepney" (M) | 11 |
 
 Steps 5 to 10 can swap places.

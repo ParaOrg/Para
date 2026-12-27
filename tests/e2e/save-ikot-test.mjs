@@ -271,7 +271,7 @@ let drawn;
     await detailsTitle(),
   );
   // Published and unchanged, the sidebar offers Unpublish, not a save: a mode makes it a change.
-  await page.getByLabel('Vehicle').selectOption({ label: 'Modern e-jeepney' });
+  await page.getByLabel('Vehicle').selectOption({ label: 'Modern e-jeep' });
   n = log.length;
   await saveButton().click();
   await drafted();

@@ -11,7 +11,7 @@ const ends = {
   to: 'Tulay ng Kalayaan',
   backwards: false,
   metres: 2600,
-  mode: 'Jeepney',
+  mode: 'Jeep',
 };
 const direction = {
   ...sampleDirection('Aurora Boulevard', 'Tulay ng Kalayaan'),

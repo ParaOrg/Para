@@ -42,8 +42,8 @@ const meta = {
   // At the map's top right it stands 320 wide (SelectionCard, Figma 5448:3641).
   decorators: [
     (Story) => (
-      <div className="bg-surface-quaternary p-6">
-        <div className="w-80 rounded-2xl bg-bg-surface shadow-large">
+      <div className="bg-para-surface-pressed p-6">
+        <div className="w-80 rounded-2xl bg-para-surface-default shadow-large">
           <Story />
         </div>
       </div>

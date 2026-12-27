@@ -103,7 +103,7 @@ export function RouteNameHint({ map, directions }: RouteNameHintProps) {
     >
       <span
         className={cn(
-          'absolute top-4 flex max-w-60 items-center gap-1 rounded-md bg-card-jeep-surface px-2 py-1 font-sn-pro text-xs/4 font-bold whitespace-nowrap text-text-on-fill',
+          'absolute top-4 flex max-w-60 items-center gap-1 rounded-md bg-card-jeep-surface px-2 py-1 font-sn-pro text-xs/4 font-bold whitespace-nowrap text-para-text-inverse',
           isFlipped ? 'right-3' : 'left-3',
         )}
       >

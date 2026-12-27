@@ -5,7 +5,6 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { groupBySignboard } from './hotspot-checks';
 import { sampleDirection } from './sample-directions';
-import { PANEL } from './sheet';
 import { TerminalChecklist } from './terminal-checklist';
 
 /** One route's two ways, under its name. Sample directions only, not read from Supabase. */
@@ -41,7 +40,7 @@ const meta = {
   component: TerminalChecklist,
   decorators: [
     (Story) => (
-      <div className={PANEL}>
+      <div className="w-full max-w-96 bg-para-surface-default p-4 font-sn-pro">
         <Story />
       </div>
     ),

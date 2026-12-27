@@ -17,7 +17,7 @@ const meta = {
   component: BabaanGuide,
   decorators: [
     (Story) => (
-      <div className="w-87 bg-bg-surface p-4 font-sn-pro">
+      <div className="w-87 bg-para-surface-default p-4 font-sn-pro">
         <Story />
       </div>
     ),

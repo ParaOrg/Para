@@ -204,11 +204,11 @@ function InTheStudio({ children, mapWidth }: InTheStudioProps) {
   const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
   return (
     <div className="flex w-300 flex-col">
-      <div className="group/bar @container/bar relative z-30 flex h-14 items-center gap-6 bg-surface px-4">
-        <span className="font-semibold text-content-primary">Studio</span>
+      <div className="group/bar @container/bar relative z-30 flex h-14 items-center gap-6 bg-para-surface-default px-4">
+        <span className="font-semibold text-para-text-primary">Studio</span>
         <div ref={setBarSlot} className="flex min-w-0 flex-1 self-stretch pr-6" />
       </div>
-      <div className={cn('group/map @container relative h-120 bg-surface-tertiary', mapWidth)}>
+      <div className={cn('group/map @container relative h-120 bg-para-surface-hover', mapWidth)}>
         {/* Where New and Drafts stand (StartHere): the picked place's card goes under them. */}
         <div data-start-here className="absolute top-4 left-4 h-10 w-44" />
         {children(barSlot)}
@@ -734,7 +734,10 @@ export const AreaCityOutlinedNarrowMap: Story = {
       mapWidth="w-160"
       besideSearch={
         <MapControlsDock isAtTopLeft>
-          <button type="button" className="rounded-full bg-bg-surface px-4 py-2 shadow-large">
+          <button
+            type="button"
+            className="rounded-full bg-para-surface-default px-4 py-2 shadow-large"
+          >
             Overview
           </button>
         </MapControlsDock>

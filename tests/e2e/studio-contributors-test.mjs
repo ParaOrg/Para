@@ -1719,6 +1719,73 @@ for (const [name, width, height] of [
   await shot(`fit-${width}`);
 }
 
+// ------------------------------- a phone's sheet pulled down to its small bar
+{
+  await back();
+  await open('SM Fairview to Cubao');
+  await page.waitForTimeout(600);
+  const panel = page.getByRole('complementary', { name: 'Contributors' });
+  const smallBar = page.locator('[data-sheet-small]').filter({ visible: true });
+  const top = async () => Math.round((await panel.boundingBox()).y);
+  const pullDown = async () => {
+    const y = (await top()) + 10;
+    await page.mouse.move(195, y);
+    await page.mouse.down();
+    await page.mouse.move(195, 840, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+  };
+  const useLine = page.getByRole('button', { name: /^Use /, includeHidden: true }).first();
+  const isPutAway = (locator) => locator.evaluate((e) => e.closest('[inert]') !== null);
+  const stood = await top();
+  await pullDown();
+  check(
+    'a recording pulled down on a phone is not closed: its bar says it, and Use line is put away',
+    (await top()) === 844 - 76 &&
+      /SM Fairview to Cubao\s+\S.* · [\d.]+ km · /.test(await smallBar.innerText()) &&
+      (await isPutAway(useLine)),
+    `${await top()}, ${JSON.stringify(await smallBar.innerText())}`,
+  );
+  await shot('phone-small');
+  const flag = await page.evaluate(async () => {
+    const { features } = await window.__src('studio-contribution-pins');
+    // Its last one: the first stands at its start, under the start's own pin.
+    const { coordinates } = features.findLast((f) => f.properties.kind === 'flag').geometry;
+    const { left, top } = window.__map.getContainer().getBoundingClientRect();
+    const { x, y } = window.__map.project(coordinates);
+    return [left + x, top + y];
+  });
+  const place = page.getByRole('button', { name: 'Draw a hintuan here' }).filter({ visible: true });
+  for (const [title, isAgain] of [
+    ['  a stop flagged on it, pressed on the map, opens the sheet on that stop', false],
+    ['  and the same one pressed again opens it again', true],
+  ]) {
+    if (isAgain) await pullDown();
+    const wasSmall = (await smallBar.count()) === 1;
+    await page.mouse.click(...flag);
+    await page.waitForTimeout(500);
+    check(title, wasSmall && (await smallBar.count()) === 0 && (await place.count()) === 1);
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check('  Escape goes back to the recording, as tall as it was', (await top()) === stood);
+  await back();
+  await page.getByRole('button', { name: /^Used \d/ }).click();
+  await pullDown();
+  const said = await smallBar.innerText();
+  await smallBar.getByRole('button', { name: 'Open Recordings' }).click();
+  await page.waitForTimeout(400);
+  check(
+    '  the list keeps its tab under its bar, which counts it, and its arrow opens it',
+    /^Recordings\s+\d+ used$/.test(said) &&
+      (await smallBar.count()) === 0 &&
+      (await page.getByRole('button', { name: /^Used \d/ }).getAttribute('aria-pressed')) ===
+        'true',
+    JSON.stringify(said),
+  );
+  await open('Bahay to Opisina');
+}
+
 // ------------------------------- the draft, its use, its publish: a step that fails stops the next
 await page.setViewportSize({ width: 1280, height: 800 });
 await page.waitForTimeout(500);

@@ -20,7 +20,8 @@
 // gone 7 days without a change, the card offers Discard…, which asks first and drops it, and a card
 // that went stale (the draft changed after it opened) is refused in words and keeps the draft.
 // B's form open since before A's draft offers no Approve of it, a route's and a hotspot's, and its
-// Publish is refused. B's Keep my draft on A's draft, sent straight to the database, is refused (refresh_draft_base).
+// Publish is refused. A's draft of a new route opens from B's Drafts panel in a panel of its own, all
+// of it locked, to approve as it stands or, after the 7 days, to discard. B's Keep my draft on A's draft, sent straight to the database, is refused (refresh_draft_base).
 import { chromium } from 'playwright';
 
 import { answerQuestion } from './lib/answer-question.mjs';
@@ -71,6 +72,8 @@ const terminal = (id, name, [x, y]) => ({
   status: 'approved',
   revision: 1,
   line: null,
+  updated_at: NOW,
+  status_at: NOW,
 });
 const T1 = '11111111-0000-4000-8000-000000000001';
 const T2 = '11111111-0000-4000-8000-000000000002';
@@ -118,6 +121,7 @@ const seed = {
       revision: 1,
       created_at: NOW,
       updated_at: NOW,
+      status_at: NOW,
     },
   ],
   route_variant: [direction(OUT_ID, false, true), direction(BACK_ID, true, false)],
@@ -660,6 +664,103 @@ for (const { kind, id, open, field, published, payload } of [
   check(
     `  and with a change of B's own, Publish is refused with A's name, and A's draft stays as it was`,
     db.tables.draft.length === 1 && db.tables.draft[0].revision === 1 && published() === before,
+  );
+}
+
+// ---- A new route of A's, which has no card: B opens it from the Drafts panel, into a panel of its own.
+const NEW_ROUTE = 'cccccccc-0000-4000-8000-0000000000cc';
+const newRouteDraft = (updated_at) => {
+  const payload = structuredClone(aDraft.payload);
+  payload.route.via = 'New Road';
+  payload.directions = payload.directions.map((way, i) => ({
+    ...way,
+    id: `dddddddd-0000-4000-8000-0000000000d${i}`,
+  }));
+  return {
+    ...{ ...theirs, id: 'eeeeeeee-0000-4000-8000-0000000000cc', kind: 'route', payload },
+    ...{ subject_id: NEW_ROUTE, is_new: true, base_revision: null },
+    ...{ editor_id: A_ID, created_at: NOW, updated_at },
+  };
+};
+const listOnB = b.page.getByTestId('drafts-panel');
+const heldOnB = b.page.getByTestId('held-draft');
+const openHeld = async (updated_at) => {
+  db.tables.draft = [newRouteDraft(updated_at)];
+  await load(b.page);
+  await b.page.getByRole('button', { name: 'Drafts · 1' }).click();
+  await listOnB.getByRole('button', { name: /Tala to Fairview/ }).click();
+  await heldOnB.getByText('Being changed by Marisol').waitFor({ timeout: 10000 });
+};
+const held = (name) => heldOnB.getByRole('button', { name, exact: true });
+{
+  db.tables.draft = [newRouteDraft(new Date().toISOString())];
+  await load(b.page);
+  const sent = writesOf(db).length;
+  await b.page.getByRole('button', { name: 'Drafts · 1' }).click();
+  const others = listOnB.getByRole('list', { name: 'Other editors' });
+  await others.waitFor({ timeout: 10000 });
+  check(
+    "Drafts lists A's new route under the other editors, by its ends and A's name, and none as B's",
+    /^Tala to Fairview\s+Marisol · via New Road · changed just now$/.test(
+      (await others.innerText()).trim(),
+    ) && (await listOnB.getByRole('list', { name: 'Yours' }).count()) === 0,
+    await others.innerText(),
+  );
+  await others.getByRole('button').click();
+  await heldOnB.getByText('Being changed by Marisol').waitFor({ timeout: 10000 });
+  const fields = await heldOnB.getByRole('textbox').all();
+  const areLocked = await Promise.all(fields.map((field) => field.isDisabled()));
+  check(
+    '  it opens to look at: its four facts, none to be changed, its line lit between A and B',
+    areLocked.length === 4 &&
+      areLocked.every(Boolean) &&
+      (await heldOnB.getByLabel('Via (if applicable)').inputValue()) === 'New Road' &&
+      (await b.page.getByTestId('preview-end').count()) === 2,
+    `${areLocked.length} fields`,
+  );
+  check(
+    '  Approve is offered, Discard… waits its 7 days, and B has sent no write',
+    (await held('Approve').isEnabled()) &&
+      (await held('Discard…').isDisabled()) &&
+      /You can discard this from \d+ \w+ if it isn't changed\./.test(await heldOnB.innerText()) &&
+      writesOf(db).length === sent,
+  );
+  await b.page.keyboard.press('Escape');
+  await heldOnB.waitFor({ state: 'detached' });
+  check('  Escape goes back to the list, and again closes it', await others.isVisible());
+  await b.page.keyboard.press('Escape');
+  await listOnB.waitFor({ state: 'detached' });
+}
+{
+  await openHeld(DAYS_8_AGO());
+  const says = await heldOnB.innerText();
+  await held('Discard…').click();
+  db.tables.draft[0].updated_at = new Date().toISOString();
+  await answerQuestion(b.page, 'Discard draft');
+  await heldOnB.getByText('Nothing was discarded.').waitFor({ timeout: 10000 });
+  check(
+    "  8 days without a change: Discard… can be pressed, and A's change since it opened still refuses it",
+    says.includes('Not changed for 8 days. You can discard it.') && db.tables.draft.length === 1,
+  );
+  await openHeld(DAYS_8_AGO());
+  await held('Discard…').click();
+  await answerQuestion(b.page, 'Discard draft');
+  await heldOnB.waitFor({ state: 'detached' });
+  check('  discarded after the question: the draft is gone', db.tables.draft.length === 0);
+}
+{
+  await openHeld(new Date().toISOString());
+  const from = db.log.length;
+  await held('Approve').click();
+  await heldOnB.waitFor({ state: 'detached' });
+  check(
+    "  approved as it stands: one publish of A's draft and no save, and the route is on the map",
+    writesOf(db, from)
+      .map((r) => r.table)
+      .join() === 'publish_draft' && db.tables.route.some((r) => r.id === NEW_ROUTE),
+    writesOf(db, from)
+      .map((r) => r.table)
+      .join(),
   );
 }
 

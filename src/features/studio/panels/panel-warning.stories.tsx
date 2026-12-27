@@ -5,7 +5,6 @@ import { unclearWords } from './bound-words';
 import { DirectionList } from './direction-list';
 import { PanelWarning } from './panel-warning';
 import { fitsItsWidth, SAMPLE_LONG } from './sample-directions';
-import { PANEL } from './sheet';
 
 /** What looks wrong in a hotspot's sidebar, said with an icon and in words; it never blocks a save. */
 const meta = {
@@ -13,7 +12,7 @@ const meta = {
   component: PanelWarning,
   decorators: [
     (Story) => (
-      <div className={PANEL}>
+      <div className="w-full max-w-96 bg-para-surface-default p-4 font-sn-pro">
         <Story />
       </div>
     ),

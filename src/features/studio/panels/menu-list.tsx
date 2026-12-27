@@ -21,25 +21,12 @@ interface MenuListProps {
   /** What the choices are, written over them. */
   heading?: string;
   choices: readonly MenuChoice[];
-  /** Which edge of its button the menu lines up with. */
-  align: 'left' | 'right';
   onChoose: (id: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 }
 
-const ALIGN = { left: 'left-0', right: 'right-0' } satisfies Record<'left' | 'right', string>;
-
-/** The menu a studio menu button opens under it (Figma 50:576). Its keyboard is its button's hook's (useNewMenu). */
-export function MenuList({
-  ref,
-  id,
-  label,
-  heading,
-  choices,
-  align,
-  onChoose,
-  onKeyDown,
-}: MenuListProps) {
+/** The menu a studio menu button opens under it, to its right edge (Figma 50:576). Its keyboard is its button's hook's (useNewMenu). */
+export function MenuList({ ref, id, label, heading, choices, onChoose, onKeyDown }: MenuListProps) {
   return (
     <div
       ref={ref}
@@ -48,7 +35,7 @@ export function MenuList({
       tabIndex={-1}
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cn(MENU, 'absolute top-full z-30 mt-1 flex w-52 flex-col', ALIGN[align])}
+      className={cn(MENU, 'absolute top-full right-0 z-30 mt-1 flex w-52 flex-col')}
     >
       {heading && (
         <p aria-hidden className="px-2 pt-1 pb-2 text-sm/5 font-semibold text-para-text-primary">

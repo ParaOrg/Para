@@ -11,7 +11,7 @@ const meta = {
   // A quiet ground, as the studio's map would be.
   decorators: [
     (Story) => (
-      <div className="flex w-[393px] justify-center bg-surface-quaternary p-10">
+      <div className="flex w-[393px] justify-center bg-para-surface-pressed p-10">
         <Story />
       </div>
     ),

@@ -1,6 +1,6 @@
 import { BusyButton } from '../common/busy-button';
 import { PanelNote } from '../common/panel-note';
-import { discardWaitMessage, type OtherDiscard } from '../data/draft-discard';
+import { discardReadyMessage, discardWaitMessage, type OtherDiscard } from '../data/draft-discard';
 import { lockMessage, type DraftLock } from '../data/draft-lock';
 
 interface DraftLockNoticeProps {
@@ -19,12 +19,13 @@ interface DraftLockNoticeProps {
   onRetryApprove?: () => void;
 }
 
-const TONE = { checking: 'busy', unknown: 'problem', other: 'locked' } as const;
+const TONE = { checking: 'busy', unknown: 'warning', other: 'locked' } as const;
 
 /**
  * Over a panel's buttons while another editor holds the draft (Figma 50:576): who is changing it,
  * and Approve, which publishes their draft as it stands. A draft left 7 days without a change
- * may also be discarded (Discard…, which asks first); before that, one line says from when.
+ * may also be discarded (Discard…, which asks first); a line says so, and before that from when.
+ * Without `onApprove` and `onDiscard` the notes stand alone, over a panel with the buttons at its foot.
  */
 export function DraftLockNotice({
   lock,
@@ -45,11 +46,15 @@ export function DraftLockNotice({
         tone={TONE[lock.state]}
         action={lock.state === 'unknown' ? { label: 'Try again', onPress: onRetry } : undefined}
       >
-        <p>{lockMessage(lock)}</p>
-        {isAnothers && otherDiscard?.state === 'wait' && (
-          <p className="pt-1 text-para-text-secondary">{discardWaitMessage(otherDiscard.from)}</p>
-        )}
+        {lockMessage(lock)}
       </PanelNote>
+      {isAnothers && otherDiscard && (
+        <PanelNote tone="wait">
+          {otherDiscard.state === 'wait'
+            ? discardWaitMessage(otherDiscard.from)
+            : discardReadyMessage(otherDiscard.unchangedDays)}
+        </PanelNote>
+      )}
       {isAnothers && (onApprove || canDiscard) && (
         <div className="flex w-full gap-2 *:flex-1">
           {onApprove && (

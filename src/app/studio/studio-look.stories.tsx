@@ -100,8 +100,8 @@ export const Fields: Story = {
       <TextField label="Email" value="ana@" error="That email is not complete." onChange={fn()} />
       <TextField label="Ikot name" value="UP – Ikot" disabled onChange={fn()} />
       <PasswordField label="Password" value="commuter" onChange={fn()} />
-      <SelectField label="Transportation mode" value="jeepney" onChange={fn()}>
-        <option value="jeepney">Jeepney</option>
+      <SelectField label="Vehicle" value="jeepney" onChange={fn()}>
+        <option value="jeepney">Jeep</option>
       </SelectField>
     </div>
   ),

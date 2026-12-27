@@ -14,6 +14,7 @@ import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import { HotspotRoutes } from './hotspot-routes';
 import { HotspotSiblings } from './hotspot-siblings';
+import { hotspotLine } from './panel-small-words';
 import type { RouteStatus } from './route-line-facts';
 import { RouteStatusPill } from './route-status-pill';
 import { ReadingSheet } from '../common/reading-sheet';
@@ -92,6 +93,7 @@ export function HotspotCard<V extends Direction>({
       testId="card"
       label={label}
       title={label}
+      smallLine={hotspotLine(hotspot, routes.length)}
       detail={
         label !== hotspot.name && (
           <p className="text-sm/5 break-words text-para-text-secondary">{hotspot.name}</p>

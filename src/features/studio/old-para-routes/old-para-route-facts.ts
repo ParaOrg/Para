@@ -1,7 +1,7 @@
 import type { OldParaMode, OldParaRouteSummary } from './old-para-route-schema';
 
 const MODE_LABEL: Record<OldParaMode, string> = {
-  jeepney: 'Jeepney',
+  jeepney: 'Jeep',
   uv: 'UV Express',
   bus: 'Bus',
 };
@@ -12,7 +12,7 @@ interface RouteFacts extends Pick<OldParaRouteSummary, 'paraId' | 'mode' | 'coar
 }
 
 /**
- * A route's line of facts in a list, so none rests on colour: "Jeepney · PARA-0001 · Verified",
+ * A route's line of facts in a list, so none rests on colour: "Jeep · PARA-0001 · Verified",
  * with "No line" where the old app has none.
  */
 export function oldParaRouteFacts(route: RouteFacts): string {

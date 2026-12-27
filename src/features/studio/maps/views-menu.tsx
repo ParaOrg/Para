@@ -56,7 +56,7 @@ export function ViewsMenu({ value, onChange }: ViewsMenuProps) {
         )}
       >
         <span className="min-w-0 truncate">{SWITCH_LABELS[value]}</span>
-        <span className="size-4 shrink-0 text-content-primary *:size-full">
+        <span className="size-4 shrink-0 text-para-text-primary *:size-full">
           <ChevronDownIcon />
         </span>
       </button>

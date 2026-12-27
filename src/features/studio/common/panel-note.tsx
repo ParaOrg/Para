@@ -19,7 +19,8 @@ type NoteTone =
   | 'unsent'
   | 'tap'
   | 'cut'
-  | 'hidden';
+  | 'hidden'
+  | 'wait';
 
 const SIGN = {
   problem: AlertCircleIcon,
@@ -36,6 +37,7 @@ const SIGN = {
   busy: BusySpinner,
   cut: () => <StudioIcon sign="scissors" />,
   hidden: EyeClosedIcon,
+  wait: () => <StudioIcon sign="clock" />,
 } satisfies Record<NoteTone, ComponentType>;
 
 const COLOUR = {
@@ -51,6 +53,7 @@ const COLOUR = {
   busy: 'text-para-icon-secondary',
   cut: 'text-para-icon-secondary',
   hidden: 'text-para-icon-secondary',
+  wait: 'text-para-icon-secondary',
 } satisfies Record<NoteTone, string>;
 
 interface PanelNoteProps {

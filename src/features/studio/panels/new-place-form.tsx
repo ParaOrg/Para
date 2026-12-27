@@ -91,11 +91,7 @@ export function NewPlaceForm({
         <TextField
           id={`${ids}-name`}
           ref={nameRef}
-          label={
-            <>
-              Ground name <span className="text-content-disabled">(as written on the ground)</span>
-            </>
-          }
+          label="Ground name (as written on the ground)"
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -106,11 +102,7 @@ export function NewPlaceForm({
       <div className="mt-3">
         <TextField
           id={`${ids}-informal`}
-          label={
-            <>
-              Stop name <span className="text-content-disabled">(what people say — optional)</span>
-            </>
-          }
+          label="Stop name (what people say, optional)"
           value={informal}
           onChange={(e) => setInformal(e.target.value)}
           onClear={() => setInformal('')}
@@ -126,17 +118,10 @@ export function NewPlaceForm({
       )}
 
       <div className="mt-3 flex gap-2 *:flex-1">
-        <Button
-          variant="secondary"
-          size="small"
-          label="Cancel"
-          onClick={onCancel}
-          disabled={isBusy}
-        />
+        <Button variant="secondary" label="Cancel" onClick={onCancel} disabled={isBusy} />
         <BusyButton
           isBusy={isBusy}
           variant="primary"
-          size="small"
           label={isBusy ? 'Saving…' : 'Save place'}
           onClick={handleSave}
           disabled={isBusy || !isReady}

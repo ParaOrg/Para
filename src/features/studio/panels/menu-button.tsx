@@ -71,7 +71,6 @@ export function MenuButton({
           label={heading ?? label}
           heading={heading}
           choices={choices}
-          align="right"
           onChoose={handleChoose}
           onKeyDown={handleMenuKeyDown}
         />

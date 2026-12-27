@@ -13,6 +13,11 @@
   height: 0.25rem;
   background: var(--para-border-strong);
 }
+/* As wide as its sheet, which clips a ring drawn around it to one line across. */
+[data-app='studio'] [data-testid='dock-handle']:focus-visible {
+  border-radius: var(--radius-3xl) var(--radius-3xl) 0 0;
+  outline-offset: -4px;
+}
 
 @container (width >= 40rem) {
   [data-app='studio'] [data-floats='card'] {
@@ -46,24 +51,25 @@
 }
 
 /*
- * A "start from" picker and the Public map's look at a waiting one can be as tall as the map: the
+ * A "start from" picker, the Drafts and the Public map's look at a waiting one can be as tall as the map: the
  * credits' ⓘ keeps clear of them, right of the panel, and on a phone at the map's top left.
  */
 [data-app='studio']
-  [data-map-box]:has(:is([data-start-picker], [data-public-look]))
+  [data-map-box]:has(:is([data-start-picker], [data-public-look], [data-draft-list]))
   [data-clear-of-drawing] {
   bottom: calc(100% - 4rem);
 }
 @container (width >= 40rem) {
   [data-app='studio']
     [data-map-box]:has(
-      :is([data-start-picker], [data-public-look]) [data-floats='card']:not([hidden])
+      :is([data-start-picker], [data-public-look], [data-draft-list])
+        [data-floats='card']:not([hidden])
     )
     [data-clear-of-drawing] {
     left: 21rem;
   }
   [data-app='studio']
-    [data-map-box]:has(:is([data-start-picker], [data-public-look]))
+    [data-map-box]:has(:is([data-start-picker], [data-public-look], [data-draft-list]))
     [data-clear-of-drawing] {
     bottom: 0;
   }
@@ -71,7 +77,8 @@
 @container (width >= 64rem) {
   [data-app='studio']
     [data-map-box]:has(
-      :is([data-start-picker], [data-public-look]) [data-floats='card']:not([hidden])
+      :is([data-start-picker], [data-public-look], [data-draft-list])
+        [data-floats='card']:not([hidden])
     )
     [data-clear-of-drawing] {
     left: 25rem;

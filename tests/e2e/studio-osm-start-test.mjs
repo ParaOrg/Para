@@ -130,7 +130,7 @@ const result = picker.getByRole('list', { name: 'OSM routes' }).getByRole('butto
 await result.first().waitFor();
 check(
   '  the ref finds the route, with its kind and its gap',
-  (await result.count()) === 1 && /Jeepney · T999 · 1 gap$/m.test(await result.first().innerText()),
+  (await result.count()) === 1 && /Jeep · T999 · 1 gap$/m.test(await result.first().innerText()),
 );
 await picker.getByLabel('Ref, name or relation id').fill(`r${ID}`);
 check('  so does its relation id', (await result.count()) === 1);

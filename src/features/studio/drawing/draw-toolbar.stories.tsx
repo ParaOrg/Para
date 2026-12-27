@@ -79,8 +79,8 @@ const meta = {
       <div
         className={
           ctx.parameters.phone
-            ? '@container relative h-160 w-97.5 bg-surface-quaternary'
-            : '@container relative h-96 bg-surface-quaternary'
+            ? '@container relative h-160 w-97.5 bg-para-surface-pressed'
+            : '@container relative h-96 bg-para-surface-pressed'
         }
       >
         <Story />
@@ -549,7 +549,7 @@ export const ExtendKeepAPart: Story = {
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
       },
     }),
-    ends: { from: 'Tala', to: 'SM Fairview', backwards: false, metres: 2600, mode: 'Jeepney' },
+    ends: { from: 'Tala', to: 'SM Fairview', backwards: false, metres: 2600, mode: 'Jeep' },
   },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /Keep Tala to here/ }));
@@ -566,7 +566,7 @@ export const ExtendKeepAPartBackwards: Story = {
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
       },
     }),
-    ends: { from: 'SM Fairview', to: 'Tala', backwards: true, metres: 2600, mode: 'Jeepney' },
+    ends: { from: 'SM Fairview', to: 'Tala', backwards: true, metres: 2600, mode: 'Jeep' },
   },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(
@@ -590,7 +590,7 @@ export const ExtendLongNames: Story = {
       to: 'Quezon City Hall Interim Terminal',
       backwards: false,
       metres: 12_400,
-      mode: 'Jeepney',
+      mode: 'Jeep',
     },
   },
 };

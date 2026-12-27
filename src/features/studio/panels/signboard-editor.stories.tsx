@@ -63,7 +63,7 @@ const meta = {
   component: SignboardEditor,
   parameters: { layout: 'padded' },
   args: { direction: direction(['a.svg', 'b.svg']), onChanged: fn() },
-  decorators: [(Story) => <div className="w-[369px] bg-surface pt-4">{Story()}</div>],
+  decorators: [(Story) => <div className="w-[369px] bg-para-surface-default pt-4">{Story()}</div>],
 } satisfies Meta<typeof SignboardEditor>;
 export default meta;
 type Story = StoryObj<typeof meta>;

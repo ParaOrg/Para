@@ -40,7 +40,7 @@ const meta = {
   component: SignInCard,
   decorators: [
     (Story) => (
-      <div className="h-160 bg-surface">
+      <div className="h-160 bg-para-surface-default">
         <Story />
       </div>
     ),

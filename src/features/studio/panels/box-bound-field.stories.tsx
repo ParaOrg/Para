@@ -4,7 +4,6 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { BoxBoundField } from './box-bound-field';
 import { fitsItsWidth, SAMPLE_LONG, SAMPLE_SKIPPED } from './sample-directions';
-import { PANEL } from './sheet';
 import type { BoundPreview } from '../data/bound-preview';
 
 /** A bound every route by the box goes: nothing to say. */
@@ -22,7 +21,7 @@ const meta = {
   component: BoxBoundField,
   decorators: [
     (Story) => (
-      <div className={PANEL}>
+      <div className="w-full max-w-96 bg-para-surface-default p-4 font-sn-pro">
         <Story />
       </div>
     ),

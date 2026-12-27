@@ -1,43 +1,32 @@
-import { useRef, type PointerEvent } from 'react';
+import { use } from 'react';
 
-/** A finger has to take the grip this far for it to be a drag. */
-const DRAG_PX = 24;
+import { SmallSheetContext } from './small-sheet';
+import { useSheetPull } from './use-sheet-pull';
 
 interface SheetGripProps {
-  isTall: boolean;
-  onTallChange: (isTall: boolean) => void;
+  /** Off where the sheet is as tall as what it holds, with no more of it to show. */
+  hasFull?: boolean;
   /** What the sheet holds, as its handle names it. */
-  holds?: 'form' | 'list' | 'recording';
+  holds?: 'form' | 'list' | 'recording' | 'place';
 }
 
-/** The handle of a phone's sheet: pressed, or dragged up or down, it gives the sheet more of the screen or the map. */
-export function SheetGrip({ isTall, onTallChange, holds = 'form' }: SheetGripProps) {
-  const from = useRef<number | null>(null);
-  const wasDragged = useRef(false);
-  const handleDown = (event: PointerEvent<HTMLButtonElement>) => {
-    from.current = event.clientY;
-    wasDragged.current = false;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  // A drag says which way; a press alone is the click that follows it.
-  const handleUp = (event: PointerEvent<HTMLButtonElement>) => {
-    const moved = from.current === null ? 0 : event.clientY - from.current;
-    from.current = null;
-    wasDragged.current = Math.abs(moved) >= DRAG_PX;
-    if (wasDragged.current) onTallChange(moved < 0);
-  };
-  const handleClick = () => {
-    if (!wasDragged.current) onTallChange(!isTall);
-    wasDragged.current = false;
-  };
+/**
+ * The handle of a phone's sheet: pressed, it gives the sheet more of the screen or the map; pulled
+ * up it does the first, and pulled down it leaves the small bar in the end (SheetBar).
+ */
+export function SheetGrip({ hasFull = true, holds = 'form' }: SheetGripProps) {
+  const { had, rest, onRest } = use(SmallSheetContext);
+  const isOpen = !hasFull || had === 'full';
+  const pressed = hasFull ? (isOpen ? 'half' : 'full') : 'small';
+  const from = rest === 'full' && !hasFull ? 'half' : rest;
+  const pull = useSheetPull({ had, rest: from, onRest, hasFull, pressed });
   return (
     <button
       type="button"
-      aria-expanded={isTall}
-      aria-label={isTall ? 'Show more of the map' : `Show more of the ${holds}`}
-      onPointerDown={handleDown}
-      onPointerUp={handleUp}
-      onClick={handleClick}
+      data-sheet-grip
+      aria-expanded={isOpen}
+      aria-label={isOpen ? 'Show more of the map' : `Show more of the ${holds}`}
+      {...pull}
       className="flex h-6 w-full shrink-0 touch-none justify-center rounded-t-3xl pt-2"
     >
       <span aria-hidden className="h-1 w-10 rounded-full bg-para-border-strong" />

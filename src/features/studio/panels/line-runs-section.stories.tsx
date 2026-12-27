@@ -17,7 +17,7 @@ const meta = {
   parameters: { layout: 'padded' },
   decorators: [
     (Story) => (
-      <div className="w-96 bg-surface p-4">
+      <div className="w-96 bg-para-surface-default p-4">
         <Story />
       </div>
     ),
