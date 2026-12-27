@@ -195,7 +195,7 @@ For the owner, on their own computer, once at launch and once a year. Only the o
    ```
 
    Row security policies and triggers that call Supabase's own functions fail to create. That is expected: the tables and every row still load.
-5. **Compare** with the backup run's log, which prints the counts: `select count(*) from public.contribution;`, and the same for `contributor`, `contributor_consent`, `route`, `route_variant`, `stop`, `stop_entry_point`, `route_stop`; `select sum(point_count) from public.point_batch;`.
+5. **Compare** with the backup run's log, which prints the counts: `select count(*) from public.contribution;`, and the same for `contributor`, `contributor_consent`, `route`, `route_variant`, `stop`, `stop_entry_point`, `route_stop`, `signboard`, `signboard_stop`; `select sum(point_count) from public.point_batch;`.
 6. **Clean up:** `docker stop para-restore` and delete `para.sql`. It is plain text, with people's rides in it.
 7. **Write down** the date, the backup's name, how long it took and any step that didn't work, under ticket ready-for-100k 05's Comments.
 

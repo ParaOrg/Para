@@ -1302,7 +1302,7 @@ on `main` has said "Read as publish_reader"**: sooner, the nightly publish stops
 
 # Applying signboard_library to the live project
 
-**Not applied live.** The signboard library (`.scratch/signboard-library/spec.md`, ADR 0022): two tables,
+**Applied live on 2026-12-27**, steps 1 to 4. The signboard library (`.scratch/signboard-library/spec.md`, ADR 0022): two tables,
 `public.signboard` (one row a picture) and `public.signboard_stop` (the hotspots it is offered at), and then the
 signboards the routes already show, brought into them. No route changes, nor what any commuter sees: a direction's own
 list of file names is still what the publish reads. Until it is applied the studio's signboards work as they did.
