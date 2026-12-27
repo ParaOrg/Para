@@ -8,6 +8,7 @@ import { cn } from '@/shared/utils/cn';
 import { PublicPanel } from './public-panel';
 import { nowState, waitingState } from './publication-states';
 import { PublishedNow } from './published-now';
+import { useKeptFocus } from './use-kept-focus';
 import { useReturnFocus } from './use-return-focus';
 import { WaitingList, waitingKey } from './waiting-list';
 import { WaitingNote } from './waiting-note';
@@ -40,9 +41,11 @@ export function StudioPublicView({ map, directions, hotspots, onLook }: StudioPu
   const [isWaitingOpen, setIsWaitingOpen] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [snap, setSnap] = useState<SheetHeight['snap']>(OPENS_AT);
+  const nowRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const fold = useFold();
   const waitingLinkRef = useReturnFocus<HTMLButtonElement>(isWaitingOpen);
+  useKeptFocus(query.isPending, isWaitingOpen ? panelRef : nowRef);
 
   const publication = query.data;
   const subject = publication?.waiting.find((waiting) => waitingKey(waiting) === chosen);
@@ -93,6 +96,7 @@ export function StudioPublicView({ map, directions, hotspots, onLook }: StudioPu
         />
       </div>
       <PublicPanel
+        ref={nowRef}
         title="What commuters see now"
         hidden={isWaitingOpen}
         fold={fold}
