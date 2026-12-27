@@ -1,35 +1,38 @@
-import { Marker, type MapLibreMap } from 'maplibre-gl';
-import { useEffect } from 'react';
+import type { MapLibreMap } from 'maplibre-gl';
 
+import { DraftMark } from './draft-mark';
+import { useStudioSession } from '../auth/use-studio-session';
+import { isAnothersDraft } from '../data/draft-lock';
 import { reviewAnchor } from '../data/review-geometry';
-import { reviewDraftOf } from '../data/review-label';
 import type { DraftRow } from '../data/review-schema';
+import { draftNameOf } from '../panels/drafted-route';
 
 interface DraftMarkersProps {
-  map: MapLibreMap | null;
+  map: MapLibreMap;
   drafts: DraftRow[];
   places: ReadonlyMap<string, string>;
+  /** The draft that is open, by its id. */
+  chosenId: string | null;
   onReview: (id: string) => void;
 }
-export function DraftMarkers({ map, drafts, places, onReview }: DraftMarkersProps) {
-  useEffect(() => {
-    if (!map) return;
-    const markers: Marker[] = [];
-    for (const draft of drafts) {
-      const at = reviewAnchor(draft.payload);
-      if (!at) continue;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = `Draft: ${reviewDraftOf(draft, places).label}`;
-      button.className =
-        'max-w-48 truncate rounded-full border border-border-primary bg-surface px-3 py-2 text-sm font-bold text-content-primary shadow-lg';
-      button.addEventListener('click', (event) => {
-        event.stopPropagation();
-        onReview(draft.id);
-      });
-      markers.push(new Marker({ element: button }).setLngLat(at).addTo(map));
-    }
-    return () => markers.forEach((marker) => marker.remove());
-  }, [map, drafts, places, onReview]);
-  return null;
+
+/** A mark at the middle of each draft that has a place on the map. */
+export function DraftMarkers({ map, drafts, places, chosenId, onReview }: DraftMarkersProps) {
+  const userId = useStudioSession()?.user.id ?? null;
+  return drafts.map((draft) => {
+    const at = reviewAnchor(draft.payload);
+    return (
+      at && (
+        <DraftMark
+          key={draft.id}
+          map={map}
+          at={at}
+          name={draftNameOf(draft, places)}
+          isAnothers={userId !== null && isAnothersDraft(draft, userId)}
+          isChosen={draft.id === chosenId}
+          onOpen={() => onReview(draft.id)}
+        />
+      )
+    );
+  });
 }

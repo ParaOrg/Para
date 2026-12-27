@@ -165,7 +165,7 @@ jobs:
               docs/architecture.md|tests/unit/*|scripts/checks/check-build.mjs|scripts/checks/build-weight.mjs|scripts/checks/build/*|scripts/docs/*|scripts/node/ts-resolve.mjs|scripts/node/ts-resolve-hook.mjs)
                 build=true ;;
               docs/*|*.md) ;;
-              src/app/studio/*|src/features/studio/*|tests/e2e/turnstile-test.mjs|tests/e2e/studio-scale-test.mjs|tests/e2e/studio-contributors-test.mjs|tests/e2e/studio-recording-strip-test.mjs|tests/e2e/studio-recording-drafts-test.mjs|tests/e2e/studio-public-view-test.mjs|tests/e2e/studio-two-editors-test.mjs|tests/e2e/studio-signboards-test.mjs|tests/e2e/save-test.mjs|tests/e2e/save-ikot-test.mjs|tests/e2e/save-edit-test.mjs|tests/e2e/save-drafts-test.mjs|tests/e2e/group-test.mjs|tests/e2e/regression-gestures.mjs|tests/e2e/hotspot-test.mjs|tests/e2e/snap-test.mjs|tests/e2e/extend-test.mjs|tests/e2e/studio-phone-test.mjs|tests/e2e/studio-osm-start-test.mjs|tests/e2e/studio-old-para-start-test.mjs)
+              src/app/studio/*|src/features/studio/*|tests/e2e/turnstile-test.mjs|tests/e2e/studio-scale-test.mjs|tests/e2e/studio-contributors-test.mjs|tests/e2e/studio-recording-strip-test.mjs|tests/e2e/studio-recording-drafts-test.mjs|tests/e2e/studio-public-view-test.mjs|tests/e2e/studio-two-editors-test.mjs|tests/e2e/studio-signboards-test.mjs|tests/e2e/save-test.mjs|tests/e2e/save-ikot-test.mjs|tests/e2e/save-edit-test.mjs|tests/e2e/save-approve-test.mjs|tests/e2e/save-drafts-test.mjs|tests/e2e/group-test.mjs|tests/e2e/regression-gestures.mjs|tests/e2e/hotspot-test.mjs|tests/e2e/snap-test.mjs|tests/e2e/extend-test.mjs|tests/e2e/studio-phone-test.mjs|tests/e2e/studio-osm-start-test.mjs|tests/e2e/studio-old-para-start-test.mjs)
                 studio=true ;;
               src/app/public-map/*|src/features/published-map/*|public/*|tests/e2e/commuter-test.mjs|tests/e2e/phone-test.mjs|tests/e2e/where-test.mjs|tests/e2e/scale-test.mjs|tests/e2e/pwa-test.mjs|tests/e2e/own-tiles-stand-in.mjs|tests/e2e/handover-test.mjs|tests/e2e/retire-pwa-test.mjs|tests/e2e/fixtures/*|tests/e2e/gate-test.mjs|tests/e2e/loop-test.mjs|tests/e2e/back-test.mjs|tests/e2e/map-pins-test.mjs|tests/e2e/weak-device-test.mjs)
                 public=true ;;
@@ -620,9 +620,9 @@ jobs:
 
   # The editor against stand-ins for the database, no router: studio-scale
   # (5,000 directions, what the editor asks for and how soon it opens; and the
-  # Contributors map with 1,000 uploads), the save flows signed in in three parts
-  # (save-test, save-ikot-test and save-edit-test, on lib/save-studio.mjs, every
-  # save a draft the stand-in approves), the review flow's own suites
+  # Contributors map with 1,000 uploads), the save flows signed in in four parts
+  # (save-test, save-ikot-test, save-edit-test and save-approve-test, on
+  # lib/save-studio.mjs, every save a draft the stand-in approves), the review flow's own suites
   # (save-drafts, studio-two-editors, studio-public-view, on lib/fake-studio-db.mjs),
   # studio-signboards (the signboard library, on the same stand-in)
   # and studio-contributors (the Contributors map's actions) with studio-recording-strip
@@ -643,19 +643,28 @@ jobs:
       # share a runner, grouped by the uploads setting their dev server needs.
       matrix:
         include:
-          - name: studio-scale-test, studio-contributors-test, studio-recording-strip-test, studio-recording-drafts-test
+          # The long jobs first: a merge has more jobs than the 20 GitHub runs at once, and the last ones
+          # here wait a few minutes for a machine.
+          - { name: save-edit-test, slug: save-edit-test, suites: save-edit-test }
+          - { name: save-approve-test, slug: save-approve-test, suites: save-approve-test }
+          - { name: save-test, slug: save-test, suites: save-test }
+          # The four suites with uploads on, as two jobs of about equal time (2026-12-25, median of
+          # ten runs): 39 s, 179 s and 50 s here, 237 s for the drafts.
+          - name: studio-scale-test, studio-contributors-test, studio-recording-strip-test
             slug: studio-uploads
-            suites: studio-scale-test studio-contributors-test studio-recording-strip-test studio-recording-drafts-test
+            suites: studio-scale-test studio-contributors-test studio-recording-strip-test
+            uploads: true
+          - name: studio-recording-drafts-test
+            slug: studio-recording-drafts-test
+            suites: studio-recording-drafts-test
             uploads: true
           - name: turnstile-test, studio-public-view-test, studio-two-editors-test, studio-signboards-test
             slug: studio-review
             suites: turnstile-test studio-public-view-test studio-two-editors-test studio-signboards-test
-          - { name: save-test, slug: save-test, suites: save-test }
           - { name: save-ikot-test, slug: save-ikot-test, suites: save-ikot-test }
           - name: studio-osm-start-test, studio-old-para-start-test
             slug: studio-osm-start-test
             suites: studio-osm-start-test studio-old-para-start-test
-          - { name: save-edit-test, slug: save-edit-test, suites: save-edit-test }
           - { name: save-drafts-test, slug: save-drafts-test, suites: save-drafts-test }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -672,8 +681,8 @@ jobs:
           # The suites written for the recorder and the editor run with uploads
           # off; upload-test turns them on below, against its stand-in.
           echo VITE_CONTRIBUTIONS=0 >> .env.local
-      # The two suites that open the Contributors map read uploads from their
-      # own stand-in, so they run with uploads on.
+      # The suites that open the Contributors map read uploads from their own
+      # stand-in, so they run with uploads on.
       - name: Turn uploads on, for the Contributors map's suites
         if: matrix.uploads
         run: echo VITE_CONTRIBUTIONS=1 >> .env.local

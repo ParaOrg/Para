@@ -1,6 +1,7 @@
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionDrawing, DirectionRow } from '@/features/routes/model/routes';
 
+import type { SaveToast } from './save-toast';
 import { useIsWideScreen } from './use-is-wide-screen';
 import { isAnothersDraft } from '../data/draft-lock';
 import type { DraftRow } from '../data/review-schema';
@@ -10,8 +11,8 @@ import type { Drawing } from '../drawing/use-drawing';
 
 /**
  * What a tap on a draft did: opened it (its sidebar or its card), found it held by another editor
- * with no card to open (the map then shows its own sheet), could not read it (a notice says so),
- * or, on a computer, found a place that is a draft only, for the map to show its card.
+ * with no card to open (the map then shows its own panel), could not read it (a notice says so),
+ * or found a place that is a draft only, for the map to show its card.
  */
 export type DraftOpening = 'opened' | 'held' | 'unreadable' | { place: HotspotRow };
 
@@ -43,7 +44,7 @@ interface UseOpenDraftOptions {
   /** Opens a hotspot's card, which opens its sidebar beside the map on a computer. */
   openPlace: (hotspotId: string) => void;
   /** Says what went wrong opening it. */
-  setNotice: (text: string) => void;
+  setNotice: (toast: SaveToast) => void;
   /** Which draft-only route's detail is open (useDraftTrip): the page reads it before the cards. */
   draftTrip: { open: (directionId: string | null) => void };
 }
@@ -55,9 +56,9 @@ interface UseOpenDraftOptions {
  * editor's own draft. A route that is a draft only opens on a computer in the route line
  * detail from its draft (useDraftTrip's `trip`); a phone has no card for it and opens Edit Route on it. A tapped
  * line opens its own direction; a marker, which names none, the route's first drawn one. A hotspot
- * on the map opens its card; one that is a draft only, on a computer, the map's DraftPlaceCard
- * (`{ place }`), whose Edit asks again with `isToEdit` for its outline; on a phone, its outline.
- * Another editor's other drafts with no approved row: 'held', and the map shows HeldDraftSheet.
+ * on the map opens its card; one that is a draft only, the map's DraftPlaceCard (`{ place }`),
+ * whose Edit asks again with `isToEdit` for its outline. Another editor's route with no approved
+ * row: 'held', and the map shows HeldDraftPanel.
  */
 export function useOpenDraft({
   saved,
@@ -78,8 +79,15 @@ export function useOpenDraft({
 
   // A draft whose payload cannot be read says so.
   const cannotOpen = (): DraftOpening => {
-    setNotice(CANNOT_OPEN);
+    setNotice({ kind: 'problem', text: CANNOT_OPEN });
     return 'unreadable';
+  };
+
+  // What opens takes the left panel: a card, or another draft's detail, leaves it.
+  const takePanel = <T extends DraftOpening>(opening: T): T => {
+    cards.closeAll();
+    draftTrip.open(null);
+    return opening;
   };
 
   const openHotspot = (draft: DraftRow, isToEdit: boolean): DraftOpening => {
@@ -89,11 +97,11 @@ export function useOpenDraft({
     }
     const drafted = draftHotspots.find((s) => s.id === draft.subject_id);
     if (!drafted) return cannotOpen();
-    if (isWideScreen && !isToEdit) return { place: drafted };
-    if (isAnothers(draft)) return 'held';
+    if (!isToEdit || isAnothers(draft)) return takePanel({ place: drafted });
     fetchToEdit(drafted).then(
       ({ hotspot }) => editHotspot(draw, hotspot),
-      (err: unknown) => setNotice(err instanceof Error ? err.message : String(err)),
+      (err: unknown) =>
+        setNotice({ kind: 'problem', text: err instanceof Error ? err.message : String(err) }),
     );
     return 'opened';
   };
@@ -119,7 +127,7 @@ export function useOpenDraft({
         return 'opened';
       }
       const drawn = approvedWays.find(isDrawn);
-      if (!drawn) return 'held';
+      if (!drawn) return takePanel('held');
       cards.openTrip(drawn);
       return 'opened';
     }
@@ -127,12 +135,11 @@ export function useOpenDraft({
       (v) => v.routeId === draft.subject_id && isDrawn(v) && isTapped(v),
     );
     if (!direction) return cannotOpen();
-    if (isAnothers(draft)) return 'held';
+    if (isAnothers(draft)) return takePanel('held');
     if (!isWideScreen) {
       void opening(direction, draw.load, { isToEdit: true });
       return 'opened';
     }
-    // The detail takes the left panel: an approved route's or a hotspot's card leaves it.
     cards.closeAll();
     draftTrip.open(direction.id);
     return 'opened';

@@ -1,20 +1,23 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { MapLibreMap } from 'maplibre-gl';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import { bboxOf, type LngLat } from '@/shared/utils/geo';
+import type { LngLat } from '@/shared/utils/geo';
 import { noop } from '@/shared/utils/noop';
 
 import type { ContributionSource, ContributionStart, UploadNames } from './contribution-start';
 import { notRecorded } from './not-recorded';
 import { recordUses, withUses } from './record-uses';
+import { useMarksBesideLine } from './use-marks-beside-line';
+import { fitToLine } from '../../common/fit-to-line';
 import { RecordingGoneError } from '../../data/contributions-write';
 import { fetchContributionsWithHintoIn } from '../../data/hintos-read';
 import { reviewKeys } from '../../data/review-keys';
 import { DRAWN_FROM_UNAVAILABLE } from '../../data/upload-available';
-import { useUploadCheck } from '../../data/use-contributions-query';
+import { useUploadCheck } from '../../data/use-upload-check';
 import type { Drawing } from '../../drawing/use-drawing';
 import type { SaveSource } from '../../panels/save-source';
+import type { SaveToast } from '../../panels/save-toast';
 
 /** The part of a drawing the start needs; the Playground's own state. */
 type StartableDrawing = Pick<
@@ -29,11 +32,20 @@ type StartableDrawing = Pick<
   | 'controlPoints'
 >;
 
+/** What came along with a line, held only while the page is open. */
+interface Brought {
+  names: UploadNames;
+  ride: string | null;
+  marks: readonly string[];
+  leftBehind: readonly string[];
+}
+const NONE: readonly string[] = [];
+
 interface UseContributionStartOptions {
   map: MapLibreMap | null;
   draw: StartableDrawing;
   /** Says something in the Playground's toast. */
-  setNotice: (text: string | null) => void;
+  setNotice: (toast: SaveToast | null) => void;
 }
 
 /**
@@ -46,36 +58,51 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
   const { upload } = draw;
   const client = useQueryClient();
   const askUpload = useUploadCheck();
-  const [names, setNames] = useState<UploadNames | null>(null);
-  // The drawing ended, or another one took its place: so did its upload's names.
-  if (!upload && names) setNames(null);
-  // Worked out from the drawing, which a reload brings back with its upload.
-  // Its names are given as the line runs now: Reverse turns them round with it.
-  const source: ContributionSource | null =
-    !upload || upload.isDenied
-      ? null
-      : {
-          kind: draw.area ? 'hintuan' : 'direction',
-          names: names && draw.isTurned ? { start: names.end, end: names.start } : names,
-        };
+  const [brought, setBrought] = useState<Brought | null>(null);
+  // The drawing ended, or another one took its place: so did what came along.
+  if (!upload && brought) setBrought(null);
+  const isFrom = upload !== null && !upload.isDenied;
+  const marks = useMarksBesideLine(map, isFrom ? upload.id : null, brought?.marks ?? NONE);
+  const { area, isTurned } = draw;
+  // Worked out from the drawing, which a reload brings back with its upload. Memoized: the form's
+  // own fields read it, and each point drawn renders this again.
+  const source = useMemo((): ContributionSource | null => {
+    if (!isFrom) return null;
+    if (area) return { kind: 'hintuan' };
+    const { names = null, ride = null, leftBehind = NONE } = brought ?? {};
+    return {
+      kind: 'direction',
+      // Given as the line runs now: Reverse turns them round with it.
+      names: names && isTurned ? { start: names.end, end: names.start } : names,
+      ride,
+      marks,
+      leftBehind,
+    };
+  }, [isFrom, area, isTurned, brought, marks]);
 
   /** Begins the drawing in the Playground; one already under way is never thrown away. */
   const begin = (next: ContributionStart) => {
     if (draw.drawing) {
-      setNotice('Finish or cancel the drawing in progress first, then start again.');
+      setNotice({
+        kind: 'problem',
+        text: 'Finish or cancel the drawing in progress first, then start again.',
+      });
       return;
     }
     const around: LngLat[] = next.kind === 'direction' ? next.points : next.ring;
-    const [west, south, east, north] = bboxOf(around);
-    map?.fitBounds(
-      [
-        [west, south],
-        [east, north],
-      ],
-      { padding: 80, maxZoom: 18, duration: 0 },
-    );
+    fitToLine(map, around, {
+      maxZoom: 18,
+      isSheetOpen: next.kind === 'direction',
+    });
     if (next.kind === 'direction') {
-      setNames({ start: next.startName, end: next.endName });
+      const { startName, endName, ride, leftBehind } = next;
+      setBrought({
+        names: { start: startName, end: endName },
+        ride,
+        marks: next.marks,
+        leftBehind,
+      });
+      // The line alone goes into the drawing, which is what is kept, saved and published.
       draw.startWithPoints(next.points, null, next.contributionId);
     } else draw.loadArea('hintuan', null, next.ring, { uploadId: next.contributionId });
   };

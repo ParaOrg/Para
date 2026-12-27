@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { previewToken } from '../../scripts/preview/review-fixture.mjs';
+import { answerQuestion } from './lib/answer-question.mjs';
+import { toBoxDetails } from './lib/box-form.mjs';
 import { bareStyle } from './lib/harness.mjs';
 const BASE = process.env.PARA_REVIEW_BASE ?? 'http://127.0.0.1:4180';
 if (new URL(BASE).hostname !== '127.0.0.1')
@@ -34,12 +36,11 @@ const marks = page.getByRole('button', { name: /^Draft: / });
 await marks.first().waitFor();
 const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
 const toast = (text) => page.getByText(text).first().waitFor();
-page.on('dialog', (dialog) => void dialog.accept());
 // Draw and save through the real form: approved rows must remain unchanged.
 const beforeStops = (await api('stop?select=id')).length;
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
 await page.getByRole('menuitem', { name: /Hintuan/ }).click();
-// On the map, right of the sidebar, whose hintuan form is open from the first corner.
+// On the map, right of the form, whose first step is the box.
 for (const [x, y] of [
   [700, 300],
   [730, 300],
@@ -47,6 +48,7 @@ for (const [x, y] of [
   [700, 330],
 ])
   await page.mouse.click(x, y);
+await toBoxDetails(page);
 await page.getByPlaceholder('SM Fairview Ilalim').fill('Browser-drawn draft place');
 await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
 await page
@@ -72,8 +74,7 @@ await page
   .getByTestId('draft-place-card')
   .getByRole('button', { name: /^Edit / })
   .click();
-const hotspotPanel = page.getByTestId('hotspot-panel');
-await hotspotPanel.waitFor();
+const hotspotPanel = await toBoxDetails(page);
 assert.equal(await page.getByPlaceholder('SM Fairview Ilalim').inputValue(), 'Preview new place');
 assert.ok(await hotspotPanel.getByText('Draft', { exact: true }).first().isVisible());
 await shot('02-draft-sidebar');
@@ -112,11 +113,13 @@ const statusList = search.getByRole('list', { name: /take down or put back/i });
 await statusList.getByRole('button', { name: 'Take down' }).first().waitFor();
 await shot('04-search-take-down');
 await statusList.getByRole('button', { name: 'Take down' }).first().click();
+await answerQuestion(page, 'Take down');
 await search.getByRole('status').filter({ hasText: 'Updated published data' }).waitFor();
 assert.equal((await api(`stop?id=eq.${subjectId}`))[0].status, 'taken_down', 'taken down');
 await statusList.getByRole('button', { name: 'Put back' }).first().waitFor();
 await shot('05-search-put-back');
 await statusList.getByRole('button', { name: 'Put back' }).first().click();
+await answerQuestion(page, 'Put back');
 await statusList.getByRole('button', { name: 'Take down' }).first().waitFor();
 assert.equal((await api(`stop?id=eq.${subjectId}`))[0].status, 'approved', 'put back');
 await search.getByRole('combobox', { name: 'Search places' }).fill('');
@@ -139,6 +142,7 @@ for (let tries = 0; tries < 3 && !isConflictSeen; tries++) {
   // The route line detail first; its Edit Route opens the draft in its sidebar.
   await page.getByTestId('route-line-detail').getByRole('button', { name: 'Edit route' }).click();
   await routePanel.waitFor();
+  await routePanel.getByRole('button', { name: 'Next: details' }).click();
   await routePanel.getByRole('button', { name: 'Approve', exact: true }).waitFor();
   await routePanel.getByRole('button', { name: 'Approve', exact: true }).click();
   const outcome = await Promise.race([
@@ -159,6 +163,7 @@ assert.ok(
 await routePanel.getByRole('alert').scrollIntoViewIfNeeded();
 await shot('06-conflict-keep-my-draft');
 await routePanel.getByRole('button', { name: 'Keep my draft', exact: true }).click();
+await answerQuestion(page, 'Keep my draft');
 await routePanel.getByText('Draft kept on the latest published version').waitFor();
 const live = (await api(`route?id=eq.${stale.subject_id}&select=revision`))[0].revision;
 assert.equal(
@@ -179,8 +184,9 @@ await page
   .getByTestId('draft-place-card')
   .getByRole('button', { name: /^Edit / })
   .click();
-const placePanel = page.getByTestId('hotspot-panel');
-await placePanel.getByRole('button', { name: 'Discard', exact: true }).click();
+const placePanel = await toBoxDetails(page);
+await placePanel.getByRole('button', { name: 'Discard draft', exact: true }).click();
+await answerQuestion(page, 'Discard draft');
 await toast('Draft discarded');
 assert.ok(
   !(await api('draft?select=*')).some((d) => d.payload.stop?.name === 'Browser-drawn draft place'),

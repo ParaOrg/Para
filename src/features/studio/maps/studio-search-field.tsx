@@ -2,55 +2,94 @@ import type { ComponentPropsWithoutRef, Ref } from 'react';
 
 import { CrossIcon } from '@/features/routes/search/cross-icon';
 import { MagnifierIcon } from '@/features/routes/search/magnifier-icon';
-import { SearchKeycap } from '@/features/routes/search/search-keycap';
+import { cn } from '@/shared/utils/cn';
 
 type StudioSearchFieldProps = Omit<
   ComponentPropsWithoutRef<'input'>,
   'className' | 'style' | 'type' | 'value' | 'children'
 > & {
   value: string;
-  /** ✕, shown once something is typed: the caller clears the search; the caret stays. */
+  /** The search is open: larger, white with an edge, its placeholder in full. */
+  isOpen: boolean;
+  /** ✕, once something is typed and the search is in use: the caller clears the search; the caret stays. */
   onClear: () => void;
   ref?: Ref<HTMLInputElement>;
 };
 
 /**
- * The studio search's field, inset in the Studio bar (StudioBarSearchField, Figma 5300:3116): a
- * magnifier, the text, and "/" at rest (the key that focuses it) or ✕ once something is typed. A
- * grey pill at rest; white with the brand-coloured border while it has focus, which is how focus
- * shows. The placeholder ends in "…" as the field narrows. Named "Search places" for a screen
- * reader; the placeholder says what it looks through.
+ * The studio search's field: in the Studio bar at rest, grey (Figma 66:4930); at the head of its
+ * card once open, white with the violet border while it has focus (65:6), which is how focus
+ * shows. Named "Search places" for a screen reader; "/" puts the caret in it, and pointing at it
+ * says so.
  */
-export function StudioSearchField({ value, onClear, ref, ...input }: StudioSearchFieldProps) {
+export function StudioSearchField({
+  value,
+  isOpen,
+  onClear,
+  ref,
+  ...input
+}: StudioSearchFieldProps) {
   return (
-    <div className="flex h-10 w-full items-center gap-2 rounded-full border border-transparent bg-bg-fill-secondary pr-2 pl-3.5 focus-within:border-brand-surface focus-within:bg-bg-surface">
-      <span aria-hidden className="block size-5 shrink-0 text-text-primary *:size-full">
-        <MagnifierIcon />
-      </span>
-      <input
-        {...input}
-        ref={ref}
-        type="text"
-        value={value}
-        aria-label="Search places"
-        placeholder="Search transit, areas, places, streets"
-        className="min-w-0 flex-1 bg-transparent text-base/6 text-ellipsis text-text-primary outline-none placeholder:text-text-tertiary"
-      />
-      {value === '' ? (
-        <span className="flex pr-1">
-          <SearchKeycap label="/" />
-        </span>
-      ) : (
-        <button
-          type="button"
-          aria-label="Clear search"
-          title="Clear search"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={onClear}
-          className="block size-8 shrink-0 rounded-full p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface"
+    <div className="group/field relative min-w-0 flex-1">
+      <div
+        className={cn(
+          'flex w-full items-center gap-2 rounded-xl border pr-1 pl-2.75 focus-within:border-para-border-focus focus-within:bg-para-surface-default focus-within:inset-ring focus-within:inset-ring-para-border-focus',
+          isOpen
+            ? 'h-12 border-para-border-control bg-para-surface-default @bar-wide/bar:h-11'
+            : 'h-9 border-transparent bg-para-surface-sunken',
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            'block shrink-0 text-para-icon-secondary *:size-full',
+            isOpen ? 'size-5' : 'size-4.5',
+          )}
         >
-          <CrossIcon />
-        </button>
+          <MagnifierIcon />
+        </span>
+        <input
+          {...input}
+          ref={ref}
+          type="text"
+          value={value}
+          aria-label="Search places"
+          aria-keyshortcuts="/"
+          placeholder={isOpen ? 'Search transit, areas, places, streets' : 'Search a place'}
+          className={cn(
+            'min-w-0 flex-1 bg-transparent text-ellipsis text-para-text-primary outline-none placeholder:text-para-text-secondary',
+            // Under 16 a phone zooms the page as the caret comes.
+            isOpen ? 'text-base/6 font-medium' : 'text-sm/5',
+          )}
+        />
+        {value !== '' && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            title="Clear search"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onClear}
+            className={cn(
+              'shrink-0 place-items-center rounded-lg text-para-icon-secondary outline-none hover:bg-para-surface-hover focus-visible:ring-2 focus-visible:ring-para-border-focus',
+              isOpen
+                ? 'grid size-10 @bar-wide/bar:size-8'
+                : 'hidden size-7 group-focus-within/field:grid',
+            )}
+          >
+            <span className="size-5 *:size-full">
+              <CrossIcon />
+            </span>
+          </button>
+        )}
+      </div>
+      {!isOpen && (
+        <span
+          role="tooltip"
+          aria-hidden
+          className="pointer-events-none absolute top-full left-0 mt-2 flex w-max gap-2 rounded-md bg-para-surface-inverse font-sn-pro text-sm/5 text-para-text-inverse opacity-0 transition-opacity duration-quick ease-exit group-focus-within/field:hidden group-hover/field:opacity-100 group-hover/field:delay-tooltip group-hover/field:duration-base group-hover/field:ease-enter"
+        >
+          Search <span className="opacity-60">/</span>
+        </span>
       )}
     </div>
   );

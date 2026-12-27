@@ -33,7 +33,7 @@ if those are ever adopted (`.claude/CLAUDE.md`, "Naming conventions").
 - Test a rule someone could break: a fare, a distance, what is kept, what is refused. Don't test that a library works or that a constant equals itself.
 - Add the case to the file that already covers the subject. Make a new file only for a new subject.
 - A bug fix adds one case that fails without the fix.
-- Use small made-up data. The published map is checked as a whole once, in the map data test, and by the publish itself.
+- Use small made-up data. The published map is checked as a whole once, in the map data test, and by the publish itself. A case that names a real route or place reads the kept map (`tests/e2e/fixtures/frozen-map.mjs`): the owner publishes a new one into `staging` at any hour.
 - Write out the expected value. Don't paste the old version of a function to compare with; compare while you work, then leave the copy out of the commit.
 - Don't match app source with a regex. Call the code, or leave it to a browser suite.
 - Don't sleep or measure speed. Use `mock.timers`.

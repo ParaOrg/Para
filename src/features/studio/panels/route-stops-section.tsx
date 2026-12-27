@@ -1,56 +1,83 @@
 import { Fragment, useId } from 'react';
 
-import { PAST_END_WORDS } from '@/features/routes/model/trip-timeline';
 import { cn } from '@/shared/utils/cn';
 
 import type { RouteStop } from './route-line-facts';
+import { RouteStopRow, type StopPart } from './route-stop-row';
 
 interface RouteStopsSectionProps {
   /** The direction's stops in the order it rides them (routeStops), those past its ends marked. */
   stops: readonly RouteStop[];
-  /** A stop tapped: the map moves to it. */
-  onStop: (id: string) => void;
+  /** Goes round: no end, its rail running on from the last stop. */
+  isLoop: boolean;
+  /** A stop tapped: the map moves to it. Without it the stops are only read. */
+  onStop?: (id: string) => void;
+  title?: string;
+  /** Among a form's fields, whose headings are smaller. */
+  isInForm?: boolean;
+  /** How many of them to list, from the first. */
+  shownCount?: number;
+  testId?: string;
+}
+
+/** Which of the ride's parts a stop is: the first of its own, the last, or one between. */
+function partOf(stops: readonly RouteStop[], at: number, isLoop: boolean): StopPart {
+  const own = stops.filter((stop) => !stop.beyond);
+  if (stops[at] === own[0]) return 'start';
+  return !isLoop && stops[at] === own.at(-1) ? 'end' : 'hintuan';
 }
 
 /**
- * The route line detail's Route Stops (4905:28411): one row per stop on a rail in Text/tertiary,
- * each dot white within it, the rail rounded off at the first and the last; the stop's name in
- * Medium 14/20 over a hairline. A row is a button that moves the map to its stop. The stops the
- * line passes before the Start and past the End are the same rows, apart from the ends by a
- * full-width divider, the trip ends card's line, the rail running through it; a screen reader hears
- * which end, before the first of each. With none yet, a line saying where they come from.
+ * A route's stops on the line it draws (Figma 50:223): S, H and E in their colours down a violet
+ * rail, each a button that moves the map there. Those the line passes before the Start and past
+ * the End stand past a divider, each saying which.
  */
-export function RouteStopsSection({ stops, onStop }: RouteStopsSectionProps) {
+export function RouteStopsSection({
+  stops,
+  isLoop,
+  onStop,
+  title = 'Stops',
+  isInForm = false,
+  shownCount = stops.length,
+  testId = 'route-stops',
+}: RouteStopsSectionProps) {
   const heading = useId();
   const divider = (
     <li aria-hidden className="relative">
-      <hr className="border-t-0-6 border-stroke-tertiary" />
-      <span className="absolute inset-y-0 left-0 w-4 bg-text-tertiary" />
+      <hr className="border-para-border-default" />
     </li>
   );
   return (
-    <section aria-labelledby={heading} className="flex w-full flex-col gap-2.5">
-      <h3 id={heading} className="text-base-lower/6 font-bold text-text-primary">
-        Route Stops
+    <section aria-labelledby={heading} className={cn('flex w-full flex-col', !isInForm && 'gap-2')}>
+      <h3
+        id={heading}
+        className={cn(
+          'text-para-text-primary',
+          isInForm ? 'text-sm/5 font-semibold' : 'text-base/6 font-bold',
+        )}
+      >
+        {title}
       </h3>
       {stops.length === 0 ? (
-        <p className="text-sm/5 text-content-tertiary">
-          No stops yet — hintuans along the line show here
+        <p className="text-sm/5 text-para-text-secondary">
+          No stops yet. Hintuans along the line show here.
         </p>
       ) : (
-        <ol data-testid="route-stops" className="flex w-full flex-col">
-          {stops.map((stop, i) => {
-            const beyond = stop.beyond;
+        <ol data-testid={testId} className="flex w-full flex-col">
+          {stops.slice(0, shownCount).map((stop, i) => {
+            const { beyond } = stop;
             const isFirstBeyond = !!beyond && stops[i - 1]?.beyond !== beyond;
             const isLastBefore = beyond === 'start' && stops[i + 1]?.beyond !== 'start';
+            // A line can meet a place twice: an ikot does, and a line whose two ends are still one place.
+            const nth = stops.slice(0, i).filter(({ id }) => id === stop.id).length;
             return (
-              <Fragment key={stop.id}>
+              <Fragment key={`${stop.id}-${nth}`}>
                 {isFirstBeyond && beyond === 'end' && divider}
                 <RouteStopRow
                   stop={stop}
-                  prefix={isFirstBeyond && beyond ? PAST_END_WORDS[beyond] : undefined}
+                  part={partOf(stops, i, isLoop)}
                   isFirst={i === 0}
-                  isLast={i === stops.length - 1}
+                  isLast={i === stops.length - 1 && !isLoop}
                   onStop={onStop}
                 />
                 {isLastBefore && divider}
@@ -60,43 +87,5 @@ export function RouteStopsSection({ stops, onStop }: RouteStopsSectionProps) {
         </ol>
       )}
     </section>
-  );
-}
-
-interface RouteStopRowProps {
-  stop: RouteStop;
-  /** Said to a screen reader before its name, unseen: the first stop past an end says which. */
-  prefix?: string;
-  isFirst: boolean;
-  isLast: boolean;
-  onStop: (id: string) => void;
-}
-
-/** One stop on the rail: its dot, and its name as a button that moves the map to it. */
-function RouteStopRow({ stop, prefix, isFirst, isLast, onStop }: RouteStopRowProps) {
-  return (
-    <li className="flex w-full items-stretch gap-2">
-      <span aria-hidden className="flex w-4 shrink-0 flex-col items-center">
-        <span className={cn('h-2.5 w-full', !isFirst && 'bg-text-tertiary')} />
-        <span
-          className={cn(
-            'flex w-full justify-center bg-text-tertiary p-1',
-            isFirst && 'rounded-t-full',
-            isLast && 'rounded-b-full',
-          )}
-        >
-          <span className="size-2 rounded-full bg-content-inverse" />
-        </span>
-        <span className={cn('w-full flex-1', !isLast && 'bg-text-tertiary')} />
-      </span>
-      <button
-        type="button"
-        onClick={() => onStop(stop.id)}
-        className="min-w-0 flex-1 border-b-0-6 border-border-secondary pt-2 pb-3 text-left text-sm/5 font-medium text-text-primary"
-      >
-        {prefix && <span className="sr-only">{prefix}, </span>}
-        {stop.label}
-      </button>
-    </li>
   );
 }

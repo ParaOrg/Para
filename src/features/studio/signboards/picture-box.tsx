@@ -11,13 +11,13 @@ interface PictureBoxProps {
   children?: ReactNode;
 }
 
-/** The grey box a signboard's own page shows its picture in, 80 tall (Figma 5485:10417). */
+/** The grey box a signboard's own page shows its picture in, on a white card (Figma 69:1690). */
 export function PictureBox({ src, isDropTarget = false, children }: PictureBoxProps) {
   return (
     <div
       className={cn(
-        'flex w-full shrink-0 flex-col items-center gap-3 rounded-xl bg-bg-surface-secondary p-4',
-        isDropTarget && 'outline-2 -outline-offset-2 outline-parabrand-11 outline-dashed',
+        'flex w-full shrink-0 flex-col items-center gap-3 rounded-xl bg-para-surface-sunken p-4',
+        isDropTarget && 'outline-2 -outline-offset-2 outline-para-border-focus outline-dashed',
       )}
     >
       {src && (
@@ -25,7 +25,7 @@ export function PictureBox({ src, isDropTarget = false, children }: PictureBoxPr
           data-testid="signboard-picture"
           src={src}
           alt=""
-          className="h-20 max-w-full object-contain"
+          className="h-20 w-44 max-w-full rounded-lg border border-para-border-default bg-para-surface-default object-contain p-1"
         />
       )}
       {children}

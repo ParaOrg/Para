@@ -1,5 +1,5 @@
-// The saved lines the drawing suites draw on and follow, by id (SUBJECT_LINES, published lines in
-// fixtures/route-tables.mjs), so every run clicks the same roads and the router's recorded
+// The saved lines the drawing suites draw on and follow, by id (SUBJECT_LINES, lines of the kept
+// map in fixtures/route-tables.mjs), so every run clicks the same roads and the router's recorded
 // answers fit. On a run with the stand-ins the pinned line is there with no overview, or the run
 // fails by name. On a live run editors change the lines, and any save gives a line an overview
 // (migration 0009), so a pinned line can lose its full shape at any time and nothing in the repo
@@ -16,8 +16,8 @@ const STAND_IN_MODE = 'jeepney';
 /**
  * The drawn-on line's vertex the drawing suites centre on, and extend-test cuts at. The router's
  * answers (fixtures/osrm/answers.json) were recorded with the camera there. Not the line's middle
- * vertex: a publish that adds or drops a vertex anywhere on the line moves its middle, every
- * click with it, and the recorded answers no longer match.
+ * vertex: a vertex more or less anywhere on the line, in a newer map kept, would move its middle,
+ * every click with it, and the recorded answers would no longer match.
  */
 const SUBJECT_CENTRE = [121.055611, 14.730137];
 
@@ -65,7 +65,7 @@ export const subjectLine = (features, overviews, id = SUBJECT_LINES.drawnOn, fit
   if (!IS_LIVE) {
     if (pinned) return pinned;
     throw new Error(
-      `subject line ${id} not in the published map; re-pick and re-record (tests/e2e/README.md)`,
+      `subject line ${id} not in the kept map; re-pick and re-record (tests/e2e/README.md)`,
     );
   }
   if (pinned && !overviews.has(id)) {

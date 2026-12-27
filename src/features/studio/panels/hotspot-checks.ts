@@ -119,10 +119,11 @@ export interface HotspotCheck {
   hotspotId: string | null;
 }
 
+/** Said of an outline that crosses itself, as it is drawn and where a save refuses it. */
+export const CROSSED_BOX =
+  'Two sides of this outline cross each other. Move a corner so the outline goes round the box once, then save.';
+
 /** Why the panel refuses a save, before it writes anything; null to go ahead. */
 export function hotspotRefusal(check: HotspotCheck): string | null {
-  if (ringCrossesItself(check.ring)) {
-    return 'Two sides of this outline cross each other. Move a corner so the outline goes round the box once, then save.';
-  }
-  return null;
+  return ringCrossesItself(check.ring) ? CROSSED_BOX : null;
 }

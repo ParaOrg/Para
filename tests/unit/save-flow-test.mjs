@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { runReviewCommand } from '../../src/features/studio/data/review-commands.ts';
 import { notifyPlaceChecked } from '../../src/features/studio/data/review-events.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
+import { discardedToast } from '../../src/features/studio/panels/discarded-toast.ts';
 import { useBoxBound } from '../../src/features/studio/panels/use-box-bound.ts';
 import { useBoxesLeft } from '../../src/features/studio/panels/use-boxes-left.ts';
 import { useHotspotSave } from '../../src/features/studio/panels/use-hotspot-save.ts';
@@ -65,6 +66,31 @@ test('a drawing that ends with its save panel open closes the panel; the next on
   assert.equal(seen.isSaving, false, 'the panel closes with the drawing');
   await act(async () => root.render(h(Probe, { isDrawing: true })));
   assert.equal(seen.isSaving, false, 'a new drawing does not open on the save form');
+  await act(async () => root.unmount());
+});
+
+test('what was done is said as a success; a refused reset link, or a discard not all done, as a problem', async () => {
+  let flow;
+  function Probe() {
+    flow = useSaveFlow({
+      ...{ isDrawing: true, recoveryError: 'expired', cancelDrawing: noop },
+      ...{ reloadRoutes: noop, reloadHotspots: noop },
+    });
+    return null;
+  }
+  const root = createRoot({ ...container });
+  await act(async () => root.render(h(Probe)));
+  assert.deepEqual(flow.toast, { kind: 'problem', text: 'Reset link problem: expired' });
+  for (const done of ['onDrafted', 'onPublished', 'onUnpublished']) {
+    await act(async () => flow[done]());
+    assert.equal(flow.toast.kind, 'success', done);
+  }
+  await act(async () => flow.onDiscarded(discardedToast({ code: 'discarded' })));
+  assert.deepEqual(flow.toast, {
+    kind: 'success',
+    text: 'Draft discarded. What is published is unchanged.',
+  });
+  assert.equal(discardedToast({ code: 'discarded', usesLeft: 'no signal' }).kind, 'problem');
   await act(async () => root.unmount());
 });
 
@@ -188,7 +214,7 @@ test('a hotspot save says it is stored only once it may be; a refusal waits for 
   await act(async () => void save());
   assert.deepEqual([heard, form.busy, form.error], [['reading'], 'draft', null]);
   await act(async () => readAgain());
-  assert.match(form.error, /^This changed on the map since you opened it\./);
+  assert.match(form.error.text, /^This changed on the map since you opened it\./);
   assert.deepEqual([heard, form.busy], [['reading'], null], 'refused, so not stored');
 
   published = [];
@@ -198,7 +224,7 @@ test('a hotspot save says it is stored only once it may be; a refusal waits for 
   answer = () => ({ error: { message: 'Failed to fetch' } });
   await act(async () => save());
   assert.deepEqual(heard, ['stored']);
-  assert.match(form.error, /Failed to fetch/);
+  assert.match(form.error.text, /^Para did not answer, so your draft may not be saved/);
   await act(async () => root.unmount());
   client.clear();
   setSupabase(null);

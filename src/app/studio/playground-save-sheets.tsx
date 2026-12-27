@@ -1,10 +1,18 @@
+import type { MapLibreMap } from 'maplibre-gl';
+
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
+  DrawnFromRecordingForm,
+  DrawnFrom,
+  ExtendPanel,
+  LineSourceContext,
   SaveSourceContext,
   StudioSaveSheets,
+  placesToCheck,
+  type DrawPanels,
   type RouteStarts,
   type useContributionStart,
   type useDrawing,
@@ -14,8 +22,9 @@ import {
 
 interface PlaygroundSaveSheetsProps {
   isPlayground: boolean;
-  /** A route's form beside the map while it is drawn (StudioSaveSheets). */
-  isBeside: boolean;
+  map: MapLibreMap | null;
+  /** Where the drawing's form stands (StudioSaveSheets). */
+  panels: DrawPanels;
   draw: ReturnType<typeof useDrawing>;
   saved: ReturnType<typeof useSavedRoutes<DirectionRow>>;
   hotspots: ReturnType<typeof useSavedHotspots<HotspotRow>>;
@@ -35,7 +44,8 @@ interface PlaygroundSaveSheetsProps {
  */
 export function PlaygroundSaveSheets({
   isPlayground,
-  isBeside,
+  map,
+  panels,
   draw,
   saved,
   hotspots,
@@ -45,40 +55,42 @@ export function PlaygroundSaveSheets({
   starts,
   draftHotspots,
 }: PlaygroundSaveSheetsProps) {
-  const { isSaving, setIsSaving, onDrafted, onPublished, onUnpublished, onDiscarded } = saveFlow;
-
-  // What was pressed had the focus and goes out of sight with the form: the map has it then, not
-  // the page. Once the form is away, as the map is out of reach under it.
-  const handleBackToMap = () => {
-    setIsSaving(false);
-    queueMicrotask(draw.focusMap);
-  };
+  const { onDrafted, onPublished, onUnpublished, onDiscarded } = saveFlow;
+  const lineSource = starts.isFromRoute
+    ? { section: <DrawnFrom starts={starts} draw={draw} />, toCheck: placesToCheck(starts) }
+    : null;
 
   return (
     <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
       <SaveSourceContext value={contribution.saveSource}>
-        <StudioSaveSheets
-          isSaving={isSaving}
-          isBeside={isBeside}
-          draw={draw}
-          saved={saved}
-          hotspots={hotspots}
-          target={target}
-          isWhole={starts.isWhole}
-          onStartFrom={starts.startInstead}
-          draftHotspots={draftHotspots}
-          onDrafted={(routeId) => {
-            if (routeId) void starts.osm.recordSaved(routeId);
-            onDrafted();
-          }}
-          onUnpublished={onUnpublished}
-          onDiscarded={onDiscarded}
-          onPublished={(routeId) => {
-            if (routeId) void starts.osm.recordSaved(routeId);
-            onPublished();
-          }}
-          onCancel={handleBackToMap}
-        />
+        {panels.isExtending && (
+          <ExtendPanel draw={draw} ends={target.extendEnds} isPhone={panels.isPhone} />
+        )}
+        <DrawnFromRecordingForm source={contribution.source} onForget={contribution.forget}>
+          <LineSourceContext value={lineSource}>
+            <StudioSaveSheets
+              map={map}
+              panels={panels}
+              draw={draw}
+              saved={saved}
+              hotspots={hotspots}
+              target={target}
+              isWhole={starts.isWhole}
+              onStartFrom={starts.startInstead}
+              draftHotspots={draftHotspots}
+              onDrafted={(routeId) => {
+                if (routeId) void starts.osm.recordSaved(routeId);
+                onDrafted();
+              }}
+              onUnpublished={onUnpublished}
+              onDiscarded={onDiscarded}
+              onPublished={(routeId) => {
+                if (routeId) void starts.osm.recordSaved(routeId);
+                onPublished();
+              }}
+            />
+          </LineSourceContext>
+        </DrawnFromRecordingForm>
       </SaveSourceContext>
     </div>
   );

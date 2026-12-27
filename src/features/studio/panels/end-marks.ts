@@ -34,7 +34,7 @@ const isSamePoint = (a: LngLat, b: LngLat): boolean => a[0] === b[0] && a[1] ===
 
 /**
  * The marks of a drawn line, where the saved direction will start and end. B stands only once the
- * line has reached it: an ikot's never does, and has A alone.
+ * line has reached it.
  */
 export function endMarks(
   { start, end, isEndReached }: LineEnds,

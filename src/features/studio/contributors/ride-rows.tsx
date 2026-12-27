@@ -1,6 +1,9 @@
+import { useId } from 'react';
+
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { LineOffer } from './line-offer';
+import { PANEL_HEADING } from './panel-look';
 import type { Stretch } from './recording-stretches';
 import { RideRow } from './ride-row';
 
@@ -9,7 +12,7 @@ interface RideRowsProps {
   offer: LineOffer;
   vehicle: string | null;
   isStarting: boolean;
-  onUse: (line: readonly LngLat[]) => void;
+  onUse: (line: readonly LngLat[], ride: Stretch) => void;
   highlightedPiece: number | null;
   onHighlight: (piece: number | null) => void;
 }
@@ -27,19 +30,20 @@ export function RideRows({
   highlightedPiece,
   onHighlight,
 }: RideRowsProps) {
+  const headingId = useId();
   if (stretches.length < 2) return null;
   const hasChoice = offer.kind === 'rides';
   return (
-    <section aria-label="Walks and rides" className="flex flex-col gap-2">
+    <section aria-labelledby={headingId} className="flex flex-col gap-2">
+      <h3 id={headingId} className={PANEL_HEADING}>
+        Walks and rides
+      </h3>
       {hasChoice && (
-        <>
-          <h3 className="text-base/6 font-bold text-text-primary">{offer.count} rides in it</h3>
-          <p className="text-sm/5 text-text-secondary">
-            Walking is left out: each ride can be used on its own.
-          </p>
-        </>
+        <p className="text-sm/5 text-para-text-secondary">
+          Walking is left out: each ride can be used on its own.
+        </p>
       )}
-      <ul className={hasChoice ? 'flex flex-col gap-2' : 'flex flex-col gap-1.5'}>
+      <ul className="flex flex-col gap-2">
         {stretches.map((stretch) => {
           const { line, piece } = stretch;
           return (
@@ -47,7 +51,7 @@ export function RideRows({
               key={piece}
               stretch={stretch}
               vehicle={vehicle}
-              onUse={hasChoice ? () => line && onUse(line) : undefined}
+              onUse={hasChoice ? () => line && onUse(line, stretch) : undefined}
               isStarting={isStarting}
               isLit={piece === highlightedPiece}
               onHighlight={onHighlight}

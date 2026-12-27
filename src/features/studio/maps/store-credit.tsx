@@ -23,7 +23,7 @@ const CREDIT_HREF = {
 export function StoreCredit({ sources, attribution }: StoreCreditProps) {
   if (sources.length === 0) return null;
   return (
-    <p className="px-4 pt-1 pb-2 text-xs text-content-tertiary">
+    <p className="px-4 pt-1 pb-2 text-xs text-para-text-secondary">
       Stores{' '}
       {sources.map((source, index) => (
         <span key={source}>

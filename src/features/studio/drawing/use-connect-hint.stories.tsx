@@ -18,8 +18,8 @@ function ConnectHintPreview() {
     return () => el.remove();
   }, []);
   return (
-    <div className="relative size-24 bg-surface-quaternary">
-      <span className="absolute top-6 left-6 size-3 rounded-full bg-surface ring-[2.5px] ring-blue-9" />
+    <div className="relative size-24 bg-para-surface-pressed">
+      <span className="absolute top-6 left-6 size-3 rounded-full bg-para-surface-default ring-[2.5px] ring-blue-9" />
       <div ref={spot} className="absolute top-[42px] left-[42px]" />
     </div>
   );
@@ -34,7 +34,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Near the first point: the badge, hidden from screen readers (the toolbar's button says it). */
+/** Near the first point: the badge, hidden from screen readers. */
 export const NearTheFirstPoint: Story = {
   play: async ({ canvasElement }) => {
     // The badge is placed in an effect, after the first paint.

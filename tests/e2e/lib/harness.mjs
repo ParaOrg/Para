@@ -460,10 +460,10 @@ export const emptyMapPoint = async (page) => {
     const sheets = [...document.querySelectorAll('[data-testid="card"], [data-testid="chooser"]')]
       .filter((el) => !el.hidden && el.getClientRects().length > 0)
       .map((el) => el.getBoundingClientRect());
-    // A sheet floating on the left of a wide map leaves the map to its right.
-    const floats = sheets.filter((r) => r.top <= box.top + 1 && r.bottom >= box.bottom - 1);
+    // A card floating on the left of a wide map leaves the map to its right.
+    const floats = sheets.filter((r) => r.right < box.right - 1);
     const left = Math.max(box.left, ...floats.map((r) => r.right)) + 16;
-    const tops = sheets.map((r) => r.top).filter((t) => t > box.top + 1);
+    const tops = sheets.filter((r) => !floats.includes(r) && r.top > box.top + 1).map((r) => r.top);
     const bottom = Math.min(box.bottom, ...tops) - 24;
     // Clear by a little more than the app's own reach for a tap (tap.ts's TAP_HALF_PX: 20 for a
     // finger, 5 for a mouse), so the tap is the page's empty map, not a line's or a box's.

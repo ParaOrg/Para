@@ -11,7 +11,7 @@ const meta = {
   // The switch stands in the middle of the white Studio bar (StudioTopBar).
   decorators: [
     (Story) => (
-      <div className="flex h-40 justify-center bg-surface p-4">
+      <div className="flex h-40 justify-center bg-para-surface-default p-4">
         <Story />
       </div>
     ),
@@ -24,9 +24,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * The Playground, where editors work: the owner's Active pill, pale purple with its words in
- * Brand/surface and semibold, and no check; the other three left plain and regular, each with its
- * own mark.
+ * The Playground, where editors work: lifted onto white, its words semibold; the other three left
+ * plain on the grey ground.
  */
 export const Playground: Story = {
   play: async ({ canvasElement }) => {
@@ -37,13 +36,9 @@ export const Playground: Story = {
       getComputedStyle(canvas.getByRole('radio', { name }).closest('label') ?? canvasElement);
     await expect(look('Playground').backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     await expect(look('Public').backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    // Not by colour alone: the current one's words are semibold, the others regular.
+    // Not by colour alone: the current one's words are semibold, the others medium.
     await expect(look('Playground').fontWeight).toBe('600');
-    await expect(look('Public').fontWeight).toBe('400');
-    // One mark each, the current one too: no check beside it.
-    for (const label of canvasElement.querySelectorAll('label')) {
-      await expect(label.querySelectorAll('svg')).toHaveLength(1);
-    }
+    await expect(look('Public').fontWeight).toBe('500');
   },
 };
 

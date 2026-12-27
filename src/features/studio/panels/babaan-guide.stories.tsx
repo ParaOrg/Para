@@ -17,7 +17,7 @@ const meta = {
   component: BabaanGuide,
   decorators: [
     (Story) => (
-      <div className="w-87 bg-bg-surface p-4 font-sn-pro">
+      <div className="w-87 bg-para-surface-default p-4 font-sn-pro">
         <Story />
       </div>
     ),
@@ -28,17 +28,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Open, as it first shows: the points stay, the last stop's steps, a hintuan along the way. */
+/** Open, as it first shows: the line stays, the last stop's steps, a hintuan along the way. */
 export const Open: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const fold = canvas.getByRole('button', { name: 'Drawing the last stop (babaan)' });
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
-    await expect(canvas.getByText('Your route’s points stay.')).toBeVisible();
+    await expect(canvas.getByText(/Drawing it never moves or removes/)).toBeVisible();
     await expect(canvas.getAllByRole('listitem')).toHaveLength(3);
     await userEvent.click(fold);
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await expect(canvas.queryByText('Your route’s points stay.')).not.toBeVisible();
+    await expect(canvas.queryByText(/Drawing it never moves or removes/)).not.toBeVisible();
   },
 };
 
@@ -50,7 +50,7 @@ export const Folded: Story = {
     const fold = canvas.getByRole('button', { name: 'Drawing the last stop (babaan)' });
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(fold);
-    await expect(canvas.getByText('Your route’s points stay.')).toBeVisible();
+    await expect(canvas.getByText(/Drawing it never moves or removes/)).toBeVisible();
   },
 };
 

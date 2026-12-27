@@ -1,27 +1,17 @@
-import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
+import { coarsePointer } from '@/features/routes/map/tap';
 
 import { refusalNext, refusalWords, type Refusal } from './entry-point-words';
+import { PanelNote } from '../common/panel-note';
 
 interface EntryPointRefusalProps {
   refusal: Refusal;
-  /** Over the map on a phone, where a button and not Esc cancels. */
-  isOnMap?: boolean;
 }
 
-/** A spot too far from the station, not taken, and what to do now (Figma 5417:3889, 3c). */
-export function EntryPointRefusal({ refusal, isOnMap = false }: EntryPointRefusalProps) {
+/** A spot too far from the station, not taken, and what to do now (the studio's Figma, G4). */
+export function EntryPointRefusal({ refusal }: EntryPointRefusalProps) {
   return (
-    <div
-      role="alert"
-      className="flex flex-col gap-2.5 rounded-xl border border-stroke-secondary bg-bg-surface p-3 text-sm/5"
-    >
-      <p className="flex items-start gap-2 rounded-xl-lower bg-surface-error px-3 py-2.5 text-text-error">
-        <span aria-hidden className="size-4.5 shrink-0 *:size-full">
-          <AlertCircleIcon />
-        </span>
-        {refusalWords(refusal)}
-      </p>
-      <p className="text-text-secondary">{refusalNext(refusal, isOnMap)}</p>
-    </div>
+    <PanelNote tone="problem">
+      {refusalWords(refusal)} {refusalNext(refusal, coarsePointer())}
+    </PanelNote>
   );
 }

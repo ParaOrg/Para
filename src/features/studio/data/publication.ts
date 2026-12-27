@@ -2,9 +2,9 @@ import * as z from 'zod/mini';
 
 import { routeName } from '@/features/routes/model/route-names';
 import { loopName } from '@/features/routes/model/routes';
-import { indexSchema, type Index } from '@/features/routes/published/index-schema';
-import { MAP_FILE_URL } from '@/features/routes/published/map-file';
+import type { Index } from '@/features/routes/published/index-schema';
 
+import { fetchPublishedIndex } from './published-index';
 import { readAll } from './read-all';
 import type { DraftKind } from './review-schema';
 import { requireSupabase } from './supabase';
@@ -36,6 +36,8 @@ export interface PublicationSubject {
 }
 export interface PublicationState {
   publishedAt: string;
+  /** What is on the published map: how much of it, and where what leaves it stands. */
+  published: Pick<Index, 'directions' | 'hotspots'>;
   subjects: PublicationSubject[];
   waiting: PublicationSubject[];
 }
@@ -73,7 +75,7 @@ export function waitingForPublication(
 
 export async function fetchPublicationState(): Promise<PublicationState> {
   const client = requireSupabase();
-  const [routes, hotspots, response] = await Promise.all([
+  const [routes, hotspots, index] = await Promise.all([
     readAll((from, to) =>
       client
         .from('route')
@@ -91,10 +93,8 @@ export async function fetchPublicationState(): Promise<PublicationState> {
         .order('id')
         .range(from, to),
     ),
-    fetch(MAP_FILE_URL, { cache: 'no-store' }),
+    fetchPublishedIndex(),
   ]);
-  if (!response.ok) throw new Error(`Published map could not be read (${response.status}).`);
-  const index = indexSchema.parse(await response.json());
   const placeNames = new Map(
     z
       .array(hotspotSchema)
@@ -109,7 +109,7 @@ export async function fetchPublicationState(): Promise<PublicationState> {
         id: row.id,
         kind: 'route' as const,
         label: row.is_loop
-          ? loopName(row.signboard || 'Unnamed loop', row.via)
+          ? loopName(row.signboard || 'Unnamed ikot', row.via)
           : routeName(
               placeNames.get(row.head_stop_id ?? '') ?? 'Unknown head',
               placeNames.get(row.tail_stop_id ?? '') ?? 'Unknown tail',
@@ -135,6 +135,7 @@ export async function fetchPublicationState(): Promise<PublicationState> {
   ];
   return {
     publishedAt: index.publishedAt,
+    published: { directions: index.directions, hotspots: index.hotspots },
     subjects,
     waiting: waitingForPublication(subjects, index),
   };

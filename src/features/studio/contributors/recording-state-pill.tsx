@@ -1,32 +1,33 @@
+import type { ReactNode } from 'react';
+
+import { EyeClosedIcon } from '@/design-system/primitives/field-icons';
+import { InformationIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
-import type { Contribution } from '../data/contributions-read';
+import { STATE_LOOK, type RecordingState } from './recording-state';
+import { statusClasses } from '../common/status-look';
+import { StudioIcon } from '../common/studio-icon';
 
-type RecordingState = 'waiting' | 'used' | 'withdrawn';
-
-const LOOK = {
-  waiting: { words: 'Waiting', classes: 'bg-parabrand-3 text-parabrand-11' },
-  used: { words: 'Used', classes: 'bg-bg-surface-secondary text-text-secondary' },
-  withdrawn: { words: 'Withdrawn', classes: 'bg-bg-surface-secondary text-text-secondary' },
-} satisfies Record<RecordingState, { words: string; classes: string }>;
-
-const stateOf = (c: Contribution): RecordingState => {
-  if (c.isUsed) return 'used';
-  return c.isAvailable ? 'waiting' : 'withdrawn';
+const SIGN: Record<RecordingState, ReactNode> = {
+  waiting: <StudioIcon sign="clock" />,
+  used: <StudioIcon sign="tick" />,
+  withdrawn: <InformationIcon />,
+  refused: <InformationIcon />,
+  hidden: <EyeClosedIcon />,
 };
 
 interface RecordingStatePillProps {
-  contribution: Contribution;
+  state: RecordingState;
 }
 
-/**
- * Whether a recording has gone into a route or hintuan yet. A withdrawn one never used waits for
- * nothing, so it says that instead.
- */
-export function RecordingStatePill({ contribution }: RecordingStatePillProps) {
-  const { words, classes } = LOOK[stateOf(contribution)];
+/** What a recording's state is, in a word (the studio's Figma, J1). */
+export function RecordingStatePill({ state }: RecordingStatePillProps) {
+  const { words, tone } = STATE_LOOK[state];
   return (
-    <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs/4 font-semibold', classes)}>
+    <span className={cn('flex shrink-0 items-center gap-1', statusClasses(tone))}>
+      <span aria-hidden className="size-3.5 shrink-0 *:size-full">
+        {SIGN[state]}
+      </span>
       {words}
     </span>
   );

@@ -3,7 +3,9 @@ import { Button } from '@/design-system/primitives/button';
 import { oldParaRouteFacts, oldParaRouteShape } from './old-para-route-facts';
 import { OldParaRouteLineStart } from './old-para-route-line-start';
 import type { OldParaRoute, OldParaRouteSummary } from './old-para-route-schema';
+import { PanelNote } from '../common/panel-note';
 import type { RouteLine } from '../osm-routes/seed-points';
+import { StartPickerTitle } from '../osm-routes/start-picker-title';
 
 interface OldParaRouteCardProps {
   route: OldParaRouteSummary;
@@ -21,8 +23,8 @@ function endsWords({ start, end }: OldParaRouteSummary): string {
 }
 
 /**
- * A chosen old Para route before its drawing starts: its Para ID, mode, whether the old app's
- * reviewers verified it, its shape, then how the drawing will begin. A placeholder look.
+ * A chosen old Para route before its drawing starts (Figma 72:1574): its Para ID, mode, whether
+ * the old app's reviewers verified it, its shape, then how the drawing will begin.
  */
 export function OldParaRouteCard({
   route,
@@ -30,29 +32,32 @@ export function OldParaRouteCard({
   onStartFromEnds,
   onBack,
 }: OldParaRouteCardProps) {
-  const back = (
-    <Button variant="secondary" size="small" label="Back to the list" onClick={onBack} />
-  );
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <h3 className="font-semibold text-content-primary">{route.name}</h3>
-        <p className="text-xs">{oldParaRouteFacts(route)}</p>
-        <p className="text-xs">{oldParaRouteShape(route)}</p>
-        <p className="text-xs text-content-tertiary">
-          {route.isVerified
-            ? 'Verified by the old app’s reviewers.'
-            : 'Never reviewed in the old app.'}{' '}
-          Check it on the ground before approving.
-        </p>
-      </div>
+      <StartPickerTitle
+        kind={route.mode}
+        name={route.name}
+        detail={oldParaRouteFacts({ ...route, isVerified: null })}
+      />
+      <p className="text-sm/5 text-para-text-primary">{oldParaRouteShape(route)}</p>
+      <PanelNote tone={route.isVerified ? 'passed' : 'warning'}>
+        {route.isVerified
+          ? 'Verified by the old app’s reviewers.'
+          : 'Never reviewed in the old app.'}{' '}
+        Check it on the ground before approving.
+      </PanelNote>
       {route.coarse ? (
-        <OldParaRouteLineStart paraId={route.paraId} onStart={onStartFromLine} back={back} />
+        <OldParaRouteLineStart paraId={route.paraId} onStart={onStartFromLine} onBack={onBack} />
       ) : (
         <>
-          <p>{endsWords(route)}</p>
-          <Button variant="primary" label="Start drawing" onClick={() => onStartFromEnds(route)} />
-          {back}
+          <p className="text-sm/5 text-para-text-primary">{endsWords(route)}</p>
+          <div className="grid">
+            <Button
+              variant="primary"
+              label="Start drawing"
+              onClick={() => onStartFromEnds(route)}
+            />
+          </div>
         </>
       )}
     </>

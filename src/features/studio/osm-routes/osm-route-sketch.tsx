@@ -1,4 +1,3 @@
-import { RouteStopSign } from '@/features/routes/cards/route-stop-sign';
 import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -14,25 +13,25 @@ interface OsmRouteSketchProps {
   endName: string;
 }
 
-const BOX = { width: 432, height: 190, padding: 28 };
+/** A stop, or an end: white, ringed in the line's blue. */
+const DOT = 'fill-para-surface-default stroke-blue-9';
+
+const BOX = { width: 384, height: 180, padding: 28 };
 
 interface SketchEndProps {
   row: EndRow;
-  kind: 'start' | 'end';
+  /** Which end it is, "Start" or "End", so neither rests on where it stands. */
+  end: 'Start' | 'End';
   name: string;
 }
 
-/**
- * An end's pill and name (frame 5135:3141), so colour is never the only signal. The name stands
- * on the box's own grey, so the line never runs through it, and is cut short when long.
- */
-function SketchEnd({ row, kind, name }: SketchEndProps) {
+/** An end and its name. It stands on the box's own grey, so the line never runs through it. */
+function SketchEnd({ row, end, name }: SketchEndProps) {
   return (
     <foreignObject x={row.x} y={row.y} width={row.width} height={ROW_HEIGHT}>
-      <div className={cn('flex h-full items-center gap-1.5', !row.isLeftHalf && 'justify-end')}>
-        <RouteStopSign kind={kind} />
-        <span className="min-w-0 truncate rounded-sm bg-bg-fill-secondary px-0.5 text-xs/4 font-semibold text-text-primary">
-          {name}
+      <div className={cn('flex h-full items-center', !row.isLeftHalf && 'justify-end')}>
+        <span className="min-w-0 truncate rounded-sm bg-para-surface-sunken px-0.5 text-xs/4 font-semibold text-para-text-primary">
+          {name ? `${end}: ${name}` : end}
         </span>
       </div>
     </foreignObject>
@@ -40,10 +39,9 @@ function SketchEnd({ row, kind, name }: SketchEndProps) {
 }
 
 /**
- * The route's own line in the drawer (4998:3601), not to scale: the line in the brand's violet,
- * each gap between its ways dashed in orange and named, its stops as dots, its start green and
- * its end red (the direction colours), each with the cards' Start or End pill and its name
- * beside it, in colour tokens only.
+ * The route's own line (Figma 71:1110), not to scale: the line in a drawn route's blue, each gap
+ * between its parts dashed in amber, its stops as dots and its two ends as larger ones, each end
+ * named beside it.
  */
 export function OsmRouteSketch({ line, gaps, stops, startName, endName }: OsmRouteSketchProps) {
   const sketch = sketchOf(line, gaps, stops, BOX);
@@ -65,58 +63,30 @@ export function OsmRouteSketch({ line, gaps, stops, startName, endName }: OsmRou
           strokeWidth={4}
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="stroke-parabrand-11"
+          className="stroke-blue-9"
         />
       ))}
       {sketch.gaps.map(([before, after]) => (
-        <g key={`${before.join(',')}-${after.join(',')}`}>
-          <line
-            x1={before[0]}
-            y1={before[1]}
-            x2={after[0]}
-            y2={after[1]}
-            strokeWidth={3}
-            strokeLinecap="round"
-            strokeDasharray="2 6"
-            className="stroke-orange-10"
-          />
-          <text
-            x={(before[0] + after[0]) / 2}
-            y={(before[1] + after[1]) / 2 - 8}
-            textAnchor="middle"
-            className="fill-special-orange-fill font-medium"
-          >
-            gap
-          </text>
-        </g>
+        <line
+          key={`${before.join(',')}-${after.join(',')}`}
+          x1={before[0]}
+          y1={before[1]}
+          x2={after[0]}
+          y2={after[1]}
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeDasharray="2 6"
+          className="stroke-para-icon-warning"
+        />
       ))}
       {sketch.stops.map(([x, y], index) => (
         // Stops can share a place; their place in the file's fixed order keeps the keys apart.
-        <circle
-          key={`${x},${y},${index}`}
-          cx={x}
-          cy={y}
-          r={3.5}
-          strokeWidth={2}
-          className="fill-bg-surface stroke-parabrand-11"
-        />
+        <circle key={`${x},${y},${index}`} cx={x} cy={y} r={3} strokeWidth={2} className={DOT} />
       ))}
-      <circle
-        cx={sketch.start[0]}
-        cy={sketch.start[1]}
-        r={6}
-        strokeWidth={2}
-        className="fill-direction-start-fill stroke-stroke-light"
-      />
-      <circle
-        cx={sketch.end[0]}
-        cy={sketch.end[1]}
-        r={6}
-        strokeWidth={2}
-        className="fill-direction-end-fill stroke-stroke-light"
-      />
-      <SketchEnd row={startRow} kind="start" name={startName} />
-      <SketchEnd row={endRow} kind="end" name={endName} />
+      <circle cx={sketch.start[0]} cy={sketch.start[1]} r={5.5} strokeWidth={3} className={DOT} />
+      <circle cx={sketch.end[0]} cy={sketch.end[1]} r={5.5} strokeWidth={3} className={DOT} />
+      <SketchEnd row={startRow} end="Start" name={startName} />
+      <SketchEnd row={endRow} end="End" name={endName} />
     </svg>
   );
 }

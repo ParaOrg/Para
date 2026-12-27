@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import type { StretchMode } from './point-card-words';
+import { SEGMENTS, segmentClasses } from '../common/segment-look';
 
 interface StretchSwitchProps {
   /** Which stretch, or stretches: "Stretch from point 4". */
@@ -18,20 +19,15 @@ const MODES: { mode: StretchMode; label: string }[] = [
   { mode: 'freehand', label: 'Straight line' },
 ];
 
-/** How a stretch of the line runs, along the streets or straight, as a two-way switch (5448:3365). */
+/** How a stretch of the line runs, along the streets or straight, as a two-way switch (the studio's Figma, D3). */
 export function StretchSwitch({ label, mode, onChange, testId }: StretchSwitchProps) {
   const labelId = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <span id={labelId} className="text-sm/5 font-medium text-text-secondary">
+    <div className="flex flex-col gap-2">
+      <span id={labelId} className="text-sm/5 text-para-text-secondary">
         {label}
       </span>
-      <div
-        role="group"
-        aria-labelledby={labelId}
-        data-testid={testId}
-        className="flex rounded-full border border-border-secondary p-0.5"
-      >
+      <div role="group" aria-labelledby={labelId} data-testid={testId} className={SEGMENTS}>
         {MODES.map((option) => {
           const isOn = option.mode === mode;
           return (
@@ -40,12 +36,7 @@ export function StretchSwitch({ label, mode, onChange, testId }: StretchSwitchPr
               type="button"
               aria-pressed={isOn}
               onClick={isOn ? undefined : () => onChange(option.mode)}
-              className={cn(
-                'h-7.5 flex-1 rounded-full text-sm/5',
-                isOn
-                  ? 'bg-parabrand-100 font-semibold text-parabrand-11'
-                  : 'font-medium text-text-secondary hover:bg-bg-fill-secondary',
-              )}
+              className={cn('flex-1', segmentClasses(isOn))}
             >
               {option.label}
             </button>

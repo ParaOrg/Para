@@ -1,27 +1,30 @@
 import type { Session } from '@supabase/supabase-js';
 import type { MapLibreMap } from 'maplibre-gl';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
-  NewMenu,
   DrawToolbar,
-  SaveToasts,
+  saveMessage,
+  RouteNameHint,
   StudioDrafts,
   ContributionHint,
-  OsmRouteStartTools,
-  OldParaRouteStartTools,
+  type DrawPanels,
   type RouteStarts,
   type useAuthFlow,
   type useContributionStart,
   type useDrawing,
   type useSaveFlow,
   type useSaveTarget,
+  useMessage,
   useStudioView,
 } from '@/features/studio';
+
+import { PlaygroundRouteStarts } from './playground-route-starts';
+import { PlaygroundStart } from './playground-start';
 
 interface PlaygroundToolsProps {
   map: MapLibreMap | null;
@@ -39,17 +42,15 @@ interface PlaygroundToolsProps {
   extendEnds: ReturnType<typeof useSaveTarget>['extendEnds'];
   isPlayground: boolean;
   isChoosing: boolean;
-  isNewMenuOpen: boolean;
-  onNewMenuOpenChange: (isOpen: boolean) => void;
-  /** The drawing's form stands beside the map. */
-  isBeside: boolean;
-  /** Done on the strip, where there is no form beside the map yet: it opens the form. */
-  onDone: () => void;
+  /** A route's or a hotspot's card is open, or a draft's. */
+  isCardOpen: boolean;
+  /** Where the drawing's form stands, and Done's way to it. */
+  panels: DrawPanels;
 }
 
 /**
- * The Playground's tools over the map: the drafts on the map, an upload's hint, the toast, and
- * the drawing's toolbar or the New +.
+ * The Playground's tools over the map: the drafts on the map, an upload's hint, and the
+ * drawing's toolbar or New, Drafts and Signboards; what a save says goes to the studio's messages.
  */
 export function PlaygroundTools({
   map,
@@ -64,22 +65,22 @@ export function PlaygroundTools({
   extendEnds,
   isPlayground,
   isChoosing,
-  isNewMenuOpen,
-  onNewMenuOpenChange,
-  isBeside,
-  onDone,
+  isCardOpen,
+  panels,
   onOpenDraft,
 }: PlaygroundToolsProps) {
   const { isSignedIn, isAccountDialogOpen } = auth;
-  const { isSaving, toast, setToast } = saveFlow;
+  const { isSaving, toast, setNotice } = saveFlow;
   const { osm: osmStart, oldPara: oldParaStart } = starts;
+  const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
+  const [isDraftListOpen, setIsDraftListOpen] = useState(false);
   // A page over the map (the OSM routes page) takes the keys: the drawing under it must not.
   const isCovered = useStudioView() !== 'map';
-  // Nothing stays selected under the form, as nothing does beside it (useFinish).
-  const handleDoneOverMap = () => {
-    draw.select(null);
-    onDone();
-  };
+  useMessage(
+    'save',
+    saveMessage(toast, () => setNotice(null)),
+    toast,
+  );
 
   return (
     <>
@@ -87,59 +88,56 @@ export function PlaygroundTools({
         <StudioDrafts
           key={session?.user.id}
           map={map}
+          hotspots={hotspots.hotspots}
           onOpenDraft={onOpenDraft}
           onApproved={() => void Promise.all([saved.reload(), hotspots.reload()])}
+          isListOpen={isDraftListOpen}
+          isCardOpen={isCardOpen || osmStart.isPickerOpen || oldParaStart.isPickerOpen}
+          onListClose={() => setIsDraftListOpen(false)}
         />
       )}
 
-      {contribution.source && (
-        <ContributionHint source={contribution.source} onForget={contribution.forget} />
+      {isPlayground && !draw.drawing && !isChoosing && (
+        <RouteNameHint map={map} directions={saved.directions} />
       )}
 
-      <OsmRouteStartTools
-        map={map}
-        osmStart={osmStart}
-        isDrawing={draw.drawing}
-        setNotice={saveFlow.setNotice}
-      />
-      <OldParaRouteStartTools map={map} oldParaStart={oldParaStart} isDrawing={draw.drawing} />
+      {/* A line's is in its form (DrawnFromRecordingForm). */}
+      {contribution.source?.kind === 'hintuan' && (
+        <ContributionHint onForget={contribution.forget} />
+      )}
 
-      <SaveToasts toast={toast} onDismiss={() => setToast(null)} />
+      <PlaygroundRouteStarts
+        map={map}
+        draw={draw}
+        starts={starts}
+        hasPanel={panels.hasPanel}
+        setNotice={setNotice}
+      />
 
       {draw.drawing ? (
         <DrawToolbar
           draw={draw}
-          onDone={isBeside ? (draw.area ? undefined : draw.finish) : handleDoneOverMap}
-          isBeside={isBeside}
-          keys={
-            isPlayground &&
-            !isCovered &&
-            // A form out of the way for an entry point's tap leaves the map its keys.
-            (!isSaving || draw.entryPoints.isPlacing) &&
-            !isAccountDialogOpen
-          }
+          onDone={panels.isBoxAtDetails ? undefined : panels.onDone}
+          isBeside={panels.hasPanel}
+          isAway={panels.isStripAway}
+          keys={isPlayground && !isCovered && !isAccountDialogOpen}
           ends={extendEnds}
         />
-      ) : isChoosing ? null : (
-        /*
-          Drawing needs no account; saving does, and asks for it at Done. Not
-          while the route list is open: under 1024 px wide the list docks
-          along the bottom, and these would stand on its corner.
-        */
-        <NewMenu
-          isReady={!!map}
-          isOpen={isNewMenuOpen}
-          onOpenChange={onNewMenuOpenChange}
-          onNewRoute={() => draw.start()}
-          onNewFromOsm={() => {
-            oldParaStart.closePicker();
-            osmStart.openPicker();
-          }}
-          onNewFromOldPara={() => {
-            osmStart.closePicker();
-            oldParaStart.openPicker();
-          }}
-          onNewHotspot={(kind) => draw.startArea(kind)}
+      ) : isChoosing || hotspots.selected ? null : (
+        // Not over a card: the route list docks along the foot under 1024 px, and a hotspot's
+        // card stands in this corner.
+        <PlaygroundStart
+          map={map}
+          auth={auth}
+          draw={draw}
+          starts={starts}
+          onDraftListOpenChange={setIsDraftListOpen}
+          isCardOpen={isCardOpen}
+          isPlayground={isPlayground}
+          directions={saved.directions}
+          hotspots={hotspots.hotspots}
+          isNewMenuOpen={isNewMenuOpen}
+          onNewMenuOpenChange={setIsNewMenuOpen}
         />
       )}
     </>

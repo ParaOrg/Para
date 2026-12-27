@@ -48,7 +48,7 @@ export type MapClickAction =
  * Without, a Shift+click elsewhere is the line's (onLineClick straightens the stretch) or adds a
  * point. A mouse's plain click by the closing point closes the line on it, even on the first point
  * or with the bar open; not in Move, which adds nothing, and not a finger's, which sees no badge
- * and closes with the toolbar's button. A press that dragged a point was the drag, and leaves the
+ * and selects the point. A press that dragged a point was the drag, and leaves the
  * bar as it was. A mouse's plain click on a point selects it alone, for the point bar. Any other
  * click with the bar open only closes it, so that putting the bar away never adds a point: the next
  * click adds. Then a click on empty map adds a point, except in Move.

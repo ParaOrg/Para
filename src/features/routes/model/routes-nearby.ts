@@ -1,11 +1,15 @@
-import { M_PER_DEG, haversine, type LngLat } from '@/shared/utils/geo';
+import { haversine, lineLength, type LngLat } from '@/shared/utils/geo';
 
-import { atLineEnd, nearestSplit } from './board-split';
+import { fromYouBoard } from './board-split';
 import { boardingPlaces } from './boarding-places';
 import { HEAD_FIRST, type WayRule } from './departures';
+import { directionEndBoxes } from './end-boxes';
 import type { Hotspot, HotspotLink } from './hotspots';
 import { linesNear, nearestPlace } from './lines-near';
+import { travelLine } from './ride';
 import type { Direction } from './routes';
+import { stopsAnywhere } from './stops-anywhere';
+import { roundedWalkM } from './walk-words';
 
 /*
  * The routes a commuter can catch near a point: near them, or under the middle of the public map
@@ -19,22 +23,36 @@ import type { Direction } from './routes';
 const NEARBY_RADIUS_M = 400;
 /** How far the point moves before the routes are worked out again: a fix's jitter is not a move. */
 const NEARBY_MOVE_M = 50;
+/** How far along the road a place still says where a ride is flagged down: about a long block. */
+const NAMED_WITHIN_M = 150;
 
-/** A place to board, and the routes offered there: within NEARBY_RADIUS_M, or a line that is. */
-export interface NearbyPlace<V extends Direction> {
-  hotspot: Hotspot;
-  /** The drawn directions boarded here, each route offered only at its nearest place. */
-  directions: V[];
+/** One way a route near goes, and where a commuter boards it. */
+export interface NearWay<V extends Direction> {
+  direction: V;
+  /** The place its trip opens from (useFromYou): the nearest it boards at, however far. */
+  board: Hotspot;
+  /** The place its card names: `board`, unless the commuter flags the ride down far from it. */
+  place: Hotspot | null;
+  /** Straight-line metres from the point to where it is boarded (fromYouBoard). */
+  distanceM: number;
+  /** Metres it rides from there to where it goes; on a loop, the whole way round. */
+  rideM: number;
+}
+
+/** A route near, by the ways it can be caught, nearest first: one or both of its directions. */
+export interface NearRoute<V extends Direction> {
+  routeId: string;
+  ways: readonly [NearWay<V>, ...NearWay<V>[]];
 }
 
 /**
- * The places to board within NEARBY_RADIUS_M of `at`, nearest first, each with the drawn
- * directions caught there (boardingPlaces) that `keep` keeps, the map's mode filter. A route is
- * offered once, at its nearest place to board; where both its directions board there, by the one
- * `way` has as its default, as the page's lists and idle map do (compassWay). A route flagged down
- * anywhere (stopsAnywhere) whose line passes that close is offered too, its places all further
- * off: at its nearest place to board, in order of how near its line passes (linesNear). Every
- * route near is offered. Empty when nothing is that close.
+ * The routes `keep` keeps (the map's mode filter) that can be caught within NEARBY_RADIUS_M of
+ * `at`, nearest first, each once with every way it can be caught there. A way is boarded where its
+ * trip boards it (fromYouBoard): on the road for a route that stops anywhere (stopsAnywhere), at
+ * its nearest place for any other, so a card and the walk it opens say one distance. A way that
+ * ends where the commuter stands is boarded further back, at a place; it is left out while the
+ * route's other way leaves from there. Ways as near as each other go by the one `way` has as its
+ * default, as the page's lists do (compassWay). Empty when nothing is that close.
  */
 export function routesNearby<V extends Direction>(
   at: LngLat,
@@ -43,98 +61,71 @@ export function routesNearby<V extends Direction>(
   directions: readonly V[],
   keep: (v: V) => boolean = () => true,
   way: WayRule = HEAD_FIRST,
-): NearbyPlace<V>[] {
-  const boarding = boardingPlaces(hotspots, links, directions);
-  const byId = new Map(directions.map((v) => [v.id, v]));
-  const routeOf = (v: V) => directions.filter((d) => d.routeId === v.routeId);
-  // Two points are at least their difference in latitude apart: a hotspot too far north or south is
-  // out at a glance, so a big map pays the great-circle sum only for the band round the point.
-  const isInBand = (hotspot: Hotspot) =>
-    Math.abs(hotspot.point.coordinates[1] - at[1]) * M_PER_DEG <= NEARBY_RADIUS_M;
-  const near = hotspots
-    .filter((hotspot) => isInBand(hotspot) && boarding.has(hotspot.id))
-    .map((hotspot) => ({ hotspot, distanceM: haversine(at, hotspot.point.coordinates) }))
-    .filter((place) => place.distanceM <= NEARBY_RADIUS_M)
-    .sort(byDistance);
-  const offered = new Set<string>();
-  const places: (NearbyPlace<V> & { distanceM: number })[] = [];
-  for (const { hotspot, distanceM } of near) {
-    // The routes boarded here, in the order met, each with its directions boarded here.
-    const here = new Map<string, V[]>();
-    for (const id of boarding.get(hotspot.id) ?? []) {
-      const v = byId.get(id);
-      if (v && !offered.has(v.routeId) && keep(v))
-        here.set(v.routeId, [...(here.get(v.routeId) ?? []), v]);
-    }
-    const caught: V[] = [];
-    for (const [routeId, boarded] of here) {
-      const pick = boarded.find((v) => !way(v, routeOf(v))) ?? boarded[0];
-      if (!pick) continue;
-      offered.add(routeId);
-      caught.push(pick);
-    }
-    if (caught.length > 0) places.push({ hotspot, directions: caught, distanceM });
+): NearRoute<V>[] {
+  const byId = new Map(hotspots.map((h) => [h.id, h]));
+  const placesOf = new Map<string, string[]>();
+  for (const [hotspotId, ids] of boardingPlaces(hotspots, links, directions))
+    for (const id of ids) placesOf.set(id, [...(placesOf.get(id) ?? []), hotspotId]);
+  const passing = new Set(
+    linesNear(at, directions, NEARBY_RADIUS_M, keep).map((near) => near.direction.id),
+  );
+  const byRoute = new Map<string, { near: NearWay<V>; isAtEnd: boolean }[]>();
+  for (const direction of directions) {
+    const board = nearestPlace(at, placesOf.get(direction.id) ?? [], byId);
+    if (!board || !keep(direction)) continue;
+    const boardM = haversine(at, board.point.coordinates);
+    // Its line is split only where it can be near: the costly part, once per way listed.
+    if (boardM > NEARBY_RADIUS_M && !passing.has(direction.id)) continue;
+    const split = fromYouBoard(direction, hotspots, at, [board.id]);
+    if (!split) continue;
+    const distanceM = split.place ? boardM : haversine(at, split.at);
+    if (distanceM > NEARBY_RADIUS_M) continue;
+    const isNamed =
+      split.place !== null || haversine(split.at, board.point.coordinates) <= NAMED_WITHIN_M;
+    byRoute.set(direction.routeId, [
+      ...(byRoute.get(direction.routeId) ?? []),
+      {
+        near: {
+          direction,
+          board,
+          place: isNamed ? board : null,
+          distanceM,
+          rideM: rideMetres(direction, hotspots, split.ahead),
+        },
+        isAtEnd: split.place !== null && stopsAnywhere(direction),
+      },
+    ]);
   }
-  for (const place of byLine(at, hotspots, boarding, directions, offered, keep, way))
-    places.push(place);
-  return places.sort(byDistance).map(({ hotspot, directions: caught }) => ({
-    hotspot,
-    directions: caught,
-  }));
+  const routes: NearRoute<V>[] = [];
+  for (const [routeId, found] of byRoute) {
+    const leaving = found.filter(({ isAtEnd }) => !isAtEnd);
+    const route = directions.filter((v) => v.routeId === routeId);
+    const [first, ...rest] = (leaving.length > 0 ? leaving : found)
+      .map(({ near }) => near)
+      .sort(
+        (a, b) =>
+          roundedWalkM(a.distanceM) - roundedWalkM(b.distanceM) ||
+          Number(way(a.direction, route)) - Number(way(b.direction, route)),
+      );
+    if (first) routes.push({ routeId, ways: [first, ...rest] });
+  }
+  return routes.sort(
+    ({ ways: [a] }, { ways: [b] }) =>
+      a.distanceM - b.distanceM || a.board.name.localeCompare(b.board.name),
+  );
 }
 
-const byDistance = (
-  a: { hotspot: Hotspot; distanceM: number },
-  b: { hotspot: Hotspot; distanceM: number },
-) => a.distanceM - b.distanceM || a.hotspot.name.localeCompare(b.hotspot.name);
-
 /**
- * The routes `offered` leaves out that stop anywhere with a line within NEARBY_RADIUS_M of `at`
- * (linesNear): each at its nearest place to board, however far, with how near its line passes.
- * Two at the same place go together, at the nearer of their lines.
+ * The metres of `ahead`, a direction's line from where it is boarded, as far as its end's hotspot
+ * (directionEndBoxes): on its full line, whose length the index holds, so an overview's cut
+ * corners never price a ride.
  */
-function byLine<V extends Direction>(
-  at: LngLat,
-  hotspots: readonly Hotspot[],
-  boarding: ReadonlyMap<string, readonly string[]>,
-  directions: readonly V[],
-  offered: Set<string>,
-  keep: (v: V) => boolean,
-  way: WayRule,
-): (NearbyPlace<V> & { distanceM: number })[] {
-  const passing = linesNear(
-    at,
-    directions,
-    NEARBY_RADIUS_M,
-    (v) => !offered.has(v.routeId) && keep(v),
-  );
-  if (passing.length === 0) return [];
-  // The places each passing direction is boarded at: only theirs are gathered.
-  const placesOf = new Map<string, string[]>(passing.map((p) => [p.direction.id, []]));
-  for (const [hotspotId, ids] of boarding) for (const id of ids) placesOf.get(id)?.push(hotspotId);
-  // A direction whose nearest point is where it goes is boarded only if no other way will do.
-  const isAtEnd = (v: V) => {
-    const split = nearestSplit(v, hotspots, at);
-    return !split || atLineEnd(v, split);
-  };
-  const hotspotById = new Map(hotspots.map((h) => [h.id, h]));
-  const routeOf = (v: V) => directions.filter((d) => d.routeId === v.routeId);
-  const byPlace = new Map<string, NearbyPlace<V> & { distanceM: number }>();
-  for (const { direction, distanceM } of passing.sort((a, b) => a.distanceM - b.distanceM)) {
-    if (offered.has(direction.routeId)) continue;
-    // Of the route's directions passing near, one not at its end, by `way` as at a place.
-    const route = passing.map((p) => p.direction).filter((v) => v.routeId === direction.routeId);
-    const boardable = route.filter((v) => !isAtEnd(v));
-    const choices = boardable.length > 0 ? boardable : route;
-    const pick = choices.find((v) => !way(v, routeOf(v))) ?? choices[0] ?? direction;
-    const hotspot = nearestPlace(at, placesOf.get(pick.id) ?? [], hotspotById);
-    if (!hotspot) continue;
-    offered.add(direction.routeId);
-    const place = byPlace.get(hotspot.id);
-    if (place) place.directions.push(pick);
-    else byPlace.set(hotspot.id, { hotspot, directions: [pick], distanceM });
-  }
-  return [...byPlace.values()];
+function rideMetres(v: Direction, hotspots: readonly Hotspot[], ahead: readonly LngLat[]): number {
+  const line = travelLine(v, hotspots);
+  const lineM = lineLength(line);
+  const toFullLine = lineM > 0 ? (v.metres ?? lineM) / lineM : 1;
+  const pastEndM = lineM - directionEndBoxes(v, hotspots, line).toM; // None on a loop.
+  return Math.max(0, lineLength(ahead) - pastEndM) * toFullLine;
 }
 
 /** Whether the point moved far enough to work the routes out again; location going on or off does. */

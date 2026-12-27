@@ -1,25 +1,10 @@
 import type { DirectionRow } from '@/features/routes/model/routes';
 
+import { PanelNote } from '../common/panel-note';
 import { routeStreets } from '../drawing/streets';
 import type { Drawing } from '../drawing/use-drawing';
 
-/**
- * What the save panel says about the line before it is saved: the streets it runs along, a
- * return trip drawn from the wrong end, what an Extend shares with its parent, ends that
- * already make a route, and no hotspots at all to end at. Each says and never blocks; the
- * `save-*` test ids are the suites'.
- */
-export function SaveNotices({
-  segments,
-  hotspotsCount,
-  wrongWay,
-  borrowed,
-  sameEnds,
-  direction,
-  loop = [],
-  isLoop = false,
-  passedTwice = [],
-}: {
+interface SaveNoticesProps {
   /** The drawing's stretches, for the streets they run along. */
   segments: Drawing['segments'];
   hotspotsCount: number;
@@ -34,77 +19,43 @@ export function SaveNotices({
   isLoop?: boolean;
   /** An ikot's places the line passes more than once: only the first pass is listed. */
   passedTwice?: readonly string[];
-}) {
-  const streets = routeStreets(segments);
+}
+
+/**
+ * What a route's details say about its line before it is saved (the studio's Figma, E3): a return
+ * trip drawn from the wrong end, what an Extend shares with its parent, ends that already make a
+ * route, street names still missing, and no hotspots at all to end at. Each says and never blocks;
+ * the `save-*` test ids are the suites'.
+ */
+export function SaveNotices({
+  segments,
+  hotspotsCount,
+  wrongWay,
+  borrowed,
+  sameEnds,
+  direction,
+  loop = [],
+  isLoop = false,
+  passedTwice = [],
+}: SaveNoticesProps) {
+  const { missing } = routeStreets(segments);
   return (
     <>
-      {/* For a jeepney the street list says more than the two terminals do. */}
-      {streets.names.length > 0 && (
-        <p data-testid="save-streets" className="mt-2 text-xs text-neutral-700">
-          via {streets.names.join(' → ')}
-          {streets.straight > 0 && (
-            <span className="text-neutral-400">
-              {' '}
-              · and {streets.straight} straight {streets.straight === 1 ? 'stretch' : 'stretches'}
-            </span>
-          )}
-        </p>
-      )}
-      {streets.missing > 0 && (
-        <p className="mt-1 text-[11px] text-neutral-400">
-          No street names yet for{' '}
-          {streets.missing === 1 ? 'one stretch' : `${streets.missing} stretches`} routed before
-          they were recorded. Moving a point re-routes its stretches and fills them in.
-        </p>
-      )}
-      {loop.map((text) => (
-        <p
-          key={text}
-          data-testid="save-loop"
-          className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900"
-        >
-          {text}
-        </p>
-      ))}
-      {passedTwice.length > 0 && (
-        <p
-          data-testid="save-passed-twice"
-          className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"
-        >
-          This ikot passes {passedTwice.join(', ')} more than once. Only the first pass is listed,
-          so a rider cannot pick the second.
-        </p>
-      )}
       {wrongWay && (
-        <p
-          data-testid="save-wrong-way"
-          className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"
-        >
+        <PanelNote tone="warning" testId="save-wrong-way">
           This is the slot for <strong>{wrongWay.direction}</strong>, but the line starts nearer{' '}
           {wrongWay.startsAt}. If you drew it from the wrong end, go back and redraw it starting at{' '}
           {wrongWay.from}; if the jeep really leaves from there, save anyway.
-        </p>
+        </PanelNote>
       )}
-
-      {borrowed && (
-        <p
-          data-testid="save-borrowed"
-          className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900"
-        >
-          Shares {(borrowed.metres / 1000).toFixed(2)} km with{' '}
-          <strong>{borrowed.parent.name}</strong> ({borrowed.parent.route.name}), copied from it. If
-          that line is changed later, this one can follow.
-        </p>
+      {passedTwice.length > 0 && (
+        <PanelNote tone="warning" testId="save-passed-twice">
+          This ikot passes {passedTwice.join(', ')} more than once. Only the first pass is listed,
+          so a rider cannot pick the second.
+        </PanelNote>
       )}
-
       {sameEnds && (
-        <p
-          data-testid="save-same-ends"
-          className={
-            'mt-3 rounded-lg px-3 py-2 text-xs ' +
-            (sameEnds.drawn ? 'bg-red-50 text-red-800' : 'bg-blue-50 text-blue-900')
-          }
-        >
+        <PanelNote tone={sameEnds.drawn ? 'problem' : 'info'} role="status" testId="save-same-ends">
           {sameEnds.drawn ? (
             <>
               <strong>{sameEnds.name}</strong> already has {direction || 'this direction'} drawn. To
@@ -113,18 +64,35 @@ export function SaveNotices({
           ) : (
             <>
               <strong>{sameEnds.name}</strong> already exists, and {direction || 'this direction'}{' '}
-              is still undrawn: this line fills it. The route's signboard, mode and fare stay as
+              is still undrawn: this line fills it. The route’s signboard, vehicle and fare stay as
               they are.
             </>
           )}
-        </p>
+        </PanelNote>
       )}
-
+      {borrowed && (
+        <PanelNote tone="info" testId="save-borrowed">
+          Shares {(borrowed.metres / 1000).toFixed(2)} km with{' '}
+          <strong>{borrowed.parent.name}</strong> ({borrowed.parent.route.name}), copied from it. If
+          that line is changed later, this one can follow.
+        </PanelNote>
+      )}
+      {loop.map((text) => (
+        <PanelNote key={text} tone="info" testId="save-loop">
+          {text}
+        </PanelNote>
+      ))}
+      {missing > 0 && (
+        <PanelNote tone="warning">
+          No street names yet for {missing === 1 ? 'one stretch' : `${missing} stretches`}. Moving a
+          point routes its stretches again and fills them in.
+        </PanelNote>
+      )}
       {!isLoop && hotspotsCount === 0 && (
-        <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <PanelNote tone="warning">
           No hotspots yet. A route is named after the hotspots at its two ends, so draw a terminal
-          at each end of this line first — then come back and save.
-        </p>
+          at each end of this line first, then come back and save.
+        </PanelNote>
       )}
     </>
   );

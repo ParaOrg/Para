@@ -3,6 +3,7 @@ import { useContext, useRef, useState } from 'react';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
 import { notPublished } from './not-published';
+import { isOffline, saveFailure, type SaveFailure } from './save-failure';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { SaveSourceContext, type DraftUse } from './save-source';
 import { useLostPublish } from './use-lost-publish';
@@ -43,7 +44,7 @@ interface UseRouteSaveOptions {
 
 /**
  * The save panel's save, stored as a draft and, for Publish, approved in the same press: busy
- * with what was asked while it runs, its error as text.
+ * with what was asked while it runs, its error in the editor's words.
  */
 export function useRouteSave({
   facts,
@@ -54,7 +55,7 @@ export function useRouteSave({
 }: UseRouteSaveOptions) {
   // The save under way, by what was asked of it: the footer names it on its button.
   const [busy, setBusy] = useState<SaveIntent | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SaveFailure | null>(null);
   // A new route's id for its draft, the same on every retry: a claim whose
   // answer was lost then updates that draft instead of making a second one.
   const newRouteId = useRef<string | null>(null);
@@ -65,6 +66,7 @@ export function useRouteSave({
   const source = useContext(SaveSourceContext);
 
   async function save(form: RouteSaveForm, intent: SaveIntent) {
+    const wasOffline = isOffline();
     setBusy(intent);
     setError(null);
     try {
@@ -111,11 +113,11 @@ export function useRouteSave({
       if (onDrafted) onDrafted(directionId, routeId);
       else setBusy(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(saveFailure(err, wasOffline));
       // Only on failure: a save that succeeds closes the panel.
       setBusy(null);
     }
   }
 
-  return { busy, error, setError, save };
+  return { busy, error, save };
 }

@@ -244,6 +244,6 @@ From the repo root:
   `site-old-address-test.mjs`, `site-retiring-contribute-worker-test.mjs`, `report-database-tls-test.mjs`,
   `errors-worker-test.mjs`, `error-scrub-test.mjs`, `error-stack-test.mjs`, `error-fingerprint-test.mjs`,
   `browser-family-test.mjs` and `report-channel-test.mjs`;
-- `npm run check`.
+- `npm run lint` and `npm run format:check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.

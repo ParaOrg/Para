@@ -2,7 +2,7 @@ import type { MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { firstLayerOfType } from '@/features/routes/map/layers';
-import type { LngLat } from '@/shared/utils/geo';
+import { drawOnEachStyle, onceStyled } from '@/features/routes/map/on-style';
 
 import {
   UPLOADS_DOT,
@@ -13,14 +13,15 @@ import {
   setUploadsLook,
   showUploads,
 } from './contribution-layers';
-import { fitRoom, type PanelPlace } from './fit-room';
-import { drawOnEachStyle, onceStyled } from './on-style';
 import type { RecordingPin } from './opened-data';
 import { addOpened, removeOpened, setOpened, setRideHighlight } from './opened-layers';
 import { imagesOf } from './pin-images';
 import { addPins, removePins, setPins, setRideNameLit } from './pin-layers';
 import { keyAt } from './place-layers';
+import { gapsOf } from './recording-gaps';
 import { addRecordingImages, FIXED_IMAGES } from './recording-images';
+import { useFitOpened } from './use-fit-opened';
+import type { PanelPlace } from './use-panel-place';
 import type { Contribution, ContributionDetail } from '../data/contributions-read';
 
 interface ContributionLayers {
@@ -36,9 +37,8 @@ interface ContributionLayers {
   pins: readonly RecordingPin[];
   /** The opened recording's ride whose row is pointed at or focused, by its trail part. */
   highlightedPiece: number | null;
-  /** What of the map the panel and the strip leave clear, for an opened recording to be fitted in. */
-  panel: PanelPlace;
-  isStripAtFoot: boolean;
+  /** Where the panel and the strip stand, for an opened recording to be fitted clear of them. */
+  place: PanelPlace;
   onOpen: (id: string) => void;
 }
 
@@ -57,8 +57,7 @@ export function useContributionLayers(
     detail,
     pins,
     highlightedPiece,
-    panel,
-    isStripAtFoot,
+    place,
     onOpen,
   }: ContributionLayers,
 ) {
@@ -101,8 +100,10 @@ export function useContributionLayers(
   }, [map, openedId, pointedId, drawnId]);
 
   useEffect(() => {
-    if (map) return drawOnEachStyle(map, () => setOpened(map, detail));
-  }, [map, detail]);
+    if (!map) return;
+    const gaps = opened && detail ? gapsOf(opened, detail.trail) : [];
+    return drawOnEachStyle(map, () => setOpened(map, detail, gaps));
+  }, [map, opened, detail]);
 
   useEffect(() => {
     if (!map) return;
@@ -120,18 +121,7 @@ export function useContributionLayers(
     });
   }, [map, highlightedPiece]);
 
-  // By its numbers: the list read again can give the same box as another array, and the map would
-  // go back to the recording from wherever the editor had moved it.
-  const [west, south, east, north] = opened?.box ?? [];
-  useEffect(() => {
-    if (!map || openedId === null) return;
-    if (west === undefined || south === undefined || east === undefined || north === undefined)
-      return;
-    const sw: LngLat = [west, south];
-    const ne: LngLat = [east, north];
-    const padding = fitRoom(panel, map.getContainer().clientHeight, isStripAtFoot);
-    map.fitBounds([sw, ne], { padding, maxZoom: 16, duration: 0 });
-  }, [map, openedId, west, south, east, north, panel, isStripAtFoot]);
+  useFitOpened({ map, opened, place });
 
   useEffect(() => {
     if (!map) return;

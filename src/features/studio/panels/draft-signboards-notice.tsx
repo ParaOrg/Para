@@ -15,13 +15,13 @@ interface DraftSignboardsNoticeProps {
 export function DraftSignboardsNotice({ state, onRetry }: DraftSignboardsNoticeProps) {
   if (state === 'loading')
     return (
-      <p role="status" className="px-3 pb-4 font-sn-pro text-sm text-content-quaternary">
+      <p role="status" className="px-3 pb-4 font-sn-pro text-sm text-para-text-secondary">
         Loading signboards…
       </p>
     );
   return (
     <div className="flex flex-col items-start gap-2 px-3 pb-4 font-sn-pro">
-      <p role="alert" className="text-sm text-content-error">
+      <p role="alert" className="text-sm text-para-text-danger">
         Couldn&apos;t read your draft&apos;s signboards. Try again before changing them.
       </p>
       <Button variant="secondary" label="Try again" onClick={onRetry} />

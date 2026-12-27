@@ -219,7 +219,7 @@ check(
 check(
   '  and says how each stretch was gone, and where the phone lost its place',
   /3 flagged stops, 2 hintos/.test(await textOf(strip)) &&
-    ['Lakad 10 min', 'Sakay 50 min', 'No signal 4 min'].join() ===
+    ['Lakad 10 min', 'Sakay 33 min', 'No signal 4 min', 'Sakay 13 min'].join() ===
       (await strip.locator('ul').first().getByRole('listitem').allInnerTexts()).join(),
   await textOf(strip),
 );
@@ -279,7 +279,7 @@ const noNote = await onPage(page, [LNG, latAt(40)]);
 await page.mouse.move(noNote.x + 60, noNote.y);
 await page.mouse.move(noNote.x, noNote.y, { steps: 4 });
 await cardOf(page).waitFor({ timeout: 4000 });
-const band = await centre(page.getByTestId('strip-band'));
+const band = await centre(page.getByTestId('strip-lit'));
 const mark = await centre(markOf(page, /No note$/));
 check(
   'a pin pointed at on the map lights its place on the strip, and opens the same card',
@@ -396,18 +396,21 @@ check(
     /Length 4 km Stop flagged 1 Hinto 1$/.test(await count()),
   `${afterMap} ${await count()}`,
 );
+/** Whether the ride's own line is drawn as what a part leaves out. */
+const isLineGray = () =>
+  page.evaluate(
+    () => window.__map.getPaintProperty('studio-contribution-line', 'line-color') === '#abab9c',
+  );
 const drawnOnMap = await page.evaluate(async () => {
   const data = await window.__src('studio-contribution-part');
   const line = (data?.features?.[0] ?? data)?.geometry?.coordinates ?? [];
   return [line[0]?.[1], line.at(-1)?.[1]];
 });
 check(
-  '  the part drawn between them at full strength, the rest pale',
+  '  the part drawn between them, the rest gray',
   Math.abs(drawnOnMap[0] - latAt(25)) < 0.001 &&
     Math.abs(drawnOnMap[1] - latAt(45)) < 0.001 &&
-    (await page.evaluate(() =>
-      window.__map.getPaintProperty('studio-contribution-line', 'line-opacity'),
-    )) < 1,
+    (await isLineGray()),
   JSON.stringify(drawnOnMap),
 );
 await shot(page, 'take-part');
@@ -508,6 +511,9 @@ const holdAnswer = async () => {
   });
   await page.getByRole('button', { name: 'Use this part · 4 km' }).click();
   await isAsked.promise;
+  // The question can leave a moment before the page draws its lock (TanStack Query hands `isPending`
+  // on in a batch), sooner than a hand could reach a handle: the checks start from the locked page.
+  await waitFor(() => from.isDisabled());
   return async () => {
     held.resolve();
     await page.unroute(pattern);
@@ -547,7 +553,7 @@ check(
   Math.abs(first - latAt(20)) < 1e-4 && Math.abs(last - latAt(40)) < 1e-4 && !taken.area,
   `${first} ${last}`,
 );
-const hint = page.getByRole('region', { name: 'From a recording' });
+const hint = page.getByRole('region', { name: 'From the recording' });
 check(
   '  and gives its ends no names, for they are not the recording’s',
   !/Bahay|Terminal/.test((await hint.count()) ? await hint.innerText() : ''),
@@ -571,13 +577,17 @@ const giveContextBack = () =>
     window.__lose.restoreContext();
     await styled;
   });
-/** The part on the map, from which latitude to which, and how strong the line under it is. */
+/** The part on the map, from which latitude to which, and whether the line under it is gray. */
 const partOnMap = () =>
   page.evaluate(async () => {
     const data = await window.__src('studio-contribution-part');
     const line = (data?.features?.[0] ?? data)?.geometry?.coordinates ?? [];
-    const under = window.__map.getPaintProperty('studio-contribution-line', 'line-opacity');
-    return { from: line[0]?.[1] ?? null, to: line.at(-1)?.[1] ?? null, under: under ?? 1 };
+    const under = window.__map.getPaintProperty('studio-contribution-line', 'line-color');
+    return {
+      from: line[0]?.[1] ?? null,
+      to: line.at(-1)?.[1] ?? null,
+      isGray: under === '#abab9c',
+    };
   });
 await markOf(page, /^Philcoa/).click();
 await loseContext();
@@ -597,13 +607,11 @@ await to.fill('6');
 await to.press('Enter');
 await giveContextBack();
 check(
-  '  a part taken meanwhile is drawn as it is by then, over the line left pale, and nothing is lit',
+  '  a part taken meanwhile is drawn as it is by then, over the line left gray, and nothing is lit',
   (await waitFor(async () => {
     const part = await partOnMap();
     return (
-      Math.abs(part.from - latAt(20)) < 1e-4 &&
-      Math.abs(part.to - latAt(40)) < 1e-4 &&
-      part.under < 1
+      Math.abs(part.from - latAt(20)) < 1e-4 && Math.abs(part.to - latAt(40)) < 1e-4 && part.isGray
     );
   })) && (await litLat(page)) === null,
   JSON.stringify(await partOnMap()),
@@ -615,9 +623,7 @@ check(
   await waitFor(async () => {
     const part = await partOnMap();
     return (
-      Math.abs(part.from - latAt(20)) < 1e-4 &&
-      Math.abs(part.to - latAt(40)) < 1e-4 &&
-      part.under < 1
+      Math.abs(part.from - latAt(20)) < 1e-4 && Math.abs(part.to - latAt(40)) < 1e-4 && part.isGray
     );
   }),
   JSON.stringify(await partOnMap()),
@@ -629,7 +635,7 @@ check(
   '  and one left meanwhile does not come back with it',
   await waitFor(async () => {
     const part = await partOnMap();
-    return part.from === null && part.under === 1;
+    return part.from === null && !part.isGray;
   }),
   JSON.stringify(await partOnMap()),
 );
@@ -761,17 +767,19 @@ check(
 await markOf(phone.page, /^Philcoa/).tap();
 await cardOf(phone.page).waitFor({ timeout: 4000 });
 const phoneCard = await cardOf(phone.page).boundingBox();
+await phone.page.waitForTimeout(400);
 const sheet = await panel.boundingBox();
+const phonePin = await onPage(phone.page, [LNG, latAt(20)]);
 check(
-  '  a stop tapped opens its card on the map over the panel, whole on the screen',
-  phoneCard.y > 0 &&
-    phoneCard.y + phoneCard.height <= sheet.y &&
-    phoneCard.x >= 0 &&
-    phoneCard.x + phoneCard.width <= 390,
-  JSON.stringify({ phoneCard, sheet }),
+  '  a stop tapped takes the sheet’s place, whole on the screen, its pin on the map clear of it',
+  phoneCard.y >= sheet.y &&
+    phoneCard.y + phoneCard.height <= 844 &&
+    phonePin.y > 0 &&
+    phonePin.y < sheet.y,
+  JSON.stringify({ phoneCard, sheet, phonePin }),
 );
 await shot(phone.page, 'strip-phone');
-await cardOf(phone.page).getByRole('button', { name: 'Close' }).tap();
+await cardOf(phone.page).getByRole('button', { name: 'Back to the recording' }).tap();
 await phone.page.getByRole('button', { name: 'Take a part' }).tap();
 const phoneFrom = phone.page.getByRole('textbox', { name: 'From (km)' });
 const phoneTo = phone.page.getByRole('textbox', { name: 'To (km)' });
@@ -803,7 +811,10 @@ await shot(phone.page, 'take-part-phone');
 await phoneTo.fill('dulo');
 await phoneTo.press('Enter');
 await slider('Start', 'strip').scrollIntoViewIfNeeded();
-const whyNot = await phone.page.getByText(/^To \(km\) is not a distance/).boundingBox();
+const whyNot = await phone.page
+  .getByRole('alert')
+  .filter({ hasText: /^To \(km\) is not a distance/ })
+  .boundingBox();
 const usePart = await useButton(phone.page).boundingBox();
 check(
   '  a distance typed wrong is said right over the fixed buttons, wherever the panel is scrolled',

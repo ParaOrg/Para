@@ -1,6 +1,6 @@
 import type { Hotspot } from '../model/hotspots';
 import type { Direction } from '../model/routes';
-import type { NearbyPlace } from '../model/routes-nearby';
+import type { NearRoute } from '../model/routes-nearby';
 
 /*
  * The routes near that the stories share, shaped like the published map: a bus boarded at Ever
@@ -8,7 +8,7 @@ import type { NearbyPlace } from '../model/routes-nearby';
  */
 
 /** A drawn direction of a route from `from` to `to`, by `mode`. */
-function direction(
+export function direction(
   id: string,
   from: string,
   to: string,
@@ -44,7 +44,7 @@ function direction(
 }
 
 /** A hintuan by its ground name, at a sample point. */
-function hintuan(id: string, name: string): Hotspot {
+export function hintuan(id: string, name: string): Hotspot {
   return {
     id,
     name,
@@ -58,14 +58,22 @@ function hintuan(id: string, name: string): Hotspot {
   };
 }
 
-const LAGRO: NearbyPlace<Direction> = {
-  hotspot: hintuan('lagro-1', 'Lagro Hintuan 1'),
-  directions: [direction('tala-sm', 'Tala', 'SM Fairview', 'jeepney')],
-};
-export const EVER: NearbyPlace<Direction> = {
-  hotspot: hintuan('ever', 'Ever Gotesco Commonwealth'),
-  directions: [direction('fv-quiapo', 'SM Fairview', 'Quiapo', 'bus')],
-};
+/** A route near caught one way only: `metres` off at `hotspot`, a ride of 9.4 km. */
+const oneWay = (hotspot: Hotspot, metres: number, way: Direction): NearRoute<Direction> => ({
+  routeId: way.routeId,
+  ways: [{ direction: way, board: hotspot, place: hotspot, distanceM: metres, rideM: 9400 }],
+});
 
-/** Two places to board near, nearest first, as routesNearby hands them over. */
-export const NEARBY_STORY_PLACES = [EVER, LAGRO];
+const LAGRO = oneWay(
+  hintuan('lagro-1', 'Lagro Hintuan 1'),
+  210,
+  direction('tala-sm', 'Tala', 'SM Fairview', 'jeepney'),
+);
+export const EVER = oneWay(
+  hintuan('ever', 'Ever Gotesco Commonwealth'),
+  80,
+  direction('fv-quiapo', 'SM Fairview', 'Quiapo', 'bus'),
+);
+
+/** Two routes near, nearest first, as routesNearby hands them over. */
+export const NEARBY_STORY_ROUTES = [EVER, LAGRO] as const;

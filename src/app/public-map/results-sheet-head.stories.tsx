@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
-import { NEARBY_STORY_PLACES } from '@/features/routes/cards/nearby-routes-story-data';
+import { NEARBY_STORY_ROUTES } from '@/features/routes/cards/nearby-routes-story-data';
 import { RouteCardList } from '@/features/routes/cards/route-card-list';
 import type { Direction } from '@/features/routes/model/routes';
 
@@ -51,7 +51,7 @@ export const Wide: Story = {
   ],
 };
 
-const [there] = NEARBY_STORY_PLACES[1].directions;
+const there = NEARBY_STORY_ROUTES[1].ways[0].direction;
 const BOTH_WAYS: Direction[] = [
   there,
   { ...there, id: `${there.id}-back`, name: 'SM Fairview → Tala', reversed: true },

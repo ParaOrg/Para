@@ -419,8 +419,8 @@ check(
   `${await mode()}`,
 );
 // The camera on them, the routes near them rest at the middle (NearbySheet), as the route list
-// opens: its sheet, plain RouteCards nearest first with no title, place, walk or footnote of their
-// own, then Help make Para better, and no Ways to explore. Read child by child.
+// opens: its sheet, a card a route nearest first with no title or footnote of their own, then Help
+// make Para better, and no Ways to explore. Read child by child.
 const nearShape = () =>
   page.evaluate(() => {
     const sheet = document.querySelector('[data-testid="near"]:not([hidden])');
@@ -462,7 +462,7 @@ check(
 );
 const shape = await nearShape();
 check(
-  '  plain RouteCards near them, Help make Para better last; no Ways to explore, no middle dot; a screen reader told they are near them',
+  '  a card for each route near them, Help make Para better last; no Ways to explore, no middle dot; a screen reader told they are near them',
   shape?.children[0] === 'sr-heading' &&
     shape.children.length > 1 &&
     shape.children.slice(1).every((child) => child === 'near-origin') &&

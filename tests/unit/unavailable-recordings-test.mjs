@@ -2,11 +2,13 @@
 // says so is kept, whatever was read before it, and only a later yes takes that back.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/unavailable-recordings-test.mjs
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { ANSWER_LIMIT_MS } from '../../src/features/studio/data/answer-limit.ts';
 import { contributionKeys } from '../../src/features/studio/data/contribution-keys.ts';
 import { fetchContributions } from '../../src/features/studio/data/contributions-read.ts';
+import { narrowedTo, standInFor } from '../../src/features/studio/data/held-list.ts';
 import { fetchListedFlags } from '../../src/features/studio/data/listed-flags-read.ts';
 import { fetchListedHintos } from '../../src/features/studio/data/listed-hintos-read.ts';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
@@ -54,6 +56,15 @@ test('a withdrawn recording keeps its row with no place on the map; a gone one l
   assert.deepEqual(now(true), [...shown, ['d', true, true, true]]);
 });
 
+test('a refused recording leaves the map too, and is not said to be withdrawn', () => {
+  const now = (how) =>
+    listNow(list([row('a', { isWithdrawn: false })]), { a: { how, turn: 1 } }, false)
+      .contributions[0];
+  const { isAvailable, isWithdrawn, line, box } = now('refused');
+  assert.deepEqual([isAvailable, isWithdrawn, line, box], [false, false, null, null]);
+  assert.equal(now('withdrawn').isWithdrawn, true);
+});
+
 test('a yes takes a no back only from a read begun after it', () => {
   const kept = { noes: { a: { how: 'withdrawn', turn: 5 } }, yeses: {} };
   const yes = { available: ['a'] };
@@ -68,6 +79,7 @@ test('a refusal, which does not say deleted from withdrawn, brings no gone recor
   const at = { begun: 2, heard: 3 };
   const gone = { noes: { a: { how: 'gone', turn: 1 } }, yeses: {} };
   assert.equal(remember(gone, { refused: ['a'] }, at).noes.a.how, 'gone');
+  assert.equal(remember(NOTHING_REMEMBERED, { refused: ['a'] }, at).noes.a.how, 'refused');
   assert.equal(remember(gone, { withdrawn: ['a'] }, at).noes.a.how, 'withdrawn');
 });
 
@@ -78,7 +90,7 @@ test('a list begun before the last yes drops nothing it left out, but its other 
   const old = { begun: 1, heard: 4 };
   assert.equal(told({ missing: ['a'] }, old), undefined);
   assert.equal(told({ withdrawn: ['a'] }, old), 'withdrawn');
-  assert.equal(told({ refused: ['a'] }, old), 'withdrawn');
+  assert.equal(told({ refused: ['a'] }, old), 'refused');
   assert.equal(told({ missing: ['a'] }, { begun: 4, heard: 5 }), 'gone');
   // A yes that did not count, as a withdrawal was heard since, is no yes.
   const withdrawn = { noes: { a: { how: 'withdrawn', turn: 5 } }, yeses: {} };
@@ -119,7 +131,7 @@ test('every read and check that is refused a recording is remembered', async () 
   ]) {
     const client = createQueryClient();
     await hear(client, ask);
-    assert.deepEqual(howKept(client), { left: 'withdrawn' });
+    assert.deepEqual(howKept(client), { left: 'refused' });
     client.clear();
   }
 });
@@ -144,7 +156,7 @@ test('a read that fails keeps the no it had already heard', async () => {
   for (const read of [fetchListedHintos, fetchListedFlags]) {
     const client = createQueryClient();
     await assert.rejects(hear(client, (tell) => read(['open', 'left'], tell)));
-    assert.deepEqual(howKept(client), { left: 'withdrawn' }, read.name);
+    assert.deepEqual(howKept(client), { left: 'refused' }, read.name);
     client.clear();
   }
 });
@@ -164,7 +176,7 @@ test('nor does one failed request of many lose what the others say, though they 
     assert.deepEqual(howKept(client), {});
     second.answer({ data: ids.slice(51).map((id) => ({ id, events: [] })) });
     await settled();
-    assert.deepEqual(howKept(client), { r50: 'withdrawn' }, read.name);
+    assert.deepEqual(howKept(client), { r50: 'refused' }, read.name);
     client.clear();
   }
 });
@@ -199,4 +211,49 @@ test('a deleted recording stays gone, whatever a read begun before says', async 
   });
   assert.deepEqual(howKept(client), { a: 'gone' });
   client.clear();
+});
+
+const heldOf = (days, showHidden) => ({ asked: { days, showHidden }, list: list([]) });
+
+test('what is held stands in for a list never read: the most of its period, hidden if asked for', () => {
+  const held = [heldOf(7, true), heldOf(30, false), heldOf(90, false)];
+  assert.deepEqual(standInFor(held, { days: 30, showHidden: true }), held[1].asked);
+  assert.deepEqual(standInFor(held.slice(0, 2), { days: 90, showHidden: false }), held[1].asked);
+  assert.deepEqual(standInFor(held, { days: 7, showHidden: true }), held[0].asked);
+  assert.equal(standInFor([], { days: 7, showHidden: false }), null);
+});
+
+test('a longer list says of a shorter period only what is of it', () => {
+  const DAY = 86_400_000;
+  const held = list([row('new', { receivedAt: 29 * DAY }), row('old', { receivedAt: DAY })], {
+    isCut: true,
+  });
+  const week = narrowedTo(held, 30, 7);
+  assert.deepEqual(
+    [week.contributions.map((c) => c.id), week.since, week.isCut],
+    [['new'], 23 * DAY, false],
+  );
+  // It is never made to speak for a longer one.
+  assert.equal(narrowedTo(held, 30, 90), held);
+});
+
+test('a check never answered is given up on, and is neither a yes nor a no', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { client: supabase, log } = fakeSupabase(() => new Promise(() => {}));
+    setSupabase(supabase);
+    const client = createQueryClient();
+    const asked = hear(client, (tell) => isUploadAvailable('open', tell));
+    const refused = assert.rejects(asked, {
+      message: 'The recording could not be checked: Para did not answer in time. Try again.',
+    });
+    await settled();
+    mock.timers.tick(ANSWER_LIMIT_MS);
+    await refused;
+    assert.equal(log[0].signal.aborted, true);
+    assert.deepEqual(howKept(client), {});
+    client.clear();
+  } finally {
+    mock.timers.reset();
+  }
 });

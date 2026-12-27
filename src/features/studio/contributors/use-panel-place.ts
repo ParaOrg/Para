@@ -1,17 +1,24 @@
-import type { PanelPlace } from './fit-room';
 import { useMedia } from './use-media';
+import { useIsPhoneScreen } from '../common/use-is-phone-screen';
 import { useIsWideScreen } from '../panels/use-is-wide-screen';
 
-/** Tailwind's `sm`, where the panel over the map is a card at its left (contributors-panel.tsx). */
-const CARD_SCREEN = '(min-width: 40rem)';
 /** Tall enough for a strip along the map's foot to leave a map over it. */
 const TALL_SCREEN = '(min-height: 35rem)';
 
-/** Where the panel stands, and whether an opened recording's strip has the map's foot to itself. */
-export function usePanelPlace(): { panel: PanelPlace; isStripAtFoot: boolean } {
-  const isBeside = useIsWideScreen();
-  const isCard = useMedia(CARD_SCREEN);
+/** Where an opened recording's strip is: beside the panel, under it, or (null) in it. */
+export type StripPlace = 'beside' | 'under' | null;
+
+export interface PanelPlace {
+  /** The panel is a sheet over the map's foot, not a card floating over its left. */
+  isPhone: boolean;
+  strip: StripPlace;
+}
+
+/** Where the Contributors map's panel stands on this screen, and an opened recording's strip. */
+export function usePanelPlace(): PanelPlace {
+  const isPhone = useIsPhoneScreen();
+  const isWide = useIsWideScreen();
   const isTall = useMedia(TALL_SCREEN);
-  const over = isCard ? 'card' : 'sheet';
-  return { panel: isBeside ? 'beside' : over, isStripAtFoot: isCard && isTall };
+  const atFoot = isWide ? 'beside' : 'under';
+  return { isPhone, strip: isTall && !isPhone ? atFoot : null };
 }

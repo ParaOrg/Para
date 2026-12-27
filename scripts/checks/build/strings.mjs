@@ -2,7 +2,7 @@
 //    the editor has —
 //      router.project-osrm.org   the route snapper
 //      para.draft              the drawing-draft key
-//      Sign in to save, Login your admin account, New route, terminal or hintuan,
+//      Sign in to save, For the editors who draw, New route, terminal or hintuan,
 //      Draw the return trip
 //      .supabase.co              the database's address: commuters read the
 //                                published map and never call it
@@ -15,7 +15,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadEnv } from 'vite';
 
-/** Cloudflare's script, at the address src/shared/ui/turnstile.tsx loads it from. */
+/** Cloudflare's script, at the address src/shared/ui/turnstile-script.ts loads it from. */
 const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 /** The suites' Turnstile stand-in's own mark and words (tests/e2e/lib/fake-turnstile.mjs). */
 const TURNSTILE_STAND_IN = ['para-e2e-turnstile-stand-in', 'Turnstile stand-in'];
@@ -26,7 +26,7 @@ const EDITOR_ONLY = [
   'router.project-osrm.org',
   'para.draft',
   'Sign in to save',
-  'Login your admin account',
+  'For the editors who draw',
   'New route, terminal or hintuan',
   'Draw the return trip',
   '.supabase.co',

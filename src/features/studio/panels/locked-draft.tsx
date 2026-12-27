@@ -21,16 +21,19 @@ export function LockedDraft({ kind, subjectId, lock, onRetry, onSettled }: Locke
     onDiscarded: onSettled,
   });
   return (
-    <DraftLockNotice
-      lock={lock}
-      onRetry={onRetry}
-      onApprove={stored.approve}
-      isApproving={stored.isApproving}
-      otherDiscard={stored.otherDiscard}
-      onDiscard={stored.discard}
-      isDiscarding={stored.isDiscarding}
-      error={stored.error}
-      onRetryApprove={stored.keeping.onRetry}
-    />
+    <>
+      <DraftLockNotice
+        lock={lock}
+        onRetry={onRetry}
+        onApprove={stored.approve}
+        isApproving={stored.isApproving}
+        otherDiscard={stored.otherDiscard}
+        onDiscard={stored.discard}
+        isDiscarding={stored.isDiscarding}
+        error={stored.error}
+        onRetryApprove={stored.keeping.onRetry}
+      />
+      {stored.confirmDialog}
+    </>
   );
 }

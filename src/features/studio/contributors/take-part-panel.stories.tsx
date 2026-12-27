@@ -31,17 +31,18 @@ function TakePartOf({ ride, ...panel }: TakePartOfProps) {
   const taken = useTakenPart(ride, way, STORY_JEEP_DETAIL, panel.isStarting);
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
-      <div className="flex h-160 w-96 shrink-0 flex-col bg-bg-surface font-sn-pro">
+      <div className="flex h-160 w-96 shrink-0 flex-col bg-para-surface-raised font-sn-pro">
         <TakePartPanel
           {...panel}
           contribution={STORY_JEEP}
           taken={taken}
           rideName="Ride 1"
           strip={null}
+          isPhone={false}
         />
       </div>
-      <div className="min-w-0 flex-1 bg-bg-surface px-6 py-4">
-        <TakenPartStrip taken={taken} />
+      <div className="min-w-0 flex-1 bg-para-surface-raised px-6 py-4">
+        <TakenPartStrip taken={taken} isInPanel={false} />
       </div>
     </div>
   );

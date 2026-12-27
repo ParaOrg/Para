@@ -1,27 +1,25 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { noop } from '@/shared/utils/noop';
 
-import { rowsOf, tabCounts } from './contribution-tabs';
+import { tabCounts } from './contribution-tabs';
 import type { ContributorsNotice } from './contributors-notice';
 import { ContributorsPanel } from './contributors-panel';
 import type { StudioContributorsProps } from './contributors-props';
-import { ContributorsToast } from './contributors-toast';
 import { MapCard } from './map-card';
-import { ON_THE_MAP_AT_FIRST } from './on-the-map';
+import { MapChoicesSheet } from './map-choices-sheet';
 import { OpenedView } from './opened-view';
 import { RecordingsListView } from './recordings-list-view';
 import { StaleNotice } from './stale-notice';
+import { staleWords } from './stale-words';
 import { useContributionLayers } from './use-contribution-layers';
-import { useListedPins } from './use-listed-pins';
+import { useListedRecordings } from './use-listed-recordings';
+import { useOnTheMap } from './use-on-the-map';
 import { useOpenedRecording } from './use-opened-recording';
 import { useOwnRoutes } from './use-own-routes';
 import { usePanelPlace } from './use-panel-place';
 import { useRecordingsFilters } from './use-recordings-filters';
-import type { Contribution } from '../data/contributions-read';
-import { useContributionsQuery } from '../data/use-contributions-query';
-
-const NONE: readonly Contribution[] = [];
+import { useMessage } from '../common/messages';
 
 /**
  * The Contributors map: the recordings of a period on the studio's map and in the list beside it,
@@ -39,20 +37,11 @@ export function ContributorsView({
   const filters = useRecordingsFilters();
   const [pointedId, setPointedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<ContributorsNotice | null>(null);
-  const [shown, setShown] = useState(ON_THE_MAP_AT_FIRST);
-  const { panel, isStripAtFoot } = usePanelPlace();
-  const list = useContributionsQuery(filters.days, filters.showHidden, isSignedIn);
-  // What was read before stands while reading it again fails. Signed out, nothing of it does.
-  const hasList = isSignedIn && !!list.data;
-  const all = hasList ? list.data.contributions : NONE;
-  // Memoized: the map draws the list again whenever its rows are not the same ones.
-  const rows = useMemo(
-    () => rowsOf(all, filters.tab, filters.ride),
-    [all, filters.tab, filters.ride],
-  );
+  const place = usePanelPlace();
+  const { list, standIn, hasList, isCut, all, rows } = useListedRecordings(filters, isSignedIn);
   const recording = useOpenedRecording(hasList ? all : null, hotspots);
   const { opened, open } = recording;
-  const listed = useListedPins(rows, shown);
+  const onTheMap = useOnTheMap(rows, recording);
 
   const handleOpen = useCallback(
     (id: string) => {
@@ -67,24 +56,40 @@ export function ContributorsView({
     if (recording.hasFailed) recording.retry();
   };
   const handleDismiss = useCallback(() => setNotice(null), []);
-  const isStale = hasList && (list.isError || (recording.hasFailed && recording.detail !== null));
+  useMessage(
+    'contributors',
+    notice && {
+      tone: notice.kind === 'done' ? 'done' : 'problem',
+      text: notice.text,
+      onDismiss: handleDismiss,
+    },
+    notice,
+  );
+  const isStale =
+    hasList &&
+    (standIn !== null || list.isError || (recording.hasFailed && recording.detail !== null));
 
-  useOwnRoutes(map, shown.routes);
+  useOwnRoutes(map, onTheMap.shown.routes);
   useContributionLayers(map, {
     contributions: rows,
-    areUploadsShown: shown.recordings || opened !== null,
+    // The one opened too, until its own line is read and drawn.
+    areUploadsShown: onTheMap.shown.recordings || (opened !== null && !recording.detail),
     pointedId,
     opened,
     detail: recording.detail,
-    pins: opened ? recording.pins : listed.pins,
+    pins: onTheMap.pins,
     highlightedPiece: recording.highlightedPiece,
-    panel,
-    isStripAtFoot,
+    place,
     // Not while a part is taken: a press beside its line would leave it.
     onOpen: recording.isTakingPart ? noop : handleOpen,
   });
-  const beside = panel === 'beside' ? leftPanel : null;
-  const stale = isStale && <StaleNotice isReading={list.isFetching} onRetry={handleRetry} />;
+  const stale = isStale && (
+    <StaleNotice
+      words={staleWords(filters, standIn)}
+      isReading={list.isFetching}
+      onRetry={handleRetry}
+    />
+  );
 
   return (
     <>
@@ -94,8 +99,8 @@ export function ContributorsView({
           map={map}
           contribution={opened}
           recording={recording}
-          beside={beside}
-          isStripAtFoot={isStripAtFoot}
+          host={leftPanel}
+          place={place}
           notice={stale}
           showHidden={filters.showHidden}
           onStart={onStart}
@@ -103,37 +108,34 @@ export function ContributorsView({
           onNotice={setNotice}
         />
       ) : (
-        <ContributorsPanel beside={beside}>
-          {stale}
+        <ContributorsPanel host={leftPanel} place={place} holds="list">
           <RecordingsListView
+            notice={stale}
+            isPhone={place.isPhone}
             counts={hasList ? tabCounts(all, filters.ride) : null}
             returnToId={recording.closedId}
             isSignedIn={isSignedIn}
             onSignIn={onSignIn}
             onOpenPlayground={onOpenPlayground}
-            isLoading={list.isPending}
+            isLoading={list.isPending && !hasList}
             hasFailed={list.isError && !hasList}
             onRetry={() => void list.refetch()}
             filters={filters}
+            listedDays={standIn?.days ?? filters.days}
             rows={rows}
             countRead={all.length}
-            isCut={list.data?.isCut ?? false}
+            isCut={isCut}
             onOpen={handleOpen}
             onPoint={setPointedId}
           />
         </ContributorsPanel>
       )}
-      {all.length > 0 && !opened && (
-        <MapCard
-          shown={shown}
-          onChange={(id, isShown) => setShown((now) => ({ ...now, [id]: isShown }))}
-          isReading={listed.isReading}
-          hasFailed={listed.hasFailed}
-          onRetry={listed.retry}
-          isFolding={panel !== 'beside'}
-        />
-      )}
-      <ContributorsToast notice={notice} onDismiss={handleDismiss} />
+      {all.length > 0 &&
+        (place.isPhone ? (
+          <MapChoicesSheet {...onTheMap.choices} />
+        ) : (
+          <MapCard {...onTheMap.choices} isFolding={place.strip !== 'beside'} />
+        ))}
     </>
   );
 }

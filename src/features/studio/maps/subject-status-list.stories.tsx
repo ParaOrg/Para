@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { expect, fn, spyOn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { createQueryClient } from '@/shared/lib/query-client';
 
@@ -10,6 +10,7 @@ import { reviewKeys } from '../data/review-keys';
 
 const STATE: PublicationState = {
   publishedAt: '2026-11-10T04:00:00Z',
+  published: { directions: [], hotspots: [] },
   subjects: [
     {
       id: 'r2',
@@ -35,7 +36,7 @@ const meta = {
       client.setQueryData(reviewKeys.publication(), STATE);
       return (
         <QueryClientProvider client={client}>
-          <div className="w-80 bg-surface-quaternary p-3 font-sn-pro">
+          <div className="w-100 bg-para-surface-raised p-2 font-sn-pro">
             <Story />
           </div>
         </QueryClientProvider>
@@ -43,7 +44,7 @@ const meta = {
     },
   ],
   parameters: { layout: 'padded' },
-  args: { query: 'tala', onChanged: fn() },
+  args: { query: 'tala', hotspots: [], onChanged: fn() },
 } satisfies Meta<typeof SubjectStatusList>;
 
 export default meta;
@@ -56,14 +57,19 @@ export const Filtered: Story = {
   },
 };
 
-/** Put back asks first; declined, nothing is sent and nothing waits. */
+/** Put back asks first; declined, nothing is sent, nothing waits, and the focus is back on it. */
 export const PutBackDeclined: Story = {
   play: async ({ canvasElement }) => {
-    const confirm = spyOn(window, 'confirm').mockReturnValue(false);
-    const button = within(canvasElement).getByRole('button', { name: 'Put back' });
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole('button', { name: 'Put back' });
     await userEvent.click(button);
-    await expect(confirm).toHaveBeenCalledOnce();
+    const question = within(
+      await canvas.findByRole('dialog', { name: 'Put back “Tala – Novaliches via Zabarte”?' }),
+    );
+    await userEvent.click(question.getByRole('button', { name: 'Cancel' }));
+    await expect(canvas.queryByRole('dialog')).toBeNull();
     await expect(button).toBeEnabled();
-    await expect(within(canvasElement).getByRole('status')).toBeEmptyDOMElement();
+    await expect(button).toHaveFocus();
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
   },
 };

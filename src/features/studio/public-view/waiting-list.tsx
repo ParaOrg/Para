@@ -1,57 +1,100 @@
-import { Button } from '@/design-system/primitives/button';
+import { useId, type ReactNode } from 'react';
 
+import { AlertCircleIcon } from '@/design-system/primitives/field-icons';
+
+import { byEffect, publishedWords } from './published-words';
+import { WaitingRow } from './waiting-row';
+import { BusySpinner } from '../common/busy-spinner';
+import { PanelEmpty } from '../common/panel-empty';
+import { StudioIcon } from '../common/studio-icon';
 import type { PublicationSubject } from '../data/publication';
 
 export type WaitingListState =
   | { status: 'loading' }
-  | { status: 'error'; message: string; onRetry: () => void }
+  | { status: 'error'; onRetry: () => void }
   | { status: 'ready'; publishedAt: string; subjects: PublicationSubject[] };
 
 interface WaitingListProps {
   state: WaitingListState;
+  /** The one shown on the map, by `waitingKey`. */
+  chosen: string | null;
+  onChoose: (subject: PublicationSubject) => void;
+  /** What there is to say about the chosen one, under it. */
+  chosenNote?: ReactNode;
 }
 
-const EFFECT_TEXT: Record<PublicationSubject['status'], string> = {
-  approved: 'Approved or put back · reaches the map at tonight’s publish',
-  taken_down: 'Taken down · leaves the map at tonight’s publish',
-};
+/** A route and a hotspot may share an id. */
+export const waitingKey = ({ kind, id }: Pick<PublicationSubject, 'kind' | 'id'>): string =>
+  `${kind}:${id}`;
 
 /** What approved, taken-down or put-back changes have not reached the published map yet. */
-export function WaitingList({ state }: WaitingListProps) {
-  if (state.status === 'loading') return <p role="status">Checking what is waiting…</p>;
+export function WaitingList({ state, chosen, onChoose, chosenNote }: WaitingListProps) {
+  if (state.status === 'loading')
+    return (
+      <p role="status" className="flex items-center gap-2 text-sm/5 text-para-text-secondary">
+        <span aria-hidden className="size-4 *:size-full">
+          <BusySpinner />
+        </span>
+        Checking what is waiting…
+      </p>
+    );
   if (state.status === 'error')
     return (
-      <div className="flex flex-col items-start gap-2">
-        <p role="alert">{state.message}</p>
-        <Button variant="secondary" size="small" label="Try again" onClick={state.onRetry} />
-      </div>
+      <PanelEmpty
+        icon={<AlertCircleIcon />}
+        tone="danger"
+        title="The waiting list could not be read"
+        detail="Check your connection and try again."
+        action={{ label: 'Try again', onPress: state.onRetry }}
+      />
     );
+  if (state.subjects.length === 0)
+    return (
+      <PanelEmpty
+        icon={<StudioIcon sign="passed" />}
+        title="Nothing is waiting"
+        detail="The published map is up to date."
+      />
+    );
+  const { reaching, leaving } = byEffect(state.subjects);
+  const group = { chosen, onChoose, chosenNote };
   return (
-    <section aria-labelledby="waiting-heading" className="flex flex-col gap-2">
-      <h2 id="waiting-heading" className="font-bold">
-        Waiting for tonight’s publish
-      </h2>
-      <p className="text-sm text-content-secondary">
+    <>
+      <p className="text-sm/5 text-para-text-secondary">
         Changes since the map published on{' '}
-        <time dateTime={state.publishedAt}>{new Date(state.publishedAt).toLocaleString()}</time>.
+        <time dateTime={state.publishedAt}>{publishedWords(state.publishedAt)}</time>.
       </p>
-      {state.subjects.length === 0 ? (
-        <p>Nothing is waiting. The published map is up to date.</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {state.subjects.map((subject) => (
-            <li
-              key={`${subject.kind}:${subject.id}`}
-              className="rounded-lg border border-border-primary p-3"
-            >
-              <strong>{subject.label}</strong>
-              <p className="text-sm">
-                {subject.kind === 'route' ? 'Route' : 'Hotspot'} · {EFFECT_TEXT[subject.status]}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
+      <WaitingGroup title="Reaches the map" subjects={reaching} {...group} />
+      <WaitingGroup title="Leaves the map" subjects={leaving} {...group} />
+    </>
+  );
+}
+
+interface WaitingGroupProps extends Pick<WaitingListProps, 'chosen' | 'onChoose' | 'chosenNote'> {
+  title: string;
+  subjects: PublicationSubject[];
+}
+
+function WaitingGroup({ title, subjects, chosen, onChoose, chosenNote }: WaitingGroupProps) {
+  const headingId = useId();
+  if (subjects.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 id={headingId} className="text-sm/5 font-semibold">
+        {title} · {subjects.length}
+      </h3>
+      <ul aria-labelledby={headingId} className="flex flex-col gap-1">
+        {subjects.map((subject) => (
+          <WaitingRow
+            key={waitingKey(subject)}
+            subject={subject}
+            isChosen={waitingKey(subject) === chosen}
+            onPress={() => onChoose(subject)}
+          >
+            {chosenNote}
+          </WaitingRow>
+        ))}
+      </ul>
     </section>
   );
 }

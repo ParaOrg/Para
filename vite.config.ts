@@ -35,11 +35,11 @@ const { MAP_FILE_URL, EARLY_MAP_FILE } = mapFileConstants(
   readFileSync(new URL('./src/features/routes/published/map-file.ts', import.meta.url), 'utf8'),
 );
 
-// The route cards both maps draw (useRouteCards, RouteCardLayer, and what only they import, as
+// What both maps keep of the route cards (useRouteCards, RideMarks, and what only they import, as
 // the open trip's stop labels, where their dots sit, and the early fetch of a trip's body): a chunk of
 // their own, `route-cards`, out of `shared` (see the groups below).
 const ROUTE_CARDS =
-  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-trip-detail-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-trip-detail-prefetch)\.ts|map[\\/](ride-marks|station-labels|station-label)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts)$/;
 
 // What the public page fetches to show what changed: the update card (once a version waits), the
 // changelog page's versions (once it is opened), and the notes' reader, list and schema both read.
@@ -252,7 +252,9 @@ export default defineConfig({
             //    opening. Nor what only the other pages or a lazy chunk draw: the
             //    design system's Switch (the Map Style card's, fetched with the
             //    card), the contributor page's locator (ContributorLocation and
-            //    its permission check) and its css-duration. Nor the one
+            //    its permission check) and its css-duration, nor the studio's
+            //    (EditorLocation), nor the locator's index.ts, which would bring
+            //    both back with it: a group takes what its modules import. Nor the one
             //    QueryClient (shared/lib/query-client.ts) the studio and the
             //    contributor page make: in `shared` it brought TanStack Query
             //    onto the public page's opening, which never asks a server. Nor
@@ -286,7 +288,7 @@ export default defineConfig({
             //    direction-row-schema.ts) or the rounding and thinning a save
             //    and the publish do (line-precision.ts): only the studio and
             //    the contributor page's upload load them. Nor how a walk is said
-            //    (walk-words.ts): place search and Go here, both lazy, say it. A
+            //    (walk-words.ts): the public page's routes near say it, and place search and Go here, both lazy. A
             //    module lands in `shared` when two chunks import it, whichever
             //    pages they are.
             //  - contribute-core: the contributor page's client and its two error
@@ -306,12 +308,12 @@ export default defineConfig({
                 !ROUTE_CARDS.test(id) &&
                 !WHATS_NEW.test(id) &&
                 !RECORDING_PINS.test(id) &&
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|entrance|entrances-shown|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|entry-point-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]cards[\\/](entrances-when-marked|entrance-(marks|sign(-image|-svg)?))\.tsx?$|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
+                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|entrance|entrances-shown|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|entry-point-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]cards[\\/](entrances-when-marked|entrance-(marks|sign(-image|-svg)?))\.tsx?$|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/]((contributor|editor)-location\.tsx|(index|location-permission)\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
             },
-            //  - route-cards: the route cards the public map and the studio's Playground
-            //    both draw (ROUTE_CARDS). In `shared` they would count against the public
+            //  - route-cards: what the public map and the studio's Playground both keep of
+            //    the route cards (ROUTE_CARDS). In `shared` they would count against the public
             //    page's opening budget for code it already carried in its own chunk, as
             //    place search would; apart, one small chunk both pages load, held to its
             //    own cap (scripts/checks/build/route-cards-weight.mjs). Below `shared`, so

@@ -2,48 +2,44 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { NearbyRoutes } from './nearby-routes';
-import { EVER, NEARBY_STORY_PLACES } from './nearby-routes-story-data';
-import { HEAD_FIRST } from '../model/departures';
+import { EVER, NEARBY_STORY_ROUTES } from './nearby-routes-story-data';
 
 const meta = {
   title: 'Features/Routes/NearbyRoutes',
   component: NearbyRoutes,
   decorators: [
     (Story) => (
-      <div className="flex w-96 flex-col">
+      <div className="flex w-97.5 flex-col">
         <Story />
       </div>
     ),
   ],
-  args: { places: NEARBY_STORY_PLACES, way: HEAD_FIRST, onRoute: fn() },
+  args: { routes: NEARBY_STORY_ROUTES, isFromMiddle: false, onRoute: fn() },
 } satisfies Meta<typeof NearbyRoutes>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Two places to board near: their routes as plain RouteCards, nearest first (here a bus before a
- * jeep, against the route list's order by mode), and nothing else: no title, no place's name. A
- * row opens its trip from its place to board.
+ * Two routes near, a card each and nearest first (here a bus before a jeep, against the route
+ * list's order by mode), and no title. A way opens its trip from its place to board.
  */
-export const TwoPlaces: Story = {
+export const TwoRoutes: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    const origins = canvas.getAllByTestId('near-origin');
-    await expect(origins.map((card) => card.dataset.livery)).toEqual(['bus', 'jeep']);
-    for (const text of ['Lagro Hintuan 1', 'Ever Gotesco Commonwealth'])
-      await expect(canvas.queryByText(text)).toBeNull();
+    const cards = canvas.getAllByTestId('near-origin');
+    await expect(cards.map((card) => card.dataset.livery)).toEqual(['bus', 'jeep']);
     // The one heading is a screen reader's, as the route list's.
     await expect(canvas.getByRole('heading', { name: 'Routes near' })).toHaveClass('sr-only');
-    const firstRow = canvas.getAllByTestId('near-item')[0];
-    await userEvent.click(firstRow);
+    const firstWay = canvas.getAllByTestId('near-item')[0];
+    await userEvent.click(firstWay);
     await expect(args.onRoute).toHaveBeenCalledWith(
-      expect.objectContaining({ id: firstRow.dataset.direction }),
-      expect.any(String),
-      expect.objectContaining({ id: NEARBY_STORY_PLACES[0].hotspot.id }),
+      expect.objectContaining({ id: firstWay.dataset.direction }),
+      'bus',
+      expect.objectContaining({ id: EVER.ways[0].board.id }),
     );
   },
 };
 
 /** One route near: a single card. */
-export const OneRoute: Story = { args: { places: [EVER] } };
+export const OneRoute: Story = { args: { routes: [EVER] } };

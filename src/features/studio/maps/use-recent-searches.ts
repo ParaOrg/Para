@@ -7,7 +7,6 @@ import {
   writeRecentSearches,
   type RecentSearch,
 } from './recent-searches';
-import { ICON_GROUP, type SearchScope } from './search-groups';
 
 const NONE: readonly RecentSearch[] = [];
 
@@ -46,9 +45,7 @@ export function useRecentSearches(editorId: string | undefined) {
 
   return {
     notice,
-    /** The recent searches a chip lets through: under All, every one. */
-    inScope: (scope: SearchScope) =>
-      current.recents.filter((recent) => scope === 'all' || ICON_GROUP[recent.icon] === scope),
+    recents: current.recents,
     remember: (picked: RecentSearch) => change(withRecentSearch(current.recents, picked), ''),
     forget: (recent: RecentSearch) =>
       change(

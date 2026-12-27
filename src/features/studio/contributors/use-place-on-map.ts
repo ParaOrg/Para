@@ -1,8 +1,9 @@
 import type { MapLayerMouseEvent, MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
+import { drawOnEachStyle, onceStyled } from '@/features/routes/map/on-style';
+
 import type { WayPoint } from './along-the-way';
-import { drawOnEachStyle, onceStyled } from './on-style';
 import { PRESSED_LAYERS } from './pin-layers';
 import { addLitPlace, removeLitPlace, setLitPlace } from './place-layers';
 import type { PointedBy } from './use-pointed-place';

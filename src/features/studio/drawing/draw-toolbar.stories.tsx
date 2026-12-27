@@ -79,8 +79,8 @@ const meta = {
       <div
         className={
           ctx.parameters.phone
-            ? '@container relative h-160 w-97.5 bg-surface-quaternary'
-            : '@container relative h-96 bg-surface-quaternary'
+            ? '@container relative h-160 w-97.5 bg-para-surface-pressed'
+            : '@container relative h-96 bg-para-surface-pressed'
         }
       >
         <Story />
@@ -535,8 +535,8 @@ export const ExtendWithoutEnds: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('keep-start')).toHaveTextContent('Keep the start → here');
-    await expect(canvas.getByTestId('keep-end')).toHaveTextContent('Keep here → the end');
+    await expect(canvas.getByTestId('keep-start')).toHaveTextContent('Keep the start to here');
+    await expect(canvas.getByTestId('keep-end')).toHaveTextContent('Keep here to the end');
   },
 };
 
@@ -549,10 +549,10 @@ export const ExtendKeepAPart: Story = {
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
       },
     }),
-    ends: { from: 'Tala', to: 'SM Fairview', backwards: false },
+    ends: { from: 'Tala', to: 'SM Fairview', backwards: false, metres: 2600, mode: 'Jeep' },
   },
   play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: /Keep Tala → here/ }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: /Keep Tala to here/ }));
     await expect(args.draw.keep).toHaveBeenCalledWith('start');
   },
 };
@@ -566,11 +566,11 @@ export const ExtendKeepAPartBackwards: Story = {
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
       },
     }),
-    ends: { from: 'SM Fairview', to: 'Tala', backwards: true },
+    ends: { from: 'SM Fairview', to: 'Tala', backwards: true, metres: 2600, mode: 'Jeep' },
   },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(
-      within(canvasElement).getByRole('button', { name: /Keep SM Fairview → here/ }),
+      within(canvasElement).getByRole('button', { name: /Keep SM Fairview to here/ }),
     );
     await expect(args.draw.keep).toHaveBeenCalledWith('end');
   },
@@ -589,6 +589,8 @@ export const ExtendLongNames: Story = {
       from: 'SM City Fairview Public Transport Terminal',
       to: 'Quezon City Hall Interim Terminal',
       backwards: false,
+      metres: 12_400,
+      mode: 'Jeep',
     },
   },
 };
@@ -719,40 +721,12 @@ export const EntryPointFocused: Story = {
   },
 };
 
-/** An entry point being placed on a phone, its form out of the way: what to do, and Cancel. */
-export const PlacingOnAPhone: Story = {
-  parameters: { phone: true },
-  args: { draw: stationBox({ isPlacing: true }) },
-  play: async ({ args, canvas }) => {
-    await expect(canvas.getByText('Tap the map to place it.')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
-    await expect(args.draw.entryPoints.stopPlacing).toHaveBeenCalledOnce();
-  },
-};
-
-/** On a phone, a tap too far from the station: said over the map. */
-export const PlacedTooFarOnAPhone: Story = {
-  parameters: { phone: true },
-  args: { draw: stationBox({ isPlacing: true, refusal: { kind: 'place', metres: 460 } }) },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Tap the map again, or cancel.');
-  },
-};
-
-/** On a phone, a drag let go too far from the station: said until the next edit or selection. */
-export const MovedTooFarOnAPhone: Story = {
-  parameters: { phone: true },
-  args: { draw: stationBox({ selectedId: '1', refusal: { kind: 'move', metres: 460 } }) },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('alert')).toHaveTextContent(
-      'That spot is 460 m from the station. Keep it within 400 m.It stays where it was.',
-    );
-  },
-};
-
-/** The form beside the map says all of it itself: nothing more over the map. */
+/** The form says all of it itself, on every screen: nothing more over the map. */
 export const PlacingBesideTheForm: Story = {
-  args: { ...PlacedTooFarOnAPhone.args, onDone: undefined, isBeside: true },
+  args: {
+    draw: stationBox({ isPlacing: true, refusal: { kind: 'place', metres: 460 } }),
+    isBeside: true,
+  },
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole('alert')).toBeNull();
     await expect(canvas.queryByRole('button', { name: 'Cancel' })).toBeNull();

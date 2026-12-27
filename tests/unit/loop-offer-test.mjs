@@ -1,4 +1,4 @@
-// When the drawing toolbar offers "Close the loop" on a line's own first point
+// When a line may be closed on its own first point
 // (src/features/studio/drawing/use-loop-closing.ts): a new route, as drawn or
 // after it followed a saved line, may go round and end where it began; one
 // drawn up to the end Extend kept ends on that other line, and is never a loop.

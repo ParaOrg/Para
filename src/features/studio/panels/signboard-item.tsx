@@ -18,7 +18,7 @@ export function SignboardItem({
   return (
     <li
       data-testid="signboard-item"
-      className="flex items-center gap-1 rounded-lg bg-surface-secondary p-1"
+      className="flex items-center gap-1 rounded-lg bg-para-surface-sunken p-1"
     >
       <img src={src} alt={`Signboard ${position}`} className="block h-10 w-auto max-w-full" />
       {onMoveEarlier && (
@@ -27,7 +27,7 @@ export function SignboardItem({
           disabled={isBusy}
           onClick={onMoveEarlier}
           aria-label={`Move signboard ${position} earlier`}
-          className="rounded-md px-1.5 py-1 text-sm text-content-tertiary hover:bg-surface-tertiary disabled:opacity-60"
+          className="rounded-lg px-1.5 py-1 text-sm text-para-text-secondary hover:bg-para-surface-hover disabled:text-para-text-disabled"
         >
           ‹
         </button>
@@ -37,7 +37,7 @@ export function SignboardItem({
         disabled={isBusy}
         onClick={onRemove}
         aria-label={`Remove signboard ${position}`}
-        className="rounded-md px-1.5 py-1 text-sm text-content-error hover:bg-surface-error disabled:opacity-60"
+        className="rounded-lg px-1.5 py-1 text-sm text-para-text-danger hover:bg-para-status-danger disabled:text-para-text-disabled"
       >
         ✕
       </button>

@@ -42,6 +42,13 @@ export function boxesLeftWords(left: readonly BoxLeft[]): { title: string; body:
   };
 }
 
+/** What is said while Try again looks at them. */
+export function checkingBoxesWords(left: readonly BoxLeft[]): string {
+  const [first] = left;
+  if (left.length !== 1 || !first) return `Checking ${left.length} boxes…`;
+  return `Checking ${first.why === 'unchecked' ? 'the boxes of ' : ''}${first.name}…`;
+}
+
 /** The boxes still left once a place was looked at again: those it did not look at, then its own. */
 export const stillLeft = (left: readonly BoxLeft[], told: PlaceTold): BoxLeft[] => [
   ...left.filter((box) => !told.checked.includes(box.id)),

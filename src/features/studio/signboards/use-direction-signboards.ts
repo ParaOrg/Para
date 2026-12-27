@@ -24,6 +24,8 @@ export interface DirectionBoards {
   status: 'ready';
   shown: readonly ShownSignboard[];
   offered: readonly Signboard[];
+  /** Every signboard of the library at a place it passes, on or off, in the order it passes them. */
+  fitting: readonly Signboard[];
   /** The hotspots it passes, its two ends among them, in the order it reaches them. */
   passed: readonly Hotspot[];
   /** Why the last change was refused; null once another is made. */
@@ -32,8 +34,8 @@ export interface DirectionBoards {
   lockedReason: string | null;
   switchOn: (signboard: Pick<Signboard, 'fileName' | 'fileNames'>) => void;
   switchOff: (row: ShownSignboard) => void;
-  /** Puts a row at `index` of the shown ones. */
-  moveTo: (row: ShownSignboard, index: number) => void;
+  /** Moves a row by so many places; where it stands then, or null where it cannot go so far. */
+  moveBy: (row: ShownSignboard, places: number) => number | null;
 }
 
 export type DirectionSignboards =
@@ -74,7 +76,7 @@ export function useDirectionSignboards(
   const library = useSignboardLibraryQuery();
   const draft = useDirectionDraftQuery(direction.routeId, direction.id);
   const { lock } = useDraftLock('route', direction.routeId);
-  const { pending, change } = useSignboardChanges(direction, (asked, error) =>
+  const { pending, pendingNow, change } = useSignboardChanges(direction, (asked, error) =>
     setRefusal({
       directionId: asked.direction.id,
       fileNames: asked.change.fileNames,
@@ -95,7 +97,9 @@ export function useDirectionSignboards(
 
   const { signboards } = library.data;
   const saved = draft.data.signboards ?? direction.signboards ?? [];
-  const shown = shownSignboards(pending.reduce(withSignboardChange, [...saved]), signboards);
+  const shownWith = (changes: readonly SignboardListChange[]) =>
+    shownSignboards(changes.reduce(withSignboardChange, [...saved]), signboards);
+  const shown = shownWith(pending);
   const passed = hotspotsPassed(direction, draft.data.hotspotIds, { hotspots, hotspotsAlong });
   const make = (asked: SignboardListChange) => {
     setRefusal(null);
@@ -105,14 +109,20 @@ export function useDirectionSignboards(
     status: 'ready',
     shown,
     offered: offeredSignboards(shown, signboards, passed, hotspots),
+    fitting: offeredSignboards([], signboards, passed, hotspots),
     passed,
     problem: refusal?.directionId === direction.id ? refusal.text : null,
     lockedReason: lock && lockedReason(lock),
     switchOn: ({ fileName, fileNames }) => make({ kind: 'on', fileName, fileNames }),
     switchOff: ({ fileNames }) => make({ kind: 'off', fileNames }),
-    moveTo: (row, index) => {
-      const others = shown.filter((other) => other.key !== row.key);
-      make({ kind: 'move', fileNames: row.fileNames, before: others[index]?.fileNames[0] ?? null });
+    moveBy: (row, places) => {
+      const order = shownWith(pendingNow());
+      const from = order.findIndex((other) => other.key === row.key);
+      const to = from + places;
+      if (from < 0 || to < 0 || to >= order.length) return null;
+      const others = order.filter((other) => other.key !== row.key);
+      make({ kind: 'move', fileNames: row.fileNames, before: others[to]?.fileNames[0] ?? null });
+      return to;
     },
   };
 }

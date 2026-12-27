@@ -152,7 +152,7 @@ check(
   (await page.evaluate(async () => (await window.__src('saved-routes'))?.features.length ?? 0)) > 0,
 );
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.waitForTimeout(200);
 check(
   '+ then Routes enters drawing mode',
@@ -214,32 +214,39 @@ check(
   s.length === 3 && s.every((f) => f.properties.snap === 'snapped') && r.ok,
   `${s.map((f) => f.properties.snap).join(',')}; ${r.detail}`,
 );
-// shift-click segment 0 midpoint to straighten
-const seg0 = s.find((f) => f.properties.index === 0).geometry.coordinates;
-// A routed segment's own vertices can run close to a neighbour's route near
-// their shared, just-dragged point (how close depends on the real streets
-// under today's fallback centre), so the invisible 22px hit corridor can
-// overlap two segments at once. Probe outward from the array midpoint for a
-// vertex map.queryRenderedFeatures actually attributes to gap 0, instead of
-// assuming the midpoint vertex always does.
-const order = [...seg0.keys()]
-  .filter((i) => i > 0 && i < seg0.length - 1)
-  .sort((a, b) => Math.abs(a - seg0.length / 2) - Math.abs(b - seg0.length / 2));
-let pm = await proj(seg0[Math.floor(seg0.length / 2)]);
-for (const i of order) {
-  const cand = seg0[i];
-  const candPx = await proj(cand);
-  const gap = await page.evaluate(
-    ([x, y]) =>
-      window.__map.queryRenderedFeatures([x, y], { layers: ['draw-line-hit'] })[0]?.properties
-        ?.index,
-    candPx,
-  );
-  if (gap === 0) {
-    pm = candPx;
-    break;
+/**
+ * Where to press on stretch `gap` and nothing else: its spot nearest the middle that the map gives
+ * to that stretch, out of every point's reach. A Shift+click just off a point's mark still picks
+ * the point, and two stretches run close to each other beside the point they share.
+ */
+const OUT_OF_REACH_PX = 18;
+const clearOn = async (coordinates, gap) => {
+  const points = await Promise.all((await cp()).map(proj));
+  const spots = coordinates.flatMap((a, i) => {
+    const b = coordinates[i + 1] ?? a;
+    return [0, 0.25, 0.5, 0.75].map((k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
+  });
+  const middle = 4 * (coordinates.length >> 1);
+  const order = [...spots.keys()].sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+  for (const i of order) {
+    const at = await proj(spots[i]);
+    const under = await page.evaluate(
+      ([x, y]) =>
+        window.__map
+          .queryRenderedFeatures([x, y], { layers: ['draw-point-dots', 'draw-line-hit'] })
+          .map((f) => (f.layer.id === 'draw-line-hit' ? f.properties.index : 'point')),
+      at,
+    );
+    const isOutOfReach = points.every(
+      ([x, y]) => Math.hypot(at[0] - x, at[1] - y) >= OUT_OF_REACH_PX,
+    );
+    if (under[0] === gap && isOutOfReach) return { at: spots[i], px: at };
   }
-}
+  throw new Error(`stretch ${gap} has no spot clear of the points`);
+};
+// shift-click segment 0 to straighten it
+const seg0 = s.find((f) => f.properties.index === 0).geometry.coordinates;
+const { px: onSeg0 } = await clearOn(seg0, 0);
 // This headless Chromium drops the Shift modifier on synthesized mouse input
 // (verified: map.on('click') saw shiftKey=false), so shift-click is dispatched
 // as DOM events directly, which is what a real browser hands MapLibre.
@@ -257,7 +264,7 @@ await page.evaluate(([x, y]) => {
   el.dispatchEvent(new MouseEvent('mousedown', o));
   el.dispatchEvent(new MouseEvent('mouseup', o));
   el.dispatchEvent(new MouseEvent('click', o));
-}, pm);
+}, onSeg0);
 await page.waitForTimeout(300);
 s = await segs();
 check(
@@ -268,8 +275,7 @@ check('shift-click did not add a point', (await pts()) === 4);
 // click segment 2 to insert a point into it
 s = await segs();
 const seg2 = s.find((f) => f.properties.index === 2).geometry.coordinates;
-const mid2 = seg2[Math.floor(seg2.length / 2)];
-let pm2 = await proj(mid2);
+const { at: mid2, px: pm2 } = await clearOn(seg2, 2);
 await click(pm2[0], pm2[1]);
 await idle();
 await page.waitForTimeout(200);
@@ -350,7 +356,7 @@ await centerOnLand();
 console.log('== Selecting a point with the mouse');
 const beforeSelecting = routerCalls;
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.waitForTimeout(200);
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
 for (const [dx, dy] of [
@@ -467,7 +473,7 @@ const dragWith = async (send, from, to) => {
 };
 const beforeSeveral = routerCalls;
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.getByRole('menuitem', { name: /^Route(?! from)/ }).click();
 await page.waitForTimeout(200);
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
 for (const [dx, dy] of [
@@ -663,9 +669,9 @@ for (const [dx, dy] of [
 }
 check('terminal: 4 corners, fill present', (await pts()) === 4 && (await pts('draw-area')) === 1);
 check(
-  'a new terminal is drawn in the brand colour',
+  'a new terminal is drawn in a terminal’s blue',
   (await page.evaluate(() => window.__map.getPaintProperty('draw-area-fill', 'fill-color'))) ===
-    '#4900be',
+    '#1447e6',
 );
 c = await cp();
 p1 = await proj(c[1]);
@@ -687,7 +693,7 @@ check(
 s = await segs();
 const e1 = s.find((f) => f.properties.index === 1).geometry.coordinates;
 const em = [(e1[0][0] + e1[1][0]) / 2, (e1[0][1] + e1[1][1]) / 2];
-pm = await proj(em);
+let pm = await proj(em);
 await click(pm[0], pm[1]);
 await page.waitForTimeout(250);
 check(

@@ -20,6 +20,7 @@ import {
   endChoices,
 } from '../../src/features/studio/panels/end-choices.ts';
 import { nearestParaPlaces } from '../../src/features/routes/model/nearest-para-places.ts';
+import { endOffers, offersNamed } from '../../src/features/studio/panels/end-offers.ts';
 import { guessBox, guessEnds } from '../../src/features/studio/panels/end-guess.ts';
 
 let n = 0;
@@ -352,4 +353,50 @@ test('nor a place they can walk to, nor one no nearer to where they are going', 
       nearestParaPlaces({ place, from, isFromPlace }, index).map(({ name }) => name),
       ['Legarda'],
     );
+});
+
+test('the places an end is chosen from: the closest to it first, five of them, then the rest', () => {
+  const near = [2, 5, 1, 4, 3, 6].map((n) => box(`Near ${n}`, 121 + n / 1000));
+  const far = box('Cubao', 121.5, 'terminal');
+  const places = groupPlaces([far, ...near]);
+  const offers = endOffers({ places, at: [121, 14.7], directions: [], linkedTo: () => [] });
+  assert.deepEqual(
+    offers.near.map((offer) => offer.label),
+    ['Near 1', 'Near 2', 'Near 3', 'Near 4', 'Near 5'],
+  );
+  assert.ok(Math.abs(offers.near[0].metres - 108) < 2, 'how far it is, from the line’s end');
+  assert.deepEqual(
+    offers.others.map((offer) => offer.label),
+    ['Cubao', 'Near 6'],
+  );
+  // With no line yet, none is near.
+  const unplaced = endOffers({ places, at: undefined, directions: [], linkedTo: () => [] });
+  assert.deepEqual([unplaced.near.length, unplaced.others.length], [0, 7]);
+});
+
+test('a place counts each route that ends or stops there once, whichever way it runs', () => {
+  const [a, b, c] = [box('Tala', 121, 'terminal'), box('Lagro', 121.1), box('Cubao', 121.2)];
+  const way = (id, routeId, head, tail) => ({
+    ...{ id, routeId },
+    route: { headHotspotId: head.id, tailHotspotId: tail.id },
+  });
+  const directions = [way('out', 'r1', a, c), way('back', 'r1', a, c), way('other', 'r2', c, b)];
+  const linkedTo = (id) => (id === a.id ? ['out', 'back', 'other'] : []);
+  const { others } = endOffers({
+    places: groupPlaces([a, b, c]),
+    at: undefined,
+    directions,
+    linkedTo,
+  });
+  const routes = Object.fromEntries(others.map((offer) => [offer.label, offer.routes]));
+  assert.deepEqual(routes, { Tala: 2, Lagro: 1, Cubao: 2 });
+});
+
+test('an end’s search looks for every word typed, accents and case aside', () => {
+  const places = groupPlaces([box('Parañaque City Hall', 121), box('Pasay', 121.1)]);
+  const { others } = endOffers({ places, at: undefined, directions: [], linkedTo: () => [] });
+  const found = (typed) => offersNamed(others, typed).map((offer) => offer.label);
+  assert.deepEqual(found('hall PARANAQUE'), ['Parañaque City Hall']);
+  assert.deepEqual(found(' '), ['Parañaque City Hall', 'Pasay']);
+  assert.deepEqual(found('Quiapo'), []);
 });

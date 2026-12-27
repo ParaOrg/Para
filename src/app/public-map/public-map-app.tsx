@@ -47,7 +47,6 @@ import { useIsWide } from './map-width';
 import { OpeningCredits } from './opening-credits';
 import type { PageToastsProps } from './page-toasts';
 import { ResultsHeadSlot } from './results-head-slot';
-import { routesNearOf } from './routes-near-of';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
@@ -55,6 +54,7 @@ import { TripBackButton } from './trip-back-button';
 import { tripBackRoom, tripSheet } from './trip-back-room';
 import { useCommuterWhere } from './use-commuter-where';
 import { useLocatorSaid } from './use-locator-said';
+import { useNearRoutes } from './use-near-routes';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
 import type { PublicMapCredits } from './use-public-map-credits';
@@ -128,7 +128,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   const { cards, camera, backsTo, searchPick } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen } = camera;
-  const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
+  const nearRoutes = useNearRoutes(near, saved, hotspots, nearer.way); // IdleSheet
   const search = useSearchField(cards.open, root, searchPick); // In a phone's first card, a wide map's panel.
 
   // CommuterLocation holds the commuter's place, dot and camera: a fix, the compass and the dot's
@@ -192,7 +192,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
           <OpeningCredits
             map={map}
             mapLoad={mapLoad}
-            isDocked={cards.open || nearPlaces.length > 0}
+            isDocked={cards.open || nearRoutes.length > 0}
             cards={cards}
             search={search}
             isCovered={install.shouldShow || isWhatsNewOpen || credits.state !== 'shut'}
@@ -212,7 +212,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               isMapLoaded={isMapLoaded}
               snap={cards.snap}
               offset={clearOfOpen}
-              docked={cards.open || nearPlaces.length > 0}
+              docked={cards.open || nearRoutes.length > 0}
               hasMapStyle={false}
               above={<FilterOverLocate saved={saved} routeCards={routeCards} />}
               cameraTurn={locatorTurn}
@@ -247,7 +247,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               {/* Over the sheet, and before the update card, which opens over it. */}
               <TripBackButton
                 map={map}
-                backsTo={backsTo === 'near' && nearPlaces.length === 0 ? 'map' : backsTo}
+                backsTo={backsTo === 'near' && nearRoutes.length === 0 ? 'map' : backsTo}
                 onBack={routeCards.leaveTrip}
               />
               {/* How old the map is, and a new version waiting. */}
@@ -326,9 +326,8 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
         <IdleSheet
           map={map}
           near={near}
-          places={nearPlaces}
+          routes={nearRoutes}
           cards={cards}
-          way={nearer.way}
           camera={camera}
           onLocate={locate}
           search={search}

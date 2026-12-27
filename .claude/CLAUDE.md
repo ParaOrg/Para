@@ -368,10 +368,10 @@ Never disable a lint rule for a whole file. A single-line disable needs a commen
 
 Before calling a change finished, confirm all of these:
 
-- [ ] For a medium or hard change, or whenever the owner asks, `npm run check` passes: formatting, lint, the build with its guards and the unit checks. A simple change relies on its PR's CI.
+- [ ] For a medium or hard change, formatting, lint, the type check and the unit and browser suites that cover the part you changed pass here (`docs/agents/how-we-work.md` says how to find them). A simple change relies on its PR's CI. The whole `npm run check` runs here only when the owner asks: GitHub runs everything before anything reaches `staging`.
 - [ ] No new `any`, `!` or `as`.
 - [ ] New and changed files follow the naming and folder rules above.
-- [ ] Imports flow `app → pages → features → shared → design-system`, through a leaf feature's `index.ts` and routes' concern folders; `npm run build` proves it.
+- [ ] Imports flow `app → pages → features → shared → design-system`, through a leaf feature's `index.ts` and routes' concern folders; lint checks it, and CI's build proves it.
 - [ ] Loading, error and empty states are handled for any data-driven UI.
 - [ ] UI is keyboard-accessible and labelled.
 - [ ] Stories are added or updated for UI components.

@@ -145,6 +145,35 @@ test('a ride boards and gets off where a direction passes its own start’s or e
   assert.ok(Math.abs(onward.rideM - 1000) < 5, `${onward.rideM} m`);
 });
 
+test('a ride boards where the direction leaves from and gets off where it goes, linked or not', () => {
+  // As "Philcoa → Bagong Silang Kanan 5", whose start no link names: its line passes no box there.
+  const route = { isLoop: false, headHotspotId: 'H', tailHotspotId: 'T' };
+  const index = (reversed) => ({
+    directions: [{ ...direction('D', 'Way', [100, 1000, 2900]), route, reversed }],
+    hotspots: [hotspot('H', 0), hotspot('M', 1000), hotspot('T', 3000)],
+    links: [link('D', 'M', 0)],
+  });
+  const pairs = (from, to, reversed = false) =>
+    oneRideOptions(at(from), at(to), index(reversed)).options.map((o) => [
+      o.boardAt.id,
+      o.getOffAt.id,
+    ]);
+  assert.deepEqual(pairs(0, 3000), [['H', 'T']]);
+  assert.deepEqual(pairs(3000, 0), [], 'never back along it');
+  assert.deepEqual(pairs(3000, 0, true), [['T', 'H']], 'the way back leaves from its tail');
+});
+
+test('no ride goes to an end its line stops far short of: the route is not drawn that far yet', () => {
+  const route = { isLoop: false, headHotspotId: 'H', tailHotspotId: 'T' };
+  const index = {
+    directions: [{ ...direction('D', 'Way', [0, 1000]), route, reversed: false }],
+    hotspots: [hotspot('H', 0), hotspot('M', 1000), hotspot('T', 5000)],
+    links: [link('D', 'M', 0)],
+  };
+  assert.deepEqual(oneRideOptions(at(0), at(5000), index).options, []);
+  assert.equal(oneRideOptions(at(0), at(1000), index).options[0].boardAt.id, 'H');
+});
+
 test('a route that starts and ends at one place, not marked a loop, is ridden to and from it, never round', () => {
   const route = { isLoop: false, headHotspotId: 'C1', tailHotspotId: 'C2' };
   const east = (eastM, northM) => [121 + eastM / METRES_PER_DEGREE_EAST, at(northM)[1]];

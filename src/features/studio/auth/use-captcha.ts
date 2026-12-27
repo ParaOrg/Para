@@ -10,6 +10,8 @@ export interface Captcha {
   setToken: (token: string | null) => void;
   /** Whether a request may go: a token is in hand, or none is needed. */
   isReady: boolean;
+  /** A fresh check, after one that failed or whose script did not load. */
+  restart: () => void;
   /** What a Supabase Auth call takes, spent by the call. */
   takeToken: () => { captchaToken?: string };
 }
@@ -18,15 +20,19 @@ export interface Captcha {
 export function useCaptcha(): Captcha {
   const [token, setToken] = useState<string | null>(null);
   const [round, setRound] = useState(0);
+  const restart = () => {
+    setToken(null);
+    setRound((r) => r + 1);
+  };
   return {
     siteKey: turnstileSiteKey,
     round,
     setToken,
     isReady: turnstileSiteKey === null || token !== null,
+    restart,
     takeToken: () => {
       if (turnstileSiteKey === null) return {};
-      setToken(null);
-      setRound((r) => r + 1);
+      restart();
       return token ? { captchaToken: token } : {};
     },
   };

@@ -3,14 +3,23 @@ import { useId, useState, type ReactNode } from 'react';
 import { EyeClosedIcon, EyeOpenIcon } from '@/design-system/primitives/field-icons';
 import { IconButton } from '@/design-system/primitives/icon-button';
 import { DeleteIcon } from '@/shared/ui/delete-icon';
-import { CloseIcon } from '@/shared/ui/route-icons';
+import { ReloadIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
+import { MENU, MENU_ITEM, MENU_WORDS } from '../../common/menu-look';
+import { StudioIcon } from '../../common/studio-icon';
+import { UndoIcon } from '../../drawing/draw-toolbar-icons';
 import { MoreIcon } from '../../panels/route-line-icons';
 import { useNewMenu } from '../../panels/use-new-menu';
 import { phoneItem, type PhoneAction, type PhoneRead } from '../phone-words';
 
 export type RecordingMenuAction = 'hide' | 'show' | 'delete' | Exclude<PhoneAction, null>;
+
+const PHONE_ICON = {
+  block: <StudioIcon sign="lock" />,
+  unblock: <UndoIcon />,
+  retry: <ReloadIcon />,
+} satisfies Record<Exclude<PhoneAction, null>, ReactNode>;
 
 interface RecordingMenuProps {
   isHidden: boolean;
@@ -19,7 +28,7 @@ interface RecordingMenuProps {
   onChoose: (action: RecordingMenuAction) => void;
 }
 
-/** The opened recording's ⋮ (6g, 5460:9372): hide it, block its phone, delete it. */
+/** The opened recording's ⋮ (the studio's Figma, J8): hide it, block its phone, delete it. */
 export function RecordingMenu({ isHidden, phone, onChoose }: RecordingMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const menuId = useId();
@@ -56,23 +65,23 @@ export function RecordingMenu({ isHidden, phone, onChoose }: RecordingMenuProps)
           tabIndex={-1}
           aria-label="More"
           onKeyDown={handleMenuKeyDown}
-          className="absolute top-full right-0 z-30 mt-1 flex w-69 flex-col rounded-xl bg-bg-surface p-1.5 shadow-large"
+          className={cn(MENU, 'absolute top-full right-0 z-30 mt-1 flex w-60 flex-col p-1')}
         >
           <MenuItem
             icon={isHidden ? <EyeOpenIcon /> : <EyeClosedIcon />}
-            label={isHidden ? 'Show again' : 'Hide'}
+            label={isHidden ? 'Show again' : 'Hide this recording'}
             onChoose={() => choose(isHidden ? 'show' : 'hide')}
           />
           {phoneChoice && (
             <MenuItem
-              icon={<CloseIcon />}
+              icon={PHONE_ICON[phoneChoice.action ?? 'block']}
               label={phoneChoice.label}
               detail={phoneChoice.detail}
               isDisabled={phoneChoice.action === null}
               onChoose={() => choose(phoneChoice.action)}
             />
           )}
-          <div role="separator" className="my-1 border-t border-border-primary" />
+          <div role="separator" className="-mx-1 my-1 border-t border-para-border-subtle" />
           <MenuItem
             icon={<DeleteIcon />}
             label="Delete from Para"
@@ -111,16 +120,22 @@ function MenuItem({
       aria-disabled={isDisabled || undefined}
       onClick={onChoose}
       className={cn(
-        'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-bg-surface-secondary focus-visible:bg-bg-surface-secondary aria-disabled:opacity-60',
-        isDestructive ? 'text-text-error' : 'text-text-primary',
+        MENU_ITEM,
+        isDisabled
+          ? 'text-para-text-tertiary'
+          : MENU_WORDS[isDestructive ? 'destructive' : 'default'],
       )}
     >
-      <span aria-hidden className="size-5 shrink-0 *:size-full">
+      <span aria-hidden className="mt-0.5 size-4 shrink-0 self-start *:size-full">
         {icon}
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="text-sm/5 font-semibold">{label}</span>
-        {detail && <span className="text-xs/4 wrap-break-word text-text-tertiary">{detail}</span>}
+        <span>{label}</span>
+        {detail && (
+          <span className="text-xs/4 font-medium wrap-break-word text-para-text-secondary">
+            {detail}
+          </span>
+        )}
       </span>
     </button>
   );

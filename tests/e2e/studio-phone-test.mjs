@@ -10,10 +10,11 @@
 // (lib/subject-line.mjs), on its own vertices, so the router has a road to snap to. The
 // router's requests are counted as the browser sends them (or as Node serves
 // them, with PARA_NODE_FETCH=1). Last, on made-up tables, a train's station's entry point placed,
-// set and dragged by a finger, and saved.
+// set and dragged by a finger, and saved; and the sheets pulled down to their small bar.
 import { chromium } from 'playwright';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { BASE, bareStyle, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
+import { checkSmallSheets } from './lib/small-sheets.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
 import { drawing } from './lib/studio.mjs';
 import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
@@ -160,7 +161,7 @@ const startRoute = async (n) => {
   await discard();
   await recentre();
   await tapButton(page.getByRole('button', { name: 'New route, terminal or hintuan' }));
-  await tapButton(page.getByRole('menuitem', { name: /Routes/ }));
+  await tapButton(page.getByRole('menuitem', { name: /^Route(?! from)/ }));
   for (const [x, y] of await roadPixels(n, 70)) {
     await tap(x, y);
     await page.waitForTimeout(150);
@@ -464,14 +465,18 @@ c = await startRoute(3);
 let at1 = await proj(c[1]);
 await tap(...at1);
 await page.waitForTimeout(300);
-const ring = await page.evaluate(async () =>
-  ((await window.__src('draw-points'))?.features ?? [])
-    .filter((f) => f.properties.selected)
-    .map((f) => f.properties.index),
-);
+/** The points selected, by their index, as the map rings them. */
+const selectedPoints = () =>
+  page.evaluate(async () =>
+    ((await window.__src('draw-points'))?.features ?? [])
+      .filter((f) => f.properties.selected)
+      .map((f) => f.properties.index)
+      .join(),
+  );
+const ring = await selectedPoints();
 check(
   'a tap on a point opens its bar and rings it',
-  (await bar.count()) === 1 && ring.join() === '1',
+  (await bar.count()) === 1 && ring === '1',
   `bar ${await bar.count()}, ringed ${ring}`,
 );
 const before = await snaps();
@@ -507,6 +512,36 @@ check(
   after.length === 3 && metres(after[1], c[1]) < 1 && (await snaps()).length === 2,
   `${after.length} points`,
 );
+
+// Several points by touch: one is held, and a tap on another adds it, or takes it out again.
+{
+  const [first, second] = await Promise.all((await cp()).slice(0, 2).map(proj));
+  await touch('touchStart', [finger(...first)]);
+  const hint = page.getByText('Tap more points to add them.');
+  // Held until it is taken for a hold, which a slow page draws late.
+  await hint.waitFor({ timeout: 5000 }).catch(() => undefined);
+  const said = await hint.count();
+  await touch('touchEnd', []);
+  await page.waitForTimeout(300);
+  const held = await selectedPoints();
+  await tap(...second);
+  await page.waitForTimeout(300);
+  const both = await selectedPoints();
+  const title = await bar.getByRole('heading').first().textContent();
+  await tap(...second);
+  await page.waitForTimeout(300);
+  check(
+    'a point held is selected, and a tap on another adds it, then takes it out',
+    said === 1 &&
+      held === '0' &&
+      both === '0,1' &&
+      title === '2 points selected' &&
+      (await selectedPoints()) === '0',
+    `${said} hint, held ${held}, then ${both} (${title}), then ${await selectedPoints()}`,
+  );
+  await bar.getByRole('button', { name: 'Close' }).tap();
+  await page.waitForTimeout(700);
+}
 
 // With the bar open, a tap on the line closes it and inserts nothing. The bar stands under its
 // point, so it is opened on the lowest one and the line above stays clear; the spot is the line's
@@ -564,6 +599,9 @@ check(
     await route.fallback();
   };
   await page.route(held, handler);
+  // Opening a point's card moves the map when it has to, to keep the point in sight. The road's
+  // spots are counted from the middle, so the map goes back there first, or one lands on a point.
+  await recentre();
   const [qx, qy] = (await roadPixels(6, 70))[3] ?? [W / 2, 250];
   await tap(qx, qy);
   await page.waitForTimeout(200);
@@ -615,6 +653,7 @@ await page.waitForTimeout(300);
 
 // --------------------------------------------------------------- Snap | Draw
 const snapDraw = page.getByTestId('snap-draw');
+await recentre();
 const [nx, ny] = (await roadPixels(6, 70))[4] ?? [W / 2, 200];
 await snapDraw.getByRole('button', { name: 'Draw' }).tap();
 await tap(nx, ny);
@@ -795,9 +834,13 @@ await discard();
     }, BONI);
     await phone.waitForTimeout(500);
   };
-  const canvas = await phone.locator('canvas.maplibregl-canvas').boundingBox();
   const pixel = async (at) => {
+    // A step begun may ease the box clear of its sheet: aimed at once the map is at rest.
+    await phone.waitForTimeout(200);
+    await phone.waitForFunction(() => !window.__map.isMoving());
     const [x, y] = await drawing(phone).proj(at);
+    // Read each time: the studio's bar makes way for the map while a box is drawn.
+    const canvas = await phone.locator('canvas.maplibregl-canvas').boundingBox();
     return [canvas.x + x, canvas.y + y];
   };
   const tapAt = async (at) => {
@@ -833,19 +876,19 @@ await discard();
   const done = phone.getByRole('button', { name: 'Done', exact: true });
   await done.tap();
   const form = phone.getByTestId('hotspot-panel');
-  await form.waitFor({ timeout: 10000 });
+  await form.getByRole('button', { name: 'Back to the box' }).waitFor({ timeout: 10000 });
   await look();
   const name = phone.getByPlaceholder('SM Fairview Ilalim');
   await name.fill('Boni');
   const add = form.getByRole('button', { name: 'Add entry point' });
   await add.tap();
-  const ask = phone.getByTestId('draw-toolbar').getByText('Tap the map to place it.');
+  const ask = form.getByText('Tap the map to place it.');
   await ask.waitFor({ timeout: 5000 });
-  const isAside = !(await form.isVisible());
-  await done.tap();
-  await form.waitFor({ timeout: 5000 });
+  const isAside = !(await name.isVisible());
+  await form.getByRole('button', { name: 'Cancel' }).tap();
+  await name.waitFor({ timeout: 5000 });
   check(
-    'Done while an entry point waits for its tap brings the form back, with the focus on Add',
+    'Cancel while an entry point waits for its tap brings the fields back, with the focus on Add',
     (await ask.count()) === 0 &&
       (await add.evaluate((e) => e === document.activeElement)) &&
       (await name.inputValue()) === 'Boni',
@@ -854,7 +897,7 @@ await discard();
   await ask.waitFor({ timeout: 5000 });
   const door = [BONI[0], BONI[1] + 80 / 110_600];
   await tapAt(door);
-  await form.waitFor({ timeout: 5000 });
+  await name.waitFor({ timeout: 5000 });
   const placed = await heldOnce(({ points }) => points.length === 1);
   check(
     "a station's form steps aside for the tap that places an entry point, and comes back as it was",
@@ -868,13 +911,14 @@ await discard();
   await form.getByText('Southbound', { exact: true }).tap();
   const bound = (await heldOnce(({ points }) => points[0]?.bound === 'Southbound')).points[0]
     ?.bound;
-  await form.getByRole('button', { name: 'Back to map' }).tap();
-  await form.waitFor({ state: 'detached', timeout: 5000 });
+  const back = form.getByRole('button', { name: 'Back to the box' });
+  await back.tap();
+  await done.waitFor({ timeout: 5000 });
 
   const fingers = await own.newCDPSession(phone);
   const centreOf = () => phone.evaluate(() => window.__map.getCenter().toArray());
-  const still = await centreOf();
   const [x, y] = await pixel(placed.points[0].at);
+  const still = await centreOf();
   const send = (type, touchPoints) =>
     fingers.send('Input.dispatchTouchEvent', { type, touchPoints });
   await send('touchStart', [{ x, y, id: 0 }]);
@@ -899,17 +943,16 @@ await discard();
   await tapAt(corner(-1, -1));
   const isCardOpen = await card.isVisible();
   await done.tap();
-  await form.waitFor({ timeout: 10000 });
-  await form.getByRole('button', { name: 'Back to map' }).tap();
-  await form.waitFor({ state: 'detached', timeout: 5000 });
+  await back.tap();
+  await done.waitFor({ timeout: 5000 });
   check(
-    'Done lets the selected corner go: back on the map its card is closed, and the corner still there',
+    'Done lets the selected corner go: back at the box its card is closed, and the corner still there',
     isCardOpen && (await card.count()) === 0 && (await held()).corners.length === 4,
     `card open ${isCardOpen}, then ${await card.count()}`,
   );
 
   await done.tap();
-  await form.waitFor({ timeout: 10000 });
+  await back.waitFor({ timeout: 10000 });
   await form.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
   await form.getByRole('button', { name: 'Save as draft', exact: true }).tap();
   const saved = () => db.tables.draft.find((d) => d.subject_id === STATION)?.payload.entry_points;
@@ -923,6 +966,9 @@ await discard();
   );
   await own.close();
 }
+
+// ------------------------------------------------ the sheets pulled down
+await checkSmallSheets(b, PHONE, check);
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await b.close();

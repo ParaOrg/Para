@@ -6660,6 +6660,52 @@ if (runsPart(2) && isPlaceSearchShown) {
     }
   }
 
+  // ------------------------------- 6c-2. a city's outline, its tiles still coming
+  // The pick moves the camera, so the outline is read while the new view's tiles are on their way:
+  // held back here, as a slow connection holds them, the outline is drawn all the same.
+  {
+    const name = 'Marikina';
+    const field = page.getByRole('combobox', { name: 'Search', exact: true });
+    const isOutlined = () => page.evaluate(() => !!window.__map.getLayer('area-outline-dots'));
+    const areTilesIn = () => page.evaluate(() => window.__map.isStyleLoaded());
+    const held = [];
+    const TILES = /openfreemap\.org\/planet\/.*\.pbf/;
+    const hold = async (route) => {
+      await new Promise((letGo) => held.push(letGo));
+      await route.fallback();
+    };
+    await closeCard();
+    await field.fill(name);
+    const row = page
+      .getByRole('group', { name: 'Areas & streets' })
+      .getByRole('option')
+      .filter({ hasText: name })
+      .first();
+    await row.waitFor({ timeout: 10000 });
+    await page.route(TILES, hold);
+    await buttonTap(row, async () => (await placeCard(name).count()) > 0);
+    const isDrawn = await until(isOutlined, Boolean, 5000);
+    check(
+      'a city picked is outlined while the tiles of its view are still coming',
+      isDrawn && !(await areTilesIn()),
+      `outlined: ${isDrawn}, ${held.length} tile(s) held, all in: ${await areTilesIn()}`,
+    );
+    await page.unroute(TILES, hold);
+    held.forEach((letGo) => letGo());
+    await mapIdle(page);
+    const isKept = await isOutlined();
+    const toResults = page.getByRole('button', { name: 'Back to Results', exact: true });
+    await buttonTap(toResults, async () => (await placeCard(name).count()) === 0);
+    const isGone = await until(async () => !(await isOutlined()), Boolean, 3000);
+    check(
+      '  still there once they are in, and gone with its card',
+      isKept && isGone,
+      `kept: ${isKept}, gone: ${isGone}`,
+    );
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
+  }
+
   // ------------------------------- 6d. Recents: a pick kept on this phone
   // A place picked in search (commuter search, ticket 03) is first in Recents once the field is
   // tapped again with nothing typed; a reload keeps it (localStorage, `para-recent-searches`), and

@@ -1010,7 +1010,9 @@ const keepOnPhone = (page, key, stored) =>
     .getByText(/Only on this phone|Sending/)
     .waitFor({ timeout: 15000 })
     .catch(() => {});
-  const whileUnsure = (await card.innerText()).replace(/\s+/g, ' ');
+  // textContent, not innerText: a card is content-visibility: auto, and until the browser first
+  // draws it innerText reads '' with the words there (upload-test's `statusOf`).
+  const whileUnsure = ((await card.textContent()) ?? '').replace(/\s+/g, ' ');
   await page.unroute('**/auth/v1/token**');
   for (const route of renewals) {
     await route.fulfill({
@@ -1165,10 +1167,11 @@ const keepOnPhone = (page, key, stored) =>
   await openHistoryThroughAccount(page);
   const card = page.getByRole('listitem').filter({ hasText: 'Fairview' });
   await card.getByText('Waiting for signal').waitFor({ timeout: 15000 });
+  const waiting = ((await card.textContent()) ?? '').replace(/\s+/g, ' ');
   check(
     'offline with an expired token, a recording waiting says Waiting for signal, not Signed out',
-    !(await card.innerText()).includes('Signed out') && (await SCREENS.signIn(page).count()) === 0,
-    (await card.innerText()).replace(/\s+/g, ' '),
+    !waiting.includes('Signed out') && (await SCREENS.signIn(page).count()) === 0,
+    waiting,
   );
   check('  nothing was sent, and no user made', fake.saveRequests === 0 && fake.signIns === 0);
   check('  no page errors', errors.length === 0, errors.join(' | '));

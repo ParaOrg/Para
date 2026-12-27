@@ -17,6 +17,8 @@ const NO_PINS: readonly RecordingPin[] = [];
 
 interface Opening {
   openedId: string | null;
+  /** Counts what is opened, the recording already open too. */
+  openings: number;
   /** The recording last closed, where the list puts the focus as it comes back. */
   closedId: string | null;
   /** A part of its line is being taken. */
@@ -32,8 +34,9 @@ export function useOpenedRecording(
   contributions: readonly Contribution[] | null,
   hotspots: readonly Hotspot[],
 ) {
-  const [{ openedId, closedId, isTakingPart }, setOpening] = useState<Opening>({
+  const [{ openedId, openings, closedId, isTakingPart }, setOpening] = useState<Opening>({
     openedId: null,
+    openings: 0,
     closedId: null,
     isTakingPart: false,
   });
@@ -41,7 +44,7 @@ export function useOpenedRecording(
   const opened = contributions?.find((c) => c.id === openedId) ?? null;
   // Set as it renders, so no list read later brings it back opened.
   if (openedId !== null && contributions && !opened)
-    setOpening({ openedId: null, closedId: openedId, isTakingPart: false });
+    setOpening({ openedId: null, openings, closedId: openedId, isTakingPart: false });
   const isAvailable = !!opened?.isAvailable;
   const read = useContributionDetailQuery(isAvailable ? openedId : null);
   const detail = read.data ?? null;
@@ -62,17 +65,23 @@ export function useOpenedRecording(
   }, [opened, detail, hotspots]);
 
   const open = useCallback((id: string) => {
-    setOpening((was) => ({ ...was, openedId: id, isTakingPart: false }));
+    setOpening((was) => ({
+      ...was,
+      openedId: id,
+      openings: was.openings + 1,
+      isTakingPart: false,
+    }));
     setHighlightedPiece(null);
   }, []);
   // By its id: a change that ends late never closes a recording opened since.
   const close = (id: string) =>
     setOpening((was) =>
-      was.openedId === id ? { openedId: null, closedId: id, isTakingPart: false } : was,
+      was.openedId === id ? { ...was, openedId: null, closedId: id, isTakingPart: false } : was,
     );
   const takePart = (isTaking: boolean) => setOpening((was) => ({ ...was, isTakingPart: isTaking }));
   return {
     opened,
+    openings,
     open,
     close,
     closedId,

@@ -49,7 +49,13 @@ const meta = {
   // at a handset's width, as card-actions.stories.tsx does.
   decorators: [
     (Story, ctx) => (
-      <div className={ctx.parameters.phone ? 'w-[390px] bg-surface p-6' : 'w-md bg-surface p-6'}>
+      <div
+        className={
+          ctx.parameters.phone
+            ? 'flex w-97.5 flex-col gap-5 bg-para-surface-raised p-4 font-sn-pro'
+            : 'flex w-96 flex-col gap-5 bg-para-surface-raised p-5 font-sn-pro'
+        }
+      >
         <Story />
       </div>
     ),
@@ -85,33 +91,16 @@ export const IkotPassesAPlaceTwice: Story = {
   },
 };
 
-/** A clean line: only the streets it runs along. */
-export const Streets: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('save-streets')).toHaveTextContent(
-      'via Sinai Street → Assyria Street',
-    );
-  },
-};
-
-/** Nothing to say: no street names, nothing to warn of, so nothing at all. */
+/** Nothing to say or to warn of, so nothing at all. */
 export const Nothing: Story = {
-  args: { segments: [] },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('p')).toBeNull();
+    await expect(canvasElement.querySelector('[role]')).toBeNull();
   },
 };
 
 /** Routed before names were recorded, one stretch straight: the hint how to fill them in. */
 export const NamesMissing: Story = {
   args: { segments: [routed(), routed(), straight] },
-};
-
-/** Streets and two straight stretches: the list says so rather than running across them. */
-export const WithStraightStretches: Story = {
-  args: {
-    segments: [routed([{ name: 'Sinai Street', metres: 160 }]), straight, straight],
-  },
 };
 
 /** The return trip's slot, drawn from the wrong end. */
@@ -176,7 +165,7 @@ export const NoHotspots: Story = {
   args: { hotspotsCount: 0 },
 };
 
-/** Everything at once, with a long street list: the notices stack in the panel's order. */
+/** Everything at once, the notices stack in the panel's order. */
 export const LongContent: Story = {
   args: {
     segments: [

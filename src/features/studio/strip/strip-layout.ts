@@ -3,12 +3,10 @@
  * reckoned from the words, never measured, and what has no room is left out, never squeezed.
  */
 
-/** From the strip's edge to where its line begins, so a pin on either end is whole. */
+/** From the strip's edge to where its line begins, so a mark on either end is whole. */
 export const EDGE_PX = 14;
 /** The widest a place's name is drawn; longer ones are cut with an ellipsis. */
 export const NAME_PX = 104;
-/** A pill with its words cut away to its icon. */
-export const PILL_ICON_PX = 23;
 
 /** The widest letter's share of 12 px type, near enough to reckon with. */
 const LETTER_PX = 6.6;
@@ -83,40 +81,6 @@ export function nameSpots(
     if (taken.some((other) => meet(span, other))) continue;
     taken.push(span);
     spots.set(key, { left, side });
-  }
-  return spots;
-}
-
-export interface PillSpot {
-  left: number;
-  width: number;
-  /** Its words are shown; without them it is its icon alone. */
-  hasWords: boolean;
-}
-
-/** From a pill's edge to its words' far side: its icon and the room round both. */
-const PILL_ROOM_PX = 32;
-
-/** Every pill over the line: whole where it fits, its icon alone where it would cover another. */
-export function pillSpots(
-  pills: readonly Placed[],
-  widthPx: number,
-  pointedKey: string | null,
-): ReadonlyMap<string, PillSpot> {
-  const spots = new Map<string, PillSpot>();
-  const taken: Span[] = [];
-  const spotOf = (at: number, width: number, hasWords: boolean): PillSpot => ({
-    left: clamp(pxAt(at, widthPx) - width / 2, 0, widthPx - width),
-    width,
-    hasWords,
-  });
-  const spanOf = ({ left, width }: PillSpot): Span => ({ from: left, to: left + width });
-  for (const { key, at, words } of inTurn(pills, pointedKey)) {
-    const whole = spotOf(at, PILL_ROOM_PX + widthOf(words), true);
-    const isClear = !taken.some((other) => meet(spanOf(whole), other));
-    const spot = isClear ? whole : spotOf(at, PILL_ICON_PX, false);
-    taken.push(spanOf(spot));
-    spots.set(key, spot);
   }
   return spots;
 }

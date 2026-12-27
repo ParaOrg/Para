@@ -173,11 +173,28 @@ test('a picked row is kept with what picking it again does', () => {
   const pasted = {
     type: 'spot',
     match: {
-      spot: { id: 'pasted-location', label: 'Go to this spot', detail: '', point: [121, 14.6] },
+      spot: {
+        id: 'pasted-location',
+        label: 'Go to this spot',
+        detail: '14.60000, 121.00000',
+        point: [121, 14.6],
+      },
       distanceM: null,
     },
   };
-  assert.equal(recentSearchOf(pasted), null, 'pasted coordinates are not kept');
+  assert.deepEqual(
+    recentSearchOf(pasted),
+    {
+      key: 'pasted:14.60000, 121.00000',
+      icon: 'pin',
+      label: '14.60000, 121.00000',
+      detail: 'A pasted spot',
+      line: null,
+      point: [121, 14.6],
+      target: { type: 'point' },
+    },
+    'pasted coordinates are kept by what they are, each spot its own',
+  );
 });
 
 test('a kept area reads back whole, so picking it outlines it again', () => {

@@ -42,7 +42,7 @@ export function useFollow({
   directions: DirectionRow[];
   hotspots: HotspotRow[];
   target: FollowTarget;
-  setNotice: (text: string) => void;
+  setNotice: (notice: { kind: 'problem'; text: string }) => void;
 }) {
   const readRouteDraft = useReadRouteDraft();
   const readApproved = useReadApprovedDrawing();
@@ -56,7 +56,7 @@ export function useFollow({
   const onFollow = (ids: string[], at: LngLat, offered?: LngLat) => {
     const gate = draw.joinGate();
     if (!gate.go) {
-      if (gate.problem) setNotice(gate.problem);
+      if (gate.problem) setNotice({ kind: 'problem', text: gate.problem });
       return;
     }
     const home = target.placeOfHotspot(target.destinationHotspotId);
@@ -66,7 +66,7 @@ export function useFollow({
     // An ikot has no end to go on from, and no way the drawing goes to follow it.
     const followable = candidates.filter((v) => !isLoop(v));
     if (candidates.length > 0 && followable.length === 0) {
-      setNotice(NO_END_TO_FOLLOW);
+      setNotice({ kind: 'problem', text: NO_END_TO_FOLLOW });
       return;
     }
     const options = followable.map((v) => ({
@@ -81,16 +81,17 @@ export function useFollow({
     const choice = lineToFollow(options, draw.lineNow(offered), at);
     if (!choice) return;
     if ('against' in choice) {
-      setNotice(
-        `${choice.against.v.name} runs the other way here. ${coarsePointer() ? 'Follow' : 'Right-click'} a line going the way you are drawing.`,
-      );
+      setNotice({
+        kind: 'problem',
+        text: `${choice.against.v.name} runs the other way here. ${coarsePointer() ? 'Follow' : 'Right-click'} a line going the way you are drawing.`,
+      });
       return;
     }
     const v = choice.follow.v;
     const backwards = choice.follow.travel[0] !== directionLine(v)[0];
     void opening(v, (d) => {
       const problem = draw.connect(d, at, backwards, gate.points, offered);
-      if (problem) setNotice(problem);
+      if (problem) setNotice({ kind: 'problem', text: problem });
     });
   };
 
@@ -110,9 +111,10 @@ export function useFollow({
     try {
       then(await (isToEdit ? drawingToEdit(v, readRouteDraft, readApproved) : withDrawing(v)));
     } catch (e) {
-      setNotice(
-        `Couldn't open ${v.name ?? 'this direction'}: ${e instanceof Error ? e.message : String(e)}`,
-      );
+      setNotice({
+        kind: 'problem',
+        text: `Couldn't open ${v.name ?? 'this direction'}: ${e instanceof Error ? e.message : String(e)}`,
+      });
     }
   };
 

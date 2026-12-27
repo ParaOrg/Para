@@ -48,8 +48,8 @@ function Keeping({ startsAt, ...props }: ComponentProps<typeof BottomSheet> & { 
 }
 
 /**
- * A card's header, what was tapped and ✕, with SheetHeader's own classes. It stands in for the
- * studio's SheetHeader (studio/panels) because a shared story may not import a feature: keep it.
+ * A card's header, what was tapped and ✕, laid out as the studio's was. It stands in for the
+ * studio's ReadingSheet (studio/common) because a shared story may not import a feature: keep it.
  */
 function SampleHeader({ children }: { children: ReactNode }) {
   return (

@@ -1,3 +1,4 @@
+import type { Hotspot } from '@/features/routes/model/hotspots';
 import type {
   SearchIconKind,
   SearchRowFacts,
@@ -21,6 +22,25 @@ const STATION_WORDS: Readonly<Record<string, string>> = {
 const withMatched = (detail: string, label: string, matchedTerm: string): string =>
   matchedTerm === label ? detail : `${detail} · ${matchedTerm}`;
 
+/** The one row pasted coordinates list: "Go to this spot". */
+export const isPastedSpot = (row: SearchRow): boolean =>
+  row.type === 'spot' && row.match.spot.id === PASTED_SPOT_ID;
+
+/**
+ * What a pick is called once it is made, on its card and among the recent searches: as its row
+ * was, but a pasted spot by its coordinates, "Go to this spot" being what was offered.
+ */
+export function pickedFacts(row: SearchRow): SearchRowFacts {
+  const facts = searchRowFacts(row);
+  return isPastedSpot(row) ? { ...facts, label: facts.detail, detail: 'A pasted spot' } : facts;
+}
+
+/** What a hotspot's tile draws: a station's train or boat, else its own T or H. */
+export function hotspotIcon({ kind, line }: Pick<Hotspot, 'kind' | 'line'>): SearchIconKind {
+  if (line === 'PRFS') return 'ferry';
+  return line ? 'station' : kind;
+}
+
 /** A row's facts, as its row in the list shows them. */
 export function searchRowFacts(row: SearchRow): SearchRowFacts {
   if (row.type === 'place') {
@@ -29,9 +49,8 @@ export function searchRowFacts(row: SearchRow): SearchRowFacts {
     const line = place.hotspots.find((hotspot) => hotspot.line)?.line ?? null;
     const kindWord = box.kind === 'terminal' ? 'Terminal' : 'Hintuan';
     const stationWord = line && (STATION_WORDS[line] ?? `${line} station`);
-    const icon = line === 'PRFS' ? 'ferry' : line ? 'station' : box.kind;
     return {
-      icon,
+      icon: hotspotIcon({ kind: box.kind, line }),
       label: place.label,
       detail: withMatched(stationWord || kindWord, place.label, matchedTerm),
       line,
@@ -46,7 +65,7 @@ export function searchRowFacts(row: SearchRow): SearchRowFacts {
   if (row.type === 'spot') {
     const { spot } = row.match;
     let icon: SearchIconKind = 'place';
-    if (spot.id === PASTED_SPOT_ID) icon = 'pin';
+    if (isPastedSpot(row)) icon = 'pin';
     else if (isStreetSpot(spot)) icon = 'street';
     return { icon, label: spot.label, detail: spot.detail, line: null, note: null };
   }

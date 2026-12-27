@@ -8,8 +8,8 @@ import type { LngLat } from '@/shared/utils/geo';
  * of where the line may close (its own first point, or a return trip's
  * outbound start), a small connect badge shows beside that point, as a pen
  * tool marks the click that closes a path; a click there ends the line on
- * that point exactly (draw-clicks.ts). A mouse's cue: a finger, and a
- * keyboard, close the loop with the toolbar's button.
+ * that point exactly (draw-clicks.ts). A mouse's cue: a finger drags
+ * the last point there instead.
  */
 
 /** How near, in screen pixels, the cursor or a click must be to the closing point. */
@@ -43,7 +43,7 @@ export function badge(): HTMLDivElement {
   el.dataset.testid = 'connect-hint';
   el.setAttribute('aria-hidden', 'true');
   el.className =
-    'pointer-events-none grid size-6 place-items-center rounded-full bg-surface text-blue-9 shadow-sm ring-2 ring-blue-9';
+    'pointer-events-none grid size-6 place-items-center rounded-full bg-para-surface-default text-blue-9 shadow-sm ring-2 ring-blue-9';
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 20 20');
   svg.setAttribute('width', '16');

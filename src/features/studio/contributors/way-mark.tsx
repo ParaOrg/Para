@@ -1,37 +1,49 @@
+import type { ComponentType } from 'react';
+
 import { EndIcon, StartIcon } from '@/shared/ui/route-icons';
+import { cn } from '@/shared/utils/cn';
 
 import type { WayPoint } from './along-the-way';
 import { FlagIcon, PauseIcon } from './recording-icons';
 
+type MarkKind = WayPoint['kind'];
+
+/** S and E are cut out of their discs, which the white behind shows through. */
+const END_LOOK = {
+  start: { Icon: StartIcon, colour: 'text-green-10' },
+  end: { Icon: EndIcon, colour: 'text-orange-10' },
+} satisfies Partial<Record<MarkKind, { Icon: ComponentType; colour: string }>>;
+
+const DISC_LOOK = {
+  flag: { Icon: FlagIcon, ground: 'bg-map-trail-flag' },
+  hinto: { Icon: PauseIcon, ground: 'bg-para-text-secondary' },
+} satisfies Partial<Record<MarkKind, { Icon: ComponentType; ground: string }>>;
+
 interface WayMarkProps {
-  kind: WayPoint['kind'];
+  kind: MarkKind;
 }
 
-/** What a row along the way is, as its pin on the map draws it: S, a flag, a pause, E. */
+/** What something along a recording is, a disc as its pin on the map has it: S, a flag, a pause, E. */
 export function WayMark({ kind }: WayMarkProps) {
-  if (kind === 'flag') {
+  if (kind === 'flag' || kind === 'hinto') {
+    const { Icon, ground } = DISC_LOOK[kind];
     return (
-      <span className="grid size-6 place-items-center rounded-full bg-map-trail-end text-text-on-fill ring-2 ring-bg-surface">
-        <span className="size-3.5 *:size-full">
-          <FlagIcon />
+      <span
+        className={cn(
+          'grid size-full place-items-center rounded-full text-para-text-inverse',
+          ground,
+        )}
+      >
+        <span className="size-2/3 *:size-full">
+          <Icon />
         </span>
       </span>
     );
   }
-  if (kind === 'hinto') {
-    return (
-      <span className="grid size-6 place-items-center bg-bg-surface">
-        <span className="grid size-5 place-items-center rounded-full border-2 border-map-trail-end bg-bg-surface text-map-trail-end">
-          <span className="size-3 *:size-full">
-            <PauseIcon />
-          </span>
-        </span>
-      </span>
-    );
-  }
+  const { Icon, colour } = END_LOOK[kind];
   return (
-    <span className="block size-6 rounded-full bg-bg-surface text-map-trail-end *:size-full">
-      {kind === 'start' ? <StartIcon /> : <EndIcon />}
+    <span className={cn('block size-full rounded-full bg-para-surface-raised *:size-full', colour)}>
+      <Icon />
     </span>
   );
 }

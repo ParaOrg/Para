@@ -1,7 +1,6 @@
 import type { ComponentPropsWithRef } from 'react';
 
 import { EntranceSign } from '@/features/routes/cards/entrance-sign';
-import type { EntranceSignSize } from '@/features/routes/cards/entrance-sign-svg';
 import type { Entrance } from '@/features/routes/model/entrance';
 import { cn } from '@/shared/utils/cn';
 
@@ -16,15 +15,14 @@ interface EntranceSignMarkerProps extends Omit<
   | 'disabled'
 > {
   entrance: Entrance;
-  size?: EntranceSignSize;
-  /** Picked, or being dragged: the thick brand frame. */
+  /** Picked, or being dragged: the brand's frame. */
   isSelected?: boolean;
 }
 
 /** The frame takes the room the button's own padding has at rest, so the sign never shifts. */
 const FRAME = {
   rest: 'p-1.5',
-  selected: '-m-1 border-3 border-brand-surface bg-brand-surface-pale p-1.75',
+  selected: 'border-2 border-para-border-selected bg-para-surface-default p-1',
 };
 
 /**
@@ -34,7 +32,6 @@ const FRAME = {
  */
 export function EntranceSignMarker({
   entrance,
-  size,
   isSelected = false,
   ...button
 }: EntranceSignMarkerProps) {
@@ -45,11 +42,11 @@ export function EntranceSignMarker({
       aria-pressed={isSelected}
       className={cn(
         // No pan or scroll from a finger on the sign: the page may be dragging it.
-        'block touch-none rounded-xl ring-stroke-light outline-stroke-dark focus-visible:ring-2 focus-visible:outline-2 focus-visible:outline-offset-3',
+        'block touch-none rounded-xl ring-para-surface-default outline-para-surface-inverse focus-visible:ring-2 focus-visible:outline-2 focus-visible:outline-offset-3',
         isSelected ? FRAME.selected : FRAME.rest,
       )}
     >
-      <EntranceSign entrance={entrance} size={size} />
+      <EntranceSign entrance={entrance} />
     </button>
   );
 }

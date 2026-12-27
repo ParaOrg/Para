@@ -5,14 +5,14 @@ import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
 import type { StreetLoaders } from '@/features/routes/search/street-files';
-import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
 import type { AreaLoaders } from '@/features/routes/search/use-areas';
 import type { LoadLandmarks } from '@/features/routes/search/use-landmarks';
 
+import type { PickedCardPlace } from './search-picked-card';
 import { StudioSearchView } from './studio-search-view';
-import { useSearchPicks } from './use-search-picks';
+import { SubjectStatusList } from './subject-status-list';
+import { useSearchOnMap } from './use-search-on-map';
 import { useSlashToFocus } from './use-slash-to-focus';
-import { useStoreSpots } from './use-store-spots';
 import type { LoadStores } from './use-stores';
 import { useStudioPlaceSearch } from './use-studio-place-search';
 import type { DraftRow } from '../data/review-schema';
@@ -53,13 +53,12 @@ interface StudioSearchProps {
 }
 
 /**
- * Place search in the studio (Studio search proposal, Figma 5114:2707), on the workshop and the
- * Contributors map, its field in the Studio bar (5300:3087): results in groups, Transit, Areas,
- * Places, Streets, narrowed by the scope chips, and the editor's recent searches before anything
- * is typed. A saved hotspot opens its card in the workshop; anything else, or anything found
- * while a line is drawn, only moves the camera and says on the map what was picked, with the
- * search's dot (or a city's outline) until the search starts over. It never touches the drawing
- * or a draft.
+ * Place search in the studio (Figma page C, 2:210), on the workshop and the Contributors map, its
+ * field in the Studio bar: results in groups, Transit, Areas, Places, Streets, narrowed by the
+ * scope chips, and the editor's recent searches before anything is typed. A saved hotspot opens its
+ * card in the workshop; anything else, or anything found while a line is drawn, only moves the
+ * camera and says on the map what was picked, with the search's pin (or an area's outline) until
+ * the search starts over. It never touches the drawing or a draft.
  */
 export function StudioSearch({
   map,
@@ -87,14 +86,7 @@ export function StudioSearch({
     [searchable.draftIds],
   );
 
-  const picks = useSearchPicks({ map, searchable, ...props });
-  const area = useAreaBoundary({ map, onMark: picks.showMark, load: props.loadAreas });
-  const { spots, statusFor } = useStoreSpots(
-    map,
-    picks.showMark,
-    props.loadStores,
-    props.loadStreets,
-  );
+  const onMap = useSearchOnMap({ map, searchable, ...props });
 
   const search = useStudioPlaceSearch({
     hotspots: searchable.hotspots,
@@ -103,17 +95,15 @@ export function StudioSearch({
     whereNow: () => (map ? [map.getCenter().lng, map.getCenter().lat] : null),
     noteOf,
     loadLandmarks: props.loadLandmarks,
-    areas: area.areas,
-    spots,
+    areas: onMap.area.areas,
+    spots: onMap.spots,
     editorId: isSignedIn ? editorId : undefined,
-    onPickRow: (row) => picks.pickRow(row, area.areas, spots),
-    onPickRecent: (recent) => picks.pickRecent(recent, area.areas),
-    onRestart: picks.forget,
-    onClear: () => {
-      picks.forget();
-      if (area.control.boundary) area.control.onHide();
-    },
+    ...onMap.handlers,
   });
+
+  let place: PickedCardPlace = 'workshop';
+  if (props.isDrawing) place = 'drawing';
+  else if (!props.onOpenHotspot) place = 'contributors';
 
   return (
     <StudioSearchView
@@ -122,12 +112,22 @@ export function StudioSearch({
       search={search}
       fieldRef={fieldRef}
       openerRef={openerRef}
-      area={area}
-      spots={{ ...spots, ...statusFor(search.query) }}
-      picked={picks.picked}
-      mark={picks.mark}
+      area={onMap.area}
+      spots={{ ...onMap.spots, ...onMap.statusFor(search.query) }}
+      picked={onMap.picked}
+      place={place}
+      mark={onMap.mark}
       onFocus={search.ask}
-      onSubjectChanged={isSignedIn ? props.onSubjectChanged : undefined}
+      subjects={
+        isSignedIn &&
+        props.onSubjectChanged && (
+          <SubjectStatusList
+            query={search.query}
+            hotspots={hotspots}
+            onChanged={props.onSubjectChanged}
+          />
+        )
+      }
     />
   );
 }

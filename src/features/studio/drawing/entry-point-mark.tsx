@@ -76,7 +76,7 @@ export function EntryPointMark(props: EntryPointMarkProps) {
           {dragAt && (
             <span
               aria-hidden
-              className="pointer-events-none absolute top-full left-1/2 mt-2 -translate-x-1/2 rounded-full bg-bg-fill-inverse px-2 py-1 text-xs/4 font-medium whitespace-nowrap text-text-on-fill"
+              className="pointer-events-none absolute top-full left-1/2 mt-2 -translate-x-1/2 rounded-md bg-para-surface-default px-2 py-1 text-xs/4 font-semibold whitespace-nowrap text-para-text-primary shadow-large"
             >
               {dragWords(from, fromMiddle(dragAt, ring))}
             </span>

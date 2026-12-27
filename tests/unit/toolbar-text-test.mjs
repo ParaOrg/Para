@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { keepOptions, pickHint } from '../../src/features/studio/drawing/extend-words.ts';
 import { leaveWords } from '../../src/features/studio/drawing/leave-words.ts';
 import {
   formatDistance,
@@ -14,7 +15,6 @@ import {
   isTyping,
   straightCount,
   toolHint,
-  keepOptions,
   whyCannotSave,
   whyNotDone,
 } from '../../src/features/studio/drawing/toolbar-text.ts';
@@ -29,19 +29,19 @@ test('the length: whole metres under a kilometre, km to two places from there', 
 test("Extend's keep buttons speak in travel order; a backwards line swaps the parts they keep", () => {
   const ends = { from: 'Tala', to: 'SM Fairview', backwards: false };
   assert.deepEqual(keepOptions(ends), [
-    { part: 'start', label: 'Keep Tala → here', hint: 'the new route carries on from here' },
-    { part: 'end', label: 'Keep here → SM Fairview', hint: 'the new route joins here' },
+    { part: 'start', label: 'Keep Tala to here', hint: 'The new route carries on from here' },
+    { part: 'end', label: 'Keep here to SM Fairview', hint: 'The new route joins here' },
   ]);
   assert.deepEqual(
     keepOptions({ ...ends, backwards: true }).map((o) => [o.label, o.part]),
     [
-      ['Keep Tala → here', 'end'],
-      ['Keep here → SM Fairview', 'start'],
+      ['Keep Tala to here', 'end'],
+      ['Keep here to SM Fairview', 'start'],
     ],
   );
   assert.deepEqual(
     keepOptions(null).map((o) => o.label),
-    ['Keep the start → here', 'Keep here → the end'],
+    ['Keep the start to here', 'Keep here to the end'],
   );
 });
 
@@ -103,7 +103,15 @@ test("straight stretches are counted: Draw's and refused ones, never routed or m
 });
 
 test("the hint says what the picked tool's next click does, in the hand's own word", () => {
-  const drawn = { area: null, controlPoints: [1, 2], moving: false, freehand: false };
+  const drawn = {
+    area: null,
+    controlPoints: [1, 2],
+    moving: false,
+    freehand: false,
+    selected: [],
+    pickedLoop: null,
+    target: { routeId: null },
+  };
   assert.equal(
     toolHint({ ...drawn, controlPoints: [] }, false),
     'Click where the jeep leaves from.',
@@ -114,24 +122,67 @@ test("the hint says what the picked tool's next click does, in the hand's own wo
     'Tap to add a point. It goes straight.',
   );
   assert.equal(toolHint({ ...drawn, moving: true }, false), null, 'Move adds nothing');
-  assert.equal(toolHint({ ...drawn, area: { kind: 'terminal' } }, false), null);
+  const box = { ...drawn, area: { kind: 'terminal' } };
+  assert.equal(toolHint({ ...box, controlPoints: [] }, true), 'Tap where the first corner goes.');
+  assert.equal(toolHint(box, false), 'Click the next corner.');
+  assert.equal(
+    toolHint({ ...box, controlPoints: [1, 2, 3] }, false),
+    'Click the next corner, or press Done.',
+  );
+});
+
+test('closing an ikot too early says how many points are missing', () => {
+  const drawn = {
+    area: null,
+    controlPoints: [1],
+    moving: false,
+    freehand: false,
+    selected: [0],
+    pickedLoop: null,
+    target: { routeId: null },
+  };
+  const hint = (more) => toolHint({ ...drawn, ...more }, false);
+  assert.equal(hint({}), 'Add 2 more points first, then close the ikot.', 'its start is selected');
+  assert.equal(
+    hint({ controlPoints: [1, 2], selected: [], pickedLoop: true }),
+    'Add 1 more point first, then close the ikot.',
+    'it is said to be an ikot',
+  );
+  assert.match(hint({ controlPoints: [1, 2, 3] }), /^Click to add a point/, 'enough to close');
+  assert.match(hint({ controlPoints: [1, 2], selected: [1] }), /^Click to add a point/);
+  assert.match(hint({ target: { routeId: 'r1' } }), /^Click to add a point/, 'a return trip');
+});
+
+test('Extend says what a click does: picks a spot, then moves it', () => {
+  assert.equal(pickHint(null, true), 'Tap the line where the new route leaves it.');
+  assert.equal(
+    pickHint({ metres: 1170 }, false),
+    '1.17 km along the line. Click again to move the spot.',
+  );
 });
 
 test('leaving says what would go: all of a new drawing, only the changes of a saved one', () => {
   const drawing = {
     controlPoints: Array.from({ length: 7 }),
-    metres: 4600,
+    metres: 2640,
     area: null,
     target: { routeId: null, directionId: null },
   };
   assert.deepEqual(leaveWords(drawing), {
     title: 'Discard this route?',
-    detail: '7 points and 4.6 km, not saved yet.',
+    detail: '7 points and 2.6 km, not saved yet.',
   });
+  assert.equal(
+    leaveWords({ ...drawing, controlPoints: [] }).detail,
+    'What you filled in is not saved yet.',
+  );
+  // One point is no line yet: it has no length to speak of.
   assert.equal(leaveWords({ ...drawing, controlPoints: [1] }).detail, '1 point, not saved yet.');
   const corners = { ...drawing, controlPoints: [1, 2, 3], area: { hotspotId: null } };
-  assert.equal(leaveWords(corners).detail, '3 corners, not saved yet.');
-  assert.equal(leaveWords(corners).title, 'Discard this hotspot?');
+  assert.deepEqual(leaveWords(corners), {
+    title: 'Discard this hotspot?',
+    detail: '3 corners, not saved yet.',
+  });
   // A return trip's slot belongs to a saved route, and its own line is new all the same.
   const slot = { ...drawing, target: { routeId: 'a', directionId: null } };
   assert.equal(leaveWords(slot).title, 'Discard this route?');

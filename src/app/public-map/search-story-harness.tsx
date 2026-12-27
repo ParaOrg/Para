@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
-import { NEARBY_STORY_PLACES } from '@/features/routes/cards/nearby-routes-story-data';
-import { HEAD_FIRST } from '@/features/routes/model/departures';
+import { NEARBY_STORY_ROUTES } from '@/features/routes/cards/nearby-routes-story-data';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
@@ -91,9 +90,8 @@ export function SearchStory({
       {over === 'near' && (
         <NearbySheet
           hidden={isCardOpen}
-          places={NEARBY_STORY_PLACES}
+          routes={NEARBY_STORY_ROUTES}
           isFromMiddle={false}
-          way={HEAD_FIRST}
           height={search.sheetHeight(nearSnap, setNearSnap)}
           onRoute={NOTHING}
           search={sheet}

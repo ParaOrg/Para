@@ -88,13 +88,13 @@ test('case does not make two names', () => {
   assert.deepEqual(labels([box('Amparo'), box('amparo')]), ['Amparo']);
 });
 
-test('what a place is made of: one hintuan, its boxes mini stops', () => {
-  assert.equal(placeSummary([box('Bestlink'), box('Bestlink')]), 'hintuan · 2 mini stops');
+test('what a place is made of: its terminals and hintuans, counted', () => {
+  assert.equal(placeSummary([box('Bestlink'), box('Bestlink')]), '2 hintuans');
   assert.equal(
     placeSummary([box('T', 'SM', 'terminal'), box('A', 'SM'), box('B', 'SM')]),
-    'terminal + hintuan · 2 mini stops',
+    '1 terminal, 2 hintuans',
   );
-  assert.equal(placeSummary([box('T', 'SM', 'terminal'), box('A', 'SM')]), 'terminal + hintuan');
+  assert.equal(placeSummary([box('T', 'SM', 'terminal'), box('A', 'SM')]), '1 terminal, 1 hintuan');
 });
 
 test('the committed map: no direction lists the same hintuan twice in a row', () => {

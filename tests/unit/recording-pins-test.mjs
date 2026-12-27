@@ -57,16 +57,20 @@ test('with no spot clear of a pin, the name takes the clearest one on its own ri
 
 const pin = (kind, words = '') => ({ kind, at: north(1), words });
 
-test('a hinto needs an image of its length and a ride both of its name, each once', () => {
+test('a ride needs an image of its name, and of it lit, each once; every other pin has one of its own', () => {
   assert.deepEqual(
-    [...imagesOf([pin('hinto', '2 min'), pin('hinto', '2 min'), pin('ride', 'Ride 1')])],
-    [
-      'studio-recording-hinto:2 min',
-      'studio-recording-ride:Ride 1',
-      'studio-recording-ride-lit:Ride 1',
-    ],
+    [...imagesOf([pin('ride', 'Ride 1'), pin('ride', 'Ride 1')])],
+    ['studio-recording-ride:Ride 1', 'studio-recording-ride-lit:Ride 1'],
   );
-  assert.equal(imagesOf([pin('start', 'Cubao'), pin('end'), pin('cut'), pin('flag')]).size, 0);
+  const others = [
+    pin('start', 'Cubao'),
+    pin('end'),
+    pin('cut'),
+    pin('flag'),
+    pin('hinto', '2 min'),
+  ];
+  assert.equal(imagesOf(others).size, 0);
+  assert.ok(FIXED_IMAGES.includes('studio-recording-hinto'));
 });
 
 test('a flagged stop stands with its place on the label under it, as on the phone, and no other pin', () => {
@@ -113,7 +117,7 @@ test('the map is given each image it lacks, the words drawn in it, and none twic
   t.after(() => ([globalThis.document, globalThis.Path2D] = before));
   globalThis.document = { createElement: () => paper(written) };
   globalThis.Path2D = class {};
-  const images = new Map([['studio-recording-hinto:2 min', 'there already']]);
+  const images = new Map([['studio-recording-ride:Ride 1', 'there already']]);
   const map = {
     hasImage: (id) => images.has(id),
     addImage: (id, image) => {
@@ -121,24 +125,28 @@ test('the map is given each image it lacks, the words drawn in it, and none twic
       images.set(id, image);
     },
   };
-  const worded = imagesOf([pin('hinto', '2 min'), pin('hinto', '14 min'), pin('ride', 'Ride 2')]);
+  const worded = imagesOf([pin('ride', 'Ride 1'), pin('ride', 'Ride 2')]);
   addRecordingImages(map, [...FIXED_IMAGES, ...worded]);
   addRecordingImages(map, [...FIXED_IMAGES, ...worded]);
   for (const id of [...FIXED_IMAGES, ...worded]) assert.ok(images.has(id), id);
-  assert.equal(images.get('studio-recording-hinto:2 min'), 'there already');
-  assert.equal(written.filter((words) => words === '14 min').length, 1);
+  assert.equal(images.get('studio-recording-ride:Ride 1'), 'there already');
   assert.equal(written.filter((words) => words === 'Ride 2').length, 2, 'the name, and it lit');
-  assert.ok(!written.includes('2 min'));
-  const wide = images.get('studio-recording-hinto:14 min').width;
-  assert.ok(wide > '14 min'.length * 6, 'wide enough for its words');
+  assert.equal(written.filter((words) => words === 'Ride 1').length, 1, 'only it lit was lacking');
+  const wide = images.get('studio-recording-ride:Ride 2').width;
+  assert.ok(wide > 'Ride 2'.length * 6, 'wide enough for its words');
 });
 
-test('an opened recording is fitted where the panel is not', () => {
-  const { left, bottom, top, right } = fitRoom('beside', 800);
-  assert.deepEqual([left, bottom, top, right], [64, 64, 64, 64]);
-  // The card is 384 wide, 16 in from the map's left, and stands over none of its foot.
-  assert.deepEqual(fitRoom('card', 1_000), { top: 64, right: 64, bottom: 64, left: 464 });
-  const phone = fitRoom('sheet', 800);
-  assert.equal(phone.left, 64);
-  assert.ok(phone.bottom >= 0.55 * 800 + 64);
+test('an opened recording is fitted where the panel, the strip and the card On the map are not', () => {
+  const computer = { width: 1512, height: 900 };
+  const clear = { left: 0, foot: 0, hasMapCard: false };
+  assert.deepEqual(fitRoom(computer, clear), { top: 64, right: 104, bottom: 64, left: 64 });
+  // The panel is 384 wide, 16 in from the map's left; the strip stands 168 over its foot.
+  const full = fitRoom(computer, { left: 400, foot: 168, hasMapCard: true });
+  assert.deepEqual(full, { top: 64, right: 328, bottom: 232, left: 464 });
+  // Too narrow to clear the card as well: the line is not made smaller for it.
+  const tablet = fitRoom({ width: 834, height: 1000 }, { left: 332, foot: 0, hasMapCard: true });
+  assert.equal(tablet.right, 104);
+  // However much is covered, some of the map is left to fit it in.
+  const phone = fitRoom({ width: 390, height: 500 }, { left: 0, foot: 480, hasMapCard: false });
+  assert.ok(phone.bottom + phone.top <= 500 - 80);
 });

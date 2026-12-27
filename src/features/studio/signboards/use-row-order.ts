@@ -15,7 +15,8 @@ interface Drag {
 interface RowOrderOptions {
   keys: readonly string[];
   isDisabled: boolean;
-  onMove: (key: string, index: number) => void;
+  /** Moves a row by so many places: up below 0, down above it. */
+  onMove: (key: string, places: number) => void;
 }
 
 const STEP_KEYS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
@@ -23,7 +24,8 @@ const STEP_KEYS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
 /**
  * Rows put in order by their handles: dragged, with a mouse or a finger, or moved a place at a
  * time by the up and down arrows. `offsetOf` is how far a row stands from its own place while one
- * is dragged; `onMove` hears where it was dropped.
+ * is dragged; `onMove` hears how many places it was taken. An arrow asks for one place from wherever
+ * the row is by then, which a second quick press may come too soon to see here.
  */
 export function useRowOrder({ keys, isDisabled, onMove }: RowOrderOptions) {
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -38,8 +40,7 @@ export function useRowOrder({ keys, isDisabled, onMove }: RowOrderOptions) {
       const step = STEP_KEYS[event.key];
       if (step === undefined) return;
       event.preventDefault();
-      const to = keys.indexOf(key) + step;
-      if (!isDisabled && to >= 0 && to < keys.length) onMove(key, to);
+      if (!isDisabled) onMove(key, step);
     },
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       const row = event.currentTarget.closest('li');
@@ -61,7 +62,7 @@ export function useRowOrder({ keys, isDisabled, onMove }: RowOrderOptions) {
     onPointerUp: () => {
       if (drag?.key !== key) return;
       setDrag(null);
-      if (drag.to !== drag.from) onMove(key, drag.to);
+      if (drag.to !== drag.from) onMove(key, drag.to - drag.from);
     },
     onPointerCancel: () => setDrag(null),
   });

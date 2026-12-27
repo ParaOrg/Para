@@ -1,15 +1,16 @@
 import type { GeoJSONSource, MapLibreMap, PointLike } from 'maplibre-gl';
 
-import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
+import { STUDIO_PAINT } from '@/design-system/foundation/studio-map-colours';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { HINTOS, LONGEST_FIRST, PLACES, PRESSED_LAYERS } from './pin-layers';
 
-/* The place along an opened recording that is pointed at: a disc of light under its pin (5457:8892). */
+/* The place along an opened recording that is pointed at: a ring round its pin (the studio's Figma, J4). */
 
 const LIT = 'studio-contribution-lit';
-const LIT_RADIUS_PX = 28;
-const LIT_OPACITY = 0.22;
+/** 40 across with its line, round a pin of 30. */
+const LIT_RADIUS_PX = 17;
+const LIT_LINE_PX = 3;
 /** Ahead of the longest hinto. */
 const FIRST = -1e9;
 
@@ -36,8 +37,9 @@ export function addLitPlace(map: MapLibreMap): void {
       source: LIT,
       paint: {
         'circle-radius': LIT_RADIUS_PX,
-        'circle-color': MAP_COLOURS['Map/RouteLine/surface-selected'],
-        'circle-opacity': LIT_OPACITY,
+        'circle-color': STUDIO_PAINT['Paint/recording-lit-ground'],
+        'circle-stroke-color': STUDIO_PAINT['Paint/recording-lit'],
+        'circle-stroke-width': LIT_LINE_PX,
         'circle-pitch-alignment': 'viewport',
       },
     },

@@ -1,62 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** The part of Cloudflare's Turnstile script this page uses. */
-interface TurnstileApi {
-  render: (
-    container: HTMLElement,
-    options: {
-      sitekey: string;
-      callback: (token: string) => void;
-      'expired-callback': () => void;
-      'error-callback': () => void;
-      appearance?: TurnstileAppearance;
-      'before-interactive-callback'?: () => void;
-      'after-interactive-callback'?: () => void;
-      'timeout-callback'?: () => void;
-    },
-  ) => string;
-  remove: (widgetId: string) => void;
-}
-
-declare global {
-  interface Window {
-    turnstile?: TurnstileApi;
-  }
-}
-
-const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-
-const scriptLoads = new Map<string, Promise<TurnstileApi>>();
-
-/** Cloudflare's script, added once, on the first widget a page shows; after a failure the next widget tries again. */
-function loadTurnstile(url: string): Promise<TurnstileApi> {
-  const loading =
-    scriptLoads.get(url) ??
-    new Promise<TurnstileApi>((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = url;
-      script.async = true;
-      const fail = (reason: string) => {
-        scriptLoads.delete(url);
-        script.remove();
-        reject(new Error(reason));
-      };
-      script.onload = () => {
-        if (window.turnstile) resolve(window.turnstile);
-        else fail('Turnstile loaded without its API');
-      };
-      script.onerror = () => fail('Turnstile could not load');
-      document.head.append(script);
-    });
-  scriptLoads.set(url, loading);
-  return loading;
-}
-
-/**
- * Cloudflare's own names: `always` draws the widget from the start; `interaction-only` draws
- * nothing unless Cloudflare needs the person to tap it.
- */
-export type TurnstileAppearance = 'always' | 'interaction-only';
+import { loadTurnstile, SCRIPT_URL, type TurnstileAppearance } from './turnstile-script';
 
 /** Interaction-only draws nothing most of the time, so its waiting line is for screen readers. */
 const CHECKING_LINE = {
@@ -71,6 +15,8 @@ interface TurnstileProps {
   /** Cloudflare's script; a story points it elsewhere to show loading and failing. */
   scriptUrl?: string;
   appearance?: TurnstileAppearance;
+  /** Told what stopped the check, in place of its own lines: the page says how it goes itself. */
+  onProblem?: (problem: string) => void;
   /** Told true when Cloudflare asks the person to tap the widget, and false once it no longer does. */
   onNeedsTap?: (needsTap: boolean) => void;
 }
@@ -89,21 +35,28 @@ export function Turnstile({
   scriptUrl = SCRIPT_URL,
   appearance = 'always',
   onNeedsTap,
+  onProblem,
 }: TurnstileProps) {
   const container = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [hasPassed, setHasPassed] = useState(false);
   const onTokenRef = useRef(onToken);
   const onNeedsTapRef = useRef(onNeedsTap);
+  const onProblemRef = useRef(onProblem);
 
   useEffect(() => {
     onTokenRef.current = onToken;
     onNeedsTapRef.current = onNeedsTap;
-  }, [onToken, onNeedsTap]);
+    onProblemRef.current = onProblem;
+  }, [onToken, onNeedsTap, onProblem]);
 
   useEffect(() => {
     let widgetId: string | null = null;
     let isCurrent = true;
+    const stopOn = (reason: string) => {
+      setProblem(reason);
+      onProblemRef.current?.(reason);
+    };
     loadTurnstile(scriptUrl)
       .then((api) => {
         if (!isCurrent || !container.current) return;
@@ -126,7 +79,7 @@ export function Turnstile({
           },
           'error-callback': () => {
             onTokenRef.current(null);
-            setProblem(
+            stopOn(
               'The check that you are a person did not finish. Reload the page and try again.',
             );
           },
@@ -134,7 +87,7 @@ export function Turnstile({
       })
       .catch(() => {
         if (isCurrent) {
-          setProblem(
+          stopOn(
             'The check that you are a person could not load. Check your connection and reload.',
           );
         }
@@ -148,16 +101,15 @@ export function Turnstile({
   return (
     <div className="flex flex-col gap-1">
       <div ref={container} aria-label="Check that you are a person" role="group" />
-      {problem ? (
+      {!onProblem && problem && (
         <p role="alert" className="text-sm text-content-primary">
           {problem}
         </p>
-      ) : (
-        !hasPassed && (
-          <p aria-live="polite" className={CHECKING_LINE[appearance]}>
-            Checking that you are a person…
-          </p>
-        )
+      )}
+      {!onProblem && !problem && !hasPassed && (
+        <p aria-live="polite" className={CHECKING_LINE[appearance]}>
+          Checking that you are a person…
+        </p>
       )}
     </div>
   );

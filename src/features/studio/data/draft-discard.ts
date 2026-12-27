@@ -23,7 +23,10 @@ export function discardableFrom(stamps: Pick<DraftRow, 'updated_at' | 'created_a
 }
 
 /** What the studio offers on a draft that is another editor's. */
-export type OtherDiscard = { state: 'wait'; from: Date | null } | { state: 'ready' };
+export type OtherDiscard =
+  | { state: 'wait'; from: Date | null }
+  /** How many whole days it has gone without a change. */
+  | { state: 'ready'; unchangedDays: number };
 
 /**
  * Whether `draft` may be discarded by `userId` as another editor's draft, as of `now`: null when
@@ -34,8 +37,15 @@ export function otherDiscardOf(draft: DraftRow, userId: string, now: Date): Othe
   if (!isAnothersDraft(draft, userId)) return null;
   const from = discardableFrom(draft);
   if (Number.isNaN(from.getTime())) return { state: 'wait', from: null };
-  return now.getTime() >= from.getTime() ? { state: 'ready' } : { state: 'wait', from };
+  const daysOver = (now.getTime() - from.getTime()) / DAY_MS;
+  return daysOver >= 0
+    ? { state: 'ready', unchangedDays: OTHER_EDITOR_DISCARD_DAYS + Math.floor(daysOver) }
+    : { state: 'wait', from };
 }
+
+/** The line beside Discard once the 7 days are up: "Not changed for 9 days. You can discard it." */
+export const discardReadyMessage = (unchangedDays: number): string =>
+  `Not changed for ${unchangedDays} days. You can discard it.`;
 
 /** The line shown instead of Discard while the 7 days run: "You can discard this from 5 Dec if it isn't changed." */
 export function discardWaitMessage(from: Date | null, timeZone?: string): string {

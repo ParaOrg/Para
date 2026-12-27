@@ -1,38 +1,19 @@
 import { useId, type ReactNode } from 'react';
 
-import { cn } from '@/shared/utils/cn';
+import { kmWords } from '../common/direction-words';
 
 /**
- * What the sidebar shows: a draft stored for it, what commuters get at the next publish, or a
- * line or change not saved anywhere yet.
+ * What a form shows: a draft stored for it, what commuters get at the next publish, or a line or
+ * change not saved anywhere yet.
  */
 export type LineStatus = 'draft' | 'published' | 'unsaved';
-
-/** The status in words, on the pill beside the heading too (StatusPill). */
-export const STATUS_LABEL = {
-  draft: 'Draft',
-  published: 'Published',
-  unsaved: 'Not saved',
-} satisfies Record<LineStatus, string>;
-
-// Draft in orange (Figma 4300:20893), Published in Content/success (4614:15082), Not saved as a
-// label reads. The word says it too, so the colour is never the only sign.
-const STATUS_COLOUR = {
-  draft: 'text-content-warning',
-  published: 'text-content-success',
-  unsaved: 'text-content-quaternary',
-} satisfies Record<LineStatus, string>;
 
 /** What a fact not known yet reads, as Figma draws it. */
 const UNKNOWN = '--';
 
 interface LineDetailProps {
-  /** The points drawn: a route's points, or a hotspot's corners. */
   points: number;
-  /** What the points are called: a hotspot's outline has corners. */
-  pointsTerm?: 'Points' | 'Corners';
-  /** The line's length; a hotspot's outline has none to give. */
-  metres?: number | null;
+  metres: number;
   status: LineStatus;
   /** Who last saved it, by name; null until it is known. */
   author?: string | null;
@@ -43,14 +24,12 @@ interface LineDetailProps {
 }
 
 /**
- * The sidebar's Line detail (Figma 4300:20893, 4614:15082): the line's points and length, whether
- * it is a draft or published, who last saved it, when it was published and, published, when it
- * was last edited: the Draft frame stops at Date published.
+ * A saved route's Line detail (the studio's Figma, E1): the line's points and length, who last
+ * saved it, when it was published and, published, when it was last edited.
  */
 export function LineDetail({
   points,
-  pointsTerm = 'Points',
-  metres = null,
+  metres,
   status,
   author = null,
   datePublished = null,
@@ -58,16 +37,13 @@ export function LineDetail({
 }: LineDetailProps) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h3 id={headingId} className="text-xl/7 font-semibold text-content-primary">
+    <section aria-labelledby={headingId} className="flex shrink-0 flex-col gap-2">
+      <h3 id={headingId} className="text-base/6 font-bold text-para-text-primary">
         Line detail
       </h3>
-      <dl data-testid="line-detail" className="flex flex-col gap-3 text-sm/5">
-        <Fact term={pointsTerm}>{points}</Fact>
-        {metres !== null && <Fact term="Distance">{(metres / 1000).toFixed(1)} km</Fact>}
-        <Fact term="Status" tone={status}>
-          {STATUS_LABEL[status]}
-        </Fact>
+      <dl data-testid="line-detail" className="flex flex-col gap-2 text-sm/5">
+        <Fact term="Points">{points}</Fact>
+        <Fact term="Distance">{kmWords(metres)}</Fact>
         <Fact term="Author">{author ?? UNKNOWN}</Fact>
         <Fact term="Date published">{datePublished ?? UNKNOWN}</Fact>
         {status === 'published' && <Fact term="Last edited">{lastEdited ?? UNKNOWN}</Fact>}
@@ -76,21 +52,12 @@ export function LineDetail({
   );
 }
 
-interface FactProps {
-  term: string;
-  children: ReactNode;
-  /** A status, whose value wears its own colour; any other value reads as its label does. */
-  tone?: LineStatus;
-}
-
 /** One row of Line detail: its name, 140 across, and its value. */
-function Fact({ term, children, tone }: FactProps) {
+function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className="flex items-center">
-      <dt className="w-35 shrink-0 font-medium text-content-quaternary">{term}</dt>
-      <dd className={cn('min-w-0 flex-1', tone ? STATUS_COLOUR[tone] : 'text-content-quaternary')}>
-        {children}
-      </dd>
+    <div className="flex items-start">
+      <dt className="w-35 shrink-0 text-para-text-secondary">{term}</dt>
+      <dd className="min-w-0 flex-1 text-para-text-primary">{children}</dd>
     </div>
   );
 }

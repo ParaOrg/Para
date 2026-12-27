@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
   OTHER_EDITOR_DISCARD_DAYS,
+  discardReadyMessage,
   discardWaitMessage,
   discardableFrom,
   otherDiscardOf,
@@ -31,10 +32,15 @@ test("another editor's draft waits until 7 days have passed, to the millisecond"
   const justBefore = new Date(changedMs + 7 * DAY - 1);
   assert.deepEqual(otherDiscardOf(draft('a'), 'b', new Date(changedMs)), { state: 'wait', from });
   assert.deepEqual(otherDiscardOf(draft('a'), 'b', justBefore), { state: 'wait', from });
-  assert.deepEqual(otherDiscardOf(draft('a'), 'b', from), { state: 'ready' });
+  assert.deepEqual(otherDiscardOf(draft('a'), 'b', from), {
+    state: 'ready',
+    unchangedDays: 7,
+  });
   assert.deepEqual(otherDiscardOf(draft('a'), 'b', new Date(changedMs + 30 * DAY)), {
     state: 'ready',
+    unchangedDays: 30,
   });
+  assert.equal(discardReadyMessage(9), 'Not changed for 9 days. You can discard it.');
 });
 
 test("an editor's own draft, and a maker-less one, are the usual Discard's, at any age", () => {

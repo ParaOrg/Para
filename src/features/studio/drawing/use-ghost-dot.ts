@@ -6,10 +6,11 @@ import { useLayerReady } from '@/features/routes/map/layers';
 import type { Segment } from '@/shared/utils/geo';
 
 import type { DrawRefs } from './draw-context';
-import { HANDLE_DOT_LAYER, HIT_LAYER, isGeoJSON } from './draw-layers';
+import { HIT_LAYER, isGeoJSON } from './draw-layers';
 import { POINT_LAYER } from './draw-point-layers';
 import { drawnGap } from './drawn-index';
 import { GHOST_SRC as SRC, addGhostLayer, ghostSpot, isGhostShown } from './ghost-dot';
+import { HANDLE_DOT_LAYER } from './handle-layers';
 import { hoverSource } from './hover-source';
 import { hasSelection, isKeyedPress } from './selection';
 import { insertedAt } from './tap-point';

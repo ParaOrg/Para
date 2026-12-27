@@ -2,6 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useContext } from 'react';
 
 import type { Hotspot } from '@/features/routes/model/hotspots';
+import type { Direction } from '@/features/routes/model/routes';
 import {
   MapPlaceholder,
   StudioContributors,
@@ -14,12 +15,14 @@ import { focusStudioView } from './focus-studio-view';
 import { MapBandContext } from './map-band-context';
 
 interface OtherMapsProps {
-  studioMap: ReturnType<typeof useStudioMap>['studioMap'];
+  studioView: ReturnType<typeof useStudioMap>;
   /** The Contributors map is on (CONTRIBUTIONS) and chosen. */
   isContributors: boolean;
   map: MapLibreMap | null;
   /** The hotspots on the map: the places a recording's stops are near. */
   hotspots: readonly Hotspot[];
+  /** The approved routes' directions: the Public map shows one that waits for the publish. */
+  directions: readonly Direction[];
   /** The left panel area beside the map, for the Contributors map's panel. */
   leftPanel: HTMLElement | null;
   /** The signed-in editor's id: a new editor's Contributors map starts afresh. */
@@ -28,8 +31,6 @@ interface OtherMapsProps {
   /** A line is being drawn in the Playground. */
   hasLine: boolean;
   onSignIn: () => void;
-  /** The Studio bar's choice of a map (useStudioMap). */
-  chooseSwitchOption: ReturnType<typeof useStudioMap>['chooseSwitchOption'];
   onContributionStart: (start: ContributionStart) => void;
 }
 
@@ -38,18 +39,19 @@ interface OtherMapsProps {
  * the placeholder for one that is not on yet.
  */
 export function OtherMaps({
-  studioMap,
+  studioView,
   isContributors,
   map,
   hotspots,
+  directions,
   leftPanel,
   userId,
   isSignedIn,
   hasLine,
   onSignIn,
-  chooseSwitchOption,
   onContributionStart,
 }: OtherMapsProps) {
+  const { studioMap, chooseSwitchOption, onLook } = studioView;
   const bar = useContext(MapBandContext);
   const handleOpenPlayground = () => {
     chooseSwitchOption('playground');
@@ -71,7 +73,7 @@ export function OtherMaps({
         />
       )}
       {studioMap === 'public' ? (
-        <StudioPublicView />
+        <StudioPublicView map={map} directions={directions} hotspots={hotspots} onLook={onLook} />
       ) : (
         !isContributors &&
         studioMap !== 'playground' && (

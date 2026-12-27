@@ -1,0 +1,189 @@
+/*
+ * What only the commuter redesign colours, light and dark: the rest of the commuter Figma file's
+ * "Commuter color" collection, beside what it shares with the studio (para-colours.css). Figma's
+ * mode/jeep is --commuter-mode-jeep here, and the utilities bg-commuter-mode-jeep and so on.
+ *
+ * Light is the page's own; dark is what an element marked data-appearance="dark" holds, as in
+ * para-colours.css. New and restyled commuter components use only these and those.
+ *
+ * Figma's map, route and hotspot groups are not here: MapLibre paints those, and it reads hex
+ * (map-colours.ts), so they join it with the map's own steps.
+ */
+:root,
+[data-appearance='light'] {
+  /* What only the commuter page stands things on: a note, and the hairline round a floating card. */
+  --commuter-surface-note: var(--color-parabrand-3);
+  --commuter-surface-edge: var(--color-white);
+
+  /* A ride's Start and End, never a route. */
+  --commuter-end-start: var(--color-green-10);
+  --commuter-end-start-pale: var(--color-green-3);
+  --commuter-end-end: var(--color-red-10);
+  --commuter-end-end-pale: var(--color-red-3);
+  --commuter-end-on: var(--color-white);
+
+  /* A hintuan or terminal's disc on the map, and a stop on a timeline. */
+  --commuter-point-disc: var(--color-neutral-13);
+  --commuter-point-on-disc: var(--color-white);
+  --commuter-point-ring: var(--color-white);
+  --commuter-point-stop: var(--color-white);
+
+  /* Where the commuter is. */
+  --commuter-locator-me: var(--color-parabrand-11);
+  --commuter-locator-area: var(--color-parabrand-8);
+
+  /* The kinds of ride: a card's fill, its line on a timeline, and what is written on the fill. */
+  --commuter-mode-jeep: var(--color-blue-10);
+  --commuter-mode-jeep-line: var(--color-blue-11);
+  --commuter-mode-on-jeep: var(--color-white);
+  --commuter-mode-bus: var(--color-orange-10);
+  --commuter-mode-bus-line: var(--color-orange-11);
+  --commuter-mode-on-bus: var(--color-white);
+  --commuter-mode-uv: var(--color-neutral-6);
+  --commuter-mode-uv-line: var(--color-neutral-8);
+  --commuter-mode-on-uv: var(--color-neutral-14);
+  --commuter-mode-ejeep: var(--color-neutral-2);
+  --commuter-mode-ejeep-line: var(--color-neutral-8);
+  --commuter-mode-on-ejeep: var(--color-neutral-11);
+  --commuter-mode-carousel: var(--color-red-10);
+  --commuter-mode-carousel-line: var(--color-red-11);
+  --commuter-mode-on-carousel: var(--color-white);
+  --commuter-mode-lrt-1: var(--color-light-rail-way-one-9);
+  --commuter-mode-lrt-1-line: var(--color-light-rail-way-one-10);
+  --commuter-mode-on-lrt-1: var(--color-white);
+  --commuter-mode-lrt-2: var(--color-light-rail-way-two-9);
+  --commuter-mode-lrt-2-line: var(--color-light-rail-way-two-10);
+  --commuter-mode-on-lrt-2: var(--color-white);
+  --commuter-mode-mrt-3: var(--color-metro-rail-way-three-8);
+  --commuter-mode-mrt-3-line: var(--color-metro-rail-way-three-11);
+  --commuter-mode-on-mrt-3: var(--color-neutral-14);
+  --commuter-mode-ferry: var(--color-ferry-8);
+  --commuter-mode-ferry-line: var(--color-ferry-9);
+  --commuter-mode-on-ferry: var(--color-white);
+
+  /* A signboard: painted wood and lettering, nearly the same by day and night. */
+  --commuter-sign-board: var(--color-taupe-14);
+  --commuter-sign-edge: var(--color-taupe-14);
+  --commuter-sign-green: var(--color-lime-8);
+  --commuter-sign-orange: var(--color-amber-8);
+  --commuter-sign-yellow: var(--color-yellow-6);
+
+  /* The two flat shapes behind a picture. */
+  --commuter-art-band: var(--color-parabrand-10);
+  --commuter-art-shape: var(--color-parabrand-6);
+
+  /* Para's logo, and Google's own three colours for its sign-in button, which are Google's to choose. */
+  --commuter-brand-logo: var(--color-parabrand-13);
+  --commuter-brand-google-surface: #ffffff;
+  --commuter-brand-google-line: #747775;
+  --commuter-brand-google-text: #1f1f1f;
+}
+
+/* In the light block's order. */
+[data-appearance='dark'] {
+  --commuter-surface-note: var(--color-parabrand-14);
+  --commuter-surface-edge: var(--color-taupe-10);
+  --commuter-end-start: var(--color-green-8);
+  --commuter-end-start-pale: var(--color-green-14);
+  --commuter-end-end: var(--color-red-7);
+  --commuter-end-end-pale: var(--color-red-14);
+  --commuter-end-on: var(--color-taupe-14);
+  --commuter-point-disc: var(--color-neutral-2);
+  --commuter-point-on-disc: var(--color-neutral-13);
+  --commuter-point-ring: var(--color-neutral-13);
+  --commuter-point-stop: var(--color-white);
+  --commuter-locator-me: var(--color-parabrand-7);
+  --commuter-locator-area: var(--color-parabrand-8);
+  --commuter-mode-jeep: var(--color-blue-10);
+  --commuter-mode-jeep-line: var(--color-blue-8);
+  --commuter-mode-on-jeep: var(--color-white);
+  --commuter-mode-bus: var(--color-orange-10);
+  --commuter-mode-bus-line: var(--color-orange-8);
+  --commuter-mode-on-bus: var(--color-white);
+  --commuter-mode-uv: var(--color-neutral-7);
+  --commuter-mode-uv-line: var(--color-neutral-7);
+  --commuter-mode-on-uv: var(--color-neutral-14);
+  --commuter-mode-ejeep: var(--color-neutral-5);
+  --commuter-mode-ejeep-line: var(--color-neutral-3);
+  --commuter-mode-on-ejeep: var(--color-neutral-11);
+  --commuter-mode-carousel: var(--color-red-10);
+  --commuter-mode-carousel-line: var(--color-red-7);
+  --commuter-mode-on-carousel: var(--color-white);
+  --commuter-mode-lrt-1: var(--color-light-rail-way-one-9);
+  --commuter-mode-lrt-1-line: var(--color-light-rail-way-one-7);
+  --commuter-mode-on-lrt-1: var(--color-white);
+  --commuter-mode-lrt-2: var(--color-light-rail-way-two-8);
+  --commuter-mode-lrt-2-line: var(--color-light-rail-way-two-6);
+  --commuter-mode-on-lrt-2: var(--color-white);
+  --commuter-mode-mrt-3: var(--color-metro-rail-way-three-9);
+  --commuter-mode-mrt-3-line: var(--color-metro-rail-way-three-8);
+  --commuter-mode-on-mrt-3: var(--color-neutral-14);
+  --commuter-mode-ferry: var(--color-ferry-8);
+  --commuter-mode-ferry-line: var(--color-ferry-6);
+  --commuter-mode-on-ferry: var(--color-white);
+  --commuter-sign-board: var(--color-taupe-14);
+  --commuter-sign-edge: var(--color-taupe-9);
+  --commuter-sign-green: var(--color-lime-8);
+  --commuter-sign-orange: var(--color-amber-8);
+  --commuter-sign-yellow: var(--color-yellow-6);
+  --commuter-art-band: var(--color-parabrand-11);
+  --commuter-art-shape: var(--color-parabrand-8);
+  --commuter-brand-logo: var(--color-parabrand-7);
+  --commuter-brand-google-surface: #131314;
+  --commuter-brand-google-line: #8e918f;
+  --commuter-brand-google-text: #e3e3e3;
+}
+
+@theme inline {
+  --color-commuter-surface-note: var(--commuter-surface-note);
+  --color-commuter-surface-edge: var(--commuter-surface-edge);
+  --color-commuter-end-start: var(--commuter-end-start);
+  --color-commuter-end-start-pale: var(--commuter-end-start-pale);
+  --color-commuter-end-end: var(--commuter-end-end);
+  --color-commuter-end-end-pale: var(--commuter-end-end-pale);
+  --color-commuter-end-on: var(--commuter-end-on);
+  --color-commuter-point-disc: var(--commuter-point-disc);
+  --color-commuter-point-on-disc: var(--commuter-point-on-disc);
+  --color-commuter-point-ring: var(--commuter-point-ring);
+  --color-commuter-point-stop: var(--commuter-point-stop);
+  --color-commuter-locator-me: var(--commuter-locator-me);
+  --color-commuter-locator-area: var(--commuter-locator-area);
+  --color-commuter-mode-jeep: var(--commuter-mode-jeep);
+  --color-commuter-mode-jeep-line: var(--commuter-mode-jeep-line);
+  --color-commuter-mode-on-jeep: var(--commuter-mode-on-jeep);
+  --color-commuter-mode-bus: var(--commuter-mode-bus);
+  --color-commuter-mode-bus-line: var(--commuter-mode-bus-line);
+  --color-commuter-mode-on-bus: var(--commuter-mode-on-bus);
+  --color-commuter-mode-uv: var(--commuter-mode-uv);
+  --color-commuter-mode-uv-line: var(--commuter-mode-uv-line);
+  --color-commuter-mode-on-uv: var(--commuter-mode-on-uv);
+  --color-commuter-mode-ejeep: var(--commuter-mode-ejeep);
+  --color-commuter-mode-ejeep-line: var(--commuter-mode-ejeep-line);
+  --color-commuter-mode-on-ejeep: var(--commuter-mode-on-ejeep);
+  --color-commuter-mode-carousel: var(--commuter-mode-carousel);
+  --color-commuter-mode-carousel-line: var(--commuter-mode-carousel-line);
+  --color-commuter-mode-on-carousel: var(--commuter-mode-on-carousel);
+  --color-commuter-mode-lrt-1: var(--commuter-mode-lrt-1);
+  --color-commuter-mode-lrt-1-line: var(--commuter-mode-lrt-1-line);
+  --color-commuter-mode-on-lrt-1: var(--commuter-mode-on-lrt-1);
+  --color-commuter-mode-lrt-2: var(--commuter-mode-lrt-2);
+  --color-commuter-mode-lrt-2-line: var(--commuter-mode-lrt-2-line);
+  --color-commuter-mode-on-lrt-2: var(--commuter-mode-on-lrt-2);
+  --color-commuter-mode-mrt-3: var(--commuter-mode-mrt-3);
+  --color-commuter-mode-mrt-3-line: var(--commuter-mode-mrt-3-line);
+  --color-commuter-mode-on-mrt-3: var(--commuter-mode-on-mrt-3);
+  --color-commuter-mode-ferry: var(--commuter-mode-ferry);
+  --color-commuter-mode-ferry-line: var(--commuter-mode-ferry-line);
+  --color-commuter-mode-on-ferry: var(--commuter-mode-on-ferry);
+  --color-commuter-sign-board: var(--commuter-sign-board);
+  --color-commuter-sign-edge: var(--commuter-sign-edge);
+  --color-commuter-sign-green: var(--commuter-sign-green);
+  --color-commuter-sign-orange: var(--commuter-sign-orange);
+  --color-commuter-sign-yellow: var(--commuter-sign-yellow);
+  --color-commuter-art-band: var(--commuter-art-band);
+  --color-commuter-art-shape: var(--commuter-art-shape);
+  --color-commuter-brand-logo: var(--commuter-brand-logo);
+  --color-commuter-brand-google-surface: var(--commuter-brand-google-surface);
+  --color-commuter-brand-google-line: var(--commuter-brand-google-line);
+  --color-commuter-brand-google-text: var(--commuter-brand-google-text);
+}

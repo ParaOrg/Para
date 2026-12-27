@@ -20,7 +20,7 @@ interface RideRowProps {
   onHighlight: (piece: number | null) => void;
 }
 
-/** One walk or ride of a recording, in the order they came (5457:8661). */
+/** One walk or ride of a recording, in the order they came (the studio's Figma, J3). */
 export function RideRow({
   stretch: { mode, piece, ride, metres, milliseconds, line },
   vehicle,
@@ -31,7 +31,7 @@ export function RideRow({
 }: RideRowProps) {
   const isRide = mode === 'ride';
   const name = isRide ? rideName(ride) : 'Walk';
-  const facts = onUse ? kilometres(metres) : `${kilometres(metres)} · ${duration(milliseconds)}`;
+  const facts = `${kilometres(metres)} · ${duration(milliseconds)}`;
   const light = isRide && onUse ? () => onHighlight(piece) : undefined;
   const dim = light && (() => onHighlight(null));
   return (
@@ -41,16 +41,19 @@ export function RideRow({
       onFocus={light}
       onBlur={dim}
       className={cn(
-        'flex h-11 items-center gap-2 rounded-xl border pr-1.5 pl-2.5',
-        isLit ? 'border-parabrand-11 bg-parabrand-3' : 'border-transparent bg-bg-surface-secondary',
+        isRide && onUse && line ? 'pr-1' : 'pr-3',
+        'flex min-h-10 items-center gap-2 rounded-xl border py-1 pl-3',
+        isLit
+          ? 'border-para-border-selected bg-para-surface-selected'
+          : 'border-transparent bg-para-surface-sunken',
       )}
     >
-      <span className="size-5 shrink-0 text-text-primary *:size-full">
+      <span className="size-5 shrink-0 text-para-text-primary *:size-full">
         {isRide ? <VehicleIcon vehicle={vehicle} /> : <WalkIcon />}
       </span>
-      <span className="flex min-w-0 flex-1 items-baseline gap-1.5 text-sm/5">
-        <span className="font-semibold text-text-primary">{name}</span>
-        <span className="text-text-tertiary">{facts}</span>
+      <span className="flex min-w-0 flex-1 items-baseline gap-2 text-sm/5">
+        <span className="font-semibold text-para-text-primary">{name}</span>
+        <span className="text-para-text-secondary">{facts}</span>
       </span>
       {isRide && onUse && line && (
         // Named with its ride, as several sit together; the visible word starts the name.
@@ -64,7 +67,9 @@ export function RideRow({
         />
       )}
       {!(isRide && line) && (
-        <span className="text-xs/4 text-text-tertiary">{isRide ? 'Too short' : 'Left out'}</span>
+        <span className="text-xs/4 text-para-text-secondary">
+          {isRide ? 'Too short' : 'Left out'}
+        </span>
       )}
     </li>
   );

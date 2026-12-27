@@ -63,7 +63,7 @@ const meta = {
   component: SignboardEditor,
   parameters: { layout: 'padded' },
   args: { direction: direction(['a.svg', 'b.svg']), onChanged: fn() },
-  decorators: [(Story) => <div className="w-[369px] bg-surface pt-4">{Story()}</div>],
+  decorators: [(Story) => <div className="w-[369px] bg-para-surface-default pt-4">{Story()}</div>],
 } satisfies Meta<typeof SignboardEditor>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -151,7 +151,7 @@ export const DroppingFiles: Story = {
     section.dispatchEvent(dragEvent('dragenter', svgFile, photo));
     await waitFor(() => expect(canvas.getByRole('heading')).toHaveTextContent('Drop SVG to add'));
     section.dispatchEvent(dragEvent('drop', svgFile, photo));
-    await expect(await canvas.findByRole('alert')).toHaveTextContent('skipped photo.png');
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('Skipped photo.png');
     await waitFor(() => expect(args.onChanged).toHaveBeenCalled());
     await expect(canvas.getAllByTestId('signboard-item')).toHaveLength(1);
     await expect(canvas.queryByText(/Drop SVG to add/)).toBeNull();

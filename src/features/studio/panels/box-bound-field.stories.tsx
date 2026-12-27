@@ -4,7 +4,6 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { BoxBoundField } from './box-bound-field';
 import { fitsItsWidth, SAMPLE_LONG, SAMPLE_SKIPPED } from './sample-directions';
-import { PANEL } from './sheet';
 import type { BoundPreview } from '../data/bound-preview';
 
 /** A bound every route by the box goes: nothing to say. */
@@ -22,7 +21,7 @@ const meta = {
   component: BoxBoundField,
   decorators: [
     (Story) => (
-      <div className={PANEL}>
+      <div className="w-full max-w-96 bg-para-surface-default p-4 font-sn-pro">
         <Story />
       </div>
     ),
@@ -88,7 +87,7 @@ export const OneLost: Story = {
     await expect(
       canvas.getByText("With this bound, 1 direction doesn't stop at Lagro."),
     ).toBeVisible();
-    await expect(canvas.getAllByText('Jeepney · Lagro to Philcoa')).toHaveLength(2);
+    await expect(canvas.getAllByText('Jeep · Lagro to Philcoa')).toHaveLength(2);
   },
 };
 
@@ -156,7 +155,7 @@ export const OwnEnd: Story = {
     await expect(
       canvas.getByText('This one starts or ends here, so it still stops.'),
     ).toBeVisible();
-    await expect(canvas.getByRole('listitem')).toHaveTextContent('Jeepney · Lagro to Philcoa');
+    await expect(canvas.getByRole('listitem')).toHaveTextContent('Jeep · Lagro to Philcoa');
   },
 };
 

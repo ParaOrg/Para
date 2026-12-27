@@ -30,8 +30,8 @@ interface Props {
   selection?: { selected: string | null; onSelect: (place: PickedPlace | null) => void };
   /** Called with the direction a row opens, and the colour its card wore: its trip wears the same. */
   onRoute: (v: Direction, livery: Livery) => void;
-  /** What the suites call each card and row (RouteCard): `near` on the idle sheet (NearbyRoutes). */
-  testId: 'chooser' | 'card' | 'near';
+  /** What the suites call each card and row (RouteCard). */
+  testId: 'chooser' | 'card';
 }
 
 /** The station a train card's directions leave, as its line's table codes it; null on the ferry or an unknown station. */

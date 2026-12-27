@@ -205,7 +205,7 @@ interface Props {
   isCovered?: boolean;
   /**
    * The map's loader (page-loader.ts): by default the page's own, which the public map's
-   * index.html draws from its first paint; the studio makes one (makeMapLoader), which MapView puts
+   * index.html draws from its first paint; the studio makes one (makeStudioMapLoader), which MapView puts
    * over the map. MapView shows how the opening goes on it and takes it away once the routes are
    * drawn. A page with none (the contributor page's) gets "Loading map…" and MapFailure. Called
    * once, as MapView first renders.

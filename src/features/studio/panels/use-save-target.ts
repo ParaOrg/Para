@@ -4,7 +4,9 @@ import { hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots'
 import { placeKey } from '@/features/routes/model/places';
 import { travelLine } from '@/features/routes/model/ride';
 import { directionLine, type DirectionRow } from '@/features/routes/model/routes';
+import { lineLength } from '@/shared/utils/geo';
 
+import { MODES } from './mode-labels';
 import type { Drawing } from '../drawing/use-drawing';
 
 /**
@@ -43,6 +45,8 @@ export function useSaveTarget(draw: Drawing, directions: DirectionRow[], hotspot
       from: hotspotLabel(from),
       to: hotspotLabel(to),
       backwards: travel[0] !== directionLine(v)[0],
+      metres: lineLength(travel),
+      mode: MODES.find(({ value }) => value === v.route.mode)?.label ?? v.route.mode,
     };
   }, [draw.picking?.direction, hotspots]);
 

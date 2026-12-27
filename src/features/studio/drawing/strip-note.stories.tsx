@@ -2,17 +2,27 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { sampleEntryPoints } from './entry-points-story-data';
-import { SAMPLE_POINTS, sampleDrawing } from './sample-drawing';
+import { missedSegment, RouterRefusal } from './router-misses';
+import { routedStretch, SAMPLE_POINTS, sampleDrawing } from './sample-drawing';
 import { StripNote } from './strip-note';
 
 const drawn = { controlPoints: SAMPLE_POINTS };
+/** The sample line's last stretch, left straight for `why`. */
+const missed = (why: Error) => ({
+  ...drawn,
+  segments: [
+    routedStretch(SAMPLE_POINTS[0], SAMPLE_POINTS[1]),
+    routedStretch(SAMPLE_POINTS[1], SAMPLE_POINTS[2]),
+    missedSegment(SAMPLE_POINTS[2], SAMPLE_POINTS[3], why),
+  ],
+});
 
 const meta = {
   title: 'Features/Studio/StripNote',
   component: StripNote,
   decorators: [
     (Story) => (
-      <div className="@container flex min-w-160 justify-center bg-surface-quaternary p-6">
+      <div className="@container flex min-w-160 justify-center bg-para-surface-pressed p-6">
         <Story />
       </div>
     ),
@@ -53,11 +63,80 @@ export const DrawToolHint: Story = {
   },
 };
 
+/** A hotspot's box with nothing drawn yet: where its first corner goes. */
+export const FirstCorner: Story = {
+  args: { draw: sampleDrawing({ area: { kind: 'hintuan', hotspotId: null } }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Click where the first corner goes.')).toBeVisible();
+  },
+};
+
 /** Move picked: a click adds nothing, and nothing is said. */
 export const NoHintInMove: Story = {
   args: { draw: sampleDrawing({ ...drawn, moving: true }) },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('draw-hint')).toBeNull();
+  },
+};
+
+/** The router did not answer: the stretch is straight, and can be asked for again. */
+export const RouterUnanswered: Story = {
+  args: { draw: sampleDrawing(missed(new Error('OSRM 503'))) },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Drawn straight: no answer from the router.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(args.draw.setStretches).toHaveBeenCalledWith([2], 'snapped');
+  },
+};
+
+/** The router did not answer, at phone width. */
+export const RouterUnansweredPhone: Story = {
+  args: RouterUnanswered.args,
+  decorators: [
+    (Story) => (
+      <div className="flex w-75 justify-center">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+/** The router refused the last point: it can be asked again, once a road is there. */
+export const RouterTooFar: Story = {
+  args: { draw: sampleDrawing(missed(new RouterRefusal('NoSegment', 'coordinate 1'))) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Drawn straight: too far from a road.')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Try again' })).toBeVisible();
+  },
+};
+
+/** The router has kept a stretch waiting for over a second (D11). */
+export const RouterSlow: Story = {
+  args: { draw: sampleDrawing({ ...drawn, snapping: 1 }) },
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByText('Finding the streets…', {}, { timeout: 3000 }),
+    ).toBeVisible();
+  },
+};
+
+/** No internet with Snap picked: what the next stretches will be (D11). */
+export const Offline: Story = {
+  beforeEach: () => {
+    const setOnline = (isOnline: boolean) => {
+      Object.defineProperty(navigator, 'onLine', { value: isOnline, configurable: true });
+    };
+    setOnline(false);
+    return () => {
+      setOnline(true);
+    };
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText('No internet. New stretches are straight for now.'),
+    ).toBeVisible();
   },
 };
 
@@ -112,7 +191,6 @@ export const FollowOffer: Story = {
 /** The next entry point waiting for its place beside the form, one selected meanwhile: the map's next click is not a move, so nothing is said of moving. */
 export const PlacingWithOneSelected: Story = {
   args: {
-    isBeside: true,
     draw: sampleDrawing({
       ...drawn,
       area: { kind: 'hintuan', hotspotId: null },
@@ -127,7 +205,6 @@ export const PlacingWithOneSelected: Story = {
 /** The same one selected with nothing waiting: how to move it. */
 export const EntryPointSelected: Story = {
   args: {
-    isBeside: true,
     draw: sampleDrawing({
       ...drawn,
       area: { kind: 'hintuan', hotspotId: null },

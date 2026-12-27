@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
 
 import { curveSegment } from '../../src/features/studio/drawing/curves.ts';
-import { handleFeatures } from '../../src/features/studio/drawing/draw-features.ts';
+import { handleFeatures } from '../../src/features/studio/drawing/handle-features.ts';
 import { handleDragHandlers } from '../../src/features/studio/drawing/draw-handle-drag.ts';
 import { lineBendHandlers } from '../../src/features/studio/drawing/draw-line-bend.ts';
 import { penHandlers } from '../../src/features/studio/drawing/draw-pen.ts';
@@ -933,7 +933,9 @@ test('the focus is never left on the page: placing, its Cancel, an add undone, t
   map.getCanvas = () => canvas;
   const { d, ids } = await stationDrawn([], map);
   await act(async () => d.now.entryPoints.startPlacing());
-  assert.equal(page.focused, 'entry-point-cancel');
+  // Cancel stands in Add's place, under the same id.
+  assert.equal(page.focused, 'entry-point-add');
+  page.focused = null;
   assert.equal(d.now.entryPoints.spoken, 'Tap the map to place it. Esc cancels.');
   await act(async () => d.now.entryPoints.stopPlacing());
   assert.equal(page.focused, 'entry-point-add');

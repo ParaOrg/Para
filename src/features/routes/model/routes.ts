@@ -74,8 +74,8 @@ export const LOOP_WORD = 'Ikot';
 
 /**
  * How far a loop's last point may stand from its first for the line to count
- * as closed, in metres: the tolerance loop-closing.ts already uses, and what
- * "Close the loop" closes to (0 m). 0021 cannot read geometry, so the save
+ * as closed, in metres: the tolerance loop-closing.ts already uses. A click
+ * on the start point closes to 0 m. 0021 cannot read geometry, so the save
  * and the publish check it, not the database.
  */
 export const LOOP_CLOSED_M = 15;

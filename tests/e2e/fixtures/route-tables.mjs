@@ -1,8 +1,8 @@
 // The studio's route tables (route, route_variant, route_stop, stop) for the database's stand-in
-// (lib/stand-ins.mjs), built at run time from the published map in this repo: public/data/index.v6.json
-// and public/data/lines/<id>.json. Nothing is read from the database to make them, and they hold
-// no contribution, account, contributor, draft or editor row: only routes, their directions and
-// hotspots, as the public map already carries them.
+// (lib/stand-ins.mjs), built at run time from one published map kept beside them (frozen-map.mjs),
+// the one the router's recorded answers fit. Nothing is read from the database to make them, and
+// they hold no contribution, account, contributor, draft or editor row: only routes, their
+// directions and hotspots, as the public map already carries them.
 //
 // Copied from the published map:
 //   route          id, signboard, long_name, mode, fare_note, head_stop_id, tail_stop_id, via,
@@ -30,12 +30,10 @@
 //                  SEGMENT_POINTS points, each starting where the one before ends, with a
 //                  control point at every cut, as the studio saves a routed line
 //
-// After a publish changes the lines, the router's recorded answers may need re-recording
-// (tests/e2e/README.md); a request with no recording fails the suite naming itself.
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+// A publish does not reach them. Moving them to a newer map means re-recording the router's
+// answers too (tests/e2e/README.md); a request with no recording fails the suite naming itself.
+import { frozenMap } from './frozen-map.mjs';
 
-const DATA = fileURLToPath(new URL('../../../public/data/', import.meta.url));
 /**
  * The lines the drawing suites use (lib/subject-line.mjs): the one they draw on, and the one
  * extend-test follows. Their overviews are left out, so the studio reads their full shapes and the
@@ -64,17 +62,9 @@ const drawingOf = (coordinates) => {
   return { control_points: controlPoints, segments };
 };
 
-/** The four tables, as rows the live tables hold, keyed by table name. */
-export const buildRouteTables = () => {
-  const index = JSON.parse(readFileSync(`${DATA}index.v6.json`, 'utf8'));
-  const lines = new Map(
-    readdirSync(`${DATA}lines`)
-      .filter((f) => f.endsWith('.json'))
-      .map((f) => {
-        const line = JSON.parse(readFileSync(`${DATA}lines/${f}`, 'utf8'));
-        return [line.id, line.shape];
-      }),
-  );
+/** The four tables of a map, the kept one unless given, as rows the live tables hold, by table name. */
+export const buildRouteTables = ({ index, lines: files } = frozenMap()) => {
+  const lines = new Map(files.map((line) => [line.id, line.shape]));
   const routes = new Map();
   for (const v of index.variants) {
     const r = v.route;

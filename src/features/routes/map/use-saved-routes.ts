@@ -375,8 +375,8 @@ export function useSavedRoutes<T extends Direction>(
 
   return {
     directions,
-    /** The directions whose full line has been read, on either map (`loadLine`). */
-    fullIds,
+    rows, // The directions as loaded: still while full lines come in, so a list measured on them is.
+    fullIds, // The directions whose full line has been read, on either map (`loadLine`).
     error,
     loading,
     reload,

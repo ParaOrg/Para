@@ -62,6 +62,12 @@ test("the route's facts are as stored until one of them, or an end, differs", ()
     assert.equal(areFactsAsStored({ ...asRoute, ...change }, route), false, JSON.stringify(change));
 });
 
+test("a new route's mode is a change only from the one it opened on", () => {
+  assert.equal(areFactsAsStored(facts, null), true);
+  assert.equal(areFactsAsStored({ ...facts, mode: 'bus' }, null, 'bus'), true);
+  assert.equal(areFactsAsStored(facts, null, 'bus'), false);
+});
+
 test('an ikot has no ends to differ, and a new route has nothing stored', () => {
   const ikot = { ...route, headHotspotId: null, tailHotspotId: null, isLoop: true };
   assert.equal(areFactsAsStored({ ...asRoute, isLoop: true }, ikot), true);

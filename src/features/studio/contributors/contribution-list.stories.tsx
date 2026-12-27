@@ -13,10 +13,10 @@ import {
 const meta = {
   title: 'Features/Studio/ContributionList',
   component: ContributionList,
-  args: { contributions: STORY_CONTRIBUTIONS, onOpen: fn(), onPoint: fn() },
+  args: { contributions: STORY_CONTRIBUTIONS, areStatesSaid: false, onOpen: fn(), onPoint: fn() },
   decorators: [
     (Story) => (
-      <div className="w-96 bg-bg-surface font-sn-pro">
+      <div className="w-96 bg-para-surface-raised p-4 font-sn-pro">
         <Story />
       </div>
     ),
@@ -43,14 +43,18 @@ export const PointedAt: Story = {
   },
 };
 
-/** Withdrawn, it waits for nothing; hidden and cut are said with its facts. */
+/** Under All: a withdrawn one waits for nothing, and one cut at six hours says so with its facts. */
 export const EveryState: Story = {
-  args: { contributions: [STORY_JEEP, STORY_CUT, STORY_HIDDEN, STORY_WITHDRAWN] },
+  args: {
+    contributions: [STORY_JEEP, STORY_CUT, STORY_HIDDEN, STORY_WITHDRAWN],
+    areStatesSaid: true,
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Withdrawn')).toBeVisible();
     await expect(canvas.getByText(/6h 00m · cut$/)).toBeVisible();
-    await expect(canvas.getByText(/ · hidden$/)).toBeVisible();
+    await expect(canvas.getByText('Hidden')).toBeVisible();
+    await expect(canvas.getAllByText('Waiting')).toHaveLength(2);
   },
 };
 
