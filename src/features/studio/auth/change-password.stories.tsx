@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import { motionAtRest } from '@/shared/utils/motion-at-rest';
+
 import { ChangePassword } from './change-password';
 
 /**
@@ -8,7 +10,9 @@ import { ChangePassword } from './change-password';
  * Storybook runs only after the play has begun (install-prompt.stories.tsx).
  */
 async function openDialog(canvasElement: HTMLElement) {
-  return within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+  await motionAtRest(dialog);
+  return within(dialog);
 }
 
 /** Escape as the browser answers it: a scripted keypress is untrusted, so the play sends `cancel`. */

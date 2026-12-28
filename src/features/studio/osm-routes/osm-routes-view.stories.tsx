@@ -4,6 +4,7 @@ import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { createQueryClient } from '@/shared/lib/query-client';
+import { motionAtRest } from '@/shared/utils/motion-at-rest';
 
 import type { DrawnState } from './osm-in-para';
 import type { OsmRouteIndex, OsmRouteKind, OsmRouteSummary } from './osm-route-schema';
@@ -271,6 +272,7 @@ export const InParaFailed: Story = {
       await expect(args.drawnState.onRetry).toHaveBeenCalled();
     // The In Para facet says it too, with its own Try again.
     await userEvent.click(canvas.getByRole('button', { name: 'In Para: No' }));
+    await motionAtRest(canvasElement);
     await expect(canvas.getByText('Couldn’t read which routes are in Para.')).toBeVisible();
   },
 };

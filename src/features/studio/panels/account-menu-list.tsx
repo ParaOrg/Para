@@ -1,6 +1,9 @@
 import { useId, type KeyboardEvent, type Ref } from 'react';
 
+import { cn } from '@/shared/utils/cn';
+
 import { AccountMenuItem } from './account-menu-item';
+import { MENU_ARRIVAL } from '../common/menu-look';
 
 interface AccountMenuListProps {
   ref: Ref<HTMLDivElement>;
@@ -51,7 +54,10 @@ export function AccountMenuList({
       tabIndex={-1}
       aria-labelledby={headerId}
       onKeyDown={onKeyDown}
-      className="absolute inset-x-4 top-full z-10 mt-2 flex flex-col rounded-2xl bg-para-surface-default p-1 shadow-large @bar-wide:left-auto @bar-wide:w-70"
+      className={cn(
+        MENU_ARRIVAL,
+        'absolute inset-x-4 top-full z-10 mt-2 flex flex-col rounded-2xl bg-para-surface-default p-1 shadow-large @bar-wide:left-auto @bar-wide:w-70',
+      )}
     >
       <div id={headerId} className="flex flex-col gap-0.5 px-3 py-2.5 font-sn-pro">
         <p className="text-xs/4 font-medium text-para-text-secondary">Signed in as</p>

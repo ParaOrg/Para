@@ -58,7 +58,7 @@ export function Sheet({
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         tabIndex={-1}
-        className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-1.5rem)] flex-col rounded-t-4xl bg-surface text-content-primary shadow-bottom-sheet-top-shadow outline-none"
+        className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-1.5rem)] flex-col rounded-t-4xl bg-surface text-content-primary shadow-bottom-sheet-top-shadow transition-[translate] duration-gentle ease-enter outline-none motion-reduce:transition-none starting:translate-y-full"
       >
         <div
           aria-hidden

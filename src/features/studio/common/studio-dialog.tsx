@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useState,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -33,6 +34,16 @@ const PLACE = {
     SHEET +
     ' sm:top-auto sm:right-(--beside-right) sm:bottom-(--beside-bottom) sm:left-(--beside-left) sm:m-0 sm:max-h-(--beside-room) sm:w-90 sm:p-4',
 } satisfies Record<string, string>;
+
+/** How a window arrives: a phone's sheet slides up, and a card grows into its place as it fades in. */
+const ARRIVAL_TIME =
+  'transition-[translate,scale,opacity] duration-gentle ease-enter motion-reduce:transition-none ';
+const SHEET_ARRIVAL =
+  ARRIVAL_TIME + 'max-sm:starting:translate-y-full sm:starting:scale-95 sm:starting:opacity-0';
+const CARD_ARRIVAL = ARRIVAL_TIME + 'starting:scale-95 starting:opacity-0';
+/** The dimmed page behind fades with it. */
+const DIM_ARRIVAL =
+  'backdrop:transition-opacity backdrop:duration-gentle backdrop:ease-enter motion-reduce:backdrop:transition-none starting:backdrop:opacity-0';
 
 interface StudioDialogProps {
   /** The id of the dialog's heading, its accessible name. */
@@ -81,6 +92,13 @@ export function StudioDialog({
 
   usePressOutside(dialogRef, place === 'question' ? onDismiss : undefined);
 
+  // At the front door the window is the page itself, and one that takes another's place stands
+  // where that one stood: neither arrives, or the page behind would brighten and dim again. The one
+  // before is still up while this one is first drawn. A question comes on top of a window.
+  const [isTakingOver] = useState(() => document.querySelector('dialog:modal') !== null);
+  const isFrontDoor = !isDimmed && place === 'card';
+  const isArriving = place === 'question' || !(isFrontDoor || isTakingOver);
+
   // Escape is the dialog's own cancel: the panel decides whether it closes.
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     event.preventDefault();
@@ -113,6 +131,8 @@ export function StudioDialog({
         'pointer-events-auto overflow-y-auto overscroll-contain bg-para-surface-default font-sn-pro text-para-text-primary shadow-large outline-none',
         isDimmed ? 'backdrop:bg-para-surface-scrim/50' : 'backdrop:bg-transparent',
         PLACE[place],
+        isArriving && (place === 'question' ? CARD_ARRIVAL : SHEET_ARRIVAL),
+        isArriving && isDimmed && DIM_ARRIVAL,
       )}
     >
       {place !== 'question' && (

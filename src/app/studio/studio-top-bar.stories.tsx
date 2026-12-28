@@ -6,6 +6,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import { AccountMenu, StudioSearch } from '@/features/studio';
 import { cn } from '@/shared/utils/cn';
+import { motionAtRest } from '@/shared/utils/motion-at-rest';
 
 import { StudioTopBar } from './studio-top-bar';
 
@@ -78,7 +79,9 @@ export const AccountMenuOpen: Story = {
     const canvas = within(canvasElement);
     const button = canvas.getByRole('button', { name: 'Account, villanueva.sam@example.com' });
     await userEvent.click(button);
-    const menu = (await canvas.findByRole('menu')).getBoundingClientRect();
+    const opened = await canvas.findByRole('menu');
+    await motionAtRest(opened);
+    const menu = opened.getBoundingClientRect();
     const bar = canvas.getByRole('banner').getBoundingClientRect();
     await expect(Math.round(menu.top - bar.bottom)).toBe(8);
     await expect(Math.round(menu.right)).toBe(Math.round(button.getBoundingClientRect().right));
@@ -125,7 +128,9 @@ export const PhoneViewsMenuOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Studio view, Playground' }));
-    await expect(await canvas.findByRole('menu', { name: 'Studio view' })).toBeVisible();
+    const menu = await canvas.findByRole('menu', { name: 'Studio view' });
+    await motionAtRest(menu);
+    await expect(menu).toBeVisible();
   },
 };
 
@@ -138,7 +143,9 @@ export const PhoneAccountMenuOpen: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Account, villanueva.sam@example.com' }),
     );
-    const menu = (await canvas.findByRole('menu')).getBoundingClientRect();
+    const opened = await canvas.findByRole('menu');
+    await motionAtRest(opened);
+    const menu = opened.getBoundingClientRect();
     const bar = canvas.getByRole('banner').getBoundingClientRect();
     await expect(Math.round(menu.left - bar.left)).toBe(16);
     await expect(Math.round(bar.right - menu.right)).toBe(16);

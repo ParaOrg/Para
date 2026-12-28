@@ -3,6 +3,7 @@ import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/tes
 
 import type { DirectionDrawing, RouteRow } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
+import { motionAtRest } from '@/shared/utils/motion-at-rest';
 
 import { DrawToolbar } from './draw-toolbar';
 import { sampleStation, sampleEntryPoints, STATION_RING } from './entry-points-story-data';
@@ -630,6 +631,7 @@ export const ConfirmDiscardHotspot: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
+    await motionAtRest(canvasElement);
     await expect(canvas.getByText('Discard this hotspot?')).toBeVisible();
   },
 };
@@ -639,6 +641,7 @@ export const ConfirmDiscard: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
+    await motionAtRest(canvasElement);
     await expect(canvas.getByText('Discard this route?')).toBeVisible();
     // While ✕ asks, Ctrl/⌘+Enter must not save what is about to be thrown away.
     await userEvent.keyboard('{Control>}{Enter}{/Control}');
@@ -658,7 +661,9 @@ export const KeysBehindADialog: Story = {
   play: async ({ canvas, args: { draw } }) => {
     await settled();
     await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
-    await expect(canvas.getByRole('dialog')).toBeVisible();
+    const dialog = canvas.getByRole('dialog');
+    await motionAtRest(dialog);
+    await expect(dialog).toBeVisible();
     await userEvent.keyboard('{Delete}{Control>}z{/Control}{Control>}y{/Control}vsdf{Escape}');
     for (const act of [draw.deleteSelected, draw.undo, draw.redo, draw.setMoving, draw.setFreehand])
       await expect(act).not.toHaveBeenCalled();
