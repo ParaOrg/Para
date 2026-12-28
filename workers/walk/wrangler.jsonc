@@ -1,0 +1,25 @@
+// The walking service: osrm-routed with Para's walk graph, in a container per Durable Object
+// (README.md). Deployed only from GitHub Actions (.github/workflows/deploy-walk.yml), which first
+// builds the graph into ./graph; nothing deploys it from a PC.
+{
+  "name": "para-walk",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // A Worker with containers gets no preview addresses.
+  "preview_urls": false,
+  // Nothing about a walk is logged (the plan, section 5: Privacy).
+  "observability": { "enabled": false },
+  "containers": [
+    {
+      "class_name": "Walker",
+      "scheduling_policy": "durable_object",
+      // The graph is the build context, so the image holds it and nothing else of the repo.
+      "images": { "osrm": { "dockerfile": "./Dockerfile", "build_context": "./graph" } },
+      // The container's own logs are off too.
+      "observability": { "enabled": false },
+    },
+  ],
+  "durable_objects": { "bindings": [{ "name": "WALKERS", "class_name": "Walker" }] },
+  "exports": { "Walker": { "type": "durable-object", "storage": "sqlite" } },
+}

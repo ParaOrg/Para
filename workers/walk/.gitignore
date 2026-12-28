@@ -1,0 +1,2 @@
+# The walk graph, built by scripts/router/build-graph.sh before a deploy.
+graph/
