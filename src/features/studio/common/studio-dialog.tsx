@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useState,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -41,8 +42,8 @@ const SHEET_ARRIVAL =
   ARRIVAL_TIME + 'max-sm:starting:translate-y-full sm:starting:scale-95 sm:starting:opacity-0';
 const CARD_ARRIVAL = ARRIVAL_TIME + 'starting:scale-95 starting:opacity-0';
 /** The dimmed page behind fades with it. */
-const DIMMED =
-  'backdrop:bg-para-surface-scrim/50 backdrop:transition-opacity backdrop:duration-gentle backdrop:ease-enter motion-reduce:backdrop:transition-none starting:backdrop:opacity-0';
+const DIM_ARRIVAL =
+  'backdrop:transition-opacity backdrop:duration-gentle backdrop:ease-enter motion-reduce:backdrop:transition-none starting:backdrop:opacity-0';
 
 interface StudioDialogProps {
   /** The id of the dialog's heading, its accessible name. */
@@ -90,7 +91,13 @@ export function StudioDialog({
   useEffect(() => startsAtRef?.current?.focus(), [startsAtRef]);
 
   usePressOutside(dialogRef, place === 'question' ? onDismiss : undefined);
+
+  // At the front door the window is the page itself, and one that takes another's place stands
+  // where that one stood: neither arrives, or the page behind would brighten and dim again. The one
+  // before is still up while this one is first drawn. A question comes on top of a window.
+  const [isTakingOver] = useState(() => document.querySelector('dialog:modal') !== null);
   const isFrontDoor = !isDimmed && place === 'card';
+  const isArriving = place === 'question' || !(isFrontDoor || isTakingOver);
 
   // Escape is the dialog's own cancel: the panel decides whether it closes.
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
@@ -122,10 +129,10 @@ export function StudioDialog({
       className={cn(
         // Opened from the toolbar, whose bar lets presses through to the map.
         'pointer-events-auto overflow-y-auto overscroll-contain bg-para-surface-default font-sn-pro text-para-text-primary shadow-large outline-none',
-        isDimmed ? DIMMED : 'backdrop:bg-transparent',
+        isDimmed ? 'backdrop:bg-para-surface-scrim/50' : 'backdrop:bg-transparent',
         PLACE[place],
-        // At the front door the window is the page itself: it is there from the start.
-        !isFrontDoor && (place === 'question' ? CARD_ARRIVAL : SHEET_ARRIVAL),
+        isArriving && (place === 'question' ? CARD_ARRIVAL : SHEET_ARRIVAL),
+        isArriving && isDimmed && DIM_ARRIVAL,
       )}
     >
       {place !== 'question' && (
