@@ -4,10 +4,10 @@ import { useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { BASEMAPS, type Basemap } from '@/features/routes/map/basemap';
 import { BASEMAP_THUMBNAILS } from '@/features/routes/map/basemap-thumbnails';
 import type { LabelsPlace } from '@/features/routes/map/location-labels';
-import { coarse } from '@/features/routes/map/map-view';
 import type { CommuterWhere } from '@/features/routes/model/loop-tip';
 import type { Turn } from '@/shared/hooks/commit-turn';
 import type { Snap } from '@/shared/ui/sheet-gesture';
+import { isCoarsePointer } from '@/shared/utils/coarse-pointer';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { gazeSubjects, type Picks } from './dot-gaze';
@@ -93,7 +93,7 @@ export function CommuterLocation({
   onFollowingChange,
   isInUse = true,
 }: Props) {
-  const locator = useLocator(map, { compass: coarse, snap, offset, cameraTurn });
+  const locator = useLocator(map, { compass: isCoarsePointer, snap, offset, cameraTurn });
   // Asks for the location, or brings the camera back to the commuter, as the button's first taps
   // do; never its compass step, which a row reading "Turn on location" does not promise.
   const { mode, tap, look } = locator;

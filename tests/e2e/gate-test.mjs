@@ -86,6 +86,39 @@ check(
 await page.getByRole('button', { name: 'Cancel' }).click();
 await discardDrawing(page);
 
+// The workshop is fetched behind the door: without it the door still opens, and past the door its
+// absence is the error screen, whose Try again brings the studio once the signal is back.
+const WORKSHOP_ROOM = /\/workshop-room\.tsx/;
+await page.route(WORKSHOP_ROOM, (route) => route.abort());
+await page.goto(`${BASE}/studio/`, { waitUntil: 'load' });
+check(
+  'the door opens with the workshop unreachable',
+  await page
+    .getByText('Studio sign in')
+    .waitFor({ timeout: 15000 })
+    .then(() => true)
+    .catch(() => false),
+);
+await page.goto(`${BASE}/studio/?e2e=1`, { waitUntil: 'load' });
+const tryAgain = page.getByRole('button', { name: 'Try again' });
+check(
+  '  past the door, that is the error screen',
+  await tryAgain
+    .waitFor({ timeout: 15000 })
+    .then(() => true)
+    .catch(() => false),
+);
+await page.unroute(WORKSHOP_ROOM);
+await tryAgain.click();
+check(
+  '  and Try again brings the studio back',
+  await page
+    .getByRole('button', { name: 'New route, terminal or hintuan' })
+    .waitFor({ timeout: 30000 })
+    .then(() => true)
+    .catch(() => false),
+);
+
 // 3. An auth result arriving at / goes to /studio/ untouched.
 await page.goto(`${BASE}/?type=recovery&probe=1#frag=2`, { waitUntil: 'load' });
 await page.waitForURL(/\/studio\//, { timeout: 10000 }).catch(() => {});

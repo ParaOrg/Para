@@ -52,6 +52,17 @@ const WHATS_NEW =
 const RECORDING_PINS =
   /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](round-pin|trail-(end|flag|label)-image)|geo[\\/]near-place)\.ts$/;
 
+// What two chunks import that stays out of `basics` and `shared` all the same: each has a chunk of
+// its own, or comes with the lazy parts that need it (see the groups below).
+const KEPT_APART =
+  /[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|entrance|entrances-shown|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|entry-point-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]cards[\\/](entrances-when-marked|entrance-(marks|sign(-image|-svg)?))\.tsx?$|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/]((contributor|editor)-location\.tsx|(index|location-permission)\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/;
+const isKeptApart = (id: string): boolean =>
+  [ROUTE_CARDS, WHATS_NEW, RECORDING_PINS, KEPT_APART].some((group) => group.test(id));
+
+// The parts that need no map: the design system, src/shared and the pages' stylesheets.
+const BASICS =
+  /[\\/]src[\\/]((design-system|shared)[\\/]|styles[\\/]global\.css)|[\\/]maplibre-gl[\\/]dist[\\/]maplibre-gl\.css$/;
+
 // What hears a page's failures (.scratch/error-reports): a chunk of its own, `error-reports`, that
 // runs before the page's other chunks (see the groups below). hosts.ts is the Worker's, which both
 // sides read a host's channel with. Vite's modulepreload polyfill is with them: every page's script
@@ -132,6 +143,13 @@ export default defineConfig({
     // and the contributors' field test at /contribute/. Each HTML file is its own
     // entry point with its own <head>.
     rolldownOptions: {
+      // The studio's index.ts only passes names on. Without this, the sign-in that asks it for one
+      // brings every module behind it, the whole workshop, into the page's first load.
+      treeshake: {
+        moduleSideEffects: [
+          { test: /[\\/]features[\\/]studio[\\/]index\.ts$/, sideEffects: false },
+        ],
+      },
       input: {
         'public-map': 'index.html',
         studio: 'studio/index.html',
@@ -160,8 +178,8 @@ export default defineConfig({
       //    workbox-window; left to the shared group, it would bring our code
       //    and React into the worker.
       //  - maplibre: maplibre-gl.mjs, its page's JavaScript. Not its
-      //    stylesheet, which stays with the shared code's CSS
-      //    (shared-*.css), ahead of global.css's safe-area overrides of its
+      //    stylesheet, which stays with the pages' own
+      //    (basics-*.css), ahead of global.css's safe-area overrides of its
       //    corners, which must come after it to win; and not the worker's
       //    file, which would bring it all into the worker.
       //  - react: react, react-dom and scheduler.
@@ -301,17 +319,16 @@ export default defineConfig({
               test: /[\\/]src[\\/]features[\\/]contribute[\\/]api[\\/](env|contribute-config|contribute-client|require-client|upload-problem|account-problem)\.ts$/,
               priority: 1,
             },
+            //  - basics: what `shared` would take that needs no map (BASICS), with the pages'
+            //    stylesheet and MapLibre's ahead of it. The studio's sign-in draws with these
+            //    alone: in `shared` they would bring it the map's code and MapLibre's.
             {
-              name: 'shared',
+              name: 'basics',
               minShareCount: 2,
-              test: (id: string) =>
-                !ROUTE_CARDS.test(id) &&
-                !WHATS_NEW.test(id) &&
-                !RECORDING_PINS.test(id) &&
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|entrance|entrances-shown|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|entry-point-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]cards[\\/](entrances-when-marked|entrance-(marks|sign(-image|-svg)?))\.tsx?$|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/]((contributor|editor)-location\.tsx|(index|location-permission)\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
-                  id,
-                ),
+              priority: 1,
+              test: (id: string) => BASICS.test(id) && !isKeptApart(id),
             },
+            { name: 'shared', minShareCount: 2, test: (id: string) => !isKeptApart(id) },
             //  - route-cards: what the public map and the studio's Playground both keep of
             //    the route cards (ROUTE_CARDS). In `shared` they would count against the public
             //    page's opening budget for code it already carried in its own chunk, as

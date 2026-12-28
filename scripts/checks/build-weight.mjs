@@ -68,14 +68,24 @@ export const GROUPS = [
     packages: ['zod'],
     holds: 'zod alone, and imports none of our code',
   },
-  // From maplibre-gl, its stylesheet and the worker's address (map-view.tsx);
-  // its JavaScript here would be over the ceiling.
+  // The parts that need no map: the design system, src/shared and the pages' stylesheet, with
+  // maplibre-gl's own stylesheet ahead of it. Apart from `shared`, so the studio's sign-in opens
+  // without the map's code. 14.8 kB gzipped on 2026-12-28.
   {
-    name: 'shared',
-    maxGzKb: 80,
+    name: 'basics',
+    maxGzKb: 18,
     vendor: false,
     packages: ['maplibre-gl'],
-    holds: 'our shared code and no package but maplibre-gl',
+    only: /\/src\/(design-system|shared|styles)\/|\/maplibre-gl\.css$/,
+    holds: "the design system, src/shared and the pages' stylesheets alone",
+  },
+  // The map's code. 60.8 kB gzipped on 2026-12-28, once `basics` left it.
+  {
+    name: 'shared',
+    maxGzKb: 66,
+    vendor: false,
+    packages: [],
+    holds: 'our shared code and no package',
   },
 ];
 

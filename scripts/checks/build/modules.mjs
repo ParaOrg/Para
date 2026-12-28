@@ -114,6 +114,32 @@ export function proveModules(build, check) {
     studioModules.includes(OSM_ROUTES_PAGE) && !studioFirstLoad.includes(OSM_ROUTES_PAGE),
   );
 
+  // Signing in to the studio needs neither the map nor a tool: the workshop is a chunk of its own
+  // (lazy-workshop-room.tsx), fetched behind the door. One import of a tool or of the map by the
+  // door's files, or a chunk group in vite.config.ts that holds both, would bring them back. (The
+  // page's head still asks ahead for the map's dressings, 2 kB, which no import here shows.)
+  const WORKSHOP = 'src/app/studio/workshop.tsx';
+  const DOOR_AREAS = [
+    'src/app/studio/',
+    'src/features/studio/auth/',
+    'src/features/studio/common/',
+    'src/features/studio/data/',
+    'src/shared/',
+    'src/design-system/',
+    'src/styles/',
+    'workers/site/src/hosts.ts',
+  ];
+  const doorFiles = build.chunksOf('studio/index.html', { isStaticOnly: true });
+  const doorStrays = [
+    ...studioFirstLoad.filter((m) => m === WORKSHOP || !DOOR_AREAS.some((a) => m.startsWith(a))),
+    ...build.packageModules(doorFiles.filter((f) => /\/maplibre/.test('/' + f))),
+  ];
+  check(
+    "the studio's door opens without the workshop, a tool, the map or MapLibre",
+    studioModules.includes(WORKSHOP) && doorStrays.length === 0,
+    doorStrays.slice(0, 5).join(', '),
+  );
+
   // The contributors' page (contribute/index.html) is a third front door. The
   // public page loads none of its code (leakedModules above already fails any
   // module outside PUBLIC_AREAS; this names it), and it loads none of the

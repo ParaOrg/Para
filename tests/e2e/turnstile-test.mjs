@@ -49,8 +49,12 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 
 let scriptLoads = 0;
-await page.route(/^https:\/\/challenges\.cloudflare\.com\//, (route) => {
+/** Lets Cloudflare's script through: kept back until the form is seen waiting for its check. */
+let letScriptIn;
+const scriptMayCome = new Promise((resolve) => (letScriptIn = resolve));
+await page.route(/^https:\/\/challenges\.cloudflare\.com\//, async (route) => {
   scriptLoads += 1;
+  await scriptMayCome;
   return route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_TURNSTILE });
 });
 
@@ -136,12 +140,13 @@ await page.route(/^https:\/\/[^/]+\.supabase\.co\//, async (route) => {
   return json(200, {});
 });
 
-await page.goto(`${BASE}/studio/`, { waitUntil: 'load' });
+await page.goto(`${BASE}/studio/`, { waitUntil: 'domcontentloaded' });
 await page.getByText('Studio sign in').waitFor({ timeout: 30000 });
 const signIn = page.locator('button[type="submit"]');
 await page.getByRole('textbox', { name: 'Email', exact: true }).fill(EMAIL);
 await page.getByLabel('Password', { exact: true }).fill('wrong');
 check('Sign in waits for the check before it can be pressed', await signIn.isDisabled());
+letScriptIn();
 await page.getByText(/Turnstile stand-in w1/).waitFor();
 await page.waitForFunction(() => !document.querySelector('button[type="submit"]')?.disabled);
 check(

@@ -353,11 +353,11 @@ flowchart TD
   features_studio --> features_studio_settings
   features_studio --> features_studio_signboards
   features_studio_auth --> design_system_primitives
-  features_studio_auth --> features_routes_map
   features_studio_auth --> features_studio_common
   features_studio_auth --> features_studio_data
   features_studio_auth --> shared_lib
   features_studio_auth --> shared_ui
+  features_studio_auth --> shared_utils
   features_studio_common --> design_system_primitives
   features_studio_common --> features_routes_cards
   features_studio_common --> features_routes_map
@@ -537,7 +537,7 @@ flowchart TD
 | `features/routes/published` | `features/routes/model` |
 | `features/routes/search` | `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `shared/ui`, `shared/utils` |
 | `features/studio` | `features/studio/auth`, `features/studio/common`, `features/studio/contributors`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `features/studio/old-para-routes`, `features/studio/osm-routes`, `features/studio/panels`, `features/studio/public-view`, `features/studio/settings`, `features/studio/signboards` |
-| `features/studio/auth` | `design-system/primitives`, `features/routes/map`, `features/studio/common`, `features/studio/data`, `shared/lib`, `shared/ui` |
+| `features/studio/auth` | `design-system/primitives`, `features/studio/common`, `features/studio/data`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/studio/common` | `design-system/primitives`, `features/routes/cards`, `features/routes/map`, `features/routes/model`, `features/studio/contributors`, `features/studio/drawing`, `features/studio/panels`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/studio/contributors` | `design-system/foundation`, `design-system/primitives`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/common`, `features/studio/data`, `features/studio/drawing`, `features/studio/panels`, `features/studio/strip`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/studio/data` | `features/routes/geo`, `features/routes/model`, `features/routes/published`, `features/routes/search`, `features/studio/auth`, `shared/types`, `shared/utils` |
