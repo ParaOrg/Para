@@ -44,6 +44,7 @@ type Story = StoryObj<typeof meta>;
 async function openFacet(canvas: ReturnType<typeof within>, facet: string): Promise<void> {
   await userEvent.click(canvas.getByRole('button', { name: 'Filter' }));
   await userEvent.click(canvas.getByRole('button', { name: facet }));
+  await motionAtRest(document.body);
 }
 
 /** Nothing filtered: no chips and no Clear filters; Filter opens its card on the facets. */
