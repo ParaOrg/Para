@@ -116,9 +116,12 @@ const placedOf = (canvasElement: HTMLElement) => {
 /** It opens as tall as it is, its last row in sight, and the map with the ride in sight over it. */
 export const WholeCard: Story = {
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(placedOf(canvasElement).topPx).toBeGreaterThan(852 / 3));
-    const { lastPx, mapPx } = placedOf(canvasElement);
-    await expect(lastPx).toBeLessThanOrEqual(mapPx);
+    // Waited for together: a fare that comes late adds a line, and the sheet glides up to hold it.
+    await waitFor(() => {
+      const { topPx, lastPx, mapPx } = placedOf(canvasElement);
+      expect(topPx).toBeGreaterThan(852 / 3);
+      expect(lastPx).toBeLessThanOrEqual(mapPx);
+    });
   },
 };
 
