@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
 
+import { motionAtRest } from '@/shared/utils/motion-at-rest';
+
 import { AuthDialogs } from './auth-dialogs';
 
 /**
@@ -8,7 +10,9 @@ import { AuthDialogs } from './auth-dialogs';
  * Storybook runs only after the play has begun (install-prompt.stories.tsx).
  */
 async function openDialog(canvasElement: HTMLElement) {
-  return within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+  await motionAtRest(dialog);
+  return within(dialog);
 }
 
 const meta = {

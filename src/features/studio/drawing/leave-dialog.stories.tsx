@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import { motionAtRest } from '@/shared/utils/motion-at-rest';
+
 import { LeaveDialog } from './leave-dialog';
 import { leaveWords } from './leave-words';
 
@@ -28,6 +30,7 @@ export const NewRoute: Story = {
     const dialog = within(
       await within(canvasElement).findByRole('dialog', { name: 'Discard this route?' }),
     );
+    await motionAtRest(canvasElement);
     await expect(dialog.getByText('7 points and 2.6 km, not saved yet.')).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: 'Save as draft' }));
     await expect(args.onSave).toHaveBeenCalledOnce();
@@ -47,6 +50,7 @@ export const TooShortToSave: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('dialog', { name: 'Discard this route?' });
+    await motionAtRest(canvasElement);
     await expect(canvas.getByText('1 point, not saved yet.')).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Save as draft' })).toBeNull();
   },

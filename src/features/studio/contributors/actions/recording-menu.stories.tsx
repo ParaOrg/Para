@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import { motionAtRest } from '@/shared/utils/motion-at-rest';
+
 import { RecordingMenu } from './recording-menu';
 import type { PhoneRead } from '../phone-words';
 
@@ -20,6 +22,7 @@ const BLOCKED: PhoneRead = {
 
 const open: Story['play'] = async ({ canvasElement }) => {
   await userEvent.click(within(canvasElement).getByRole('button', { name: 'More' }));
+  await motionAtRest(canvasElement);
 };
 
 const meta = {

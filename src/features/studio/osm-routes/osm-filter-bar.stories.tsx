@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import { motionAtRest } from '@/shared/utils/motion-at-rest';
+
 import type { FacetCounts } from './osm-facet-counts';
 import { OsmFilterBar } from './osm-filter-bar';
 import { DEFAULT_QUERY } from './osm-table-query';
@@ -50,6 +52,7 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('button', { name: 'Clear filters' })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Filter' }));
+    await motionAtRest(canvasElement);
     await expect(canvas.getByRole('group', { name: 'Filter by' })).toBeVisible();
   },
 };

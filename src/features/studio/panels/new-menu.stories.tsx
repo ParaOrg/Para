@@ -3,6 +3,8 @@ import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
+import { motionAtRest } from '@/shared/utils/motion-at-rest';
+
 import { NewMenu } from './new-menu';
 
 const meta = {
@@ -167,6 +169,7 @@ export const Phone: Story = {
       await expect(trigger).toHaveFocus();
       await userEvent.click(trigger);
     }
+    await motionAtRest(canvasElement);
     await expect(canvas.getByRole('menu')).toBeVisible();
   },
 };
