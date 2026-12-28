@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { BASEMAPS } from '@/features/routes/map/basemap';
 import { BASEMAP_THUMBNAILS } from '@/features/routes/map/basemap-thumbnails';
-import { coarse } from '@/features/routes/map/map-view';
+import { isCoarsePointer } from '@/shared/utils/coarse-pointer';
 
 import { keepLastKnown, readLastKnown, type LastKnown } from './last-known';
 import { LastKnownDot } from './last-known-dot';
@@ -89,7 +89,7 @@ export function ContributorLocation({
   remembersLastPlace = false,
 }: ContributorLocationProps) {
   const offset = () => clearOfBars(map);
-  const locator = useLocator(map, { compass: coarse, snap: 'low', offset });
+  const locator = useLocator(map, { compass: isCoarsePointer, snap: 'low', offset });
   const { mood, face, beat, poke } = useLocatorMood(locator);
   const { tap, status, camera, fix } = locator;
 

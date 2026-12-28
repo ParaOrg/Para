@@ -81,7 +81,7 @@ test("the worker's two imports have groups to themselves, ahead of the page's Ma
   assert.equal(groupOf('\0vite/preload-helper.js'), 'vite-preload');
   assert.equal(groupOf(dist('maplibre-gl.mjs')), 'maplibre');
   // An entry of its own: in `maplibre` it would bring the page's MapLibre
-  // into the worker. And the stylesheet stays with global.css's (shared-*.css).
+  // into the worker. And the stylesheet stays with global.css's (basics-*.css).
   assert.equal(groupOf(dist('maplibre-gl-worker.mjs')), null);
   assert.equal(groupOf(dist('maplibre-gl.css')), null);
   assert.equal(groupOf(dist('maplibre-gl-worker.mjs') + '?worker&url'), null);
@@ -116,7 +116,7 @@ test('React has its group; our code, other packages and the runtime none', () =>
   assert.equal(shared.minShareCount, 2);
 });
 
-test("shared takes what two chunks import, but never the studio's or the contributor page's own code", () => {
+test("shared and basics take what two chunks import, but never the studio's or the contributor page's own code", () => {
   const shared = groups.find((g) => g.name === 'shared');
   for (const id of [
     '/repo/src/shared/utils/geo.ts',
@@ -133,6 +133,17 @@ test("shared takes what two chunks import, but never the studio's or the contrib
     'C:\\repo\\src\\features\\studio\\data\\supabase.ts',
   ]) {
     assert.equal(shared.test(id), false, id);
+  }
+  const basics = groups.find((g) => g.name === 'basics');
+  for (const [id, isBasic] of [
+    ['/repo/src/design-system/primitives/button.tsx', true],
+    ['/repo/src/shared/utils/cn.ts', true],
+    ['/repo/node_modules/maplibre-gl/dist/maplibre-gl.css', true],
+    ['/repo/node_modules/maplibre-gl/dist/maplibre-gl.mjs', false],
+    ['/repo/src/features/routes/map/map-view.tsx', false],
+    ['/repo/src/shared/ui/turnstile.tsx', false],
+  ]) {
+    assert.equal(basics.test(id), isBasic, id);
   }
   assert.equal(
     groupOf('/repo/node_modules/@tanstack/react-query/build/modern/index.js'),

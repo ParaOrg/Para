@@ -114,6 +114,22 @@ export function proveModules(build, check) {
     studioModules.includes(OSM_ROUTES_PAGE) && !studioFirstLoad.includes(OSM_ROUTES_PAGE),
   );
 
+  // Signing in to the studio needs neither the map nor a tool: the workshop is a chunk of its own
+  // (lazy-workshop-room.tsx), fetched behind the door. One import of a map module by the door's
+  // files, or a group in vite.config.ts that holds both, would bring all of it back.
+  const WORKSHOP = 'src/app/studio/workshop.tsx';
+  const doorFiles = build.chunksOf('studio/index.html', { isStaticOnly: true });
+  const doorMapLibre = build.chunksNamed('maplibre').some((c) => doorFiles.includes(c.file));
+  const doorMapModules = studioFirstLoad.filter((m) => m.startsWith('src/features/routes/map/'));
+  check(
+    "the studio's door opens without the workshop, the map's code or MapLibre",
+    studioModules.includes(WORKSHOP) &&
+      !studioFirstLoad.includes(WORKSHOP) &&
+      !doorMapLibre &&
+      doorMapModules.length === 0,
+    doorMapModules.join(', '),
+  );
+
   // The contributors' page (contribute/index.html) is a third front door. The
   // public page loads none of its code (leakedModules above already fails any
   // module outside PUBLIC_AREAS; this names it), and it loads none of the

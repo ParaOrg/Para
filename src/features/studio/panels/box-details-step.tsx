@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-import { coarse } from '@/features/routes/map/map-view';
 import { CAROUSEL_LINE } from '@/features/routes/model/busway';
+import { isCoarsePointer } from '@/shared/utils/coarse-pointer';
 
 import { BoxBoundField } from './box-bound-field';
 import { CarouselStationField } from './carousel-station-field';
@@ -33,7 +33,7 @@ export function BoxDetailsStep({ draw, existing, form, isPhone }: BoxDetailsStep
   // Next is gone from the page with the step it was on. The first field takes the focus by itself,
   // but not under a finger, where it would open the keyboard: the step itself has it there.
   useEffect(() => {
-    if (coarse) topRef.current?.focus({ preventScroll: true });
+    if (isCoarsePointer) topRef.current?.focus({ preventScroll: true });
   }, []);
   if (isPhone && entryPoints.isPlacing) return <EntryPointPlacing entryPoints={entryPoints} />;
   const hasNoEntryPoints = station === CAROUSEL_LINE || isPlannedStation(existing);

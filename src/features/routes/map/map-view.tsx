@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { basemapHost } from '@/shared/config/env';
+import { isCoarsePointer } from '@/shared/utils/coarse-pointer';
 import { noop } from '@/shared/utils/noop';
 
 import { BASEMAPS, initialStyle, MONOCHROME, readBasemap, type Basemap } from './basemap';
@@ -101,15 +102,6 @@ export const STYLE_URL = MONOCHROME.url;
  */
 export const APP_MOVE = { appMove: true } as const;
 
-/**
- * A coarse pointer means a finger: pinch already zooms, so the zoom buttons
- * are dead weight sitting on top of the map. And the bottom sheet a phone gets
- * would cover a bottom-right attribution, which the OpenStreetMap licence
- * requires to stay visible -- so on touch the attribution moves to the top.
- */
-export const coarse =
-  typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
-
 /** Metro Manila. */
 const CENTER: [number, number] = [121.0244, 14.5995];
 const ZOOM = 11;
@@ -135,8 +127,8 @@ interface Props {
    */
   isExposed?: boolean;
   /**
-   * MapLibre's +, − and compass, top right, for a mouse (never a finger:
-   * `coarse`). Off on every page for now: a pinch, the wheel, a double click and
+   * MapLibre's +, − and compass, top right, for a mouse (never a finger,
+   * which pinches). Off on every page for now: a pinch, the wheel, a double click and
    * the keys zoom the map. Read once, as the map is made.
    */
   zoomButtons?: boolean;
@@ -411,7 +403,7 @@ export function MapView({
         follow?.note('isDrawn');
       });
 
-      if (zoomButtons && !coarse) map.addControl(new NavigationControl(), 'top-right');
+      if (zoomButtons && !isCoarsePointer) map.addControl(new NavigationControl(), 'top-right');
       map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
       const credits = new AttributionControl({
         compact: true,
@@ -422,7 +414,9 @@ export function MapView({
       followHostDrawing(map, basemapHost, (host) => {
         credits.options.customAttribution = mapAttribution(host);
       });
-      map.addControl(credits, coarse && !creditsAtBottom ? 'top-right' : 'bottom-right');
+      // To the top for a finger: a phone's bottom sheet would cover them at the bottom right, and
+      // the OpenStreetMap licence requires them to stay in sight.
+      map.addControl(credits, isCoarsePointer && !creditsAtBottom ? 'top-right' : 'bottom-right');
       followPhotoGround(map);
       drawEstablishments(map, { hasTerminalMarkers, shouldWaitForIdle: openOn !== undefined });
       // What MapLibre itself does to them on the first drag.

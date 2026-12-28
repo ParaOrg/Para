@@ -7,9 +7,9 @@ import {
   type SyntheticEvent,
 } from 'react';
 
-import { coarse } from '@/features/routes/map/map-view';
 import { useModalDialog } from '@/shared/hooks/use-modal-dialog';
 import { cn } from '@/shared/utils/cn';
+import { isCoarsePointer } from '@/shared/utils/coarse-pointer';
 
 import { usePressOutside } from './use-press-outside';
 
@@ -85,7 +85,7 @@ export function StudioDialog({
 }: StudioDialogProps) {
   // showModal focuses the first field, which on touch would open the keyboard unasked: there the
   // dialog itself takes the focus.
-  const dialogRef = useModalDialog({ isSelfFocused: coarse });
+  const dialogRef = useModalDialog({ isSelfFocused: isCoarsePointer });
 
   // After useModalDialog's, which opens the dialog: nothing in a shut one takes the focus.
   useEffect(() => startsAtRef?.current?.focus(), [startsAtRef]);
