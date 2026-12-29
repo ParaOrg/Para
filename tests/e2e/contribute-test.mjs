@@ -1879,7 +1879,7 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
   await page.context().close();
 }
 
-// -------- MapLibre never fetched: the ride is recorded and saved without the map, and Try again brings it
+// -------- MapLibre never fetched: the ride is recorded and saved without the map, which comes with the signal
 {
   const MAPLIBRE = /\/maplibre-gl\.mjs/;
   const { page, errors } = await phone({
@@ -1910,58 +1910,26 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
       .catch(() => false),
   );
   await page.unroute(MAPLIBRE);
-  await notice.getByRole('button', { name: 'Try again' }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
   check(
-    '  with the signal back, Try again draws the map',
+    '  with the signal back, the map comes by itself',
     await page
       .waitForFunction(() => window.__map?.loaded(), null, { timeout: 15000 })
       .then(() => true)
       .catch(() => false),
   );
-  check('  and no page error', errors.length === 0, errors.join('; '));
-  await page.context().close();
-}
-
-// -------- the map's code late: a ride begun before it is drawn whole on it, and followed
-{
-  let release;
-  const held = new Promise((resolve) => {
-    release = resolve;
-  });
-  const { page, errors } = await phone({
-    beforeOpen: (opening) =>
-      opening.route(/\/map\/contribute-map\.tsx/, async (route) => {
-        await held;
-        await route.continue();
-      }),
-  });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
-  await ride(page, 0, 300);
-  const isMapless = await page.evaluate(() => window.__map === undefined);
-  release();
-  await page.waitForFunction(() => window.__map?.loaded());
-  const line = await until(
-    () =>
-      page.evaluate(() => JSON.stringify(window.__map.getSource('recording-trail')?.serialize())),
-    (source) => source?.includes(String(START[0])) ?? false,
+  await ride(page, 300, 500);
+  await finishRecording(page);
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
+  const mapsShown = await until(
+    () => page.locator('.maplibregl-canvas').count(),
+    (count) => count === 2,
+    10000,
   );
-  check(
-    'a ride begun before the map came: its line is on the map from its first fix',
-    isMapless && (line?.includes(String(START[0])) ?? false),
-    JSON.stringify({ isMapless, line: line?.slice(0, 200) }),
-  );
-  await emit(page, 310);
-  const centre = await until(
-    () => page.evaluate(() => window.__map.getCenter().toArray()),
-    ([lng]) => Math.abs(lng - eastOf(310)[0]) < 0.001,
-    8000,
-  );
-  check(
-    '  and the map goes to the rider at the next one',
-    Math.abs(centre[0] - eastOf(310)[0]) < 0.001,
-    JSON.stringify(centre),
-  );
+  check('  and the next ride’s Save form has its map', mapsShown === 2, `${mapsShown} maps`);
   check('  and no page error', errors.length === 0, errors.join('; '));
   await page.context().close();
 }
@@ -4112,6 +4080,54 @@ const isDrawnTo = (metres) => (drawn) =>
 /** The map's own notice that it could not be drawn. */
 const mapNotice = (page) =>
   page.getByRole('alert').filter({ hasText: 'The map couldn’t be drawn' });
+
+// -------- the map's code late: a ride begun before it is drawn whole on it, and followed
+{
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  const { page, errors } = await phone({
+    beforeOpen: (opening) =>
+      opening.route(/\/map\/contribute-map\.tsx/, async (route) => {
+        await held;
+        await route.continue();
+      }),
+  });
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await ride(page, 0, 300);
+  const isMapless = await page.evaluate(() => window.__map === undefined);
+  check(
+    'while the map’s code is on its way, a ride records with Flag a stop in its place',
+    isMapless && (await flagButton(page).isVisible()),
+  );
+  release();
+  await page.waitForFunction(() => window.__map?.loaded());
+  const drawn = await until(() => trailDrawn(page), isDrawnTo(300));
+  const lines = (await mapSource(page)).features.filter((f) => f.geometry.type === 'LineString');
+  const from = lines[0]?.geometry.coordinates[0]?.[0] ?? 0;
+  check(
+    '  and the map, once here, draws the ride from its first fix',
+    isDrawnTo(300)(drawn) &&
+      drawn.start === 1 &&
+      Math.abs(from - eastOf(0)[0]) * M_PER_DEG_LNG < 15,
+    JSON.stringify({ ...drawn, from }),
+  );
+  await ride(page, 310, 600);
+  const centre = await until(
+    () => page.evaluate(() => window.__map.getCenter().toArray()),
+    ([lng]) => Math.abs(lng - eastOf(600)[0]) < 0.001,
+    8000,
+  );
+  check(
+    '  and follows the rider from there',
+    Math.abs(centre[0] - eastOf(600)[0]) < 0.001,
+    JSON.stringify(centre),
+  );
+  check('  and no page error', errors.length === 0, errors.join('; '));
+  await page.context().close();
+}
 {
   const { page, errors } = await phone();
   await page.getByRole('button', { name: 'Start Tracking' }).click();

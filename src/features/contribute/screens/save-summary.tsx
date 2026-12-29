@@ -7,7 +7,7 @@ import { cn } from '@/shared/utils/cn';
 import { AmberNotice } from './amber-notice';
 import { ModeSplitBar } from './mode-split-bar';
 import { distanceFigure, figureText, rideTimeText } from '../common/format';
-import { SaveMap } from '../lazy-screens';
+import { lazyScreens, makeSmallMapsAgain } from '../lazy-screens';
 import type { RecordingTrail } from '../map/recording-trail';
 import type { RecordingFigures } from '../recorder/recording-figures';
 import { STOPPED_AT_LIMIT } from '../recorder/ride-limit';
@@ -47,7 +47,7 @@ export function SaveSummary({
         />
       )}
       {trail?.startAt && (
-        <ErrorBoundary fallback={null}>
+        <ErrorBoundary fallback={null} onCatch={makeSmallMapsAgain}>
           <div
             className={cn(
               'relative shrink-0 overflow-hidden rounded-2xl bg-surface-secondary',
@@ -55,7 +55,7 @@ export function SaveSummary({
             )}
           >
             <Suspense fallback={null}>
-              <SaveMap trail={trail} />
+              <lazyScreens.saveMap trail={trail} />
             </Suspense>
           </div>
         </ErrorBoundary>

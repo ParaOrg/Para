@@ -1,8 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
-import { ErrorBoundary } from '@/shared/ui/error-boundary';
 
+import { MapMark } from './map-mark';
 import { AmberNotice } from '../screens/amber-notice';
 
 interface MapUnavailableProps {
@@ -36,10 +36,7 @@ export function MapUnavailable({ mark, onTryAgain }: MapUnavailableProps) {
         />
         <Button variant="secondary" label="Try again" onClick={onTryAgain} />
       </div>
-      <div className="absolute right-[var(--dock-right,0.75rem)] bottom-[calc(var(--dock-foot,0px)+var(--dock-gap,0.75rem))] z-[5] flex flex-col items-end gap-1">
-        {/* Of its own: should the button be what failed, the notice still stands. */}
-        <ErrorBoundary fallback={null}>{mark}</ErrorBoundary>
-      </div>
+      <MapMark mark={mark} />
     </>
   );
 }

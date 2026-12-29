@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ErrorBoundary } from '@/shared/ui/error-boundary';
 
 import type { ContributeMapProps } from './contribute-map';
+import { MapMark } from './map-mark';
 import { MapUnavailable } from './map-unavailable';
 import { useMapCode, type LoadLocator } from './use-map-code';
 
@@ -13,10 +14,11 @@ interface ContributeMapAreaProps extends Omit<ContributeMapProps, 'locator'> {
   loadLocator?: LoadLocator;
 }
 
-/** The map once its code is here; until then the page's own gray shows. */
+/** The map once its code is here; until then the page's own gray shows, with Flag a stop on it. */
 function MapOnceLoaded({ isWanted, loadLocator, ...props }: ContributeMapAreaProps) {
   const code = useMapCode(isWanted, loadLocator);
-  return code && <code.ContributeMap {...props} locator={code.locator} />;
+  if (!code) return <MapMark mark={props.mark} />;
+  return <code.ContributeMap {...props} locator={code.locator} />;
 }
 
 /**

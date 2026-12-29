@@ -1030,6 +1030,9 @@ const keepOnPhone = (page, key, stored) =>
   const GONE_ID = 'dddddddd-0000-4000-8000-0000000000c1';
   const { page, context, fake, errors } = await signedInPhone({ storedSession: null });
   await SCREENS.signIn(page).waitFor({ timeout: 15000 });
+  // The map is here before the reload below: downloads a reload cuts short never end for Playwright,
+  // and the network would not be idle again.
+  await page.waitForFunction(() => window.__map?.loaded(), null, { timeout: 30000 });
   await keepOnPhone(page, AUTH_KEY, {
     ...session(GONE_ID, { email: 'gone2@example.com', isAccount: true }),
     expires_at: Math.floor(Date.now() / 1000) - 3600,
@@ -1207,8 +1210,11 @@ const keepOnPhone = (page, key, stored) =>
   });
   await page.clock.install();
   fake.isOffline = true;
+  // Start can show before the first renewal is tried, and the clock moves on only from there.
+  const isRenewing = page.waitForRequest('**/auth/v1/token**', { timeout: 30000 });
   await page.reload({ waitUntil: 'load' });
   await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await isRenewing;
   // The check gives up (8 s), and supabase-js's renewal tries give up (30 s): moved on, not waited.
   await page.clock.fastForward(9000);
   await page.clock.fastForward(31_000);

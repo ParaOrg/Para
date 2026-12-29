@@ -183,9 +183,15 @@ export function proveModules(build, check) {
   );
   // A ride is recorded and saved whether or not MapLibre came: none of the screens it goes through
   // may need its code to be drawn.
-  const rideScreens = ['recording-screen', 'unfinished-screen', 'save-form', 'flag-stop-button'];
+  const rideScreens = [
+    'screens/recording-screen',
+    'screens/unfinished-screen',
+    'screens/save-form',
+    'screens/flag-stop-button',
+    'history/saved-card',
+  ];
   const withMap = rideScreens.filter((name) =>
-    chunksOf(`src/features/contribute/screens/${name}.tsx`, { isStaticOnly: true }).some((f) =>
+    chunksOf(`src/features/contribute/${name}.tsx`, { isStaticOnly: true }).some((f) =>
       contributeMapChunks.includes(f),
     ),
   );

@@ -31,12 +31,19 @@ const lazyStopNotesView = () =>
 // The card after a save. Not fetched, Record shows without it, and the next save asks afresh.
 const lazySavedCard = () =>
   lazy(() => loadSavedCard().then((module) => ({ default: module.SavedCard })));
+// The small maps of the Save form and of a flagged stop, apart from what holds them: with MapLibre not
+// fetched, a ride is still saved, the map left out (save-summary.tsx, stop-map-popup.tsx), and the
+// next one asks afresh.
+const lazySaveMap = () => lazy(() => loadSaveMap().then((module) => ({ default: module.SaveMap })));
+const lazyStopMap = () => lazy(() => loadStopMap().then((module) => ({ default: module.StopMap })));
 /** The lazy screens that can be made afresh, as they stand: fresh ones after each remake. */
 export const lazyScreens = {
   history: lazyHistory(),
   account: lazyAccount(),
   stopNotes: lazyStopNotesView(),
   savedCard: lazySavedCard(),
+  saveMap: lazySaveMap(),
+  stopMap: lazyStopMap(),
 };
 /** Makes History and Account lazy afresh, so drawn again they fetch again (ScreenUnavailable). */
 export function makeLazyScreens(): void {
@@ -50,6 +57,12 @@ export function makeStopNotesViewAgain(): void {
 /** Makes the saved card lazy afresh, once its fetch failed. */
 export function makeSavedCardAgain(): void {
   lazyScreens.savedCard = lazySavedCard();
+}
+
+/** Makes the two small maps lazy afresh, once one's fetch failed. */
+export function makeSmallMapsAgain(): void {
+  lazyScreens.saveMap = lazySaveMap();
+  lazyScreens.stopMap = lazyStopMap();
 }
 
 /** A button on the map whose code could not be fetched: nothing, and the ride goes on. */
@@ -83,12 +96,8 @@ export const loadRecordingScreen = retryingImport(() => import('./screens/record
 export const loadUnfinishedScreen = retryingImport(() => import('./screens/unfinished-screen'));
 export const loadFlagStopButton = retryingImport(() => import('./screens/flag-stop-button'));
 export const loadSaveForm = retryingImport(() => import('./screens/save-form'));
-// The small maps of the Save form and of a flagged stop, apart from what holds them: with MapLibre not
-// fetched, a ride is still saved, the map left out (save-summary.tsx, stop-map-popup.tsx).
 export const loadSaveMap = retryingImport(() => import('./screens/save-map'));
-export const SaveMap = lazy(() => loadSaveMap().then((module) => ({ default: module.SaveMap })));
 export const loadStopMap = retryingImport(() => import('./stop-notes/stop-map'));
-export const StopMap = lazy(() => loadStopMap().then((module) => ({ default: module.StopMap })));
 // The stops' notes, fetched ahead with the recording screens: the pill, the Stops notes button,
 // and the card and page with the published hotspots' reader.
 export const loadStopNotePill = retryingImport(() => import('./stop-notes/stop-note-pill'));
