@@ -4,8 +4,8 @@ import type { LazyDressings } from './lazy-dressings';
 
 /*
  * The designs' dressings the page's opening code leaves out (lazy-dressings.ts): Monochrome's names
- * in their label tiers and Coloured's palette. A chunk of their own, preloaded by each page
- * (basemap-style-early.ts, dressingsPreload) and waited for, up to DRESSINGS_WAIT_MS, before the
+ * in their label tiers and Coloured's palette. A chunk of their own, preloaded by the public map and
+ * the studio (basemap-style-early.ts, dressingsPreload) and waited for, up to DRESSINGS_WAIT_MS, before the
  * public map and the studio make their maps (initialStyle): the first style is drawn dressed and
  * its names laid out once. A chunk later than that never holds the map up: the map is made without
  * them, and the next style, a design switch, has them. The contributor page never waits, so a ride

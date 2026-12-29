@@ -12,9 +12,25 @@
     <meta name="color-scheme" content="only light" />
     <title>Para: record a route</title>
     <link rel="icon" type="image/png" href="/icons/favicon.png" />
+    <!-- Livvic Regular, the face the loader below and the page are drawn in: one download, asked for early. -->
+    <link
+      rel="preload"
+      href="/src/design-system/foundation/fonts/livvic/livvic-regular.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      The public map's loader, saying "Loading…" (openingLoaderMarkup, map-loader-markup.ts), so the
+      page is not blank while its script downloads. The build and the dev server put it here
+      (scripts/node/vite-plugins/map-loader.ts); the page takes it away as its first screen, sign-in
+      or Start, is drawn (features/contribute/use-first-screen.ts). The Android app's build, whose
+      files are on the phone, leaves it out.
+    -->
+    <!-- opening-loader -->
     <script type="module" src="/src/app/contribute/main.tsx"></script>
   </body>
 </html>

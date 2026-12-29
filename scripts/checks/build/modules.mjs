@@ -34,6 +34,8 @@ const CONTRIBUTE_AREAS = ['src/app/contribute/', 'src/features/contribute/'];
 
 export function proveModules(build, check) {
   const {
+    chunksOf,
+    html,
     commuterFiles,
     contributeFiles,
     contributeOnlyFiles,
@@ -167,6 +169,17 @@ export function proveModules(build, check) {
       contributeMapChunks.every((f) => commuterFiles.includes(f)) &&
       !packageModules(contributeOnlyFiles).some((p) => p.startsWith('maplibre-gl')),
     contributeOnlyFiles.join(', '),
+  );
+  // Its first screen, sign-in or Start, is drawn before the map's code is asked for: MapLibre and
+  // `shared` are most of what the page weighs (features/contribute/map/use-map-code.ts).
+  const mapInOpening = chunksOf('contribute/index.html', { isStaticOnly: true }).filter((f) =>
+    contributeMapChunks.includes(f),
+  );
+  const mapPreloads = contributeMapChunks.filter((f) => html('contribute/index.html').includes(f));
+  check(
+    "contribute page's opening loads no MapLibre and no map code, nor preloads it",
+    mapInOpening.length === 0 && mapPreloads.length === 0,
+    [...new Set([...mapInOpening, ...mapPreloads])].join(', '),
   );
   const studioInContribute = contributeModules.filter((m) =>
     STUDIO_AREAS.some((a) => m.startsWith(a)),

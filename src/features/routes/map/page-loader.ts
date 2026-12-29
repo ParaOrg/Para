@@ -18,7 +18,7 @@ const MAP_LOADER_SLOW_WORDS = '.map-loader-slow';
 /** How long the loader fades out for before it is taken away (map-loader.css). */
 const FADE_OUT_MS = 200;
 
-/** The page's own loader, if its HTML draws one: the public map's does; the contributor page's not. */
+/** The page's own loader, if it is there: the public map's. The contributor page's goes before its map comes. */
 export function pageLoader(): HTMLElement | null {
   return document.getElementById(MAP_LOADER_ID);
 }

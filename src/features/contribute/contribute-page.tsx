@@ -3,13 +3,13 @@ import { Activity, Suspense, useRef, useState, type ComponentProps } from 'react
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 import { ErrorBoundary } from '@/shared/ui/error-boundary';
 
+import { AccountGateSlot } from './account-gate-slot';
 import { canUpload } from './api/contribute-config';
 import { OPENABLE_SCREENS_ATTR, YOUR_RECORDINGS_ATTR } from './common/data-attributes';
 import { useLatch } from './common/use-latch';
 import { FlagStopMark } from './flag-stop-mark';
 import { HistoryTab } from './history-tab';
 import {
-  AccountGate,
   MapDataSourceView,
   PageToasts,
   PermissionsOnboarding,
@@ -23,8 +23,8 @@ import {
   lazyScreens,
   makeLazyScreens,
 } from './lazy-screens';
-import type { ContributeLocatorSlot } from './map/contribute-map';
 import { ContributeMapArea } from './map/contribute-map-area';
+import type { LoadLocator } from './map/use-map-code';
 import { useRecordingTrack } from './map/use-recording-track';
 import { useRideTrail } from './map/use-ride-trail';
 import { useStartMorph } from './motion/use-start-morph';
@@ -48,6 +48,7 @@ import { ToolbarSlot } from './toolbar/toolbar-slot';
 import type { ScreenTab } from './toolbar/toolbar-tabs';
 import { useTutorialEntry } from './tutorial/use-tutorial-entry';
 import { useCreditsSheet } from './use-credits-sheet';
+import { useFirstScreen } from './use-first-screen';
 import { usePageNotices } from './use-page-notices';
 import { useRecorderHost } from './use-recorder-host';
 import { useSavedCard } from './use-saved-card';
@@ -69,18 +70,19 @@ function keepTrailPicture(recordingId: string, picture: string): void {
 }
 
 interface ContributePageProps {
-  /** The locator on the map: the shell's, since this feature may not import the locator's. */
-  locator?: ContributeLocatorSlot;
+  /** Fetches the locator on the map: the shell's, since this feature may not import the locator's. */
+  loadLocator?: LoadLocator;
 }
 
 /**
  * The contributor's page: a map with the recording drawn on it, and the screen for where the
  * recording is. The recording itself is the RecorderHost's, around the page.
  */
-export function ContributePage({ locator }: ContributePageProps) {
+export function ContributePage({ loadLocator }: ContributePageProps) {
   const { recording, accountGate, uploads, earlierQuestion } = useRecorderHost();
   const { phase, figures } = recording;
   const isSignedIn = accountGate === 'ready';
+  const { isFirstScreenUp, markGateUp } = useFirstScreen(isSignedIn);
   const track = useRecordingTrack(
     recording.kept,
     recording.current?.modes,
@@ -238,7 +240,8 @@ export function ContributePage({ locator }: ContributePageProps) {
           ride={shownRideId && shownRideTrail ? { id: shownRideId, trail: shownRideTrail } : null}
           isRecording={layout.isRecordingShown}
           isFrosted={phase === 'paused'}
-          locator={locator}
+          isWanted={isFirstScreenUp}
+          loadLocator={loadLocator}
           onMapNote={notices.handleMapNote}
           areCreditsShown={!layout.hasCreditsButton}
           isCovered={layout.isMapCovered}
@@ -259,11 +262,7 @@ export function ContributePage({ locator }: ContributePageProps) {
           }
         />
       </div>
-      {layout.isAccountGateShown && (
-        <Suspense fallback={null}>
-          <AccountGate needsProfile={accountGate === 'needs-profile'} />
-        </Suspense>
-      )}
+      {layout.isAccountGateShown && <AccountGateSlot gate={accountGate} onUp={markGateUp} />}
       {accountGate === 'ready' && (
         // A question on Record, History or Account holds the toolbar (toolbar-hold.tsx).
         <ToolbarHoldProvider>

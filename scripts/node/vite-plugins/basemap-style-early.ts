@@ -97,10 +97,11 @@ export function basemapStyleEarly(): Plugin {
 const LAZY_DRESSINGS = /[\\/]src[\\/]features[\\/]routes[\\/]map[\\/]lazy-dressings\.ts$/;
 
 /**
- * A modulepreload for the dressings' chunk on each page that has it, so it downloads beside the
- * page's own script rather than once the map asks for its style (dressings-loader.ts): the map
- * waits for it, up to a cap, before it is made (the contributor page's does not wait). Last in the
- * head, after the stylesheets and Vite's own preloads. The build only: the dev server has no chunks.
+ * A modulepreload for the dressings' chunk on each page that opens on a map, so it downloads beside
+ * the page's own script rather than once the map asks for its style (dressings-loader.ts): the map
+ * waits for it, up to a cap, before it is made. Not on the contributor page, which asks for it with
+ * its map, after its first screen (use-map-code.ts). Last in the head, after the stylesheets and
+ * Vite's own preloads. The build only: the dev server has no chunks.
  */
 export function dressingsPreload(): Plugin {
   return {
@@ -109,6 +110,7 @@ export function dressingsPreload(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
+        if (ctx.path === '/contribute/index.html') return html;
         const chunk = Object.values(ctx.bundle ?? {}).find(
           (file) => file.type === 'chunk' && LAZY_DRESSINGS.test(file.facadeModuleId ?? ''),
         );

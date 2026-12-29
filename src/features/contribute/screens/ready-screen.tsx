@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type Ref, type RefObject } from 'react';
 
-import { CreditsButton } from '@/features/routes/map/credits-button';
+import { CreditsButton } from '@/shared/ui/credits-button';
 
 import { HelpButton } from './help-button';
 import { ParaMark } from './para-mark';
