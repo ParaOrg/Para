@@ -1,4 +1,4 @@
-/** Marks the loader contribute/index.html draws (opening-loader-markup.ts). */
+/** Marks the loader contribute/index.html draws (openingLoaderMarkup, map-loader-markup.ts). */
 export const OPENING_LOADER_ATTR = 'data-opening-loader';
 
 /** Takes the page's opening loader away: its first screen is up, or it failed. */

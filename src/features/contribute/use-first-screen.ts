@@ -10,12 +10,12 @@ interface FirstScreen {
 }
 
 /**
- * Whether the page's first screen is up: at once for a signed-in phone, and once sign-in's code is
- * here for any other. The opening loader stands until then.
+ * Whether the page's first screen is up: `isRecorderUp` for a signed-in phone, once what it holds is
+ * read, and once sign-in's code is here for any other. The opening loader stands until then.
  */
-export function useFirstScreen(isSignedIn: boolean): FirstScreen {
+export function useFirstScreen(isRecorderUp: boolean): FirstScreen {
   const [isGateUp, setIsGateUp] = useState(false);
-  const isFirstScreenUp = isSignedIn || isGateUp;
+  const isFirstScreenUp = isRecorderUp || isGateUp;
   // Before the paint, so the loader and the screen never show together.
   useLayoutEffect(() => {
     if (isFirstScreenUp) takeOpeningLoaderAway();

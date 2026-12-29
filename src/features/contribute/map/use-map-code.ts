@@ -12,14 +12,28 @@ interface MapCode {
   locator: ContributeLocatorSlot | undefined;
 }
 
+let markSettled: () => void;
+const settled = new Promise<void>((resolve) => {
+  markSettled = resolve;
+});
+
+/** Done once the map's code has come, or could not: what may wait for it can go ahead. */
+export function whenMapCodeSettled(): Promise<void> {
+  return settled;
+}
+
 const loadMap = retryingImport(() => import('./contribute-map'));
 
 async function loadMapCode(loadLocator: LoadLocator | undefined): Promise<MapCode> {
   // Beside the map, for its first style to be drawn dressed (late-dressings.ts). Missed, the map's
   // own loader asks again and says so.
   void import('@/features/routes/map/lazy-dressings').catch(() => undefined);
-  const [map, locator] = await Promise.all([loadMap(), loadLocator?.()]);
-  return { ContributeMap: map.ContributeMap, locator };
+  try {
+    const [map, locator] = await Promise.all([loadMap(), loadLocator?.()]);
+    return { ContributeMap: map.ContributeMap, locator };
+  } finally {
+    markSettled();
+  }
 }
 
 /**

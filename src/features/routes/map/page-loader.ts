@@ -2,7 +2,7 @@ import type { MapLoadState } from './map-load-state';
 
 /**
  * The map's loader (map-loader-markup.ts): a page's own, drawn by its HTML from the first paint
- * (the public map's index.html), or one a page makes and MapView puts over its map (the
+ * (the public map's index.html; the contributor page's own copy goes before MapView is made), or one a page makes and MapView puts over its map (the
  * studio's). Its words are in its markup, so the page's script carries none of them: MapView
  * only marks the state on it, puts Try again in it and takes it away.
  */

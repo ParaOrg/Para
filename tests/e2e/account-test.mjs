@@ -18,7 +18,7 @@ import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
 import { openHistoryThroughAccount } from './lib/open-history.mjs';
 import { mapControlsInTabOrder } from './lib/tab-order.mjs';
-import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
+import { BASE, bareStyle, harness, nodeFetch, until } from './lib/harness.mjs';
 
 const { check, tally } = harness();
 const SHOTS = process.env.PARA_SHOTS;
@@ -29,7 +29,7 @@ const AUTH_KEY = 'para.contributor-auth';
 const browser = await chromium.launch();
 
 /** A phone with nothing stored, and the stand-in Supabase. */
-async function phone({ fake: shared, isCheckInteractive = false, checkMode } = {}) {
+async function phone({ beforeOpen, fake: shared, isCheckInteractive = false, checkMode } = {}) {
   const context = await browser.newContext({
     viewport: { width: 393, height: 852 },
     deviceScaleFactor: 2,
@@ -45,7 +45,8 @@ async function phone({ fake: shared, isCheckInteractive = false, checkMode } = {
   await fakeTurnstile(page, { interactive: isCheckInteractive, mode: checkMode });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`${BASE}/contribute/`, { waitUntil: 'load' });
+  await beforeOpen?.(page);
+  await page.goto(`${BASE}/contribute/`, { waitUntil: beforeOpen ? 'commit' : 'load' });
   return { page, context, fake, errors };
 }
 
@@ -88,6 +89,55 @@ async function signOut(page) {
     .getByRole('alertdialog', { name: 'Are you sure you want to logout?' })
     .getByRole('button', { name: 'Logout' })
     .click();
+}
+
+// ------------------------------------------------ the page opening: the loader, then Sign in, then the map
+{
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  const asked = [];
+  const { page, errors } = await phone({
+    beforeOpen: async (opening) => {
+      opening.on('request', (request) => asked.push(request.url()));
+      await opening.route(/\/account\/account-gate\.tsx/, async (route) => {
+        await held;
+        await route.continue();
+      });
+    },
+  });
+  const loader = page.getByRole('status').filter({ hasText: 'Loading…' });
+  await loader.waitFor();
+  await until(
+    () => asked.some((url) => url.includes('/account/account-gate.tsx')),
+    (isAsked) => isAsked,
+    15000,
+  );
+  await page.waitForTimeout(500);
+  const isMapAsked = asked.some((url) =>
+    /\/map\/contribute-map\.tsx|\/deps\/maplibre-gl/.test(url),
+  );
+  check(
+    'until Sign in is here the page says Loading…, and asks for no map',
+    (await loader.isVisible()) && !isMapAsked && (await SCREENS.signIn(page).count()) === 0,
+    asked.filter((url) => /map/.test(url)).join(' | '),
+  );
+  release();
+  await SCREENS.signIn(page).waitFor();
+  check(
+    '  then Sign in shows and the loader is gone',
+    (await page.locator('#map-loader').count()) === 0,
+  );
+  check(
+    '  and the map comes under it',
+    await page
+      .waitForFunction(() => window.__map?.loaded(), null, { timeout: 15000 })
+      .then(() => true)
+      .catch(() => false),
+  );
+  check('  with no page error', errors.length === 0, errors.join('; '));
+  await page.context().close();
 }
 
 // ------------------------------------------------ no account: only Sign in

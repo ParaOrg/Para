@@ -102,10 +102,11 @@ export default defineConfig({
     tailwindcss(),
     chunkModules(),
     mapFileEarly(MAP_FILE_URL, EARLY_MAP_FILE),
-    // The public map's loader, the jeepney and its words, drawn by index.html from its first paint.
+    // The public map's and the contributor page's loader, the jeepney and its words, drawn by their HTML
+    // from its first paint.
     mapLoaderInPage(),
     basemapStyleEarly(),
-    // The dressings' chunk, downloaded beside each page's script (dressings-loader.ts).
+    // The dressings' chunk, downloaded beside the script of a page that opens on a map (dressings-loader.ts).
     dressingsPreload(),
     basemapPreconnect(),
     // The public map's manifest and offline worker: dist/sw.js.

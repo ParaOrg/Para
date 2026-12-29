@@ -181,6 +181,19 @@ export function proveModules(build, check) {
     mapInOpening.length === 0 && mapPreloads.length === 0,
     [...new Set([...mapInOpening, ...mapPreloads])].join(', '),
   );
+  // A ride is recorded and saved whether or not MapLibre came: none of the screens it goes through
+  // may need its code to be drawn.
+  const rideScreens = ['recording-screen', 'unfinished-screen', 'save-form', 'flag-stop-button'];
+  const withMap = rideScreens.filter((name) =>
+    chunksOf(`src/features/contribute/screens/${name}.tsx`, { isStaticOnly: true }).some((f) =>
+      contributeMapChunks.includes(f),
+    ),
+  );
+  check(
+    `contribute page records and saves with no map code: ${rideScreens.join(', ')} load none`,
+    withMap.length === 0,
+    withMap.join(', '),
+  );
   const studioInContribute = contributeModules.filter((m) =>
     STUDIO_AREAS.some((a) => m.startsWith(a)),
   );

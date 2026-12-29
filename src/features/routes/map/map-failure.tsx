@@ -1,6 +1,6 @@
 /**
- * Said over a map that did not come, on a page whose HTML draws no map loader: the contributor
- * page's, which keeps this box and its own retry (useMapReconnect). The public map and the studio
+ * Said over a map that did not come, on a page with no map loader over it: the contributor page's,
+ * whose own loader goes before its map is made, and which keeps this box and its own retry (useMapReconnect). The public map and the studio
  * say it in their loader instead (page-loader.ts, MapFailureActions). Presentational: MapView
  * decides when.
  */

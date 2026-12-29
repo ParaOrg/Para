@@ -82,7 +82,7 @@ export function ContributePage({ loadLocator }: ContributePageProps) {
   const { recording, accountGate, uploads, earlierQuestion } = useRecorderHost();
   const { phase, figures } = recording;
   const isSignedIn = accountGate === 'ready';
-  const { isFirstScreenUp, markGateUp } = useFirstScreen(isSignedIn);
+  const { isFirstScreenUp, markGateUp } = useFirstScreen(isSignedIn && phase !== 'loading');
   const track = useRecordingTrack(
     recording.kept,
     recording.current?.modes,
@@ -155,7 +155,7 @@ export function ContributePage({ loadLocator }: ContributePageProps) {
   const [foldedRecordingId, setFoldedRecordingId] = useState<string | null>(null);
   const isCardFolded = foldedRecordingId !== null && foldedRecordingId === recording.current?.id;
   const { fetchAhead: fetchStartMorph, startWithMorph } = useStartMorph();
-  useScreenWarmup(phase, fetchStartMorph);
+  useScreenWarmup(isFirstScreenUp, phase, fetchStartMorph);
 
   useStaleScreens({
     phase,

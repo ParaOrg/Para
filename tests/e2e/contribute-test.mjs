@@ -1879,6 +1879,93 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
   await page.context().close();
 }
 
+// -------- MapLibre never fetched: the ride is recorded and saved without the map, and Try again brings it
+{
+  const MAPLIBRE = /\/deps\/maplibre-gl/;
+  const { page, errors } = await phone({
+    beforeOpen: (opening) =>
+      opening.route(MAPLIBRE, (route) => route.abort('internetdisconnected')),
+  });
+  const notice = page.getByRole('alert').filter({ hasText: 'The map couldn’t be drawn' });
+  await notice.waitFor({ timeout: 15000 });
+  check(
+    'the map’s code not fetched: Start shows all the same, and says the map could not be drawn',
+    await page.getByRole('button', { name: 'Start Tracking' }).isVisible(),
+  );
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await ride(page, 0, 300);
+  check(
+    '  a ride records, with Flag a stop in its place',
+    await page.getByRole('button', { name: 'Flag a stop' }).isVisible(),
+  );
+  await finishRecording(page);
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
+  await page.getByRole('button', { name: 'Save recording' }).click();
+  check(
+    '  and Finish opens the form, which saves it',
+    await savedHeading(page)
+      .waitFor({ timeout: 10000 })
+      .then(() => true)
+      .catch(() => false),
+  );
+  await page.unroute(MAPLIBRE);
+  await notice.getByRole('button', { name: 'Try again' }).click();
+  check(
+    '  with the signal back, Try again draws the map',
+    await page
+      .waitForFunction(() => window.__map?.loaded(), null, { timeout: 15000 })
+      .then(() => true)
+      .catch(() => false),
+  );
+  check('  and no page error', errors.length === 0, errors.join('; '));
+  await page.context().close();
+}
+
+// -------- the map's code late: a ride begun before it is drawn whole on it, and followed
+{
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  const { page, errors } = await phone({
+    beforeOpen: (opening) =>
+      opening.route(/\/map\/contribute-map\.tsx/, async (route) => {
+        await held;
+        await route.continue();
+      }),
+  });
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await ride(page, 0, 300);
+  const isMapless = await page.evaluate(() => window.__map === undefined);
+  release();
+  await page.waitForFunction(() => window.__map?.loaded());
+  const line = await until(
+    () =>
+      page.evaluate(() => JSON.stringify(window.__map.getSource('recording-trail')?.serialize())),
+    (source) => source?.includes(String(START[0])) ?? false,
+  );
+  check(
+    'a ride begun before the map came: its line is on the map from its first fix',
+    isMapless && (line?.includes(String(START[0])) ?? false),
+    JSON.stringify({ isMapless, line: line?.slice(0, 200) }),
+  );
+  await emit(page, 310);
+  const centre = await until(
+    () => page.evaluate(() => window.__map.getCenter().toArray()),
+    ([lng]) => Math.abs(lng - eastOf(310)[0]) < 0.001,
+    8000,
+  );
+  check(
+    '  and the map goes to the rider at the next one',
+    Math.abs(centre[0] - eastOf(310)[0]) < 0.001,
+    JSON.stringify(centre),
+  );
+  check('  and no page error', errors.length === 0, errors.join('; '));
+  await page.context().close();
+}
+
 // ------------------- History's picture: the whole trail, taken as the form opens, kept and deleted with it
 {
   const { page, errors } = await phone();
@@ -1887,6 +1974,8 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
   page.on('console', (message) => {
     if (message.text().includes('picture was given up')) givenUp.push(message.text());
   });
+  // The map comes after Start, and the locator on it hears only the fixes from then on.
+  await page.waitForFunction(() => window.__map?.loaded());
   const thumbnails = () =>
     page.evaluate(
       () =>

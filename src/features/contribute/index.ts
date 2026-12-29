@@ -9,6 +9,7 @@ export { RecorderHost } from './recorder-host';
 export { useRideSeconds, useRideState, type RideState } from './recorder/ride-status';
 export type { ContributeLocatorSlot } from './map/contribute-map';
 export { takeOpeningLoaderAway } from './opening-loader';
+export { whenMapCodeSettled } from './map/use-map-code';
 export { connectContributions } from './api/contribute-config';
 export { hasOpenRecording } from './storage/open-recording';
 export { askForPersistentStorage } from './storage/persistent-storage';

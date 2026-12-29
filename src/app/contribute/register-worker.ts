@@ -1,4 +1,4 @@
-import { hasOpenRecording, isNativeApp } from '@/features/contribute';
+import { hasOpenRecording, isNativeApp, whenMapCodeSettled } from '@/features/contribute';
 
 const WORKER_URL = '/contribute/sw.js';
 const SCOPE = '/contribute/';
@@ -67,8 +67,8 @@ async function register(): Promise<void> {
 /**
  * Registers the contributor page's own service worker, so the page opens and records with no
  * signal after one visit. Production builds only: the file does not exist under `npm run dev`,
- * where the headless checks must never meet a worker. Waits for the page's load so the worker's
- * downloads never compete with the page opening. A new version waits until no recording is
+ * where the headless checks must never meet a worker. Waits for the page's load, and
+ * for the map's code after it, so the worker's downloads never compete with the page opening. A new version waits until no recording is
  * open, then takes over and the page reloads once.
  */
 export function registerContributeWorker(): void {
@@ -80,9 +80,10 @@ export function registerContributeWorker(): void {
   )
     return;
   listenForTakeover();
+  const registerAfterMap = () => void whenMapCodeSettled().then(register);
   if (document.readyState === 'complete') {
-    void register();
+    registerAfterMap();
   } else {
-    window.addEventListener('load', () => void register(), { once: true });
+    window.addEventListener('load', registerAfterMap, { once: true });
   }
 }
