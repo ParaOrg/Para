@@ -29,7 +29,10 @@ interface StudioSaveSheetsProps {
   panels: DrawPanels;
   draw: Drawing;
   hotspots: Pick<Hotspots, 'hotspots' | 'linkedDirectionIds' | 'reload'>;
-  target: Pick<SaveTarget, 'editing' | 'parentRoute' | 'slotReversed' | 'directions' | 'hotspots'>;
+  target: Pick<
+    SaveTarget,
+    'editing' | 'parentRoute' | 'slotReversed' | 'directions' | 'hotspots' | 'notRead'
+  >;
   /** The line was laid out whole (useRouteStarts): its last point is where it ends. */
   isWhole?: boolean;
   /** Starts the route from another line instead (SavePanel). */
@@ -178,7 +181,7 @@ export function StudioSaveSheets({
             isPublished={isPublished}
             map={map}
             linkedTo={hotspots.linkedDirectionIds}
-            saveBlocked={draftNotRead ?? whyCannotSave(draw)}
+            saveBlocked={target.notRead ?? draftNotRead ?? whyCannotSave(draw)}
             onNext={onDone}
             onBack={onBack}
           />

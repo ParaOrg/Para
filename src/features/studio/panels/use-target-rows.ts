@@ -35,37 +35,38 @@ export function useSlot(routeId: string | null, ways: readonly DirectionRow[]): 
 }
 
 /**
- * The map a return trip is drawn against. For a route that is a draft only it has the draft's own
- * other way and the places that way stops at, which are in no approved row; the slot itself stays
- * out, stored or not. Other drafts stay out too: a line is checked against, and guessed from, what
- * is on the map.
+ * The directions a return trip is drawn against: the map's and, for a route that is a draft only,
+ * the draft's own other way. The slot itself stays out, stored or not. Other drafts stay out too: a
+ * line is checked against, and guessed from, what is on the map.
  */
-export function useReturnRows(
+export function useReturnDirections(
   slot: Slot | null,
-  { directions }: { directions: DirectionRow[] },
-  { hotspots }: { hotspots: HotspotRow[] },
-  draftOnly: DraftOnlyRows,
-) {
-  const { directions: drafted, links, hotspots: draftedPlaces } = draftOnly;
+  directions: DirectionRow[],
+  drafted: readonly DirectionRow[],
+): DirectionRow[] {
   const routeId = slot?.routeId ?? null;
   const slotId = slot?.directionId ?? null;
-  const ways = useMemo(
-    () => (routeId ? drafted.filter((v) => v.routeId === routeId && v.id !== slotId) : []),
-    [drafted, routeId, slotId],
-  );
-  const places = useMemo(() => {
+  return useMemo(() => {
+    const ways = drafted.filter((v) => v.routeId === routeId && v.id !== slotId);
+    return ways.length > 0 ? [...directions, ...ways] : directions;
+  }, [directions, drafted, routeId, slotId]);
+}
+
+/**
+ * The hotspots a line of the route `routeId` is drawn against: the map's and, for a route that is a
+ * draft only, the drafted places it already ends or stops at. No other drafted place: a link to one
+ * would keep the route from being approved.
+ */
+export function useRoutePlaces(
+  routeId: string | null,
+  hotspots: HotspotRow[],
+  { directions, links, hotspots: drafted }: DraftOnlyRows,
+): HotspotRow[] {
+  return useMemo(() => {
+    const ways = directions.filter((v) => v.routeId === routeId);
     const own = new Set(ways.flatMap((v) => [v.route.headHotspotId, v.route.tailHotspotId]));
     for (const l of links) if (ways.some((v) => v.id === l.directionId)) own.add(l.hotspotId);
-    return draftedPlaces.filter((s) => own.has(s.id));
-  }, [ways, links, draftedPlaces]);
-  return {
-    directions: useMemo(
-      () => (ways.length > 0 ? [...directions, ...ways] : directions),
-      [directions, ways],
-    ),
-    hotspots: useMemo(
-      () => (places.length > 0 ? [...hotspots, ...places] : hotspots),
-      [hotspots, places],
-    ),
-  };
+    const places = drafted.filter((s) => own.has(s.id));
+    return places.length > 0 ? [...hotspots, ...places] : hotspots;
+  }, [routeId, hotspots, directions, links, drafted]);
 }

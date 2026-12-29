@@ -19,7 +19,7 @@ interface UseDraftOnlyOptions {
  * map's draft lines read.
  */
 export function useDraftOnly({ isSignedIn, directions, hotspots }: UseDraftOnlyOptions) {
-  const { data: drafts, isFetching } = useReviewQuery({ isEnabled: isSignedIn });
+  const { data: drafts, isFetching, isError } = useReviewQuery({ isEnabled: isSignedIn });
   // Memoized: the lists feed the save target and the sidebar on every render of the workshop.
   const draftHotspots = useMemo(
     () => (drafts ? draftOnlyHotspots(drafts, new Set(hotspots.map((s) => s.id))) : []),
@@ -46,5 +46,7 @@ export function useDraftOnly({ isSignedIn, directions, hotspots }: UseDraftOnlyO
     hotspots: draftHotspots,
     /** The drafts are being read, the first time or again after a change. */
     isReading: isFetching,
+    isRead: drafts !== undefined,
+    hasFailed: isError,
   };
 }
