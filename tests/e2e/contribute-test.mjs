@@ -1881,7 +1881,7 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
 
 // -------- MapLibre never fetched: the ride is recorded and saved without the map, and Try again brings it
 {
-  const MAPLIBRE = /\/deps\/maplibre-gl/;
+  const MAPLIBRE = /\/maplibre-gl\.mjs/;
   const { page, errors } = await phone({
     beforeOpen: (opening) =>
       opening.route(MAPLIBRE, (route) => route.abort('internetdisconnected')),

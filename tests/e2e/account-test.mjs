@@ -58,7 +58,10 @@ const SCREENS = {
   start: (page) => page.getByRole('button', { name: 'Start Tracking' }),
 };
 const field = (page, name) => page.getByLabel(name, { exact: true });
-const alertText = (page) => page.getByRole('alert').innerText();
+/** What the form says went wrong; never the map's own notice, which may stand inert under it. */
+const formAlert = (page) =>
+  page.getByRole('alert').filter({ hasNotText: 'The map couldn’t be drawn' });
+const alertText = (page) => formAlert(page).innerText();
 
 async function fillCreateAccount(page, values) {
   for (const [name, value] of Object.entries(values)) await field(page, name).fill(value);
@@ -115,9 +118,7 @@ async function signOut(page) {
     15000,
   );
   await page.waitForTimeout(500);
-  const isMapAsked = asked.some((url) =>
-    /\/map\/contribute-map\.tsx|\/deps\/maplibre-gl/.test(url),
-  );
+  const isMapAsked = asked.some((url) => /\/map\/contribute-map\.tsx|\/maplibre-gl\.mjs/.test(url));
   check(
     'until Sign in is here the page says Loading…, and asks for no map',
     (await loader.isVisible()) && !isMapAsked && (await SCREENS.signIn(page).count()) === 0,
@@ -633,7 +634,7 @@ const shared = {};
   await field(page, 'Email').fill('juan@example.com');
   await field(page, 'Password').fill('not-the-password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByRole('alert').waitFor();
+  await formAlert(page).waitFor();
   check(
     'a wrong password is refused in one line, and the page stays on Sign in',
     (await alertText(page)) === 'Wrong email or password' &&
@@ -672,7 +673,7 @@ const shared = {};
   );
   await setOffline(context, fake, true);
   await signInButton.click();
-  await page.getByRole('alert').waitFor({ timeout: 15000 });
+  await formAlert(page).waitFor({ timeout: 15000 });
   // A new bot check is drawn after each try; the button is usable once it passes.
   await page.waitForFunction(
     () =>
@@ -723,7 +724,7 @@ const shared = {};
   await SCREENS.createAccount(page).waitFor();
   await fillCreateAccount(page, TESTER);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('alert').waitFor();
+  await formAlert(page).waitFor();
   check(
     'an email that already has an account is refused in one line, with no second profile stored',
     (await alertText(page)) === 'That email already has an account' &&
@@ -734,10 +735,7 @@ const shared = {};
   await shot(page, '6-email-taken');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await SCREENS.signIn(page).waitFor();
-  check(
-    '  Back to Sign in from there clears the line',
-    (await page.getByRole('alert').count()) === 0,
-  );
+  check('  Back to Sign in from there clears the line', (await formAlert(page).count()) === 0);
 }
 
 // ------------------- the profile fails after the account is made, then goes
@@ -749,7 +747,7 @@ const shared = {};
   await fillCreateAccount(page, { ...TESTER, Email: 'ana@example.com' });
   fake.next.profile = 'offline';
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('alert').waitFor();
+  await formAlert(page).waitFor();
   check(
     'if only the name and number fail to save, the page asks for just those two, and says why',
     (await alertText(page)).startsWith('No signal') &&

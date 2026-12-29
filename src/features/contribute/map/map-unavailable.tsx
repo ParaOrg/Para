@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { ErrorBoundary } from '@/shared/ui/error-boundary';
@@ -8,15 +8,20 @@ import { AmberNotice } from '../screens/amber-notice';
 interface MapUnavailableProps {
   /** Flag a stop, which stands in the map's column of buttons: a ride can be flagged without the map. */
   mark: ReactNode;
-  /** Draws the map afresh. */
+  /** Draws the map afresh: on a tap, or by itself once the phone has a signal back. */
   onTryAgain: () => void;
 }
 
 /**
- * Stands in the map's place when it failed as it drew. The recorder is not the map's, so a ride
+ * Stands in the map's place when it could not be fetched, or failed as it drew. The recorder is not the map's, so a ride
  * goes on under it, its card and its flag button working. No Figma frame draws this yet.
  */
 export function MapUnavailable({ mark, onTryAgain }: MapUnavailableProps) {
+  useEffect(() => {
+    window.addEventListener('online', onTryAgain);
+    return () => window.removeEventListener('online', onTryAgain);
+  }, [onTryAgain]);
+
   return (
     <>
       <div

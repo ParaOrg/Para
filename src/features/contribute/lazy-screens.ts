@@ -83,10 +83,12 @@ export const loadRecordingScreen = retryingImport(() => import('./screens/record
 export const loadUnfinishedScreen = retryingImport(() => import('./screens/unfinished-screen'));
 export const loadFlagStopButton = retryingImport(() => import('./screens/flag-stop-button'));
 export const loadSaveForm = retryingImport(() => import('./screens/save-form'));
-// The Save form's map, apart from the form: with MapLibre not fetched, a ride is still saved, the map
-// left out (save-summary.tsx).
+// The small maps of the Save form and of a flagged stop, apart from what holds them: with MapLibre not
+// fetched, a ride is still saved, the map left out (save-summary.tsx, stop-map-popup.tsx).
 export const loadSaveMap = retryingImport(() => import('./screens/save-map'));
 export const SaveMap = lazy(() => loadSaveMap().then((module) => ({ default: module.SaveMap })));
+export const loadStopMap = retryingImport(() => import('./stop-notes/stop-map'));
+export const StopMap = lazy(() => loadStopMap().then((module) => ({ default: module.StopMap })));
 // The stops' notes, fetched ahead with the recording screens: the pill, the Stops notes button,
 // and the card and page with the published hotspots' reader.
 export const loadStopNotePill = retryingImport(() => import('./stop-notes/stop-note-pill'));
