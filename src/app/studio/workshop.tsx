@@ -32,7 +32,6 @@ import {
   useRouteStarts,
   useSaveFlow,
   useSaveTarget,
-  useIsWideScreen,
   useLibraryBack,
   useStudioMap,
   useWarmTrainEdge,
@@ -129,15 +128,13 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     directions: saved.directions,
     hotspots: hotspots.hotspots,
   });
-  const isWideScreen = useIsWideScreen();
   // A route that is a draft only, open in its route line detail (useDraftTrip): read before the
   // cards, which close it with the empty map tapped and Back, as they leave a trip.
   const draftTrip = useDraftTrip({
-    draftDirections: draftOnly.directions,
+    draftOnly,
     isCardOpen:
       !!saved.selected || !!hotspots.selected || isChoosing(saved.candidates, hotspots.candidates),
     isDrawing: draw.drawing,
-    isWideScreen,
   });
   const { hush, hushedAt } = useGazeHush();
   // The public map's route cards, out of play while a line is drawn and on the other maps. The
@@ -153,17 +150,14 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   });
   const { cards, camera } = routeCards;
   const { root } = camera;
+  const isCardOpen = cards.open || draftTrip.trip !== null;
   // The pill's camera moves at this page's turn, after the cards' camera (commit-turn.ts).
   const locatorTurn = useTurn();
   // Its 'load' in and not failed: the map-style button waits for it.
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   // What the save panel saves into, and where the drawing is headed.
-  const target = useSaveTarget(
-    draw,
-    [...saved.directions, ...draftOnly.directions],
-    hotspots.hotspots,
-  );
+  const target = useSaveTarget(draw, saved, hotspots, draftOnly);
   // A right-click on saved lines while drawing, and opening a direction's drawing.
   const { onFollow, opening } = useFollow({
     draw,
@@ -172,8 +166,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     target,
     setNotice,
   });
-  // A draft tapped on the map opens to read first, its route line detail on a computer; editing
-  // starts from Edit Route (useOpenDraft).
+  // A draft tapped on the map opens to read first, in its route line detail; editing starts from
+  // Edit Route (useOpenDraft).
   const openDraft = useOpenDraft({
     saved,
     draftDirections: draftOnly.directions,
@@ -194,8 +188,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     draw,
     target.editing ? null : (target.parentRoute?.id ?? null),
     target.slotReversed,
-    saved.directions,
-    hotspots.hotspots,
+    target.directions,
+    target.hotspots,
   );
   // The New +'s and "+ Add route"'s pickers: from an OSM route, or an old Para route.
   const starts = useRouteStarts({ map, draw, setNotice, target, ...joins });
@@ -241,13 +235,13 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             map={map}
             panels={panels}
             draw={draw}
-            saved={saved}
             hotspots={hotspots}
             target={target}
             saveFlow={saveFlow}
             contribution={contribution}
             starts={starts}
             draftHotspots={draftOnly.hotspots}
+            onOpenDraftTrip={draftTrip.open}
           />
           <div ref={setContributorsPanel} className="contents" />
           {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet). */}
@@ -272,7 +266,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               {!credits.isSheetMissing && (
                 <div data-clear-of-drawing className="pointer-events-none absolute inset-0">
                   <MemoizedMapCreditsDock
-                    isDocked={cards.open}
+                    isDocked={isCardOpen}
                     onOpen={credits.open}
                     buttonRef={credits.buttonRef}
                   />
@@ -325,7 +319,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               />
             )}
 
-            <StudioMessages isDocked={cards.open} />
+            <StudioMessages isDocked={isCardOpen} />
 
             {/* Out of the page's reach, not unmounted, on the other maps. */}
             <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
@@ -358,10 +352,14 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 extendEnds={target.extendEnds}
                 isPlayground={isPlayground}
                 isChoosing={cards.choosing}
-                isCardOpen={cards.open || !!draftTrip.trip}
+                isCardOpen={isCardOpen}
                 panels={panels}
               />
-              <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target, joins }} />
+              <DrawingOnMap
+                {...{ map, draw, starts, target, joins }}
+                saved={target}
+                hotspots={target}
+              />
             </div>
           </div>
         </div>

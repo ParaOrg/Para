@@ -138,6 +138,7 @@ export function PlaygroundCards({
           isPlayground={isPlayground}
           opening={opening}
           clearOfOpen={camera.clearOfOpen}
+          onAddOtherWay={onAddOtherWay}
         />
       )}
       {deletes.confirmDialog}

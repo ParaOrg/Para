@@ -56,6 +56,8 @@ export function useRouteSave({
   // The save under way, by what was asked of it: the footer names it on its button.
   const [busy, setBusy] = useState<SaveIntent | null>(null);
   const [error, setError] = useState<SaveFailure | null>(null);
+  // The line is in the draft, though the form is still open: its publish was refused.
+  const [isStored, setIsStored] = useState(false);
   // A new route's id for its draft, the same on every retry: a claim whose
   // answer was lost then updates that draft instead of making a second one.
   const newRouteId = useRef<string | null>(null);
@@ -94,6 +96,7 @@ export function useRouteSave({
       );
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
+      setIsStored(true);
       const { draft } = result;
       await source?.record({ subjectId: directionId, draftOf: routeId, remembered, intent, draft });
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
@@ -119,5 +122,5 @@ export function useRouteSave({
     }
   }
 
-  return { busy, error, save };
+  return { busy, error, isStored, save };
 }

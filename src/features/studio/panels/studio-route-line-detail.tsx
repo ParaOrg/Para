@@ -41,7 +41,7 @@ interface StudioRouteLineDetailProps extends Pick<
   timeline: TripTimeline;
   /** A signed-in editor; another editor's draft of the route still leaves it read-only. */
   canEdit: boolean;
-  /** A draft only, opened to read: no Extend, Delete or way to add, which work on approved rows. */
+  /** A draft only, opened to read: no Extend or Delete, which work on approved rows. */
   isDraftOnly?: boolean;
   opening: ReturnType<typeof useFollow>['opening'];
   signboardLibrary: SignboardLibraryDoor;
@@ -49,7 +49,7 @@ interface StudioRouteLineDetailProps extends Pick<
   deletes?: Pick<ReturnType<typeof useDeleteActions>, 'onDelete' | 'standing'>;
   /** Another direction of the route, or another route, in this one's place. */
   onShow: (direction: DirectionRow) => void;
-  /** Adds the route's undrawn way, as its tab's ways to add it say; absent on a draft only. */
+  /** Adds the route's undrawn way, as its tab's ways to add it say. */
   onAddOtherWay?: (how: AddWay) => void;
   /** Where a stop looked at should sit on the map, clear of what is open. */
   clearOfOpen: () => [number, number];
@@ -106,7 +106,7 @@ export function StudioRouteLineDetail({
       tabs={directionTabs(direction, saved.directions)}
       selectedId={direction.id}
       onSelect={handleTab}
-      onAddRoute={isEditable && !isDraftOnly ? onAddOtherWay : undefined}
+      onAddRoute={isEditable ? onAddOtherWay : undefined}
       facts={routeFacts(direction, saved.directions, timeline)}
       notice={
         <DetailNotices

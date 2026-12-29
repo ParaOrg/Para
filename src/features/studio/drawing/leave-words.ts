@@ -19,14 +19,14 @@ interface LeavingDrawing {
  * What leaving a drawing would lose, for LeaveDialog: all of a new route or hotspot, or, for one
  * that is saved, only the changes to it.
  */
-export function leaveWords({
-  controlPoints,
-  metres = 0,
-  area,
-  target,
-}: LeavingDrawing): LeaveWords {
-  const isSaved = area ? area.hotspotId !== null : !!target?.directionId;
-  const noun = area ? 'hotspot' : 'route';
+export function leaveWords(
+  { controlPoints, metres = 0, area, target }: LeavingDrawing,
+  /** A save of this drawing went through with its form still open: its publish was refused. */
+  isStored = false,
+): LeaveWords {
+  const isSaved = isStored || (area ? area.hotspotId !== null : !!target?.directionId);
+  const isReturnTrip = !!target?.routeId && !target.directionId;
+  const noun = area ? 'hotspot' : isReturnTrip ? 'return trip' : 'route';
   if (isSaved)
     return { title: 'Discard your changes?', detail: `The ${noun} stays as it was last saved.` };
   return {

@@ -185,7 +185,12 @@ test('leaving says what would go: all of a new drawing, only the changes of a sa
   });
   // A return trip's slot belongs to a saved route, and its own line is new all the same.
   const slot = { ...drawing, target: { routeId: 'a', directionId: null } };
-  assert.equal(leaveWords(slot).title, 'Discard this route?');
+  assert.equal(leaveWords(slot).title, 'Discard this return trip?');
+  // Its publish refused, the line is in the draft: leaving loses only what changed since.
+  assert.deepEqual(leaveWords(slot, true), {
+    title: 'Discard your changes?',
+    detail: 'The return trip stays as it was last saved.',
+  });
   const saved = { ...drawing, target: { routeId: 'a', directionId: 'b' } };
   assert.equal(leaveWords(saved).title, 'Discard your changes?');
 });

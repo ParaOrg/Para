@@ -19,7 +19,8 @@
 // an ikot with no ends; a
 // saved hintuan edited twice, the second edit updating the draft kept for it;
 // a hintuan taken down; and two places made from the save panel's pickers,
-// each its own draft, with the route's draft ending at them. Between flows
+// each its own draft, with the route's draft ending at them; and the return
+// trip of a route that is a draft only, from its card, on a phone's sheet too. Between flows
 // the stand-in approves the drafts, as an editor's Approve would, so each
 // flow starts from the approved map as save-test's does.
 import { chromium } from 'playwright';
@@ -457,11 +458,10 @@ check(
   `${await pointsShown()} points`,
 );
 check(
-  '  with Edit Route, and no Extend, Delete or way to add the way back, which need approved rows',
+  '  with Edit Route, and no Extend or Delete, which need approved rows',
   (await draftDetail.getByRole('button', { name: 'Edit route' }).isVisible()) &&
     (await draftDetail.getByRole('button', { name: 'Extend' }).count()) === 0 &&
-    (await draftDetail.getByRole('button', { name: 'More' }).count()) === 0 &&
-    (await draftDetail.getByRole('button', { name: 'Draw the return trip' }).count()) === 0,
+    (await draftDetail.getByRole('button', { name: 'More' }).count()) === 0,
 );
 // The dashed line tapped again is DraftLines' tap, not an empty one: the detail stays.
 await clickAt(OUT[1], 700);
@@ -1242,6 +1242,20 @@ check(
       approvedWrites(w).length === 0,
     said(w),
   );
+  await waitFor(async () => (await pointsShown()) === 0);
+  await clickAt(L[1], 700);
+  const detail = page.getByTestId('route-line-detail');
+  await detail.waitFor({ timeout: 10000 });
+  const shown = (await detail.innerText()).replace(/\s+/g, ' ');
+  check(
+    '  its card is named from those two drafted places, and lists them',
+    shown.includes('Stand-in Newhead to Stand-in Newtail') &&
+      shown.includes('Stand-in Newhead Start') &&
+      shown.includes('Stand-in Newtail End'),
+    shown,
+  );
+  await page.keyboard.press('Escape');
+  await detail.waitFor({ state: 'detached', timeout: 5000 });
 }
 
 // ---- Publish: the sidebar's other save makes the draft published in the same press
@@ -1364,6 +1378,237 @@ check(
     ),
     waysOf(),
   );
+}
+
+// ---- A route that is a draft only gets its return trip: into the same draft, on a phone too
+{
+  const ENDS = [at(-0.004, -0.04), at(0.004, -0.04)];
+  const LINE = [ENDS[0], at(0, -0.0388), ENDS[1]];
+  const WAY_BACK = [ENDS[1], at(0, -0.0415), ENDS[0]];
+  const NAMES = ['Draft Head', 'Draft Middle', 'Draft Tail', 'Old Stop'];
+  const places = [ENDS[0], LINE[1], ENDS[1], at(0.002, -0.0394)].map(([x, y], i) => {
+    const ring = [
+      [x - R, y - R],
+      [x + R, y - R],
+      [x + R, y + R],
+      [x - R, y + R],
+      [x - R, y - R],
+    ];
+    return {
+      ...{ id: `7f000000-0000-4000-8000-00000000000${i}`, name: NAMES[i], informal: null },
+      ...{ kind: i % 2 === 1 ? 'hintuan' : 'terminal', aliases: [], note: null, line: null },
+      ...{ owner_id: 'owner', created_at: now, status: 'approved', revision: 1 },
+      point: { type: 'Point', coordinates: [x, y] },
+      area: { type: 'Polygon', coordinates: [ring] },
+    };
+  });
+  const ROUTE = '7f000000-0000-4000-8000-00000000000a';
+  const [OUT_WAY, BACK_WAY] = [0, 1].map((i) => `7f000000-0000-4000-8000-00000000001${i}`);
+  const slot = {
+    ...{ direction_name: null, origin_terminal: null, destination_terminal: null },
+    ...{ control_points: [], segments: [], shape: null, overview: null, confidence: 'drawn' },
+    ...{ borrowed_from: null, borrowed_part: null, borrowed_m: null, signboards: [], links: [] },
+  };
+  const shape = { type: 'LineString', coordinates: LINE };
+  const newRoute = () => ({
+    ...{ id: '7f000000-0000-4000-8000-00000000000e', kind: 'route', subject_id: ROUTE },
+    ...{ is_new: true, base_revision: null, revision: 1, status: 'draft', note: null },
+    ...{ editor_id: null, created_at: now, updated_at: now, submitted_at: null },
+    payload: {
+      version: 1,
+      route: {
+        ...{ signboard: null, mode: 'jeepney', fare_note: null, via: null, is_loop: false },
+        ...{ head_stop_id: places[0].id, tail_stop_id: places[2].id },
+      },
+      directions: [
+        {
+          ...{ ...slot, id: OUT_WAY, reversed: false, control_points: LINE },
+          ...{ shape, overview: shape },
+          segments: [{ snap: 'freehand', coordinates: LINE, streets: [] }],
+          links: places.slice(0, 3).map((p, i) => ({ stop_id: p.id, stop_sequence: i })),
+        },
+        { ...slot, id: BACK_WAY, reversed: true },
+      ],
+    },
+  });
+  const RETURN_DRAFTED =
+    'Return trip saved in this draft. Commuters see both ways after you approve it.';
+  const detail = page.getByTestId('route-line-detail');
+  const ways = () => tables.draft.find((d) => d.subject_id === ROUTE)?.payload.directions ?? [];
+  const openDraft = async () => {
+    await go(at(0, -0.04), 15);
+    await clickAt(at(-0.002, -0.0394), 700);
+    await detail.waitFor({ timeout: 10000 });
+  };
+  const startReturn = async () => {
+    await detail.getByRole('tab', { name: /^To / }).click();
+    await detail.getByRole('button', { name: 'Draw the return trip' }).click();
+    await detail.waitFor({ state: 'detached', timeout: 5000 });
+  };
+  const words = async () => (await detail.innerText()).replace(/\s+/g, ' ');
+
+  // What the flows before left drafted is not looked at here.
+  tables.draft.length = 0;
+  // Its last stop is a draft only as well. The links are left of a time it was published.
+  const [draftHead, middle, draftTail, oldStop] = places;
+  tables.stop.push(draftHead, middle, oldStop);
+  const { id: tailId, status: _status, revision: _revision, ...tailFacts } = draftTail;
+  const tailDraft = {
+    ...{ ...newRoute(), id: '7f000000-0000-4000-8000-00000000000f', kind: 'hotspot' },
+    ...{ subject_id: tailId, payload: { version: 1, stop: tailFacts, links: [] } },
+  };
+  tables.draft.push(tailDraft, newRoute());
+  tables.route_stop.push(
+    { route_variant_id: OUT_WAY, stop_id: draftHead.id, stop_sequence: 0 },
+    { route_variant_id: OUT_WAY, stop_id: oldStop.id, stop_sequence: 1 },
+  );
+  await load();
+  await openDraft();
+  let shown = await words();
+  check(
+    'the card of a route that is a draft only counts and lists the stops its draft has',
+    shown.includes('Draft Head to Draft Tail') &&
+      shown.includes('Stops 3') &&
+      shown.includes('Draft Middle Hintuan') &&
+      !shown.includes('Old Stop'),
+    shown,
+  );
+  await startReturn();
+  const outbound = await page.evaluate(() => window.__src('draw-outbound'));
+  check(
+    '  its return trip is drawn over the way the draft has, with no point placed',
+    (await pointsShown()) === 0 && outbound?.features?.length > 0,
+    `${await pointsShown()} points, ${outbound?.features?.length} outbound features`,
+  );
+  await clickAt(WAY_BACK[0], 300);
+  await clickAt(WAY_BACK[1], 300);
+  await done();
+  let n = log.length;
+  await page.getByTestId('route-panel').getByRole('button', { name: 'Discard' }).click();
+  await page
+    .getByTestId('leave-dialog')
+    .getByRole('button', { name: 'Discard', exact: true })
+    .click();
+  await page.getByTestId('route-panel').waitFor({ state: 'detached', timeout: 5000 });
+  check(
+    '  Discard drops the return trip being drawn, never the draft and the way it has',
+    writesSince(n).length === 0 && ways().filter((v) => v.shape).length === 1,
+    said(writesSince(n)),
+  );
+
+  await openDraft();
+  await startReturn();
+  await clickAt(WAY_BACK[0], 300);
+  await clickAt(WAY_BACK[1], 300);
+  await closeByBadge();
+  await done();
+  const form = page.getByTestId('route-panel');
+  shown = (await form.innerText()).replace(/\s+/g, ' ');
+  check(
+    '  its details name both ends, the one that is a draft only too',
+    (await endName(page, 'save-head')) === 'Draft Head' &&
+      (await endName(page, 'save-tail')) === 'Draft Tail' &&
+      shown.includes('Draft Tail Start'),
+    shown,
+  );
+  n = log.length;
+  db.fault = (_method, table) => table === 'publish_draft';
+  await form.getByRole('button', { name: 'Approve' }).click();
+  await waitFor(() => db.fault === null && ways().every((v) => v.shape));
+  await waitFor(async () => (await form.getByRole('button', { name: 'Discard' }).count()) === 0);
+  check(
+    '  Approve refused leaves it in the draft with the form open, and no Discard to take both ways',
+    ways().every((v) => v.shape) &&
+      (await form.isVisible()) &&
+      (await form.getByRole('button', { name: 'Discard' }).count()) === 0,
+  );
+  // The drafts read again now have both ways: the form is still the way back's.
+  await page.waitForTimeout(500);
+  await saveButton().click();
+  await waitFor(async () => (await body()).includes(RETURN_DRAFTED));
+  const saved = tables.draft.find((d) => d.subject_id === ROUTE);
+  check(
+    '  saved, it is in the same draft: still a new route, both ways drawn, nothing approved',
+    (await body()).includes(RETURN_DRAFTED) &&
+      tables.draft.length === 2 &&
+      saved?.is_new === true &&
+      ways().length === 2 &&
+      ways().every((v) => v.shape) &&
+      ways().find((v) => v.id === OUT_WAY)?.links.length === 3 &&
+      ways().some((v) => v.id === BACK_WAY && v.reversed) &&
+      approvedWrites(writesSince(n)).length === 0,
+    said(writesSince(n)),
+  );
+  await detail.waitFor({ timeout: 10000 }).catch(() => {});
+  shown = (await detail.count()) ? await words() : 'no card';
+  check(
+    '  and the card opens again on the way just drawn, with no way left to add',
+    shown.includes('Draft Tail to Draft Head') &&
+      (await detail.getByRole('tab').count()) === 2 &&
+      (await detail.getByRole('tab', { name: /^To / }).count()) === 0,
+    shown,
+  );
+  db.approve(tailDraft.id);
+  await load();
+  await openDraft();
+  await detail.getByRole('button', { name: 'Edit route' }).click();
+  await waitFor(async () => (await pointsShown()) > 0);
+  await done();
+  await page.getByTestId('route-panel').getByRole('button', { name: 'Approve' }).click();
+  await waitFor(() => tables.draft.length === 0);
+  check(
+    '  Approve publishes both ways at once',
+    tables.route.find((r) => r.id === ROUTE)?.status === 'approved' &&
+      tables.route_variant.filter((v) => v.route_id === ROUTE && v.shape).length === 2,
+  );
+
+  /** The draft as it was first, with one way, and its route on no map. */
+  const startOver = () => {
+    tables.route = tables.route.filter((r) => r.id !== ROUTE);
+    tables.route_variant = tables.route_variant.filter((v) => v.route_id !== ROUTE);
+    tables.route_stop = tables.route_stop.filter(
+      (l) => ![OUT_WAY, BACK_WAY].includes(l.route_variant_id),
+    );
+    tables.draft.splice(0, tables.draft.length, newRoute());
+  };
+
+  // Saved with no Approve before it, nothing has read the drafts again yet as the save ends.
+  startOver();
+  await load();
+  await openDraft();
+  await startReturn();
+  await clickAt(WAY_BACK[0], 300);
+  await clickAt(WAY_BACK[1], 300);
+  await closeByBadge();
+  await done();
+  await saveButton().click();
+  await detail.waitFor({ timeout: 10000 }).catch(() => {});
+  shown = (await detail.count()) ? await words() : 'no card';
+  check(
+    'saved as a draft at once, a return trip opens the card on the way just drawn too',
+    shown.includes('Draft Tail to Draft Head') && (await body()).includes(RETURN_DRAFTED),
+    shown,
+  );
+
+  // The same draft on a phone: its card first, as a sheet, and everything from it.
+  startOver();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await load();
+  await openDraft();
+  shown = await words();
+  check(
+    'on a phone too a tap on the draft opens its card to read first, not editing',
+    shown.includes('Stops 3') &&
+      (await detail.getByRole('button', { name: 'Edit route' }).isVisible()) &&
+      (await page.getByTestId('route-panel').count()) === 0,
+    shown,
+  );
+  await startReturn();
+  check(
+    '  and its return trip starts from there',
+    await waitFor(async () => (await page.getByText('Return trip', { exact: true }).count()) > 0),
+  );
+  await discardDrawing(page);
 }
 
 check('no React warnings or page errors', errors.length === 0, errors.join(' | '));

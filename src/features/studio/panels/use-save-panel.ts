@@ -102,7 +102,7 @@ export function useSavePanel({
   });
   const lineIs = { hasEnd: ends.isEndReached, isWhole };
   const otherWay = otherWayNotes(directions, existing ? null : route, hotspots, draw.line, lineIs);
-  const { busy, error, save } = useRouteSave({
+  const { save, ...saving } = useRouteSave({
     facts,
     draw,
     hotspots,
@@ -152,8 +152,7 @@ export function useSavePanel({
     setIsLoop: draw.pickLoop,
     facts,
     otherWay,
-    busy,
-    error,
+    ...saving,
     refusal,
     routeLocked,
     loopLocked,
