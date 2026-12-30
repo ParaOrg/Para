@@ -116,17 +116,7 @@ test('a hotspot with no corners to speak of, or no name, is refused', () => {
   assert.throws(() => hotspotColumns({ ...input, name: '   ' }), /needs a name/);
 });
 
-test('a hintuan with no line through it has no links', () => {
-  assert.deepEqual(linksOf({ directions: [direction('v1', AWAY)] }), []);
-});
-
-test('a hintuan is linked to each line that passes through it, at the vertex it meets the box', () => {
-  assert.deepEqual(linksOf({ directions: [direction('v1', THROUGH), direction('v2', AWAY)] }), [
-    { directionId: 'v1', sequence: 1 },
-  ]);
-});
-
-test("a hintuan's ticked directions are ignored: its links are worked out from the ground", () => {
+test('a hintuan is linked to the lines through it, at the vertex each meets the box, whatever was ticked', () => {
   const links = linksOf({
     directionIds: ['v2'],
     directions: [direction('v1', THROUGH), direction('v2', AWAY)],
