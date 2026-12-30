@@ -7,7 +7,13 @@ import { directionLine, type DirectionRow } from '@/features/routes/model/routes
 import { lineLength } from '@/shared/utils/geo';
 
 import { MODES } from './mode-labels';
-import { useReturnRows, useSlot, type DraftOnlyRows } from './use-return-on-draft';
+import { hotspotsNotRead, routeNotRead } from './route-not-read';
+import {
+  useReturnDirections,
+  useRoutePlaces,
+  useSlot,
+  type DraftOnlyRows,
+} from './use-target-rows';
 import type { Drawing } from '../drawing/use-drawing';
 
 /**
@@ -18,9 +24,9 @@ import type { Drawing } from '../drawing/use-drawing';
  */
 export function useSaveTarget(
   draw: Drawing,
-  saved: { directions: DirectionRow[] },
-  approved: { hotspots: HotspotRow[] },
-  draftOnly: DraftOnlyRows,
+  saved: { directions: DirectionRow[]; loading: boolean; error: string | null },
+  approved: { hotspots: HotspotRow[]; isRead: boolean; error: string | null },
+  draftOnly: DraftOnlyRows & { isRead: boolean; isReading: boolean; hasFailed: boolean },
 ) {
   const all = [...saved.directions, ...draftOnly.directions];
   // What the save panel is saving into.
@@ -36,7 +42,15 @@ export function useSaveTarget(
   // wrong end cannot land on top of the direction that already exists.
   const slot = useSlot(draw.target.directionId ? null : draw.target.routeId, all);
   const slotReversed = parentRoute ? (slot?.isReversed ?? null) : null;
-  const { directions, hotspots } = useReturnRows(slot, saved, approved, draftOnly);
+  const directions = useReturnDirections(slot, saved.directions, draftOnly.directions);
+  const hotspots = useRoutePlaces(
+    editing?.routeId ?? slot?.routeId ?? null,
+    approved.hotspots,
+    draftOnly,
+  );
+  const isForRoute = draw.target.routeId !== null || draw.target.directionId !== null;
+  const routeWait =
+    isForRoute && !editing && !parentRoute ? routeNotRead({ saved, draftOnly }) : null;
 
   // While extending: the places the chosen direction runs between, in travel
   // order, and whether its stored line runs the other way round.
@@ -86,7 +100,9 @@ export function useSaveTarget(
       : null;
 
   return {
-    /** What the line is checked against and guessed from (useReturnRows). */
+    /** Why its save can't go yet: the route it is for, or the map's hotspots, are not read. */
+    notRead: routeWait ?? hotspotsNotRead(approved),
+    /** What the line is checked against and guessed from. */
     directions,
     hotspots,
     /** A return trip of a route that is a draft only: its save goes into that draft. */

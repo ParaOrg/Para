@@ -1386,7 +1386,7 @@ check(
   const LINE = [ENDS[0], at(0, -0.0388), ENDS[1]];
   const WAY_BACK = [ENDS[1], at(0, -0.0415), ENDS[0]];
   const NAMES = ['Draft Head', 'Draft Middle', 'Draft Tail', 'Old Stop'];
-  const places = [ENDS[0], LINE[1], ENDS[1], at(0.002, -0.0394)].map(([x, y], i) => {
+  const places = [ENDS[0], LINE[1], ENDS[1], at(0.002, -0.036)].map(([x, y], i) => {
     const ring = [
       [x - R, y - R],
       [x + R, y - R],
@@ -1473,6 +1473,24 @@ check(
       !shown.includes('Old Stop'),
     shown,
   );
+  await detail.getByRole('button', { name: 'Edit route' }).click();
+  await waitFor(async () => (await pointsShown()) > 0);
+  await done();
+  await waitFor(() => saveButton().isEnabled());
+  const editedEnds = [await endName(page, 'save-head'), await endName(page, 'save-tail')];
+  await page.getByLabel('Via (if applicable)').fill('Draft Road');
+  await saveButton().click();
+  await waitFor(async () => (await pointsShown()) === 0);
+  const edited = tables.draft.find((d) => d.subject_id === ROUTE);
+  check(
+    '  Edit route names both its ends, and its save keeps the stops, the drafted ones too',
+    editedEnds.join() === 'Draft Head,Draft Tail' &&
+      edited?.payload.route.via === 'Draft Road' &&
+      edited.payload.route.tail_stop_id === tailId &&
+      ways().find((v) => v.id === OUT_WAY)?.links.length === 3,
+    `${editedEnds.join()} | ${JSON.stringify(ways().find((v) => v.id === OUT_WAY)?.links)}`,
+  );
+  await openDraft();
   await startReturn();
   const outbound = await page.evaluate(() => window.__src('draw-outbound'));
   check(
@@ -1588,6 +1606,53 @@ check(
     'saved as a draft at once, a return trip opens the card on the way just drawn too',
     shown.includes('Draft Tail to Draft Head') && (await body()).includes(RETURN_DRAFTED),
     shown,
+  );
+
+  // The page read again in the middle of one: the line is back before the drafts are.
+  startOver();
+  await load();
+  await openDraft();
+  await startReturn();
+  await clickAt(WAY_BACK[0], 300);
+  await clickAt(LINE[1], 300); // Through the hintuan between the ends, to be linked to it.
+  await closeByBadge();
+  await idle();
+  const [drafts, hintuans] = [Promise.withResolvers(), Promise.withResolvers()];
+  const heldUntil = (gate) => async (r) => {
+    if (r.request().method() === 'GET') await gate.promise;
+    await r.fallback();
+  };
+  const held = [
+    [/\/rest\/v1\/draft\?/, heldUntil(drafts)],
+    // The hintuans' links: the hintuans themselves are read with the routes.
+    [/\/rest\/v1\/route_stop\?/, heldUntil(hintuans)],
+  ];
+  for (const [url, handler] of held) await page.route(url, handler);
+  await load();
+  await done();
+  const waitsFor = async (reading) => {
+    await waitFor(async () => (await body()).includes(reading));
+    return (await body()).includes(reading) && !(await saveButton().isEnabled());
+  };
+  const isHeld = await waitsFor('Reading the route this line is for…');
+  drafts.resolve();
+  const isHeldAgain = await waitsFor('Reading the hintuans on the map…');
+  hintuans.resolve();
+  await waitFor(() => saveButton().isEnabled());
+  await saveButton().click();
+  await waitFor(async () => (await body()).includes(RETURN_DRAFTED));
+  for (const [url, handler] of held) await page.unroute(url, handler);
+  const isStopSaved = ways()
+    .find((v) => v.id === BACK_WAY)
+    ?.links.some((l) => l.stop_id === places[1].id);
+  check(
+    'a return trip back after a reload waits for its route and the hintuans, then is saved in the same draft with its stops',
+    isHeld &&
+      isHeldAgain &&
+      tables.draft.length === 1 &&
+      ways().every((v) => v.shape) &&
+      isStopSaved,
+    `waited for the route: ${isHeld}, the hintuans: ${isHeldAgain}; ${tables.draft.length} drafts; its stop saved: ${isStopSaved}`,
   );
 
   // The same draft on a phone: its card first, as a sheet, and everything from it.

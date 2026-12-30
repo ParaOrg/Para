@@ -42,6 +42,7 @@ export function useSavedHotspots<S extends Hotspot>(
   const [hotspots, setHotspots] = useState<S[]>([]);
   const [links, setLinks] = useState<HotspotLink[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [isRead, setIsRead] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /**
    * The hotspots under a tap that landed on several things (hotspots, routes or both), for a
@@ -88,6 +89,7 @@ export function useSavedHotspots<S extends Hotspot>(
       const loaded = await load();
       setHotspots(loaded.hotspots);
       setLinks(loaded.links);
+      setIsRead(true);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -173,6 +175,8 @@ export function useSavedHotspots<S extends Hotspot>(
     hotspots,
     links,
     error,
+    /** They have been read once: a later read that fails leaves the ones there. */
+    isRead,
     reload,
     selected,
     select,
