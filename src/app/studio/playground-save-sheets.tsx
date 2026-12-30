@@ -1,9 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
-import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
-import type { DirectionRow } from '@/features/routes/model/routes';
 import {
   DrawnFromRecordingForm,
   DrawnFrom,
@@ -26,7 +24,6 @@ interface PlaygroundSaveSheetsProps {
   /** Where the drawing's form stands (StudioSaveSheets). */
   panels: DrawPanels;
   draw: ReturnType<typeof useDrawing>;
-  saved: ReturnType<typeof useSavedRoutes<DirectionRow>>;
   hotspots: ReturnType<typeof useSavedHotspots<HotspotRow>>;
   target: ReturnType<typeof useSaveTarget>;
   saveFlow: ReturnType<typeof useSaveFlow>;
@@ -35,6 +32,8 @@ interface PlaygroundSaveSheetsProps {
   starts: RouteStarts;
   /** Hotspots that are drafts only, which the sidebar opens as it does approved ones. */
   draftHotspots: readonly HotspotRow[];
+  /** Opens the card of a route that is a draft only, on this direction (useDraftTrip). */
+  onOpenDraftTrip: (directionId: string) => void;
 }
 
 /**
@@ -47,13 +46,13 @@ export function PlaygroundSaveSheets({
   map,
   panels,
   draw,
-  saved,
   hotspots,
   target,
   saveFlow,
   contribution,
   starts,
   draftHotspots,
+  onOpenDraftTrip,
 }: PlaygroundSaveSheetsProps) {
   const { onDrafted, onPublished, onUnpublished, onDiscarded } = saveFlow;
   const lineSource = starts.isFromRoute
@@ -72,15 +71,16 @@ export function PlaygroundSaveSheets({
               map={map}
               panels={panels}
               draw={draw}
-              saved={saved}
               hotspots={hotspots}
               target={target}
               isWhole={starts.isWhole}
               onStartFrom={starts.startInstead}
               draftHotspots={draftHotspots}
-              onDrafted={(routeId) => {
+              onDrafted={(routeId, directionId) => {
                 if (routeId) void starts.osm.recordSaved(routeId);
-                onDrafted();
+                const isReturnOnDraft = target.isReturnOnDraft && directionId !== undefined;
+                onDrafted(isReturnOnDraft);
+                if (isReturnOnDraft) onOpenDraftTrip(directionId);
               }}
               onUnpublished={onUnpublished}
               onDiscarded={onDiscarded}

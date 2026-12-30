@@ -10,7 +10,7 @@ import { useHotspotTaps } from './use-hotspot-taps';
 import { useSavedHotspotsLayers } from './use-saved-hotspots-layers';
 import { letGoHolds } from '../cards/card-stack';
 import type { HotspotLink, Hotspot, HotspotKind } from '../model/hotspots';
-import { orderLinked } from '../model/timeline';
+import { linkedHotspots } from '../model/linked-hotspots';
 
 /**
  * Every saved hotspot, drawn for everyone as a shaded outline in its kind's colour, with its route
@@ -145,16 +145,7 @@ export function useSavedHotspots<S extends Hotspot>(
    */
   const hotspotsAlong = useCallback(
     (directionId: string, line: readonly LngLat[] = []): S[] =>
-      orderLinked(
-        links
-          .filter((l) => l.directionId === directionId)
-          .map((l) => ({
-            hotspot: hotspots.find((s) => s.id === l.hotspotId),
-            sequence: l.sequence,
-          }))
-          .filter((l): l is { hotspot: S; sequence: number } => !!l.hotspot),
-        line,
-      ),
+      linkedHotspots(links, hotspots, directionId, line),
     [links, hotspots],
   );
 

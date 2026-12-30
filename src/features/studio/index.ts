@@ -72,7 +72,6 @@ export { useOpenDraft } from './panels/use-open-draft';
 export { useDraftTrip, type DraftTrip } from './panels/use-draft-trip';
 export { useSaveFlow } from './panels/use-save-flow';
 export { useSaveTarget } from './panels/use-save-target';
-export { useIsWideScreen } from './panels/use-is-wide-screen';
 export type { AddWay } from './panels/add-way';
 export { useRouteStarts, type RouteStarts } from './panels/use-route-starts';
 export { RouteSignboardLibrary } from './signboards/route-signboard-library';

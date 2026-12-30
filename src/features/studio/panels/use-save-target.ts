@@ -7,6 +7,7 @@ import { directionLine, type DirectionRow } from '@/features/routes/model/routes
 import { lineLength } from '@/shared/utils/geo';
 
 import { MODES } from './mode-labels';
+import { useReturnRows, useSlot, type DraftOnlyRows } from './use-return-on-draft';
 import type { Drawing } from '../drawing/use-drawing';
 
 /**
@@ -15,21 +16,27 @@ import type { Drawing } from '../drawing/use-drawing';
  * and which way round that slot is; while extending, the places the chosen
  * direction runs between; and the place the drawing is headed for.
  */
-export function useSaveTarget(draw: Drawing, directions: DirectionRow[], hotspots: HotspotRow[]) {
+export function useSaveTarget(
+  draw: Drawing,
+  saved: { directions: DirectionRow[] },
+  approved: { hotspots: HotspotRow[] },
+  draftOnly: DraftOnlyRows,
+) {
+  const all = [...saved.directions, ...draftOnly.directions];
   // What the save panel is saving into.
   const editing = draw.target.directionId
-    ? (directions.find((v) => v.id === draw.target.directionId) ?? null)
+    ? (all.find((v) => v.id === draw.target.directionId) ?? null)
     : null;
   const parentRoute =
     !editing && draw.target.routeId
-      ? (directions.find((v) => v.routeId === draw.target.routeId)?.route ?? null)
+      ? (all.find((v) => v.routeId === draw.target.routeId)?.route ?? null)
       : null;
   // The direction this line is for: the route's slot with no line yet. Fixed
   // here rather than read off the drawing, so a return trip started from the
   // wrong end cannot land on top of the direction that already exists.
-  const slotReversed = parentRoute
-    ? (directions.find((v) => v.routeId === parentRoute.id && v.shape === null)?.reversed ?? null)
-    : null;
+  const slot = useSlot(draw.target.directionId ? null : draw.target.routeId, all);
+  const slotReversed = parentRoute ? (slot?.isReversed ?? null) : null;
+  const { directions, hotspots } = useReturnRows(slot, saved, approved, draftOnly);
 
   // While extending: the places the chosen direction runs between, in travel
   // order, and whether its stored line runs the other way round.
@@ -79,6 +86,11 @@ export function useSaveTarget(draw: Drawing, directions: DirectionRow[], hotspot
       : null;
 
   return {
+    /** What the line is checked against and guessed from (useReturnRows). */
+    directions,
+    hotspots,
+    /** A return trip of a route that is a draft only: its save goes into that draft. */
+    isReturnOnDraft: directions !== saved.directions,
     editing,
     parentRoute,
     slotReversed,

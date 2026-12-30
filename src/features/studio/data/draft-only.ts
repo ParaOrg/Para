@@ -5,7 +5,7 @@ import {
   toUnnamedDirectionRow,
 } from '@/features/routes/model/direction-row-schema';
 import { hotspotRowSchema } from '@/features/routes/model/hotspot-schema';
-import type { HotspotRow } from '@/features/routes/model/hotspots';
+import type { HotspotLink, HotspotRow } from '@/features/routes/model/hotspots';
 import { nameDirections } from '@/features/routes/model/route-names';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
@@ -59,6 +59,24 @@ export function draftOnlyDirections(
     },
   );
   return nameDirections(rows, [...hotspots]);
+}
+
+/** The hotspots each direction of those routes stops at, as its draft keeps them: what Approve publishes. */
+export function draftOnlyLinks(
+  drafts: readonly DraftRow[],
+  approvedRouteIds: ReadonlySet<string>,
+): HotspotLink[] {
+  return readable(
+    drafts.filter((d) => d.kind === 'route' && !approvedRouteIds.has(d.subject_id)),
+    (d) =>
+      routeStateFromDraft(d).directions.flatMap((v) =>
+        v.links.map((l) => ({
+          directionId: v.id,
+          hotspotId: l.stop_id,
+          sequence: l.stop_sequence,
+        })),
+      ),
+  );
 }
 
 /** Each hotspot drafted with no approved hotspot, as its draft has it. */

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { SaveToast } from './save-toast';
-import { DRAFTED } from '../data/draft-words';
+import { DRAFTED, RETURN_DRAFTED } from '../data/draft-words';
 import { reviewMessage } from '../data/review-commands';
 import { subscribePublishUnanswered } from '../data/review-events';
 
@@ -53,10 +53,10 @@ export function useSaveFlow({
   );
 
   // A save is a draft, so nothing on the map is read again.
-  const onDrafted = () => {
+  const onDrafted = (isReturnOnDraft = false) => {
     setIsSaving(false);
     cancelDrawing();
-    setNotice({ kind: 'success', text: DRAFTED });
+    setNotice({ kind: 'success', text: isReturnOnDraft ? RETURN_DRAFTED : DRAFTED });
   };
 
   // A draft published: the map's own rows changed, so both are read again.

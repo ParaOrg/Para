@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {
   draftOnlyDirections,
   draftOnlyHotspots,
+  draftOnlyLinks,
 } from '../../src/features/studio/data/draft-only.ts';
 import { routePayloadOf } from '../../src/features/studio/data/route-draft-state.ts';
 
@@ -115,6 +116,19 @@ test("a new route's draft opens as its directions, named from its ends, its empt
 
 test('a draft of an approved route is left to its approved rows', () => {
   assert.deepEqual(draftOnlyDirections([routeDraft('r')], new Set(['r']), hotspots), []);
+});
+
+test("a new route's stops are its draft's, a way at a time, and an approved route's are not read", () => {
+  const draft = routeDraft('new-route');
+  draft.payload.directions.find((v) => v.id === 'out').links = [
+    { stop_id: 'tala', stop_sequence: 0 },
+    { stop_id: 'fairview', stop_sequence: 4 },
+  ];
+  assert.deepEqual(draftOnlyLinks([draft], new Set()), [
+    { directionId: 'out', hotspotId: 'tala', sequence: 0 },
+    { directionId: 'out', hotspotId: 'fairview', sequence: 4 },
+  ]);
+  assert.deepEqual(draftOnlyLinks([draft], new Set(['new-route'])), []);
 });
 
 test('a draft that cannot be read is left out, and the rest still open', () => {

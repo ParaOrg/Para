@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
-import { draftOnlyDirections, draftOnlyHotspots } from '../data/draft-only';
+import { draftOnlyDirections, draftOnlyHotspots, draftOnlyLinks } from '../data/draft-only';
 import { useReviewQuery } from '../data/use-review-query';
 
 interface UseDraftOnlyOptions {
@@ -14,22 +14,37 @@ interface UseDraftOnlyOptions {
 }
 
 /**
- * The routes' directions and the hotspots that are drafts only, with no approved row: what the
- * sidebar opens them by (draft-only.ts). Read from the drafts list the map's draft lines read.
+ * The routes' directions, with the stops of each, and the hotspots that are drafts only, with no
+ * approved row: what the sidebar opens them by (draft-only.ts). Read from the drafts list the
+ * map's draft lines read.
  */
 export function useDraftOnly({ isSignedIn, directions, hotspots }: UseDraftOnlyOptions) {
-  const drafts = useReviewQuery({ isEnabled: isSignedIn }).data;
+  const { data: drafts, isFetching } = useReviewQuery({ isEnabled: isSignedIn });
   // Memoized: the lists feed the save target and the sidebar on every render of the workshop.
-  const draftDirections = useMemo(
-    () =>
-      drafts
-        ? draftOnlyDirections(drafts, new Set(directions.map((v) => v.routeId)), hotspots)
-        : [],
-    [drafts, directions, hotspots],
-  );
   const draftHotspots = useMemo(
     () => (drafts ? draftOnlyHotspots(drafts, new Set(hotspots.map((s) => s.id))) : []),
     [drafts, hotspots],
   );
-  return { directions: draftDirections, hotspots: draftHotspots };
+  // Named from the drafted places too: a new route often ends at places made with it.
+  const draftDirections = useMemo(
+    () =>
+      drafts
+        ? draftOnlyDirections(drafts, new Set(directions.map((v) => v.routeId)), [
+            ...hotspots,
+            ...draftHotspots,
+          ])
+        : [],
+    [drafts, directions, hotspots, draftHotspots],
+  );
+  const draftLinks = useMemo(
+    () => (drafts ? draftOnlyLinks(drafts, new Set(directions.map((v) => v.routeId))) : []),
+    [drafts, directions],
+  );
+  return {
+    directions: draftDirections,
+    links: draftLinks,
+    hotspots: draftHotspots,
+    /** The drafts are being read, the first time or again after a change. */
+    isReading: isFetching,
+  };
 }

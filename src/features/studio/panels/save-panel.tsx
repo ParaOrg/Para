@@ -1,6 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 
+import { discardingLine } from './discarding-line';
 import type { DrawStep } from './draw-step';
 import { DrawingStep } from './drawing-step';
 import type { DrawnLine } from './drawn-line-sections';
@@ -79,7 +80,6 @@ export function SavePanel({
   const [isLeaving, setIsLeaving] = useState(false);
   const { draw, existing, directions = [] } = options;
   const panel = useSavePanel(options);
-  const isDrawingStep = step === 'drawing';
 
   const isChanged = useRouteChanged(draw, existing, panel);
   const stored = useStoredDraft({
@@ -128,7 +128,7 @@ export function SavePanel({
       data-testid="route-panel"
       className="flex min-h-0 flex-1 flex-col"
     >
-      {isDrawingStep ? (
+      {step === 'drawing' ? (
         <DrawingStep
           headingId={headingId}
           draw={draw}
@@ -155,7 +155,7 @@ export function SavePanel({
           status={status}
           isChanged={isChanged}
           stamps={stamps}
-          stored={stored}
+          stored={discardingLine(stored, panel, handleLeave)}
           unpublishing={unpublishing}
           saveBlocked={saveBlocked}
           onBack={() => onBack?.()}
@@ -166,7 +166,7 @@ export function SavePanel({
       {stored.confirmDialog}
       {isLeaving && (
         <LeaveDialog
-          words={leaveWords(draw)}
+          words={leaveWords(draw, panel.isStored)}
           onSave={saveBlocked === null ? handleSaveInstead : undefined}
           onKeep={() => setIsLeaving(false)}
           onDiscard={draw.cancel}
