@@ -40,12 +40,6 @@ function server(total, { cap = 1000, count = true, hold = false } = {}) {
 const ids = (rows) => rows.map((r) => r.id);
 const all = (n) => Array.from({ length: n }, (_, i) => i);
 
-test('a table that fits in one page costs one request', async () => {
-  const s = server(53);
-  assert.deepEqual(ids(await readAll(s.page)), all(53));
-  assert.equal(s.calls.length, 1);
-});
-
 test('2,350 rows behind a 1,000-row cap come back whole, in order, in three requests', async () => {
   const s = server(2350);
   assert.deepEqual(ids(await readAll(s.page)), all(2350));

@@ -71,13 +71,16 @@ test('points at either end take their stretches with them and ask for nothing', 
   assert.deepEqual(e.resolve, []);
 });
 
-test('every point removed leaves nothing; none removed leaves the drawing as it was', () => {
+test('every point removed leaves nothing, all but one that one; none removed leaves the drawing as it was', () => {
   const { points, segments } = line(3);
   assert.deepEqual(removePoints(points, segments, [0, 1, 2]), {
     points: [],
     segments: [],
     resolve: [],
   });
+  const one = removePoints(points, segments, [0, 1]);
+  sameObjects(one.points, [points[2]]);
+  assert.deepEqual([one.segments, one.resolve], [[], []], 'a lone point stays, with no stretch');
   const kept = removePoints(points, segments, []);
   sameObjects(kept.points, points);
   sameObjects(kept.segments, segments);

@@ -15,7 +15,6 @@ import {
   withSignboards,
 } from '../../src/features/studio/data/route-draft-edits.ts';
 import {
-  blankToNull,
   newRouteState,
   routePayloadOf,
   routeStateFromDraft,
@@ -130,11 +129,6 @@ test('signboards replace one direction’s list and leave the other alone', () =
   assert.deepEqual(s.directions.find((d) => d.id === 'back').signboards, ['x.svg', 'y.svg']);
   assert.deepEqual(s.directions.find((d) => d.id === 'out').signboards, []);
   assert.throws(() => withSignboards(live(), 'gone', []), new Error(DIRECTION_GONE));
-});
-
-test('a blank field is null; anything else is trimmed', () => {
-  assert.equal(blankToNull('   '), null);
-  assert.equal(blankToNull(' Tala '), 'Tala');
 });
 
 test("a hotspot's payload carries its row, the line it is given and its links", () => {

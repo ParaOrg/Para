@@ -1,8 +1,8 @@
 // The EDSA Carousel as a line (src/features/routes/model/busway.ts): its mode, 'busway', names its
 // one line, EDSA-C, so a route drawn in the studio, whose draft never writes a routeCode, stops at
 // the Carousel's stations only, and a jeep at them only where its line passes them (servedBy).
-// Its bound is read from its stations' order, north to south; the studio offers it, locks it once saved and marks a hintuan its station;
-// and the publish keeps it out of every file until a shape is made for it.
+// Its bound is read from its stations' order, north to south, and only the published map's shape 6
+// holds it. That the studio offers it is checked in mode-choices-test.mjs.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/edsa-carousel-test.mjs
 import { test } from 'node:test';
@@ -16,7 +16,6 @@ import {
 import { isLineMode, isRail, servedBy } from '../../src/features/routes/model/routes.ts';
 import { railBound } from '../../src/features/routes/model/rail-codes.ts';
 import { railwayOf, vehicleOf } from '../../src/features/routes/model/vehicles.ts';
-import { modeChoices } from '../../src/features/studio/panels/mode-choices.ts';
 
 const CAROUSEL = { mode: 'busway', routeCode: null };
 const JEEP = { mode: 'jeepney', routeCode: null };
@@ -70,13 +69,6 @@ test('its bound is read from its stations north to south, never guessed', () => 
 test('its ride is the EDSA Carousel, a railway-like line', () => {
   assert.equal(vehicleOf(ride('Monumento', 'PITX')), 'EDSA Carousel');
   assert.equal(railwayOf(ride('Monumento', 'PITX')), 'EDSA Carousel');
-});
-
-test('the studio offers the Carousel to a route drawn there, but never a train or the ferry', () => {
-  const offered = modeChoices('jeepney').map((m) => m.value);
-  assert.ok(offered.includes('busway'));
-  assert.ok(!offered.includes('lrt') && !offered.includes('mrt') && !offered.includes('ferry'));
-  assert.ok(modeChoices('ferry').some((m) => m.value === 'ferry'));
 });
 
 test('shape 6 holds the Carousel; every older shape leaves it, its stations and their links out', async () => {

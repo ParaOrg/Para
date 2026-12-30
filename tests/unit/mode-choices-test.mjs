@@ -23,5 +23,6 @@ test('a route already saved as P2P still shows it, beside Bus to switch to', () 
 
 test('a line keeps its own mode listed', () => {
   assert.ok(values('lrt').includes('lrt'));
+  assert.ok(values('ferry').includes('ferry'));
   assert.ok(!values('lrt').includes('mrt'));
 });

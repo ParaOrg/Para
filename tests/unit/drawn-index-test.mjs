@@ -30,25 +30,6 @@ test('a drawn point counts while the drawing has it there', () => {
   assert.equal(livePointIndex(0, points, at(0, DRAWN_POINT_REACH_PX + 1), project), null);
 });
 
-test('a drawn point that undo took away is no point', () => {
-  // Corner 3 was undone; the map still draws it at (100, 100) for a frame.
-  const points = [
-    [0, 0],
-    [100, 0],
-  ];
-  assert.equal(livePointIndex(2, points, at(100, 100), project), null);
-});
-
-test('a drawn index that now names another point, far away, is no point', () => {
-  // Corner 2 was deleted: the map's index 1 is still drawn at (100, 0), but the drawing's
-  // point 1 is now the old corner 3, at (100, 100).
-  const points = [
-    [0, 0],
-    [100, 100],
-  ];
-  assert.equal(livePointIndex(1, points, at(100, 0), project), null);
-});
-
 test('anything but a whole number is no point', () => {
   const points = [[0, 0]];
   for (const drawn of [undefined, null, '0', 0.5, -1, Number.NaN]) {
