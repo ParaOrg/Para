@@ -562,6 +562,11 @@ check(
 // 3. Tap each hotspot: fly to a point inside it, click, read the card. Without hotspot taps, the
 // same tap opens no place's card, and what its card leads to is not reached from the map.
 const hotspotParts = partOfHotspot(snapshot.polys.length);
+const withEntrances = new Set(
+  JSON.parse(readFileSync('public/data/index.v6.json', 'utf8'))
+    .stops.filter((stop) => stop.entry_points?.length > 0)
+    .map((stop) => stop.id),
+);
 if (!isHotspotTapOn)
   console.log(
     'SKIP  a tap on each hotspot opens its card, its RouteCards, counter, ⇄ and trips: hotspot taps are off in this build (VITE_HOTSPOT_TAPS)',
@@ -634,7 +639,12 @@ for (const [i, p] of snapshot.polys.entries()) {
     }
     const state = await cardKind();
     if (state.kind === 'hotspot') {
-      opened = state.text;
+      // A station with an entrance marked shows its name first. Its entrances' words are fetched,
+      // and its rows come with them, or before them after a second (entrances-when-marked.tsx).
+      await appears('[data-testid="card"] [data-testid="card-box"]');
+      if (withEntrances.has(p.id))
+        await appears('[data-testid="card"] [data-testid="station-entrances"]');
+      opened = (await cardKind()).text;
       break;
     }
     if (state.kind === 'route') await closeCard();
@@ -787,7 +797,7 @@ for (const [i, p] of snapshot.polys.entries()) {
       );
       await leaveTrip();
       await shows(PLACE_UP);
-      const again = await cardKind();
+      const again = await until(cardKind, (card) => card.text === opened);
       const litAgain = await until(hotspotsLit, (lit) => lit.includes(p.id));
       check(
         `  the back button on the trip goes back to the hotspot's card, lit again`,
