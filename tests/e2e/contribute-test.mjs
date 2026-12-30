@@ -169,8 +169,9 @@ const ride = async (page, from, to) => {
   const step = to >= from ? 10 : -10;
   for (let m = from; step > 0 ? m <= to : m >= to; m += step) await emit(page, m);
 };
+/** Null while the map, whose code comes after the recording card, is not here yet. */
 const mapSource = (page) =>
-  page.evaluate(() => window.__map.getSource('recording-trail')?.serialize().data ?? null);
+  page.evaluate(() => window.__map?.getSource('recording-trail')?.serialize().data ?? null);
 /** The map's bearing as 0–360, so -90 and 270 are the same way. */
 /** A phone's compass, facing `heading`: Chrome's absolute orientation, alpha counter-clockwise from north. */
 const face = (page, heading) =>
@@ -1614,7 +1615,11 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
         () => true,
         () => false,
       )) &&
-      (await mapSource(page))?.features.filter((f) => f.properties.kind === 'mark').length === 1,
+      (await until(
+        async () =>
+          (await mapSource(page))?.features.filter((f) => f.properties.kind === 'mark').length,
+        (flags) => flags === 1,
+      )) === 1,
   );
   // The column's tooltips run past the screen's edge: the page must not slide to them, even from
   // code, as focus and scrollIntoView do (once seen on CI: every control 72 in and 16 up).
@@ -2204,7 +2209,11 @@ const ON_THE_FORM_MS = 100_000;
   await ride(page, 0, 1200);
   await modeButton(page, 'Sakay').click();
   await ride(page, 1190, 200);
-  const secondsBeforeForm = recordedSeconds(await stats());
+  // 221 fixes a second apart: the figure has caught up with the ride once it says 3 min.
+  const secondsBeforeForm = await until(
+    async () => recordedSeconds(await stats()),
+    (seconds) => seconds === 180,
+  );
   await finishRecording(page);
   await page.getByRole('heading', { name: 'Save recording' }).waitFor({ timeout: 30000 });
   await page.evaluate((ms) => window.__advance(ms), ON_THE_FORM_MS);
@@ -4211,6 +4220,7 @@ const mapNotice = (page) =>
   const { page } = await phone();
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  await page.waitForFunction(() => !!window.__map?.loaded(), null, { timeout: 30000 });
   await ride(page, 0, 60);
   await until(() => trailDrawn(page), isDrawnTo(60));
   await page.evaluate(() => {
