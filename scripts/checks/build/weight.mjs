@@ -1,9 +1,10 @@
 // 5. Weight: the fonts and what both pages share — MapLibre, React and the
 //    shared code — each stay under a budget (build-weight.mjs), so neither
 //    creeps back unnoticed. The fonts are precached. What both pages share is
-//    five chunks, named in vite.config.ts, each with a ceiling of its own:
+//    six chunks, named in vite.config.ts, each with a ceiling of its own:
 //    `maplibre`, `maplibre-gl-shared`, `react` and `zod` hold only their
-//    packages and import none of our code, and `shared` holds our code; one
+//    packages and import none of our code, and `basics` (the parts that need no
+//    map) and `shared` (the map's) hold ours; one
 //    in the wrong group is too heavy for its ceiling. So a deploy of ours
 //    leaves React's name alone, and MapLibre's two unless it starts or stops
 //    importing one of MapLibre's exports: Rolldown keeps of MapLibre only what
@@ -79,7 +80,7 @@ export function proveWeight(build, check) {
     check(
       `the ${name} chunk holds ${holds}`,
       files.length === 1 &&
-        packageModules(files).length > 0 &&
+        (packages.length === 0 || packageModules(files).length > 0) &&
         strays.length === 0 &&
         (vendor ? ours.length === 0 && imports.length === 0 : sourceModules(files).length > 0),
       [...strays, ...ours, ...imports].join(', '),

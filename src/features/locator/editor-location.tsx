@@ -1,9 +1,9 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, type ReactNode } from 'react';
 
-import { coarse } from '@/features/routes/map/map-view';
 import type { Turn } from '@/shared/hooks/commit-turn';
 import type { Snap } from '@/shared/ui/sheet-gesture';
+import { isCoarsePointer } from '@/shared/utils/coarse-pointer';
 
 import { gazeSubjects, type Picks } from './dot-gaze';
 import type { LocatorMode } from './locator-button';
@@ -54,7 +54,7 @@ export function EditorLocation({
   onNote,
   children,
 }: EditorLocationProps) {
-  const locator = useLocator(map, { compass: coarse, snap, offset, cameraTurn });
+  const locator = useLocator(map, { compass: isCoarsePointer, snap, offset, cameraTurn });
   const { mode, status, noFix, isHushed, taps, heading } = locator;
   const { mood, face, beat, poke } = useLocatorMood(locator);
 

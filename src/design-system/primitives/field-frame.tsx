@@ -96,9 +96,14 @@ export function describedBy(
   return [own, errorId].filter(Boolean).join(' ') || undefined;
 }
 
-/** The control's own classes, inside the frame: Figma's FieldContent, 16/24 Regular, 12 in. */
+/**
+ * The control's own classes, inside the frame: Figma's FieldContent, 16/24 Regular, 12 in. A value
+ * the browser fills in keeps the box's own fill: the browser paints a tint over the control alone,
+ * square over the box's round corners and short of its icon, and no page may change that colour,
+ * so it is clipped to the letters, which cover it.
+ */
 export const FIELD_CONTROL =
-  'h-full min-w-0 flex-1 bg-transparent py-2.5 pl-3 text-base-lower/6 text-inherit outline-none placeholder:text-content-disabled disabled:cursor-not-allowed';
+  'h-full min-w-0 flex-1 bg-transparent autofill:bg-clip-text py-2.5 pl-3 text-base-lower/6 text-inherit outline-none placeholder:text-content-disabled disabled:cursor-not-allowed';
 
 /** A trailing icon's room: Figma's 10 either side of a 24 icon, the box's full height. */
 export const FIELD_TRAILING = 'flex h-full w-11 shrink-0 items-center justify-center';

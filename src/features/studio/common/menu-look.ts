@@ -1,5 +1,9 @@
+/** How a menu arrives under its button: out of the button's edge, as the map's cards do (tool-card.tsx). */
+export const MENU_ARRIVAL =
+  'origin-top transition-[scale,opacity] duration-base ease-enter motion-reduce:transition-none starting:scale-95 starting:opacity-0';
+
 /** The card a menu's choices stand on (the studio's Figma, 12:395). */
-export const MENU = 'rounded-xl bg-para-surface-raised p-2 shadow-large';
+export const MENU = 'rounded-xl bg-para-surface-raised p-2 shadow-large ' + MENU_ARRIVAL;
 
 /** One choice, 32 tall: a grey ground when it is pointed at, the focus ring drawn inside it. */
 export const MENU_ITEM =

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react';
 
-import { coarse } from '@/features/routes/map/map-view';
+import { isCoarsePointer } from '@/shared/utils/coarse-pointer';
 
 import { BotCheck } from './bot-check';
 import paraLogo from './para-logo.svg';
@@ -52,7 +52,7 @@ export function AuthCard({
   // or the main button of a card that has none. Again when the card moves on (its title changes),
   // as what was pressed has gone. Not on touch, where it would open the keyboard unasked.
   useEffect(() => {
-    if (coarse) return;
+    if (isCoarsePointer) return;
     const first = formRef.current?.querySelector<HTMLElement>('input:not([hidden])');
     (first ?? formRef.current?.querySelector<HTMLElement>('[type="submit"]'))?.focus();
   }, [title]);

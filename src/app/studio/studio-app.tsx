@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 
 import {
   NotEditor,
@@ -11,9 +11,8 @@ import {
   usePasswordRecovery,
 } from '@/features/studio';
 
+import { WorkshopRoom } from './lazy-workshop-room';
 import { isAdmittedAfter, isAdmittedAtStart, studioScreenOf } from './studio-door';
-import { StudioPages } from './studio-pages';
-import { Workshop } from './workshop';
 
 /**
  * The editor at /studio/. Signed out, the page is only its front door: the
@@ -29,8 +28,9 @@ import { Workshop } from './workshop';
  * as a contributor's, is signed out of the studio as soon as it is known, and
  * told so over the door, or over the workshop when it signed in from there.
  *
- * The room is `Workshop`, beside this file (workshop.tsx); the door is all
- * this file holds.
+ * The door is all this file holds. The room is `Workshop`, beside it
+ * (workshop.tsx), and comes behind it as a chunk of its own
+ * (lazy-workshop-room.tsx): signing in waits for no map.
  */
 export function StudioApp() {
   const { session, isTurnedAway, dismiss } = useEditorSession();
@@ -64,9 +64,9 @@ export function StudioApp() {
   return (
     <>
       <StudioSessionProvider session={session}>
-        <StudioPages>
-          <Workshop session={session ?? null} recovery={recovery} />
-        </StudioPages>
+        <Suspense fallback={<SessionLoading />}>
+          <WorkshopRoom session={session ?? null} recovery={recovery} />
+        </Suspense>
       </StudioSessionProvider>
       {notice}
     </>

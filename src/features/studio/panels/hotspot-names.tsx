@@ -1,8 +1,8 @@
 import { useId } from 'react';
 
 import { TextField } from '@/design-system/primitives/text-field';
-import { coarse } from '@/features/routes/map/map-view';
 import type { HotspotKind } from '@/features/routes/model/hotspots';
+import { isCoarsePointer } from '@/shared/utils/coarse-pointer';
 
 import { PanelNote } from '../common/panel-note';
 
@@ -36,7 +36,7 @@ export function HotspotNames({
         label="Ground name (as written on the ground)"
         required
         // eslint-disable-next-line jsx-a11y/no-autofocus -- naming the box is all this step opens for; not on touch, where it would open the keyboard unasked
-        autoFocus={!coarse}
+        autoFocus={!isCoarsePointer}
         value={name}
         onChange={(e) => onNameChange(e.target.value)}
         onClear={() => onNameChange('')}

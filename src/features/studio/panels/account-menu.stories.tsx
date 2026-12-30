@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
+import { motionAtRest } from '@/shared/utils/motion-at-rest';
+
 import { AccountMenu } from './account-menu';
 
 /**
@@ -151,6 +153,7 @@ export const OneOfEach: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: ACCOUNT }));
+    await motionAtRest(canvasElement);
     await expect(canvas.getByText('1 route · 1 hotspot')).toBeVisible();
   },
 };
@@ -162,7 +165,8 @@ export const PhoneOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: ACCOUNT }));
-    const menu = (await canvas.findByRole('menu')).getBoundingClientRect();
+    await motionAtRest(canvasElement);
+    const menu = canvas.getByRole('menu').getBoundingClientRect();
     const bar = canvasElement.querySelector('.relative')?.getBoundingClientRect();
     await expect(Math.round(menu.left - (bar?.left ?? 0))).toBe(16);
     await expect(Math.round((bar?.right ?? 0) - menu.right)).toBe(16);

@@ -580,14 +580,38 @@ check(
   await labels(card).click();
   await page.getByRole('button', { name: 'Map design' }).click();
   await card.waitFor({ state: 'detached' });
+  await page.evaluate(() => {
+    window.arrivals = [];
+    document.addEventListener('transitionrun', ({ target, pseudoElement }) => {
+      if (target.matches?.('dialog')) window.arrivals.push(pseudoElement || 'window');
+    });
+  });
+  // Two frames on, a window that arrives has begun to.
+  const arrivals = () =>
+    page.evaluate(async () => {
+      for (let n = 0; n < 2; n++) await new Promise(requestAnimationFrame);
+      return window.arrivals.splice(0).sort().join(', ');
+    });
   await openSettings();
+  const settingsArrival = await arrivals();
   check(
     "Location Labels switched in Settings is switched on the Map design card, and the card's in Settings",
     labelsOnCard !== labelsAtFirst && (await stateOf(settings)) === labelsAtFirst,
     `${labelsAtFirst}, then ${labelsOnCard}, then ${await stateOf(settings)}`,
   );
+  await settings.getByRole('button', { name: 'Change', exact: true }).click();
+  const password = page.getByRole('dialog', { name: 'Change password' });
+  await password.waitFor();
+  const passwordArrival = await arrivals();
+  check(
+    'Settings arrives with motion, the page behind dimming; Change password takes its place standing still',
+    settingsArrival.includes('window') &&
+      settingsArrival.includes('::backdrop') &&
+      passwordArrival === '',
+    `Settings: ${settingsArrival}; Change password: ${passwordArrival || 'none'}`,
+  );
   await page.keyboard.press('Escape');
-  await settings.waitFor({ state: 'detached' });
+  await password.waitFor({ state: 'detached' });
 }
 
 // ---- 3a. On a computer, the route's form floats over the map's left while the line is drawn
