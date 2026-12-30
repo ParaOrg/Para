@@ -1,6 +1,6 @@
 import type { Ref } from 'react';
 
-import { CreditsButton } from './credits-button';
+import { CreditsButton } from '@/shared/ui/credits-button';
 
 interface MapCreditsDockProps {
   /** Whether a card's sheet is open: at the bottom left, the ⓘ rides above its top, as the LocatorButton does. */

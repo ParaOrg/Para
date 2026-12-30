@@ -2,7 +2,7 @@ import type { MapLoadState } from './map-load-state';
 
 /**
  * The map's loader (map-loader-markup.ts): a page's own, drawn by its HTML from the first paint
- * (the public map's index.html), or one a page makes and MapView puts over its map (the
+ * (the public map's index.html; the contributor page's own copy goes before MapView is made), or one a page makes and MapView puts over its map (the
  * studio's). Its words are in its markup, so the page's script carries none of them: MapView
  * only marks the state on it, puts Try again in it and takes it away.
  */
@@ -18,7 +18,7 @@ const MAP_LOADER_SLOW_WORDS = '.map-loader-slow';
 /** How long the loader fades out for before it is taken away (map-loader.css). */
 const FADE_OUT_MS = 200;
 
-/** The page's own loader, if its HTML draws one: the public map's does; the contributor page's not. */
+/** The page's own loader, if it is there: the public map's. The contributor page's goes before its map comes. */
 export function pageLoader(): HTMLElement | null {
   return document.getElementById(MAP_LOADER_ID);
 }

@@ -50,14 +50,19 @@ const WHATS_NEW =
 
 // A chunk of their own, `recording-pins`, out of `shared` (see the groups below).
 const RECORDING_PINS =
-  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](round-pin|trail-(end|flag|label)-image)|geo[\\/]near-place)\.ts$/;
+  /[\\/]src[\\/]features[\\/]routes[\\/]map[\\/](round-pin|trail-(end|flag|label)-image)\.ts$/;
+
+// What names a place by its hotspot and glosses a card, with no map: a chunk of its own, `places`, out
+// of `shared` (see the groups below).
+const PLACES =
+  /[\\/]src[\\/]features[\\/]routes[\\/](model[\\/]hotspots\.ts$|geo[\\/](ring|near-place)\.ts$|cards[\\/](livery-card\.ts$|route-card-blob-))/;
 
 // What two chunks import that stays out of `basics` and `shared` all the same: each has a chunk of
 // its own, or comes with the lazy parts that need it (see the groups below).
 const KEPT_APART =
   /[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|entrance|entrances-shown|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|entry-point-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]cards[\\/](entrances-when-marked|entrance-(marks|sign(-image|-svg)?))\.tsx?$|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/]((contributor|editor)-location\.tsx|(index|location-permission)\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/;
 const isKeptApart = (id: string): boolean =>
-  [ROUTE_CARDS, WHATS_NEW, RECORDING_PINS, KEPT_APART].some((group) => group.test(id));
+  [ROUTE_CARDS, WHATS_NEW, RECORDING_PINS, PLACES, KEPT_APART].some((group) => group.test(id));
 
 // The parts that need no map: the design system, src/shared and the pages' stylesheets.
 const BASICS =
@@ -102,10 +107,11 @@ export default defineConfig({
     tailwindcss(),
     chunkModules(),
     mapFileEarly(MAP_FILE_URL, EARLY_MAP_FILE),
-    // The public map's loader, the jeepney and its words, drawn by index.html from its first paint.
+    // The public map's and the contributor page's loader, the jeepney and its words, drawn by their HTML
+    // from its first paint.
     mapLoaderInPage(),
     basemapStyleEarly(),
-    // The dressings' chunk, downloaded beside each page's script (dressings-loader.ts).
+    // The dressings' chunk, downloaded beside the script of a page that opens on a map (dressings-loader.ts).
     dressingsPreload(),
     basemapPreconnect(),
     // The public map's manifest and offline worker: dist/sw.js.
@@ -342,8 +348,12 @@ export default defineConfig({
             //    import that the page already shares (Button, the icons) stays there: above it,
             //    the group would take those too, and the page would open with this chunk.
             { name: 'whats-new', test: WHATS_NEW, priority: 0 },
-            //  - recording-pins: a recording's pins and labels, and the places they name
-            //    (RECORDING_PINS), for the contributor page's trail, lazy, and the studio's map. One file:
+            //  - places: a place's name by its hotspot and a card's gloss (PLACES), which every page
+            //    draws. In `shared` they brought MapLibre to the contributor page's Save form, which
+            //    must open without it: a ride is saved whether or not the map came. Above `shared`,
+            //    whose own modules import them: a group takes what its modules import.
+            { name: 'places', test: PLACES, priority: 1 },
+            //  - recording-pins: a recording's pins and labels (RECORDING_PINS), for the contributor page's trail, lazy, and the studio's map. One file:
             //    the contributor page's opening names every file its lazy ones need.
             { name: 'recording-pins', test: RECORDING_PINS, priority: 0 },
           ],

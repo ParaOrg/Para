@@ -1,8 +1,8 @@
 import type { Ref } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
-import { CreditsButton } from '@/features/routes/map/credits-button';
 import { useFocusHeading } from '@/shared/hooks/use-focus-heading';
+import { CreditsButton } from '@/shared/ui/credits-button';
 
 import { PlayIcon } from './play-icon';
 import { RecordingCard } from './recording-card';

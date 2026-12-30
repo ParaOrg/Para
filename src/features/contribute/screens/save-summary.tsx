@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
 
 import { mergeGaps, type Fix } from '@/features/routes/model/ride-recording';
 import { ErrorBoundary } from '@/shared/ui/error-boundary';
@@ -6,8 +6,8 @@ import { cn } from '@/shared/utils/cn';
 
 import { AmberNotice } from './amber-notice';
 import { ModeSplitBar } from './mode-split-bar';
-import { SaveMap } from './save-map';
 import { distanceFigure, figureText, rideTimeText } from '../common/format';
+import { lazyScreens, makeSmallMapsAgain } from '../lazy-screens';
 import type { RecordingTrail } from '../map/recording-trail';
 import type { RecordingFigures } from '../recorder/recording-figures';
 import { STOPPED_AT_LIMIT } from '../recorder/ride-limit';
@@ -47,14 +47,16 @@ export function SaveSummary({
         />
       )}
       {trail?.startAt && (
-        <ErrorBoundary fallback={null}>
+        <ErrorBoundary fallback={null} onCatch={makeSmallMapsAgain}>
           <div
             className={cn(
               'relative shrink-0 overflow-hidden rounded-2xl bg-surface-secondary',
               isEndedByLimit ? 'h-32' : 'h-46.5',
             )}
           >
-            <SaveMap trail={trail} />
+            <Suspense fallback={null}>
+              <lazyScreens.saveMap trail={trail} />
+            </Suspense>
           </div>
         </ErrorBoundary>
       )}

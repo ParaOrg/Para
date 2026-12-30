@@ -1,6 +1,6 @@
 import type { Ref } from 'react';
 
-import { InformationIcon } from '@/shared/ui/route-icons';
+import { InformationIcon } from './route-icons';
 
 interface CreditsButtonProps {
   onClick: () => void;

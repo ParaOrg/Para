@@ -73,9 +73,8 @@ function clearOfBars(map: MapLibreMap | null): [number, number] {
  * map-style picker on it, and the dot with its moods and heading, without the
  * cards' sheet, gaze and loop tip.
  *
- * It starts by itself when the browser already allows the location, and
- * otherwise waits for a tap. When a recording starts it follows the
- * contributor if the camera is not already on them.
+ * It starts by itself when the browser already allows the location, or a recording is under way, and
+ * otherwise waits for a tap. When a recording starts it follows the contributor, if it is not already.
  */
 export function ContributorLocation({
   map,
@@ -141,12 +140,14 @@ export function ContributorLocation({
     latestTap.current = tap;
   });
 
-  // Permission already granted: start as if tapped once, when the map is there.
+  const wasRecording = useRef(isRecording);
+  // Permission granted, or asked for by a recording the map comes to: start as if tapped once.
   useEffect(() => {
     if (!map) return;
+    const isUnderWay = wasRecording.current;
     let isCancelled = false;
     void isLocationGranted().then((isGranted) => {
-      if (isGranted && !isCancelled) latestTap.current();
+      if ((isGranted || isUnderWay) && !isCancelled) latestTap.current();
     });
     return () => {
       isCancelled = true;
@@ -154,7 +155,6 @@ export function ContributorLocation({
   }, [map]);
 
   // A recording starts: follow the contributor, unless the camera is on them already.
-  const wasRecording = useRef(isRecording);
   useEffect(() => {
     const hasStarted = isRecording && !wasRecording.current;
     wasRecording.current = isRecording;
