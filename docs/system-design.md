@@ -152,13 +152,16 @@ Recorded:
   never the database.
 - [ADR 0002](adr/0002-route-names-are-generated-from-the-ends.md): a route's name is generated
   from its ends, with no override.
+- [ADR 0023](adr/0023-the-commuter-apps-are-native-on-a-shared-kotlin-core.md): the commuter apps in
+  the stores are native, on one shared Kotlin core, and read the same published files.
 
 Made in the code, with no ADR yet (candidates):
 
 - The map files live in git and deploy with the site. Git history is the archive of every
   published map.
 - The index carries a shape number. A new shape gets a new file path, and the old one keeps
-  being written for a month at least.
+  being written for a month at least, and for as long as a commuter app in the stores reads it
+  ([the published map's contract](published-map-contract.md)).
 - The public page and the studio are one build. `check-build.mjs` proves the studio stays off
   the public page.
 - Writes are locked to an editor list in the database (RLS), not by the studio's UI.

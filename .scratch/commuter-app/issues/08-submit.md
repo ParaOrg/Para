@@ -1,13 +1,14 @@
 # 08: Submit
 
-Status: needs-info (waits on 05, 06, 07 and custom-domain 05)
+Status: needs-info (waits on 05, 06 and 07; the iPhone half on 12)
 Type: task
 Who: Owner; the hub
-Blocked by: 05, 06, 07, custom-domain 05
+Blocked by: 05, 06, 07 (Android); 12 (iPhone)
 
 ## What to do
 
-- The app reads only `www.para-commute.org` and `tiles.para-commute.org` (never a `workers.dev` address) before it is submitted.
-- Submit to both stores; plan for one rejection round with Apple.
+- Before either store: the app reads only `para.ph` and `tiles.para.ph`, never `para-commute.org` or a `workers.dev` address.
+- Before either store: write in `docs/published-map-contract.md` which shape of the index the released version reads. That shape is kept from then on.
+- Google Play first, then the App Store. Plan for one rejection round with Apple.
 
 ## Comments

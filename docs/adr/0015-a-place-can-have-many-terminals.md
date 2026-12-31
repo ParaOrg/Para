@@ -5,6 +5,8 @@ date: 2026-12-15
 
 # A place can have many terminals
 
+> Amended 2026-12-31 by [ADR 0023](0023-the-commuter-apps-are-native-on-a-shared-kotlin-core.md): the commuter apps do not share `routes/model/`. The new Start and End are ported to their Kotlin core.
+
 In Manila a place that people call by one name often has several terminals. The jeeps people board "in Cubao" leave from the EJeep Cubao Terminal or from Cubao Mercury: two terminals, two ground names, one place. Until now a place held at most one terminal, so the second had to be drawn as a hintuan, or given an informal name of its own that commuters do not say and that splits the place. On 2026-12-15 the owner lifted the rule. Each decision below names whose it is: the owner's, or the coordinator's where the owner left one to us.
 
 ## The old rule, and why it changes
