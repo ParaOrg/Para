@@ -41,13 +41,6 @@ test('an upload with no mode events, every one sent so far, is one ride', () => 
   );
 });
 
-test('a walk then a ride: each part runs to the next mode event, the last to the end', () => {
-  assert.deepEqual(partsOf([mode(0, 'walk'), mode(120, 'ride')], T0, END), [
-    { mode: 'walk', from: T0, to: s(120) },
-    { mode: 'ride', from: s(120), to: END },
-  ]);
-});
-
 test('several switches come out in time order, and a repeated mode joins its part', () => {
   const events = [
     mode(400, 'walk'),

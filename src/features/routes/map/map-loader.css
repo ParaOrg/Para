@@ -1,7 +1,7 @@
 /*
  * The map's loader (map-loader-markup.ts, Figma 5158:2708): the jeepney drives in place over one
  * line of words, and when nothing could load the failure's words take the line's place. Plain CSS,
- * not Tailwind: the public map's index.html carries it inline (vite-plugins/map-loader.ts), so it
+ * not Tailwind: the public map's and the contributor page's HTML carry it inline (vite-plugins/map-loader.ts), so it
  * draws before the app's stylesheet has come; the studio imports it. The colours and sizes are
  * the tokens' values written out, the hex first for a browser without oklch(), and
  * tests/unit/loading-screen-test.mjs holds them to tokens.css. Only transform and opacity animate

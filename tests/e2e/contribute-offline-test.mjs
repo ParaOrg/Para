@@ -494,6 +494,39 @@ try {
 
   await studio.close();
 
+  // ------------------------------- a first visit whose map code never comes, on the build's own chunks
+  {
+    const mapless = await browser.newContext(phone);
+    const visit = await mapless.newPage();
+    await standInDatabase(visit);
+    watch(visit);
+    let blockedCount = 0;
+    await visit.route(/\/assets\/(maplibre|shared)-/, (route) => {
+      blockedCount += 1;
+      return route.abort('internetdisconnected');
+    });
+    await visit.goto(`${base}/contribute/`, { waitUntil: 'load' });
+    const isSignInUp = await visit
+      .getByRole('heading', { name: 'Welcome Contributor' })
+      .waitFor({ timeout: 20000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    const isKept = await visit
+      .waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: SW_READY_MS })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(
+      'with none of the map’s code: sign-in shows, and the worker keeps the page all the same',
+      blockedCount > 0 && isSignInUp && isKept,
+      JSON.stringify({ blockedCount, isSignInUp, isKept }),
+    );
+    await mapless.close();
+  }
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   checkPolicies(check, flagged);
   await context.close();

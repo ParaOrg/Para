@@ -13,8 +13,10 @@ import { readFileSync } from 'node:fs';
 
 import {
   MAP_LOADER_PLACEHOLDER,
+  OPENING_LOADER_PLACEHOLDER,
   mapLoaderInPage,
 } from '../../scripts/node/vite-plugins/map-loader.ts';
+import { OPENING_LOADER_ATTR } from '../../src/features/contribute/opening-loader.ts';
 import { SLOW_AFTER_MS } from '../../src/features/routes/map/map-load-state.ts';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -55,13 +57,18 @@ test('the root page asks for the loader beside an empty #root, before its script
   const at = page.indexOf(MAP_LOADER_PLACEHOLDER);
   assert.ok(at > page.indexOf('<div id="root"></div>'));
   assert.ok(at < page.indexOf('<script type="module" src="/src/app/public-map/main.tsx">'));
-  for (const [name, other] of [
-    ['studio', studio],
-    ['contributor', contribute],
-  ]) {
-    assert.equal(other.includes(MAP_LOADER_PLACEHOLDER), false, `the ${name} page has none`);
-    assert.equal(handler(other), other, `the ${name} page is left alone`);
-  }
+  assert.equal(handler(studio), studio, 'the studio page has none, and is left alone');
+});
+
+test('the contributor page draws the same loader, saying "Loading…", for its script to take away', () => {
+  const at = contribute.indexOf(OPENING_LOADER_PLACEHOLDER);
+  assert.ok(at > contribute.indexOf('<div id="root"></div>'), 'beside #root, not in it');
+  assert.ok(at < contribute.indexOf('<script type="module" src="/src/app/contribute/main.tsx">'));
+  const { html, tags } = handler(contribute);
+  assert.match(html, new RegExp(`<div id="map-loader" ${OPENING_LOADER_ATTR}>`));
+  assert.match(html, /<span class="map-loader-loading">Loading…<\/span>/);
+  assert.equal(html.includes('map-loader-failure'), false, 'its page says its own failures');
+  assert.deepEqual(tags, built.tags, "the public map's stylesheet, whole");
 });
 
 test('the build fills it: the jeepney, the words and the failure, with the stylesheet inline', () => {

@@ -5,6 +5,8 @@ date: 2026-11-05
 
 # Attached starts and ends
 
+> Amended 2026-12-31 by [ADR 0023](0023-the-commuter-apps-are-native-on-a-shared-kotlin-core.md): the commuter apps do not share this code. The published fields reach them through the contract, and the rules are ported to their Kotlin core.
+
 Some jeepney routes leave from more than one terminal yet are the same route: one main line, one name. Today the studio can only draw them as separate routes (or as an [extension](../../CONTEXT.md), which is a new route). On 2026-11-05 the owner decided to add **attached starts** and **attached ends**: a short extra line from another terminal that joins the main line partway along. The plan is `.scratch/attach/spec.md`.
 
 ## Decision

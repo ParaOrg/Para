@@ -109,15 +109,11 @@ test('deleting the point between two curves heals them into one with the outer h
   const second = curveSegment(B, C, [121.011, 14.698], h4);
   assert.deepEqual(mergeAcross(first, second, A, C).handles, [h1, h4]);
   assert.deepEqual(removeAt([A, B, C], [first, second], 1).segments[0].handles, [h1, h4]);
-  assert.equal(
-    mergeAcross(
-      { snap: 'freehand', coordinates: [A, B] },
-      { snap: 'freehand', coordinates: [B, C] },
-      A,
-      C,
-    ),
-    null,
-  );
+  // Beside a stretch with no handles, the curve keeps its own outer one; the other end is a corner.
+  const straight = (from, to) => ({ snap: 'freehand', coordinates: [from, to] });
+  assert.deepEqual(mergeAcross(straight(A, B), second, A, C).handles, [A, h4]);
+  assert.deepEqual(mergeAcross(first, straight(B, C), A, C).handles, [h1, C]);
+  assert.equal(mergeAcross(straight(A, B), straight(B, C), A, C), null);
 });
 
 test("the handle a point sends its next stretch: the drag's, else its smooth mirror, else none", () => {

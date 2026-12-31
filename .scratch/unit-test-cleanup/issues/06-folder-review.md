@@ -13,11 +13,19 @@ One session and one pull request per part. No session edits another part's files
 | Part | Folders | Files, about | Claimed by |
 | --- | --- | --- | --- |
 | A | `routes/` | 123 | |
-| B | `studio/` | 78 | |
+| B | `studio/` | 78 | First pass 2026-12-30, below |
 | C | `contribute/`, `locator/`, `published-map/`, `app/`, `shared/` | 91 | |
 | D | `scripts/`, `workers/`, `ci/` | 95 | |
 
 Split part A in two (`routes/map/`, and the rest) if the pull request gets too big to review.
+
+### Part B, first pass (2026-12-30)
+
+Done before the folders of ticket 05, over every test file that imports `src/features/studio/`. A script broke the studio's code about 2,700 ways, one at a time, and noted which tests failed. The tests whose failures another test's always covered, and those that never failed, were then read; the rest of the files were not read line by line.
+
+Most were sound: 15 tests of about 1,200 repeated another and went, and four small files joined their subject's file. The tests the script never made fail each check a rule its breaks did not touch, so they stayed.
+
+Still open for part B: the speed limit in `store-search` (`over the real files, the read and a search stay quick`), and shared setup (`direction`, `hotspot`, the React-in-Node block).
 
 ## What to do with each test
 
@@ -35,7 +43,7 @@ Take the first line that fits.
 
 Then the files:
 
-- **Join small files into their subject's file.** 88 files had 60 lines or fewer. Clear cases: `draft-lock` with `draft-guard` (whose draft it is), `card-wait` with `slowmo`, `loop-offer` with `loop-closing`, `map-attribution` with `data-source-credits`, `use-escape` with `use-back-layer`.
+- **Join small files into their subject's file.** 88 files had 60 lines or fewer. Clear cases: `card-wait` with `slowmo`, `map-attribution` with `data-source-credits`, `use-escape` with `use-back-layer`.
 - **Don't join into a file that would pass about 400 lines.** The folder already groups them.
 - **Split a file over about 500 lines only if it holds two subjects.** `beside`, `map-file`, `map-data`, `gl-programs` and `timeline` are the long ones.
 - **Share setup that is really the same.** Many files define their own `direction` (25 files), `hotspot` (16) and `fakeMap` (6). Share one only where the copies do the same job. Tests that read on their own are worth some repetition.

@@ -37,7 +37,7 @@ interface StudioDraftsProps {
 /**
  * Every draft on the map, signed in: a route's drawn ways dashed, a mark at each draft, and the
  * list of them by name. A tap opens one to read first (useOpenDraft): a route's in its route line
- * detail on a computer, a place that is a draft only in its card here (DraftPlaceCard); another
+ * detail, a place that is a draft only in its card here (DraftPlaceCard); another
  * editor's new route, which has no card, in its panel (HeldDraftPanel).
  */
 export function StudioDrafts({

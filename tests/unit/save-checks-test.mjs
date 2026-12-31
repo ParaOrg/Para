@@ -4,6 +4,7 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/save-checks-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { hotspotsNotRead, routeNotRead } from '../../src/features/studio/panels/route-not-read.ts';
 import { routeRefusal } from '../../src/features/studio/panels/route-refusal.ts';
 import {
   fixWords,
@@ -148,4 +149,28 @@ test('the fold the loop index uses: case and the ends of a signboard and via do 
   assert.notEqual(foldLoopKey('UP – Ikot', 'Katipunan'), foldLoopKey('UP – Ikot', null));
   // Inside the text, space and punctuation still count.
   assert.notEqual(foldLoopKey('UP  Ikot', null), foldLoopKey('UP Ikot', null));
+});
+
+test('a line whose route is not among those read waits, and is let go once all is read', () => {
+  const saved = { loading: false, error: null };
+  const draftOnly = { isRead: true, isReading: false, hasFailed: false };
+  // Read, and still not there: the route was deleted, and the line can be a new one.
+  assert.equal(routeNotRead({ saved, draftOnly }), null);
+  const reading = 'Reading the route this line is for…';
+  assert.equal(routeNotRead({ saved: { ...saved, loading: true }, draftOnly }), reading);
+  assert.equal(routeNotRead({ saved, draftOnly: { ...draftOnly, isReading: true } }), reading);
+  assert.equal(routeNotRead({ saved, draftOnly: { ...draftOnly, isRead: false } }), reading);
+  for (const failed of [
+    { saved: { ...saved, error: 'no' }, draftOnly },
+    { saved, draftOnly: { isRead: false, isReading: false, hasFailed: true } },
+  ])
+    assert.match(routeNotRead(failed), /^Couldn’t read the route this line is for/);
+});
+
+test('a route line waits for the hotspots it is linked to, until they have been read once', () => {
+  assert.match(hotspotsNotRead({ isRead: false, error: null }), /^Reading the hintuans/);
+  assert.match(hotspotsNotRead({ isRead: false, error: 'no' }), /^Couldn’t read the hintuans/);
+  assert.equal(hotspotsNotRead({ isRead: true, error: null }), null);
+  // A later read failed: the ones read before are still there.
+  assert.equal(hotspotsNotRead({ isRead: true, error: 'no' }), null);
 });

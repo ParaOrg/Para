@@ -2,9 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { MapLibreMap } from 'maplibre-gl';
 
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
-import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
-import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { HotspotFormFrame } from './hotspot-form-frame';
 import { HotspotPanel } from './hotspot-panel';
@@ -23,7 +21,6 @@ import { useRouteToEditQuery } from '../data/use-route-to-edit-query';
 import { whyCannotSave } from '../drawing/toolbar-text';
 import type { Drawing } from '../drawing/use-drawing';
 
-type Saved = ReturnType<typeof useSavedRoutes<DirectionRow>>;
 type Hotspots = ReturnType<typeof useSavedHotspots<HotspotRow>>;
 
 interface StudioSaveSheetsProps {
@@ -31,17 +28,19 @@ interface StudioSaveSheetsProps {
   /** Where the drawing's form stands, and the way to a route's details and back. */
   panels: DrawPanels;
   draw: Drawing;
-  saved: Pick<Saved, 'directions'>;
   hotspots: Pick<Hotspots, 'hotspots' | 'linkedDirectionIds' | 'reload'>;
-  target: Pick<SaveTarget, 'editing' | 'parentRoute' | 'slotReversed'>;
+  target: Pick<
+    SaveTarget,
+    'editing' | 'parentRoute' | 'slotReversed' | 'directions' | 'hotspots' | 'notRead'
+  >;
   /** The line was laid out whole (useRouteStarts): its last point is where it ends. */
   isWhole?: boolean;
   /** Starts the route from another line instead (SavePanel). */
   onStartFrom?: (start: OtherStart) => void;
   /** Hotspots that are drafts only (useDraftOnly): an outline drawn for one opens on its draft. */
   draftHotspots?: readonly HotspotRow[];
-  /** Hears that a save was stored as a draft; a route's save names its route. */
-  onDrafted?: (routeId?: string) => void;
+  /** Hears that a save was stored as a draft; a route's names its route and the direction saved. */
+  onDrafted?: (routeId?: string, directionId?: string) => void;
   /** A draft published, a route's or a hotspot's: the map has changed. A route's names its route. */
   onPublished?: (routeId?: string) => void;
   /** A published route or hotspot unpublished: the map has changed. */
@@ -58,7 +57,6 @@ export function StudioSaveSheets({
   map,
   panels,
   draw,
-  saved,
   hotspots,
   target,
   isWhole,
@@ -101,9 +99,11 @@ export function StudioSaveSheets({
         ? 'Couldn’t read your draft of this route. Close this and open it again.'
         : null;
   // A draft saved here makes every cached draft stale: the next Edit or card reads afresh.
-  const handleDrafted = (_subjectId: string, routeId?: string) => {
+  const handleDrafted = (subjectId: string, routeId?: string) => {
     client.removeQueries({ queryKey: reviewKeys.draftsOf() });
-    onDrafted?.(routeId);
+    // Read again before the page hears of the save: a card it opens waits for this read.
+    void client.invalidateQueries({ queryKey: reviewKeys.drafts() });
+    onDrafted?.(routeId, routeId && subjectId);
   };
   // A publish makes every cached draft stale too, as a discard does: the draft is gone.
   const handlePublished = (_subjectId: string, routeId?: string) => {
@@ -121,8 +121,8 @@ export function StudioSaveSheets({
     slotReversed: target.slotReversed,
     isWhole,
     onStartFrom,
-    hotspots: hotspots.hotspots,
-    directions: saved.directions,
+    hotspots: target.hotspots,
+    directions: target.directions,
     onDrafted: handleDrafted,
     onPublished: handlePublished,
     onUnpublished,
@@ -142,7 +142,7 @@ export function StudioSaveSheets({
     existingLinks:
       toEdit.data?.linkedDirectionIds ??
       (editingHotspot ? hotspots.linkedDirectionIds(editingHotspot.id) : []),
-    directions: saved.directions,
+    directions: target.directions,
     hotspots: hotspots.hotspots,
     onDrafted: handleDrafted,
     onPublished: handlePublished,
@@ -181,7 +181,7 @@ export function StudioSaveSheets({
             isPublished={isPublished}
             map={map}
             linkedTo={hotspots.linkedDirectionIds}
-            saveBlocked={draftNotRead ?? whyCannotSave(draw)}
+            saveBlocked={target.notRead ?? draftNotRead ?? whyCannotSave(draw)}
             onNext={onDone}
             onBack={onBack}
           />

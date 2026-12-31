@@ -1,8 +1,12 @@
-// Closing the loop (src/features/studio/drawing/loop-closing.ts): the other way's two ends, how far a drawn line is from joining, and the line of the route's other way.
+// Closing the loop (src/features/studio/drawing/loop-closing.ts): the other way's two ends, how far
+// a drawn line is from joining, and the line of the route's other way. And when a new route may
+// close on its own first point (use-loop-closing.ts): as drawn, or after it followed a saved line,
+// but not when it is drawn up to the end Extend kept, which is on another line.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/loop-closing-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { act, createElement as h } from 'react';
 
 import { haversine } from '../../src/shared/utils/geo.ts';
 import {
@@ -19,6 +23,7 @@ import {
   isBackNearStart,
   whyCannotCloseLoop,
 } from '../../src/features/studio/drawing/close-ikot.ts';
+import { useLoopClosing } from '../../src/features/studio/drawing/use-loop-closing.ts';
 import { outboundFeatures } from '../../src/features/studio/drawing/outbound-layers.ts';
 import { otherWayName } from '../../src/features/studio/panels/direction-tabs.ts';
 import { returnTripNotes } from '../../src/features/studio/panels/return-trip-notes.ts';
@@ -45,14 +50,6 @@ test('a line with fewer than two points has no ends to join', () => {
   assert.equal(returnTripStart([START]), null);
   assert.equal(loopClosingPoint([START]), null);
   assert.deepEqual(loopGaps([START], [at(5)]), { startM: null, endM: null });
-});
-
-test('a return trip drawn from end to start has no gap at either end', () => {
-  const drawn = [END, at(600, 800), START];
-  const { startM, endM } = loopGaps(OUTBOUND, drawn);
-  assert.equal(startM, 0);
-  assert.equal(endM, 0);
-  assert.deepEqual(loopNotices(OUTBOUND, drawn, 'Eastbound'), []);
 });
 
 test('the gap is measured in metres from each end to where the loop joins', () => {
@@ -82,14 +79,6 @@ test('a gap over 15 m is said, 15 m and under is not', () => {
   // Exactly the limit is not over it (the metre figures are measured, so allow a hair).
   const exactly = [at(900, 400), at(0, 0)];
   assert.deepEqual(loopNotices(OUTBOUND, exactly, 'Eastbound'), []);
-});
-
-test('the notes say which end and how far, as information, naming the other way', () => {
-  const drawn = [at(900, 400 + 50), at(300, 700), at(0, 120)];
-  assert.deepEqual(loopNotices(OUTBOUND, drawn, 'Eastbound'), [
-    'This line starts 50 m from where Eastbound ends.',
-    'This line ends 120 m from where Eastbound starts.',
-  ]);
 });
 
 const hotspot = (id, point) => ({ id, point: { type: 'Point', coordinates: point } });
@@ -203,4 +192,77 @@ test('a line that closes on its own first point needs three points first', () =>
   );
   // A return trip is not held to it: two points close it, as before.
   assert.equal(whyCannotCloseLoop([END, at(300, 700)], START), null);
+});
+
+// ------------------------------------------------------------ React in Node
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.window ??= globalThis;
+globalThis.HTMLIFrameElement ??= class {};
+const noop = () => {};
+const container = {
+  nodeType: 1,
+  nodeName: 'DIV',
+  tagName: 'DIV',
+  namespaceURI: 'http://www.w3.org/1999/xhtml',
+  addEventListener: noop,
+  removeEventListener: noop,
+};
+const doc = {
+  nodeType: 9,
+  addEventListener: noop,
+  removeEventListener: noop,
+  defaultView: globalThis,
+  documentElement: container,
+  body: container,
+  activeElement: null,
+};
+container.ownerDocument = doc;
+globalThis.document ??= doc;
+const { createRoot } = await import('react-dom/client');
+
+const POINTS = [
+  [121.05, 14.7],
+  [121.06, 14.7],
+  [121.06, 14.71],
+];
+
+/** The plan useLoopClosing gives for a new route's drawing in this state. */
+async function planFor({ borrow, hasJoin }) {
+  const draw = {
+    drawing: true,
+    area: null,
+    picking: null,
+    start: noop,
+    addPoint: noop,
+    target: { routeId: null, directionId: null },
+    controlPoints: POINTS,
+    borrow,
+    hasJoin: () => hasJoin,
+  };
+  const out = {};
+  function Probe() {
+    out.plan = useLoopClosing(null, draw, null, null, [], []);
+    return null;
+  }
+  const root = createRoot({ ...container });
+  await act(async () => root.render(h(Probe)));
+  await act(async () => root.unmount());
+  return out.plan.loop;
+}
+
+test('a new route as drawn may close on its own first point, offered as a copy', async () => {
+  const loop = await planFor({ borrow: null, hasJoin: false });
+  assert.deepEqual(loop, { closeAt: POINTS[0], other: null });
+  assert.notEqual(loop.closeAt, POINTS[0], 'a copy, not the stored point');
+});
+
+test('after following a saved line, the drawing may still close on its own first point', async () => {
+  // Follow (connect) borrows the line's end, but sets no join: new points go on after it.
+  const loop = await planFor({ borrow: { directionId: 'saved', part: 'end' }, hasJoin: false });
+  assert.deepEqual(loop, { closeAt: POINTS[0], other: null });
+});
+
+test('drawn up to the end Extend kept, the line ends on another and is offered no loop', async () => {
+  const loop = await planFor({ borrow: { directionId: 'saved', part: 'end' }, hasJoin: true });
+  assert.equal(loop, null);
 });

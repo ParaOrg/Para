@@ -5,6 +5,8 @@ date: 2026-12-22
 
 # The contributor page and the Android app are off for launch, their code kept
 
+> Amended 2026-12-31 by [ADR 0023](0023-the-commuter-apps-are-native-on-a-shared-kotlin-core.md): the app that grows into the one in the stores is the native commuter app. Record stays on the website for now.
+
 Amends [ADR 0006](0006-the-contributor-app-is-a-capacitor-android-app.md) and
 [ADR 0008](0008-the-commuter-app-is-react-native-expo.md). Launch v1 puts the public map and the studio
 on show at `para.ph` (`.scratch/launch-v1/spec.md`). On 2026-12-21 the owner shelved the contributor

@@ -18,7 +18,7 @@ import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
 import { openHistoryThroughAccount } from './lib/open-history.mjs';
 import { mapControlsInTabOrder } from './lib/tab-order.mjs';
-import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
+import { BASE, bareStyle, harness, nodeFetch, until } from './lib/harness.mjs';
 
 const { check, tally } = harness();
 const SHOTS = process.env.PARA_SHOTS;
@@ -29,7 +29,7 @@ const AUTH_KEY = 'para.contributor-auth';
 const browser = await chromium.launch();
 
 /** A phone with nothing stored, and the stand-in Supabase. */
-async function phone({ fake: shared, isCheckInteractive = false, checkMode } = {}) {
+async function phone({ beforeOpen, fake: shared, isCheckInteractive = false, checkMode } = {}) {
   const context = await browser.newContext({
     viewport: { width: 393, height: 852 },
     deviceScaleFactor: 2,
@@ -45,7 +45,8 @@ async function phone({ fake: shared, isCheckInteractive = false, checkMode } = {
   await fakeTurnstile(page, { interactive: isCheckInteractive, mode: checkMode });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`${BASE}/contribute/`, { waitUntil: 'load' });
+  await beforeOpen?.(page);
+  await page.goto(`${BASE}/contribute/`, { waitUntil: beforeOpen ? 'commit' : 'load' });
   return { page, context, fake, errors };
 }
 
@@ -57,7 +58,10 @@ const SCREENS = {
   start: (page) => page.getByRole('button', { name: 'Start Tracking' }),
 };
 const field = (page, name) => page.getByLabel(name, { exact: true });
-const alertText = (page) => page.getByRole('alert').innerText();
+/** What the form says went wrong; never the map's own notice, which may stand inert under it. */
+const formAlert = (page) =>
+  page.getByRole('alert').filter({ hasNotText: 'The map couldn’t be drawn' });
+const alertText = (page) => formAlert(page).innerText();
 
 async function fillCreateAccount(page, values) {
   for (const [name, value] of Object.entries(values)) await field(page, name).fill(value);
@@ -88,6 +92,53 @@ async function signOut(page) {
     .getByRole('alertdialog', { name: 'Are you sure you want to logout?' })
     .getByRole('button', { name: 'Logout' })
     .click();
+}
+
+// ------------------------------------------------ the page opening: the loader, then Sign in, then the map
+{
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  const asked = [];
+  const { page, errors } = await phone({
+    beforeOpen: async (opening) => {
+      opening.on('request', (request) => asked.push(request.url()));
+      await opening.route(/\/account\/account-gate\.tsx/, async (route) => {
+        await held;
+        await route.continue();
+      });
+    },
+  });
+  const loader = page.getByRole('status').filter({ hasText: 'Loading…' });
+  await loader.waitFor();
+  await until(
+    () => asked.some((url) => url.includes('/account/account-gate.tsx')),
+    (isAsked) => isAsked,
+    15000,
+  );
+  await page.waitForTimeout(500);
+  const isMapAsked = asked.some((url) => /\/map\/contribute-map\.tsx|\/maplibre-gl\.mjs/.test(url));
+  check(
+    'until Sign in is here the page says Loading…, and asks for no map',
+    (await loader.isVisible()) && !isMapAsked && (await SCREENS.signIn(page).count()) === 0,
+    asked.filter((url) => /map/.test(url)).join(' | '),
+  );
+  release();
+  await SCREENS.signIn(page).waitFor();
+  check(
+    '  then Sign in shows and the loader is gone',
+    (await page.locator('#map-loader').count()) === 0,
+  );
+  check(
+    '  and the map comes under it',
+    await page
+      .waitForFunction(() => window.__map?.loaded(), null, { timeout: 15000 })
+      .then(() => true)
+      .catch(() => false),
+  );
+  check('  with no page error', errors.length === 0, errors.join('; '));
+  await page.context().close();
 }
 
 // ------------------------------------------------ no account: only Sign in
@@ -583,7 +634,7 @@ const shared = {};
   await field(page, 'Email').fill('juan@example.com');
   await field(page, 'Password').fill('not-the-password');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByRole('alert').waitFor();
+  await formAlert(page).waitFor();
   check(
     'a wrong password is refused in one line, and the page stays on Sign in',
     (await alertText(page)) === 'Wrong email or password' &&
@@ -622,7 +673,7 @@ const shared = {};
   );
   await setOffline(context, fake, true);
   await signInButton.click();
-  await page.getByRole('alert').waitFor({ timeout: 15000 });
+  await formAlert(page).waitFor({ timeout: 15000 });
   // A new bot check is drawn after each try; the button is usable once it passes.
   await page.waitForFunction(
     () =>
@@ -673,7 +724,7 @@ const shared = {};
   await SCREENS.createAccount(page).waitFor();
   await fillCreateAccount(page, TESTER);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('alert').waitFor();
+  await formAlert(page).waitFor();
   check(
     'an email that already has an account is refused in one line, with no second profile stored',
     (await alertText(page)) === 'That email already has an account' &&
@@ -684,10 +735,7 @@ const shared = {};
   await shot(page, '6-email-taken');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await SCREENS.signIn(page).waitFor();
-  check(
-    '  Back to Sign in from there clears the line',
-    (await page.getByRole('alert').count()) === 0,
-  );
+  check('  Back to Sign in from there clears the line', (await formAlert(page).count()) === 0);
 }
 
 // ------------------- the profile fails after the account is made, then goes
@@ -699,7 +747,7 @@ const shared = {};
   await fillCreateAccount(page, { ...TESTER, Email: 'ana@example.com' });
   fake.next.profile = 'offline';
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('alert').waitFor();
+  await formAlert(page).waitFor();
   check(
     'if only the name and number fail to save, the page asks for just those two, and says why',
     (await alertText(page)).startsWith('No signal') &&
@@ -982,6 +1030,9 @@ const keepOnPhone = (page, key, stored) =>
   const GONE_ID = 'dddddddd-0000-4000-8000-0000000000c1';
   const { page, context, fake, errors } = await signedInPhone({ storedSession: null });
   await SCREENS.signIn(page).waitFor({ timeout: 15000 });
+  // The map is here before the reload below: downloads a reload cuts short never end for Playwright,
+  // and the network would not be idle again.
+  await page.waitForFunction(() => window.__map?.loaded(), null, { timeout: 30000 });
   await keepOnPhone(page, AUTH_KEY, {
     ...session(GONE_ID, { email: 'gone2@example.com', isAccount: true }),
     expires_at: Math.floor(Date.now() / 1000) - 3600,
@@ -1159,8 +1210,11 @@ const keepOnPhone = (page, key, stored) =>
   });
   await page.clock.install();
   fake.isOffline = true;
+  // Start can show before the first renewal is tried, and the clock moves on only from there.
+  const isRenewing = page.waitForRequest('**/auth/v1/token**', { timeout: 30000 });
   await page.reload({ waitUntil: 'load' });
   await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await isRenewing;
   // The check gives up (8 s), and supabase-js's renewal tries give up (30 s): moved on, not waited.
   await page.clock.fastForward(9000);
   await page.clock.fastForward(31_000);

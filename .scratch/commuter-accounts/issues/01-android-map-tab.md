@@ -25,3 +25,7 @@ This touches `.github/` (its own PR), the Worker's CORS, and the published map's
 - In the app, a Map tab shows the public map without leaving the app, and Record and Account come back to the contributor page.
 - The map draws routes in the app with and without a signal it had before.
 - `check-build.mjs` and the APK workflow prove the app's map entry carries no Supabase, studio or contributor code, and the web bundle no Capacitor.
+
+## Comments
+
+**2026-12-31.** The app in the stores is the native commuter app, not the Capacitor one ([ADR 0023](../../../docs/adr/0023-the-commuter-apps-are-native-on-a-shared-kotlin-core.md)), so carrying the public map inside the Capacitor app is no longer its first step.

@@ -221,13 +221,12 @@ export const HeldByAnother: Story = {
   },
 };
 
-/** A route that is a draft only, opened from the editor's draft: no Extend and no Delete yet. */
+/** A route that is a draft only: its return trip can be added, and no Extend and no Delete yet. */
 export const DraftOnly: Story = {
   args: {
     status: 'draft',
     menu: undefined,
     tabs: BACK_NOT_DRAWN,
-    onAddRoute: undefined,
     actions: (
       <>
         <RouteLineActions exporter={exporter} onEdit={fn()} />
@@ -236,6 +235,12 @@ export const DraftOnly: Story = {
         </p>
       </>
     ),
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('tab', { name: 'To B. Silang Kanan Ph 5' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Draw the return trip' }));
+    await expect(args.onAddRoute).toHaveBeenCalledWith('draw');
   },
 };
 

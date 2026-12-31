@@ -96,7 +96,7 @@ export function WorkshopMapTools({
     <MapTools
       map={map}
       isMapLoaded={isMapLoaded}
-      isDocked={cards.open}
+      isDocked={cards.open || draftTrip !== null}
       onOverview={showOverview}
       locate={
         <EditorLocation

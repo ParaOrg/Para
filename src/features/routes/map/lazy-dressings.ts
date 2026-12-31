@@ -5,7 +5,8 @@ import { daylightStyle } from './daylight';
 
 /*
  * The designs' dressings fetched beside the opening style rather than carried in the page's opening
- * code (dressings-loader.ts, its one way in).
+ * code (dressings-loader.ts, its one way in; the contributor page fetches it ahead of that, with its
+ * map).
  */
 
 export interface LazyDressings {

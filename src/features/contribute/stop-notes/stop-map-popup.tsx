@@ -1,17 +1,18 @@
-import { useEffect, useId, useRef } from 'react';
+import { Suspense, useEffect, useId, useRef } from 'react';
 
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 import { useDialogFocus } from '@/shared/hooks/use-dialog-focus';
 import { useEscape } from '@/shared/hooks/use-escape';
 import { useTabLoop } from '@/shared/hooks/use-tab-loop';
 import { DeleteIcon } from '@/shared/ui/delete-icon';
+import { ErrorBoundary } from '@/shared/ui/error-boundary';
 import { CloseIcon } from '@/shared/ui/route-icons';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { CardButton } from './card-button';
-import { StopMap } from './stop-map';
 import { LocationIcon } from './stop-note-icons';
 import { FlagStopIcon } from '../common/flag-stop-icon';
+import { lazyScreens, makeSmallMapsAgain } from '../lazy-screens';
 import type { RecordingTrail } from '../map/recording-trail';
 
 interface StopMapPopupProps {
@@ -82,7 +83,11 @@ export function StopMapPopup({
           {stopName} on the map
         </h2>
         <div className="relative h-103">
-          <StopMap trail={trail} at={at} />
+          <ErrorBoundary fallback={null} onCatch={makeSmallMapsAgain}>
+            <Suspense fallback={null}>
+              <lazyScreens.stopMap trail={trail} at={at} />
+            </Suspense>
+          </ErrorBoundary>
           <p className="pointer-events-none absolute top-4 left-4 flex items-center gap-1 rounded-full bg-surface-inverse-secondary px-2 py-1 text-base-lower/6 font-semibold text-content-inverse">
             <span aria-hidden className="size-5 *:size-full">
               <FlagStopIcon />

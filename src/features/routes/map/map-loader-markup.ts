@@ -1,5 +1,12 @@
 import { MAP_LOADER_FAILURE_ID, MAP_LOADER_ID } from './page-loader';
 
+/** The drawing itself, from its <svg> on: the note above it is for its readers. */
+const drawingOf = (jeepney: string): string => jeepney.slice(jeepney.indexOf('<svg')).trim();
+
+/** The line of words under the jeepney, with the slow ones that take its place at 8 s. */
+const lineOf = (words: string): string =>
+  `<p class="map-loader-line" role="status"><span class="map-loader-loading">${words}</span><span class="map-loader-slow">Still loading — your connection seems slow</span></p>`;
+
 /**
  * The map's loader as HTML, around `jeepney` (jeepney.svg, its drawing, from its <svg> on: the note
  * above it is for its readers): the jeepney over one line of words, and the failure's words,
@@ -16,8 +23,8 @@ import { MAP_LOADER_FAILURE_ID, MAP_LOADER_ID } from './page-loader';
 export function mapLoaderMarkup(jeepney: string): string {
   return `<div id="${MAP_LOADER_ID}">
   <div class="map-loader-box">
-    ${jeepney.slice(jeepney.indexOf('<svg')).trim()}
-    <p class="map-loader-line" role="status"><span class="map-loader-loading">Loading the map…</span><span class="map-loader-slow">Still loading — your connection seems slow</span></p>
+    ${drawingOf(jeepney)}
+    ${lineOf('Loading the map…')}
     <div id="${MAP_LOADER_FAILURE_ID}" class="map-loader-failure" role="alert">
       <div class="map-loader-error">
         <h2>The map couldn’t load</h2>
@@ -29,6 +36,21 @@ export function mapLoaderMarkup(jeepney: string): string {
       </div>
     </div>
     <div class="map-loader-actions"></div>
+  </div>
+</div>`;
+}
+
+/**
+ * The same loader for a page that opens on more than a map: the contributor page's, whose first
+ * screen may be its sign-in, so its line says "Loading…". It has no failure of its own, since the
+ * page's first screen, or its error screen, takes it away (features/contribute/opening-loader.ts,
+ * which finds it by the attribute).
+ */
+export function openingLoaderMarkup(jeepney: string): string {
+  return `<div id="${MAP_LOADER_ID}" data-opening-loader>
+  <div class="map-loader-box">
+    ${drawingOf(jeepney)}
+    ${lineOf('Loading…')}
   </div>
 </div>`;
 }

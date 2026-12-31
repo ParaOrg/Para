@@ -10,6 +10,7 @@ import { fakeSupabase } from './fixtures/fake-supabase.mjs';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
 import {
   addSignboard,
+  addSignboards,
   moveSignboardEarlier,
   removeSignboard,
 } from '../../src/features/studio/data/signboards.ts';
@@ -241,4 +242,34 @@ test('with no client the editor says Supabase is not configured', async () => {
     moveSignboardEarlier('v1', ['a.svg', 'b.svg'], 'b.svg'),
     /Supabase is not configured\./,
   );
+});
+
+test('each board listed is heard before a later one is refused', async () => {
+  const add = async (_id, now, file) => {
+    if (file.name === 'bad.svg') throw new Error('bad.svg: Not an SVG file.');
+    return [...now, file.name];
+  };
+  const steps = [];
+  const files = [{ name: 'a.svg' }, { name: 'b.svg' }, { name: 'bad.svg' }, { name: 'c.svg' }];
+  await assert.rejects(
+    addSignboards('v1', ['old.svg'], files, (l) => steps.push(l), add),
+    /bad\.svg/,
+  );
+  assert.deepEqual(steps, [
+    ['old.svg', 'a.svg'],
+    ['old.svg', 'a.svg', 'b.svg'],
+  ]);
+});
+
+test('all in: the whole list back, heard after each', async () => {
+  const steps = [];
+  const list = await addSignboards(
+    'v1',
+    [],
+    [{ name: 'a.svg' }, { name: 'b.svg' }],
+    (l) => steps.push(l),
+    async (_i, now, f) => [...now, f.name],
+  );
+  assert.deepEqual(list, ['a.svg', 'b.svg']);
+  assert.equal(steps.length, 2);
 });

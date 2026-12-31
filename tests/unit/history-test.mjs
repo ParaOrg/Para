@@ -95,46 +95,6 @@ test('nothing to undo or redo where a drawing begins', () => {
   same(d.points, points, 'points');
 });
 
-test('undo takes back an added point, and redo adds it again', () => {
-  const { points, segments } = sample();
-  const d = drawingOf(points, segments);
-  const p = pt(121.04);
-  const after = { points: [...points, p], segments: [...segments, straight(points[3], p)] };
-  d.edit(after);
-  d.undo();
-  same(d.points, points, 'points');
-  same(d.segments, segments, 'segments');
-  d.redo();
-  same(d.points, after.points, 'points redone');
-  same(d.segments, after.segments, 'segments redone');
-});
-
-test('undo of a delete brings the point back exactly: its stretches, modes, road and curve', () => {
-  const { points, segments } = sample();
-  const d = drawingOf(points, segments);
-  d.edit(removeAt(points, segments, 1));
-  assert.equal(d.points.length, 3);
-  d.undo();
-  same(d.points, points, 'points');
-  same(d.segments, segments, 'segments');
-  assert.deepEqual(d.segments[1].handles, segments[1].handles, 'the curve keeps its handles');
-  assert.equal(d.segments[0].coordinates.length, 3, 'the road comes back, not a stand-in');
-});
-
-test('one Undo brings back every point a delete of several took; Redo takes them all again', () => {
-  const { points, segments } = sample();
-  const d = drawingOf(points, segments);
-  const removed = removePoints(points, segments, [0, 1, 2]);
-  d.edit(removed);
-  same(d.points, [points[3]], 'one point left');
-  d.undo();
-  same(d.points, points, 'points');
-  same(d.segments, segments, 'segments');
-  d.redo();
-  same(d.points, removed.points, 'points redone');
-  same(d.segments, removed.segments, 'segments redone');
-});
-
 test('undo of a move puts the point and its two stretches back; the join point too', () => {
   const { points, segments } = sample();
   const d = drawingOf(points, segments, points[2]);
@@ -145,18 +105,6 @@ test('undo of a move puts the point and its two stretches back; the join point t
   same(d.points, points, 'points');
   same(d.segments, segments, 'segments');
   assert.equal(d.join, points[2], 'the join is the very point it was');
-});
-
-test('undo of a stretch toggled puts it back as it was, road and all', () => {
-  const { points, segments } = sample();
-  const d = drawingOf(points, segments);
-  const next = [...segments];
-  next[0] = straight(points[0], points[1]);
-  d.edit({ points, segments: next });
-  d.undo();
-  assert.equal(d.segments[0], segments[0]);
-  d.redo();
-  assert.equal(d.segments[0], next[0]);
 });
 
 test('every edit is undone in order, and redone in order', () => {

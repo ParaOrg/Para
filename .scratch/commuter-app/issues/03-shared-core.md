@@ -1,21 +1,28 @@
-# 03: Shared code the app can import
+# 03: The shared Kotlin core
 
-Status: needs-info (waits on 02)
+Status: ready-for-agent (once the `para-mobile` repository exists)
 Type: task
 Who: Opus
-Blocked by: 02
+Blocked by: the `ParaOrg/para-mobile` repository
+
+Rewritten 2026-12-31 for ADR 0023: a Kotlin Multiplatform port held by parity cases, in place of importing the TypeScript.
 
 ## What to build
 
-- One way for the app to import `src/features/routes/model/`, `geo/` and `published/` without copying: the same repository, the app in `native/` with its own `package.json`, and Metro and TypeScript pointed at those folders (or a workspace package, if 02 shows that is simpler). The choice is written as an ADR line.
-- `published/fetch-index.ts`: its stored-copy fallback (the browser's cache) moves behind a small interface, so the web keeps the Cache API and the app gives its own store.
-- A check (lint or the build guard) that nothing under those three folders imports React, MapLibre, or a browser global.
+- `shared/` in `para-mobile`: a Kotlin Multiplatform module for Android and iPhone. `commonMain` holds the logic, with no Android or iOS code in it.
+- **The reader:** the index and the line files, read as [the contract](../../../docs/published-map-contract.md) says a reader must: the shape checked first, unknown fields ignored, a row it can't read left out, an HTML answer refused, ETags sent back, and the last good copy kept. Where the copy is stored is given by each app.
+- **The rules the first version uses,** ported from `src/features/routes/model/` and `geo/`: fares, a route's directions and names, the timeline, the ride and its distance, the routes near a point. Names stay the glossary's (`CONTEXT.md`), so the two sides can be read together.
+- **The parity cases** in `parity-fixtures/`, copied from this repository's export, and a test in `commonTest` that runs the core against every one. The copy says which commit of this repository it came from.
 
 ## Acceptance checks
 
-- The web's `npm run check` passes unchanged; the app builds and reads the published map through the shared reader.
+- Every parity case passes, on the JVM and on an iOS target. Building for iOS needs a Mac or a macOS runner; if there is none yet, say so and run the JVM alone.
+- A case changed by hand makes the test fail.
+- The core has no Android, Compose or MapLibre import.
 
 ## Comments
+
+The comments up to 2026-11-10 are about the React Native plan. What they changed in this repository still stands: the lint block, `MapFileStore`, and the order the kept copies are asked in.
 
 - 2026-11-04: the lint check now exists (`eslint.config.js`, the block for `routes/{model,geo,published}`; PR #689, https://github.com/ParaOrg/Para/pull/689). `published/fetch-index.ts` still uses `caches` on two lines, each with an `eslint-disable-next-line` naming this ticket. Moving it behind an interface is still to do, so the Status stays.
 - 2026-11-10 (smmariquit, AI-assisted): `published/fetch-index.ts` no longer touches `caches`. It reads earlier copies through `MapFileStore` (`setMapFileStore`), with no copy until one is given. The web's Cache Storage store is `routes/map/map-file-store.ts`: the public map gives it in `app/public-map/main.tsx`, the contributor page in `contribute/map/published-source.ts` (not its `main.tsx`, which would push its opening chunk past the 31 kB budget). Both `eslint-disable` lines are gone. Branch `refactor/map-file-store`. Still open here: the `@/shared/utils/geo` imports the native spike found (02).
