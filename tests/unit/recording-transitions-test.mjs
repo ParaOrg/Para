@@ -1,7 +1,7 @@
 // The recorder's steps on a recording (src/features/contribute/recorder/recording-transitions.ts) and its
 // live totals (recording-figures.ts): Start, Stop with the fixes the phone could not keep, Resume
 // after a pause or a reload, a switch of mode, Save with or without details, and the time and
-// distance the stats strip shows. And its limit (ride-limit.ts): six hours, as the database's.
+// distance the stats strip shows. New rides stop at six hours.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/recording-transitions-test.mjs
 import { test } from 'node:test';

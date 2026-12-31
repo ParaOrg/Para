@@ -123,6 +123,7 @@ PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash drop-dead-weight.sh
 PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash retire-review-steps.sh
 PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash drop-inert-write-policies.sh
 PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash waitlist-end.sh
+PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash longer-contributions.sh
 PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash many-terminals.sh
 PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash contributor-consent.sh
 PSQL="$PSQL" PG_DUMP="$PG_DUMP" bash entry-points.sh

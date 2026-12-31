@@ -1,14 +1,9 @@
 import type { Fix } from '@/features/routes/model/ride-recording';
 
-import { UPLOAD_LIMITS } from './recording-limits';
 import type { Recording } from '../storage/recording-schema';
 
-/*
- * How long one recording may run. The database refuses a longer one whole (UPLOAD_LIMITS.hours,
- * its pauses counted), so the recorder stops there: what is kept can always be sent.
- */
-
-export const RIDE_LIMIT_MS = UPLOAD_LIMITS.hours * 3_600_000;
+// Older recordings can exceed the six hours allowed for new rides.
+export const RIDE_LIMIT_MS = 6 * 3_600_000;
 
 /** How long before the limit the contributor is warned. */
 export const RIDE_WARNING_MS = 30 * 60_000;

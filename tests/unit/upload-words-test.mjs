@@ -91,8 +91,8 @@ const FAILURES = {
   ],
   unavailable: [TRY_AGAIN, notYet('Uploading is not available on this page.')],
   'too-long': [
-    ['problem', 'Longer than 6 hours'],
-    never('Longer than 6 hours, so it cannot be uploaded. It stays on this phone.'),
+    ['problem', 'Longer than 24 hours'],
+    never('Longer than 24 hours, so it cannot be uploaded. It stays on this phone.'),
   ],
   'line-too-large': [
     ['problem', 'Too large to upload'],
