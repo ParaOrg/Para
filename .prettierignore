@@ -27,3 +27,6 @@ src/shared/types/database.types.ts
 dist-apk
 android
 tests/e2e/fixtures/
+
+# Written by npm run parity:export, one case to a line
+tests/parity-cases/*.json
