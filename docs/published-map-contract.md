@@ -87,7 +87,7 @@ A coordinate is always `[longitude, latitude]`.
 | --- | --- | --- |
 | `id` | text | |
 | `name` | text | What is written on the ground |
-| `informal` | text or null | What people say. Lists, cards and route names show it in place of `name`, unless it is null or blank (`hotspotLabel`). The label on the map's box shows `name` (`nameOnMap`) |
+| `informal` | text or null | What people say. Lists, cards and route names show it in place of `name`, unless it is null or blank (`hotspotLabel`). The label on the map's box shows `name`, a station's without its line in front (`nameOnMap`) |
 | `aliases` | list of text | Other names people use |
 | `kind` | `terminal` or `hintuan` | |
 | `point` | GeoJSON Point | |
@@ -100,7 +100,7 @@ A coordinate is always `[longitude, latitude]`.
 
 ### A link (`links`)
 
-`route_variant_id` (the direction), `stop_id` (the hotspot) and `stop_sequence` (a number). **Use the number only to order a direction's links.** They are in the order its line was drawn. It counts points of the line as the studio stores it, before thinning, which is not published, so it is never an index into `overview` or a line file's `shape`. Two links of one direction may have the same number, when two boxes meet one part of the line. `orderLinked` in `timeline.ts` settles which comes first.
+`route_variant_id` (the direction), `stop_id` (the hotspot) and `stop_sequence` (a number). **Use the number only to order a direction's links.** It puts the hintuans in the order the line, as drawn, reaches them. A terminal is linked by an editor and may be 0 because the line never enters its box, so a route's ends come from `head_stop_id` and `tail_stop_id`, never from the links. The number counts points of the line as the studio stores it, before thinning, which is not published, so it is never an index into `overview` or a line file's `shape`. Two links of one direction may have the same number, when two boxes meet one part of the line. `orderLinked` in `timeline.ts` settles which comes first.
 
 ### The older shapes
 

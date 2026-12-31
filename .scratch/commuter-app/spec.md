@@ -60,7 +60,7 @@ The owner owns it. Screens follow the owner's Figma. Where Figma doesn't cover s
 
 There is no store date now: the December 2026 one went with the React Native plan.
 
-1. **Side by side:** the map spike (02) and the core (03). Neither needs the other.
+1. **Side by side:** the map spike (02) and the core (03), which needs the parity cases (13) first. 02 and 03 don't need each other.
 2. **Android:** the shell and the published map (04), the screens (05), offline (06).
 3. **Google Play:** the closed test (07), then submit (08). With a personal account the 14 days are the longest wait, so the test can start on a build from 04, before the screens are finished.
 4. **iPhone:** the shell and the map (11), then the screens and offline (12), then TestFlight and the App Store (07, 08).

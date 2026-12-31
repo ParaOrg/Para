@@ -1,6 +1,6 @@
 # 07: Google's closed test and TestFlight
 
-Status: needs-info (waits on 01 and 04; the iPhone half on 11)
+Status: needs-info (waits on 01, 04 and 10; the iPhone half on 11)
 Type: task
 Who: Owner; the hub
 Blocked by: 01, 04, 10 (Android); 11 (iPhone)

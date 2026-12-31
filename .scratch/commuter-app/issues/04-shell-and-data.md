@@ -1,6 +1,6 @@
 # 04: Android: the app shell and the published map
 
-Status: needs-info (waits on 02 and 03)
+Status: needs-info (waits on 02 and 03, and the owner: the app ID)
 Type: task
 Who: Opus
 Blocked by: 02, 03; the app ID (10, step 2)
