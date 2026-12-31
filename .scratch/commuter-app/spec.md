@@ -4,7 +4,7 @@ Written 2026-10-28 for React Native. **Rewritten 2026-12-31:** the owner chose f
 
 ## Scope
 
-- **In the first version:** the map, the routes near you, the route and hintuan cards, "Where am I", and the map offline.
+- **In the first version:** the map, the routes near you, the route and hintuan cards with the trip a route opens (its timeline and fare), "Where am I", and the map offline.
 - **Out:**
   - Record and Account. They stay on the website for now (`/contribute/`).
   - The studio, which stays on the web.
@@ -77,13 +77,14 @@ There is no store date now: the December 2026 one went with the React Native pla
 | --- | --- | --- | --- |
 | 01 | [Store accounts and paperwork](issues/01-store-accounts.md) | Owner | – |
 | 02 | [Android map spike](issues/02-native-map-spike.md) | Opus | the `para-mobile` repository |
-| 03 | [The shared Kotlin core](issues/03-shared-core.md) | Opus | the `para-mobile` repository, the parity cases |
-| 04 | [Android: the app shell and the published map](issues/04-shell-and-data.md) | Opus | 02, 03 |
+| 03 | [The shared Kotlin core](issues/03-shared-core.md) | Opus | the `para-mobile` repository, 13 |
+| 04 | [Android: the app shell and the published map](issues/04-shell-and-data.md) | Opus | 02, 03, the app ID (10, step 2) |
 | 05 | [Android: the commuter screens](issues/05-screens.md) | Opus, from the owner's design | 04 |
 | 06 | [Android: the map offline](issues/06-offline.md) | Opus | 04 |
-| 07 | [Google's closed test and TestFlight](issues/07-store-testing.md) | Owner, hub | 01, 04 (Android); 11 (iPhone) |
+| 07 | [Google's closed test and TestFlight](issues/07-store-testing.md) | Owner, hub | 01, 04, 10 (Android); 11 (iPhone) |
 | 08 | [Submit](issues/08-submit.md) | Owner, hub | 05, 06, 07 (Android); 12 (iPhone) |
 | 09 | [The 1 December checkpoint](issues/09-december-checkpoint.md) | – | Closed |
-| 10 | [Google Play: account, app ID, first upload](issues/10-google-play-account-and-first-upload.md) | Owner | – |
-| 11 | [iPhone: the app shell and the map](issues/11-iphone-shell-and-map.md) | Opus | 04 |
+| 10 | [Google Play: account, app ID, first upload](issues/10-google-play-account-and-first-upload.md) | Owner | – for the account and the app ID; 04 for the first upload |
+| 11 | [iPhone: the app shell and the map](issues/11-iphone-shell-and-map.md) | Opus | 04; 01 for a real iPhone |
 | 12 | [iPhone: the screens and offline](issues/12-iphone-screens-and-offline.md) | Opus, from the owner's design | 05, 06, 11 |
+| 13 | [The parity cases, exported from this repository](issues/13-parity-cases.md) | Opus | – |

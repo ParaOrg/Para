@@ -3,7 +3,7 @@
 Status: ready-for-agent (once the `para-mobile` repository exists and the parity cases are exported)
 Type: task
 Who: Opus
-Blocked by: the `ParaOrg/para-mobile` repository; this repository's parity-case export
+Blocked by: the `ParaOrg/para-mobile` repository; 13
 
 Rewritten 2026-12-31 for ADR 0023: a Kotlin Multiplatform port held by parity cases, in place of importing the TypeScript.
 

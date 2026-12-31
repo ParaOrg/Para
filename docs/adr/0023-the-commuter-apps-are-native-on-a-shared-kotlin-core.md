@@ -14,13 +14,13 @@ Supersedes [ADR 0008](0008-the-commuter-app-is-react-native-expo.md), and settle
 - **The map is MapLibre's own library on each phone:** MapLibre Android and MapLibre iOS. They read the same style and tiles as the website.
 - **The apps live in a repository of their own, `ParaOrg/para-mobile`:** `shared/` (the KMP core, with `commonMain` and `commonTest`), `androidApp/`, `iosApp/`, `design-tokens/` and `parity-fixtures/`. The website, the studio and the publish stay in this repository.
 - **The apps read only the published map and the tiles, from `para.ph` and `tiles.para.ph`.** They never read the database ([ADR 0001](0001-commuters-read-a-published-file.md)), and a commuter's location stays on the phone ([ADR 0004](0004-location-leaves-the-phone-only-by-choice.md)).
-- **The first version has** the map, the routes near you, the route and hintuan cards, "Where am I", and the map offline.
-- **Record stays on the website for now.** One app with three tabs (ADR 0008's amendment) stays the goal. This is the app Record and Account would come to, and when they do is a decision of its own.
+- **The first version has** the map, the routes near you, the route and hintuan cards, "Where am I", and the map offline. A route opened from its card shows its trip: the timeline and the fare.
+- **Record stays on the website for now,** at `/contribute/`, open and unlisted (ADR 0019). One app with three tabs (ADR 0008's amendment) stays the goal. This is the app Record and Account would come to, and when they do is a decision of its own.
 
 ## Why
 
 - **Native on both phones was the owner's call.** The rest follows from it.
-- **KMP keeps the logic in two languages, not three.** The website's stays in TypeScript. Without a shared core, the same rules would be written again in Kotlin and again in Swift, and every change to a fare or a stop rule would be made three times.
+- **KMP keeps the logic in two languages, not three.** The website's stays in TypeScript. Without a shared core, the same rules would be written again in Kotlin and again in Swift, and every change to a fare or to where a jeep stops would be made three times.
 - **Android first suits KMP.** The core is ordinary Kotlin to the Android app, and the iPhone app gets a core already used in the first one.
 
 ## Options not picked

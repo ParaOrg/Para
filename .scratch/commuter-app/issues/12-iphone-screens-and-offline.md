@@ -12,7 +12,7 @@ Blocked by: 05, 06, 11
 
 ## Acceptance checks
 
-- Side by side with the Android app on the same routes: the same names, stops, order, distances and fares.
+- Side by side with the Android app on the same routes: the same names, hintuans, order, distances and fares.
 - The owner signs off each screen against Figma.
 - VoiceOver reads every card and control. Nothing is cut off at the largest text size.
 - In airplane mode, after one open online: the map, the routes, a card and "Where am I" all work.

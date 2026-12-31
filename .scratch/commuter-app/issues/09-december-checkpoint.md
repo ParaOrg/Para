@@ -11,6 +11,6 @@ On 1 December: will the native app be in review by about 12 December? If not, do
 
 ## Answer
 
-2026-12-31: closed by ADR 0023. There was no store release in December. The owner chose fully native apps, Android first, and not the Capacitor wrapper.
+2026-12-31: closed by ADR 0023. There was no store release in December. The owner chose fully native apps, Android first, so the Capacitor wrapper this ticket asks about is not picked.
 
 ## Comments

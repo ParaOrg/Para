@@ -15,7 +15,7 @@ The colours, type and spacing come from `design-tokens/`, made from this reposit
 
 ## Acceptance checks
 
-- Side by side with the website on the same routes, the facts are the same: names, stops, order, distance and fare.
+- Side by side with the website on the same routes, the facts are the same: names, hintuans, order, distance and fare.
 - The owner signs off each screen against Figma.
 - TalkBack reads every card and control. Touch targets are as the owner's Figma draws them. Nothing is cut off at the phone's largest text size.
 - What the map shows can also be read as text.

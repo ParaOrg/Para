@@ -9,9 +9,9 @@ The published map is a set of static files. The publish writes them each night f
 ## The promises
 
 1. **Addresses are fixed.** Every address below keeps working while a store version reads it. The site is `https://para.ph` and the tiles are `https://tiles.para.ph`. Never read `www.para-commute.org` or `tiles.para-commute.org` (the old names, which lapse), or a `workers.dev` address.
-2. **Every JSON file says its shape,** a whole number in `schema`.
+2. **Every JSON file says its shape,** a whole number in `schema`. The one exception is an area's outline, `/data/areas/v1/<id>.json`: a plain GeoJSON Feature, whose shape is its folder's `v1`.
 3. **A change within a shape only adds.** A new field may appear at any time. A field is never removed or renamed, and its values never change meaning, without a new shape.
-4. **A new shape gets a new address.** The number is in the file's name (`index.v6.json`) or its folder (`/v1/`), and the old address keeps the old shape.
+4. **A new shape gets a new address.** The number is in the file's name (`index.v6.json`) or its folder (`/v1/`), and the old address keeps the old shape. Two addresses are older than this rule and have no number: `/data/index.json` (shape 2) and `/data/lines/` (shape 2, which every index has shared). A new shape of the line files would get a new folder.
 5. **An older shape is kept for as long as a store version still reads it,** and for a month at least for the website's own installed copies. Before one is dropped, check which app versions are still in use.
 6. **Nothing here needs a key, an account or a cookie,** and nothing about the person asking is needed to answer.
 
@@ -22,19 +22,19 @@ A new value in a field a reader already knows (a new vehicle in `mode`, a new ho
 These are what the website's reader does (`fetch-index.ts`, `parse-index.ts`, `fetch-line.ts`). The apps' core does the same, and is held to it by the parity cases.
 
 - **Ignore a field it does not know.**
-- **Check `schema` before anything else.** A number higher than the reader knows means the map was published for a newer version of the app: say so, and don't draw it. A file with no `schema` counts as shape 1, which no reader reads any more.
+- **Check that the index is a map at all, then its `schema`, before any row.** A number higher than the reader knows means the map was published for a newer version of the app: say so, and don't draw it. An index with no `schema` counts as shape 1, which no reader reads any more. Any other number than the one asked for is refused.
 - **Skip a row it cannot read, not the whole map.** A direction, hotspot or link that does not parse is left out, and so is every link that points at a row left out. If there were directions and none is left, refuse the file.
 - **Drop only the field** when a hotspot's `bound` or `entry_points`, or a direction's `lane_side`, cannot be read. The row stays.
-- **Check that the answer is JSON.** A JSON address with no file answers **200 with an HTML page**, not a 404. Never store that answer. A signboard that does not exist answers 404.
-- **Keep the last good copy,** and show it, marked as not refreshed, when there is no network, no answer in time (the website waits 3 seconds) or a server error.
-- **Show the credit** in the file's `attribution` wherever its data is shown.
+- **Check that the answer is JSON.** A JSON address with no file answers **200 with an HTML page**, not a 404. Never store that answer, and treat it as a failure. A signboard that does not exist answers 404.
+- **Keep the last good copy of the index,** and show it, marked as not refreshed, when there is no network, no answer in time (the website waits 3 seconds), any answer that is not a 200 or 304, or one that is not JSON. A file that is JSON but is refused (too new, another shape, no direction it can read) is said as it is, never covered by the copy.
+- **Show the credit** in the file's `attribution` wherever its data is shown. The basemap has a credit of its own, which its style does not carry (see The basemap).
 
 ## Caching
 
 - **JSON files** are sent with `Cache-Control: public, max-age=0, must-revalidate` and an `ETag`. Keep the ETag with the copy and send it back as `If-None-Match`, exactly as received (it may start with `W/`). Unchanged, the answer is a 304 with no body.
 - **The index's `published_at` moves only when its content does.** A night with no change writes the same bytes.
 - **Signboards** are sent `immutable` for a year. A changed signboard gets a new name, so one kept under a name is never out of date.
-- **Tiles and styles** carry their own `Cache-Control` and `ETag`. The ETag is the build's name.
+- **Tiles, styles, sprites and glyphs** carry their own `Cache-Control` and `ETag`. Obey them, and don't read a meaning into the ETag's text.
 
 ## The index
 
@@ -63,7 +63,7 @@ A coordinate is always `[longitude, latitude]`.
 | --- | --- | --- |
 | `id` | text | Names its line file too |
 | `route_id` | text | Its route. Usually two directions share one, a loop has one |
-| `direction_name` | text or null | `UP Diliman → UPLB`, generated |
+| `direction_name` | text or null | `UP Diliman → UPLB`, generated. A loop's is its signboard, `UP - Ikot` |
 | `origin_terminal`, `destination_terminal` | text or null | |
 | `reversed` | true or false | `false` runs from the route's head to its tail, `true` is the way back |
 | `confidence` | `drawn` or `verified` | |
@@ -73,7 +73,7 @@ A coordinate is always `[longitude, latitude]`.
 | `lane_side` | 1 or -1, may be absent | The side of the road its stripe takes. Absent means 1 |
 | `route` | see below | |
 
-`route`: `id`, `signboard` (text or null), `long_name` (text or null), `mode`, `fare_note` (text or null), `head_stop_id`, `tail_stop_id`, `via` (text or null), `name` (generated), `route_code` (the line, `LRT-1`; may be absent) and `is_loop` (`true` on a loop, else absent).
+`route`: `id`, `signboard` (text or null), `long_name` (text or null), `mode`, `fare_note` (text or null), `head_stop_id`, `tail_stop_id`, `via` (text or null), `name` (generated), `route_code` (the line, `LRT-1`; text or null, may be absent) and `is_loop` (`true` on a loop, else absent).
 
 - `mode` is one of `jeepney`, `e_jeepney`, `uv_express`, `bus`, `p2p`, `tricycle`, `lrt`, `mrt`, `ferry`, `busway`.
 - **A loop has neither end:** `is_loop` is `true` and both end ids are null. Every other route has both. A row that breaks this is not readable.
@@ -87,7 +87,7 @@ A coordinate is always `[longitude, latitude]`.
 | --- | --- | --- |
 | `id` | text | |
 | `name` | text | What is written on the ground |
-| `informal` | text or null | What people say. Shown in place of the name when there is one |
+| `informal` | text or null | What people say. Lists, cards and route names show it in place of `name`, unless it is null or blank (`hotspotLabel`). The label on the map's box shows `name` (`nameOnMap`) |
 | `aliases` | list of text | Other names people use |
 | `kind` | `terminal` or `hintuan` | |
 | `point` | GeoJSON Point | |
@@ -95,16 +95,16 @@ A coordinate is always `[longitude, latitude]`.
 | `note` | text or null | |
 | `created_at` | text | |
 | `line` | text or null, may be absent | The train, ferry or Carousel line it is a station of |
-| `bound` | `Northbound`, `Southbound`, `Eastbound` or `Westbound`, may be absent | The one way of travel it serves. Absent means every way |
+| `bound` | `Northbound`, `Southbound`, `Eastbound` or `Westbound`, or null, may be absent | The one way of travel it serves. Null or absent means every way |
 | `entry_points` | list, may be absent | A station's entrances: `bound` (one of the four, or `Both`) and `at`, a coordinate |
 
 ### A link (`links`)
 
-`route_variant_id` (the direction), `stop_id` (the hotspot) and `stop_sequence` (a number: where along the direction's line). Two links of one direction may have the same number, when two boxes meet one part of the line. `orderLinked` in `timeline.ts` settles which comes first.
+`route_variant_id` (the direction), `stop_id` (the hotspot) and `stop_sequence` (a number). **Use the number only to order a direction's links.** They are in the order its line was drawn. It counts points of the line as the studio stores it, before thinning, which is not published, so it is never an index into `overview` or a line file's `shape`. Two links of one direction may have the same number, when two boxes meet one part of the line. `orderLinked` in `timeline.ts` settles which comes first.
 
 ### The older shapes
 
-`index.v5.json`, `index.v4.json`, `index.v3.json` and `index.json` (shape 2) are the same map with fewer routes, for installed copies of the website. `map-file.ts` says what each leaves out. **No store app has shipped yet, so the oldest shape one will read is 6 or later.**
+`index.v5.json`, `index.v4.json`, `index.v3.json` and `index.json` (shape 2) are the same map with fewer routes, and without a hotspot's `bound` and `entry_points`, for installed copies of the website. `map-file.ts` and `scripts/publish/shapes.mjs` say what each leaves out. **No store app has shipped yet, so the oldest shape one will read is 6 or later.**
 
 ## Line files
 
@@ -128,7 +128,7 @@ A coordinate is always `[longitude, latitude]`.
 
 ## The other map files
 
-From OpenStreetMap and Overture, rebuilt monthly. The website reads each only when it first needs it, and the map works without any of them.
+From OpenStreetMap and Overture. A workflow rebuilds them monthly, all but the area files, which are rebuilt by hand. The website reads each only when it first needs it, and the map works without any of them.
 
 | Address under `https://para.ph` | What it holds | Schema |
 | --- | --- | --- |
@@ -149,6 +149,7 @@ These readers are stricter than the index's: a file with a row they cannot read 
 
 - **Read the style:** `https://tiles.para.ph/styles/<name>`, where `<name>` is `liberty`, `positron` or `fiord`. It names the tiles, the sprite and the glyphs.
 - **Never write a tile's address into the app.** The style carries it with the build's name (`{z}/{x}/{y}.pbf?v=…`), and the monthly build changes it.
+- **Show its credit:** © OpenStreetMap contributors and © OpenMapTiles. The style file has no attribution in it, so an app must add it, as the website does (`src/features/routes/map/map-attribution.ts`).
 - **Send no `Origin` header.** A native app has none, and is answered. An origin the tiles server does not know gets a 403.
 - The website draws its own changes over these styles in `src/features/routes/map/`. They are not in the style file.
 

@@ -3,7 +3,7 @@
 Status: needs-info (waits on 02 and 03)
 Type: task
 Who: Opus
-Blocked by: 02, 03
+Blocked by: 02, 03; the app ID (10, step 2)
 
 Rewritten 2026-12-31 for ADR 0023: Jetpack Compose on the shared core, in place of Expo.
 

@@ -1,6 +1,6 @@
 # 06: Reports from the commuter app's Record tab (after launch)
 
-Status: needs-info (owner, after launch: should the Record tab report errors, and is the commuter app still React Native with Expo, ADR 0008?)
+Status: needs-info (owner, after launch: should the Record tab report errors?)
 Type: task
 Who: Opus
 Blocked by: 03; the commuter app's Record tab being planned
