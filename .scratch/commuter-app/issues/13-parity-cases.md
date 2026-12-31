@@ -1,6 +1,6 @@
 # 13: The parity cases, exported from this repository
 
-Status: ready-for-agent
+Status: resolved (2026-12-31)
 Type: task
 Who: Opus
 Blocked by: –
@@ -18,3 +18,5 @@ Blocked by: –
 - A nightly publish never changes a case.
 
 ## Comments
+
+- 2026-12-31 (AI-assisted): built. `npm run parity:export` writes `tests/parity-cases/`, `tests/unit/parity-cases-test.mjs` holds the files to the code, and `scripts/parity/README.md` says how to make them again and copy them.

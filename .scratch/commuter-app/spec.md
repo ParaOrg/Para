@@ -60,7 +60,7 @@ The owner owns it. Screens follow the owner's Figma. Where Figma doesn't cover s
 
 There is no store date now: the December 2026 one went with the React Native plan.
 
-1. **Side by side:** the map spike (02) and the core (03), which needs the parity cases (13) first. 02 and 03 don't need each other.
+1. **Side by side:** the map spike (02) and the core (03). Neither needs the other. The parity cases the core is held to are exported (13).
 2. **Android:** the shell and the published map (04), the screens (05), offline (06).
 3. **Google Play:** the closed test (07), then submit (08). With a personal account the 14 days are the longest wait, so the test can start on a build from 04, before the screens are finished.
 4. **iPhone:** the shell and the map (11), then the screens and offline (12), then TestFlight and the App Store (07, 08).
@@ -77,7 +77,7 @@ There is no store date now: the December 2026 one went with the React Native pla
 | --- | --- | --- | --- |
 | 01 | [Store accounts and paperwork](issues/01-store-accounts.md) | Owner | – |
 | 02 | [Android map spike](issues/02-native-map-spike.md) | Opus | the `para-mobile` repository |
-| 03 | [The shared Kotlin core](issues/03-shared-core.md) | Opus | the `para-mobile` repository, 13 |
+| 03 | [The shared Kotlin core](issues/03-shared-core.md) | Opus | the `para-mobile` repository |
 | 04 | [Android: the app shell and the published map](issues/04-shell-and-data.md) | Opus | 02, 03, the app ID (10, step 2) |
 | 05 | [Android: the commuter screens](issues/05-screens.md) | Opus, from the owner's design | 04 |
 | 06 | [Android: the map offline](issues/06-offline.md) | Opus | 04 |
