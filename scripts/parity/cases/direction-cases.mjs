@@ -11,7 +11,7 @@ import {
   isDrawn,
   isLoop,
 } from '../../../src/features/routes/model/routes.ts';
-import { directionRowName } from '../../../src/features/routes/model/row-name.ts';
+import { directionRowParts } from '../../../src/features/routes/model/row-name.ts';
 import { stopsAnywhere } from '../../../src/features/routes/model/stops-anywhere.ts';
 import { vehicleOf } from '../../../src/features/routes/model/vehicles.ts';
 
@@ -20,7 +20,7 @@ const caseOf = (map, near) => (v) => ({
   expected: {
     ...directionEnds(v),
     ...directionEndHotspots(v),
-    rowName: directionRowName(v),
+    row: directionRowParts(v),
     vehicle: vehicleOf(v),
     livery: liveryOf(v),
     bound: railBound(v),
@@ -36,10 +36,10 @@ const caseOf = (map, near) => (v) => ({
 
 export const directionCases = (maps) => ({
   about:
-    "Each direction as a list or a card says it. `near` is where the commuter is, or null; it decides only `isTheWayBack`: true when the route's other direction is the one shown by default. `modes` are the filter's options that keep it.",
+    "Each direction as a list or a card says it. `near` is where the commuter is, or null. `row` is its row's words on a card, where it goes and its via; `near` decides only `isTheWayBack`: true when the route's other direction is the one shown by default. `modes` are the filter's options that keep it.",
   functions: [
     'src/features/routes/model/routes.ts directionEnds, directionEndHotspots, isLoop, isDrawn',
-    'src/features/routes/model/row-name.ts directionRowName',
+    'src/features/routes/model/row-name.ts directionRowParts',
     'src/features/routes/model/vehicles.ts vehicleOf',
     'src/features/routes/model/liveries.ts liveryOf',
     'src/features/routes/model/rail-codes.ts railBound',

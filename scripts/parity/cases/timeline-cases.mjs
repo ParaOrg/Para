@@ -51,7 +51,7 @@ function expectedOf(map, v, tip) {
 }
 
 /** The tips a loop is asked from: none, and a row halfway round. None for a trip that is no loop. */
-function tipsOf(map, v) {
+export function tipsOf(map, v) {
   if (!isLoop(v)) return [null];
   const rows = tripRows(tripTimeline(v, map.hotspots, map.along(v)));
   return [null, rows[Math.floor(rows.length / 2)].id];

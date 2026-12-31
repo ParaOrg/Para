@@ -54,6 +54,14 @@ function indexCases({ index }) {
       'entrances that cannot be read are dropped, their box kept',
       gitna(() => ({ entry_points: [{ bound: 'Both', at: 'here' }] })),
     ],
+    [
+      "a station's entrances",
+      gitna(() => ({ entry_points: [{ bound: 'Both', at: [121.0331, 14.6002] }] })),
+    ],
+    [
+      'a link that cannot be read is left out',
+      { ...file, links: [{ ...links[0], stop_sequence: 'first' }, ...links.slice(1)] },
+    ],
     ['a lane side that cannot be read is dropped', jeep(() => ({ lane_side: 7 }))],
     ['a direction not drawn yet', jeep(() => ({ overview: null, metres: null }))],
     ['a loop has no ends', loop({ head_stop_id: null, tail_stop_id: null })],

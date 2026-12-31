@@ -2,9 +2,11 @@
 // written nowhere. export.mjs writes them, and tests/unit/parity-cases-test.mjs holds the committed
 // copies to them.
 import { caseFileText } from './case-text.mjs';
+import { boardingCases } from './cases/boarding-cases.mjs';
 import { directionCases } from './cases/direction-cases.mjs';
 import { fareCases } from './cases/fare-cases.mjs';
 import { hotspotCases } from './cases/hotspot-cases.mjs';
+import { listCases } from './cases/list-cases.mjs';
 import { nearbyCases } from './cases/nearby-cases.mjs';
 import { readerCases } from './cases/reader-cases.mjs';
 import { rideCases } from './cases/ride-cases.mjs';
@@ -15,9 +17,11 @@ import { parityMaps } from './maps.mjs';
 export const PARITY_DIR = 'tests/parity-cases';
 
 const CASES = {
+  'boarding.json': boardingCases,
   'directions.json': directionCases,
   'fares.json': fareCases,
   'hotspots.json': hotspotCases,
+  'lists.json': listCases,
   'nearby.json': nearbyCases,
   'reader.json': readerCases,
   'rides.json': rideCases,

@@ -23,12 +23,14 @@ Copy every `.json` file in `tests/parity-cases/` into `parity-fixtures/`, and no
 | `map-kept.json` | A real published map, held still: `index`, as `index.v6.json` is served, and `lines`, its line files. The browser suites' own copy (`tests/e2e/fixtures/frozen-map.mjs`), so a nightly publish never moves a case |
 | `map-made-up.json` | A small made-up map for what the kept one has none of: a box with a bound, a station's entrances, the EDSA Carousel, a P2P, a line drawn from its far end (`made-up-map.mjs`) |
 | `reader.json` | Which files the reader takes, which rows it leaves out, what it refuses |
-| `fares.json` | A jeep's and the Carousel's fares by distance and date, a train's between every two stations |
+| `fares.json` | A jeep's and the Carousel's fares by distance and date, a train's between every two stations, and the date in Manila |
 | `directions.json` | Each direction's ends, words, vehicle, colours, bound and default way round |
 | `timelines.json` | Each trip's rows, length, fare, time and green stretches |
 | `rides.json` | Rides picked on a trip, and where each row's dot sits |
-| `hotspots.json` | The hintuan card's boxes and route cards |
-| `nearby.json` | The routes near a point, and a walk's distance in words |
+| `hotspots.json` | The hintuan card's boxes and route cards, and a station's code |
+| `lists.json` | Lists of route cards, and which directions the idle map draws |
+| `boarding.json` | Where a trip opened from the routes near you is boarded, and where a loop's trip leaves from |
+| `nearby.json` | The routes near a point and their fares, whose point that is, and a walk's distance in words |
 
 Each file of cases says what its fields mean (`about`) and which functions gave the answers (`functions`). A case is an `input` and its `expected`. A file that covers several rules names one in each case (`rule`). `map` in an input is a map file: `kept` or `made-up`.
 
@@ -36,11 +38,12 @@ Each file of cases says what its fields mean (`about`) and which functions gave 
 
 - **Metres** are rounded to the centimetre and **coordinates** to 6 decimals. Compare them within 0.05 m and 0.000002°, since two languages' last digits differ. Everything else must be equal, the order of a list included.
 - **Read the map through the core's own reader,** not a second parser, so the cases test it too.
-- **Two routes as near as each other** are ordered by their place's name as a person would sort it (`localeCompare`), not by its bytes.
+- **Routes exactly as near as each other** are ordered by their place's name as a person would sort it (`localeCompare`, not its bytes), and with the same name, by the order their directions come in the index. Points where two routes differ by under a centimetre are left out, since a float's last digit would decide.
+- **`rowsOutside`** in `rides.json` is a set. Its order says nothing.
 
 ## Not covered
 
-- What is worked out in a component: the ferry's "Free" (`cards/trip-facts.ts`; its fare here is null), the words around the numbers, and anything about how the map or a card is drawn.
+- What is worked out in a component: which fare rule a card asks (`cards/trip-facts.ts` and `cards/near-route-words.ts`, which read today's date; `faresOf` in `cases/timeline-cases.mjs` follows them on a fixed one), the ferry's "Free" (its fare here is null), the words around the numbers, and anything about how the map or a card is drawn.
 - "Where am I", which is the phone's own location.
 - Place search and Go here, which the first version does not have.
 - When to use a kept copy of the map, which depends on the network. [The contract](../../docs/published-map-contract.md) says it.

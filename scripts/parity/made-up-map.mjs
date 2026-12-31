@@ -126,6 +126,12 @@ function rowOf([id, routeId, route, reversed, name, line, more = {}]) {
   };
 }
 
+/** Its stretches to 9 decimals: a real file's are whole, but these are worked out on whichever machine asks. */
+const withRoundedPass = (file) => ({
+  ...file,
+  pass: file.pass.map((stretch) => stretch.map((p) => p.map((n) => Number(n.toFixed(9))))),
+});
+
 const URL_ = '/data/index.v6.json';
 
 /** The made-up map as the publish would write it: `index` as index.v6.json, `lines` the line files. */
@@ -146,7 +152,7 @@ export function madeUpMap() {
   const boxes = passBoxes(hotspots);
   const lines = directions
     .filter((v) => v.shape)
-    .map((v) => JSON.parse(lineFileText(v, boxes, hotspots)));
+    .map((v) => withRoundedPass(JSON.parse(lineFileText(v, boxes, hotspots))));
   return { index, lines };
 }
 

@@ -1,6 +1,6 @@
 // Fares: a jeep's and the Carousel's by distance and date, a train's by its two stations, and how
 // pesos are written.
-import { rideFare } from '../../../src/features/routes/model/fares.ts';
+import { manilaDate, rideFare } from '../../../src/features/routes/model/fares.ts';
 import { hotspotLabel } from '../../../src/features/routes/model/hotspots.ts';
 import { peso, pesoRange } from '../../../src/features/routes/model/peso.ts';
 import {
@@ -78,13 +78,21 @@ const pesoCases = () => [
   })),
 ];
 
+/** The date a fare is asked for, either side of midnight in Manila. */
+const dateCases = () =>
+  ['2026-09-27T15:59:59Z', '2026-09-27T16:00:00Z', '2026-12-31T16:30:00Z'].map((instant) => ({
+    rule: 'manilaDate',
+    input: { instant },
+    expected: manilaDate(new Date(instant)),
+  }));
+
 export const fareCases = ([kept]) => ({
   about:
     'Fares as the cards write them. null is no fare: no rule prices the mode, the date or the station.',
   functions: [
-    'src/features/routes/model/fares.ts rideFare',
+    'src/features/routes/model/fares.ts rideFare, manilaDate',
     'src/features/routes/model/rail-fares.ts railFares',
     'src/features/routes/model/peso.ts peso, pesoRange',
   ],
-  cases: [...roadCases(), ...railCases(kept), ...pesoCases()],
+  cases: [...roadCases(), ...railCases(kept), ...pesoCases(), ...dateCases()],
 });
