@@ -1,0 +1,166 @@
+# The published map's contract
+
+What a reader of Para's published map may rely on, and what Para promises not to break. It is written for the commuter apps in the stores ([ADR 0023](adr/0023-the-commuter-apps-are-native-on-a-shared-kotlin-core.md)), which are built in another repository and keep running for months on phones that never update.
+
+The published map is a set of static files. The publish writes them each night from what editors approved, and Cloudflare serves them. Commuters read these files and never the database ([ADR 0001](adr/0001-commuters-read-a-published-file.md)).
+
+**The schemas are the source of truth.** This page explains them and does not replace them. Each file's schema is in `src/features/routes/published/` or `src/features/routes/model/`, and the publish checks the index and every line file against it before writing. Words in _italics_ are the glossary's ([CONTEXT.md](../CONTEXT.md)).
+
+## The promises
+
+1. **Addresses are fixed.** Every address below keeps working while a store version reads it. The site is `https://para.ph` and the tiles are `https://tiles.para.ph`. Never read `www.para-commute.org` or `tiles.para-commute.org` (the old names, which lapse), or a `workers.dev` address.
+2. **Every JSON file says its shape,** a whole number in `schema`. The one exception is an area's outline, `/data/areas/v1/<id>.json`: a plain GeoJSON Feature, whose shape is its folder's `v1`.
+3. **A change within a shape only adds.** A new field may appear at any time. A field is never removed or renamed, and its values never change meaning, without a new shape.
+4. **A new shape gets a new address.** The number is in the file's name (`index.v6.json`) or its folder (`/v1/`), and the old address keeps the old shape. Two addresses are older than this rule and have no number: `/data/index.json` (shape 2) and `/data/lines/` (shape 2, which every index has shared). A new shape of the line files would get a new folder.
+5. **An older shape is kept for as long as a store version still reads it,** and for a month at least for the website's own installed copies. Before one is dropped, check which app versions are still in use.
+6. **Nothing here needs a key, an account or a cookie,** and nothing about the person asking is needed to answer.
+
+A new value in a field a reader already knows (a new vehicle in `mode`, a new hotspot `kind`) makes an older reader skip that row. So far each new `mode` has been given a new shape, with the older ones written without it, because the readers of the day refused the whole file for one such row.
+
+## What a reader must do
+
+These are what the website's reader does (`fetch-index.ts`, `parse-index.ts`, `fetch-line.ts`). The apps' core does the same, and is held to it by the parity cases.
+
+- **Ignore a field it does not know.**
+- **Check that the index is a map at all, then its `schema`, before any row.** A number higher than the reader knows means the map was published for a newer version of the app: say so, and don't draw it. An index with no `schema` counts as shape 1, which no reader reads any more. Any other number than the one asked for is refused.
+- **Skip a row it cannot read, not the whole map.** A direction, hotspot or link that does not parse is left out, and so is every link that points at a row left out. If there were directions and none is left, refuse the file.
+- **Drop only the field** when a hotspot's `bound` or `entry_points`, or a direction's `lane_side`, cannot be read. The row stays.
+- **Check that the answer is JSON.** A JSON address with no file answers **200 with an HTML page**, not a 404. Never store that answer, and treat it as a failure. A signboard that does not exist answers 404.
+- **Keep the last good copy of the index,** and show it, marked as not refreshed, when there is no network, no answer in time (the website waits 3 seconds), any answer that is not a 200 or 304, or one that is not JSON. A file that is JSON but is refused (too new, another shape, no direction it can read) is said as it is, never covered by the copy.
+- **Show the credit** in the file's `attribution` wherever its data is shown. The basemap has a credit of its own, which its style does not carry (see The basemap).
+
+## Caching
+
+- **JSON files** are sent with `Cache-Control: public, max-age=0, must-revalidate` and an `ETag`. Keep the ETag with the copy and send it back as `If-None-Match`, exactly as received (it may start with `W/`). Unchanged, the answer is a 304 with no body.
+- **The index's `published_at` moves only when its content does.** A night with no change writes the same bytes.
+- **Signboards** are sent `immutable` for a year. A changed signboard gets a new name, so one kept under a name is never out of date.
+- **Tiles, styles, sprites and glyphs** carry their own `Cache-Control` and `ETag`. Obey them, and don't read a meaning into the ETag's text.
+
+## The index
+
+`https://para.ph/data/index.v6.json`, shape 6 (`MAP_FILE_URL` and `MAP_FILE_SCHEMA` in `map-file.ts`; `index-schema.ts`). Every route, hotspot and link, with each direction's _overview_. It is all the map needs to draw at once.
+
+The file uses the database's words. The website translates them as it reads, and the apps' core should do the same, so that the rules read alike on both sides.
+
+| In the file | In the code | What it is |
+| --- | --- | --- |
+| `schema` | – | 6 |
+| `published_at` | `publishedAt` | When this content was published, ISO 8601, UTC |
+| `license`, `attribution` | the same | `ODbL-1.0`, and the credit to show |
+| `variants` | `directions` | The directions |
+| `stops` | `hotspots` | The hotspots |
+| `links` | `links` | Which direction stops at which hotspot |
+
+`source_revisions` is the publish's own bookkeeping. Don't read it.
+
+A coordinate is always `[longitude, latitude]`.
+
+### A direction (`variants`)
+
+`direction-schema.ts`.
+
+| Field | Type | What it is |
+| --- | --- | --- |
+| `id` | text | Names its line file too |
+| `route_id` | text | Its route. Usually two directions share one, a loop has one |
+| `direction_name` | text or null | `UP Diliman → UPLB`, generated. A loop's is its signboard, `UP - Ikot` |
+| `origin_terminal`, `destination_terminal` | text or null | |
+| `reversed` | true or false | `false` runs from the route's head to its tail, `true` is the way back |
+| `confidence` | `drawn` or `verified` | |
+| `overview` | GeoJSON LineString or null | The line thinned at 5 m. Null, or absent, for a direction not drawn yet |
+| `metres` | number or null, may be absent | The length of the full line. Fares and distances use this, never the overview's length |
+| `signboards` | list of file names, may be absent | Its signboards, in order |
+| `lane_side` | 1 or -1, may be absent | The side of the road its stripe takes. Absent means 1 |
+| `route` | see below | |
+
+`route`: `id`, `signboard` (text or null), `long_name` (text or null), `mode`, `fare_note` (text or null), `head_stop_id`, `tail_stop_id`, `via` (text or null), `name` (generated), `route_code` (the line, `LRT-1`; text or null, may be absent) and `is_loop` (`true` on a loop, else absent).
+
+- `mode` is one of `jeepney`, `e_jeepney`, `uv_express`, `bus`, `p2p`, `tricycle`, `lrt`, `mrt`, `ferry`, `busway`.
+- **A loop has neither end:** `is_loop` is `true` and both end ids are null. Every other route has both. A row that breaks this is not readable.
+- **A line's points run the way it was drawn, which is not always the way it is ridden.** The route's ends say which way (`drawnFromTheEnd` in `timeline.ts`).
+
+### A hotspot (`stops`)
+
+`hotspot-schema.ts`.
+
+| Field | Type | What it is |
+| --- | --- | --- |
+| `id` | text | |
+| `name` | text | What is written on the ground |
+| `informal` | text or null | What people say. Lists, cards and route names show it in place of `name`, unless it is null or blank (`hotspotLabel`). The label on the map's box shows `name` (`nameOnMap`) |
+| `aliases` | list of text | Other names people use |
+| `kind` | `terminal` or `hintuan` | |
+| `point` | GeoJSON Point | |
+| `area` | GeoJSON Polygon or null | Its box |
+| `note` | text or null | |
+| `created_at` | text | |
+| `line` | text or null, may be absent | The train, ferry or Carousel line it is a station of |
+| `bound` | `Northbound`, `Southbound`, `Eastbound` or `Westbound`, or null, may be absent | The one way of travel it serves. Null or absent means every way |
+| `entry_points` | list, may be absent | A station's entrances: `bound` (one of the four, or `Both`) and `at`, a coordinate |
+
+### A link (`links`)
+
+`route_variant_id` (the direction), `stop_id` (the hotspot) and `stop_sequence` (a number). **Use the number only to order a direction's links.** They are in the order its line was drawn. It counts points of the line as the studio stores it, before thinning, which is not published, so it is never an index into `overview` or a line file's `shape`. Two links of one direction may have the same number, when two boxes meet one part of the line. `orderLinked` in `timeline.ts` settles which comes first.
+
+### The older shapes
+
+`index.v5.json`, `index.v4.json`, `index.v3.json` and `index.json` (shape 2) are the same map with fewer routes, and without a hotspot's `bound` and `entry_points`, for installed copies of the website. `map-file.ts` and `scripts/publish/shapes.mjs` say what each leaves out. **No store app has shipped yet, so the oldest shape one will read is 6 or later.**
+
+## Line files
+
+`https://para.ph/data/lines/<direction id>.json`, shape 2 (`line-file-schema.ts`). A direction's full line, thinned to within half a metre. Read it when the direction is opened, and keep the overview on the map if it does not come.
+
+| Field | What it is |
+| --- | --- |
+| `schema` | 2 |
+| `id` | The direction's id. Refuse a file whose id is not the one asked for |
+| `shape` | GeoJSON LineString, or null |
+| `pass` | The stretches where it passes its hintuans, each a list of coordinates. May be absent |
+| `passKey` | What `pass` was worked out against. May be absent |
+| `beside` | The hintuans it stops at beside its line: each an `id`, and `from` and `to` in metres along the line. Absent when there are none. Their stretches come last in `pass`, one each, in the same order |
+
+- **Use `pass` only when `passKey` matches** the key worked out from the index in hand (`passKey` in `line-pass.ts`, `publishedStretches` in `published-pass.ts`). An index and a line file kept from different nights may not agree. When they don't, work the stretches out from the line, or draw none.
+- A direction with no line has no file.
+
+## Signboards
+
+`https://para.ph/data/signboards/<name>`, where `<name>` comes from a direction's `signboards`. Each is an SVG picture. They are Para's own drawings under their own licence, CC BY-NC-ND, not the map data's ODbL (`public/data/signboards/LICENSE.md`).
+
+## The other map files
+
+From OpenStreetMap and Overture. A workflow rebuilds them monthly, all but the area files, which are rebuilt by hand. The website reads each only when it first needs it, and the map works without any of them.
+
+| Address under `https://para.ph` | What it holds | Schema |
+| --- | --- | --- |
+| `/data/map-landmarks.v1.json` | Big places the map names at city zoom | `map-landmark-file-schema.ts` |
+| `/data/terminals.v1.json` | OpenStreetMap's terminals, not Para's own | `terminal-file-schema.ts` |
+| `/data/footbridges.v1.json` | Footbridges, with their lifts and steps | `footbridge-file-schema.ts` |
+| `/data/landmarks.v1.json` | Landmarks for place search. About 2 MB before compression | `landmark-file-schema.ts` |
+| `/data/areas/v1/index.json`, `/data/areas/v1/<id>.json` | Cities and barangays, and each one's outline | `area-file-schema.ts` |
+| `/data/establishments/v1/index.json`, `/data/establishments/v1/<cell>.json` | Shops and services, by 0.05° cell | `establishment-file-schema.ts` |
+| `/data/overture/v1/index.json`, `/data/overture/v1/<cell>.json` | More places, in the same cells. Never mix the two: their licences differ | `overture-file-schema.ts` |
+| `/data/search/v1/streets/` | Streets for place search | `src/features/routes/search/street-files.ts` |
+
+These readers are stricter than the index's: a file with a row they cannot read is refused whole, so a new `kind` in one of them needs a new address.
+
+**Not part of this contract:** `/data/osm-routes/`, `/data/old-para-routes/` and `/data/search/v1/osm.json` and `overture.json` are the studio's. They may change or go at any time.
+
+## The basemap
+
+- **Read the style:** `https://tiles.para.ph/styles/<name>`, where `<name>` is `liberty`, `positron` or `fiord`. It names the tiles, the sprite and the glyphs.
+- **Never write a tile's address into the app.** The style carries it with the build's name (`{z}/{x}/{y}.pbf?v=…`), and the monthly build changes it.
+- **Show its credit:** © OpenStreetMap contributors and © OpenMapTiles. The style file has no attribution in it, so an app must add it, as the website does (`src/features/routes/map/map-attribution.ts`).
+- **Send no `Origin` header.** A native app has none, and is answered. An origin the tiles server does not know gets a 403.
+- The website draws its own changes over these styles in `src/features/routes/map/`. They are not in the style file.
+
+## What is not published
+
+- **Fares.** The fare tables are in the code (`fares.ts`, `rail-fares.ts`), so an app carries its own copy, and a new fare reaches phones with a store release (ADR 0023, Consequences).
+- **Anything about a person,** a recording or a vote.
+
+## Changing a published file
+
+1. Adding a field? Add it to the schema as optional, and to this page. No new shape.
+2. Anything else is a new shape: a new number at a new address, with the old one still written (`map-file.ts` has the steps, `scripts/publish/shapes.mjs` writes them).
+3. Before dropping an old shape, check that no store version in use reads it.
+4. Export the parity cases again if an answer changed, and tell `para-mobile`.

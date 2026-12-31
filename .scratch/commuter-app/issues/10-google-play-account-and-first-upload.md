@@ -64,3 +64,9 @@ Para records rides in a foreground service of type `location` and asks for "Allo
 - `.scratch/commuter-accounts/issues/01-android-map-tab.md` (the app has no Map tab yet)
 
 ## Comments
+
+**2026-12-31, which app this is.** The app that goes on Google Play is the native commuter app, Jetpack Compose on the shared Kotlin core, from the repository `ParaOrg/para-mobile` ([ADR 0023](../../../docs/adr/0023-the-commuter-apps-are-native-on-a-shared-kotlin-core.md)). It is not the contributor's Capacitor app. The steps above stand, read with this in mind:
+
+- **Step 2:** the ID is the new app's. It has nothing to carry over from `ph.para.contributor`.
+- **Step 4:** the first build comes from `para-mobile` (ticket 04), not from `contributor-app.yml`.
+- **Step 6:** the first version has no Record tab and records nothing in the background, so it needs no location foreground-service declaration. That comes back if Record does.

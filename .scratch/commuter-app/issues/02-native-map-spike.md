@@ -1,23 +1,27 @@
-# 02: Native map spike
+# 02: Android map spike
 
-Status: needs-info (owner: go, once the web polish is under way)
+Status: ready-for-agent (once the `para-mobile` repository exists)
 Type: prototype
 Who: Opus
-Blocked by: – (waits on the owner's go)
+Blocked by: the `ParaOrg/para-mobile` repository
+
+Rewritten 2026-12-31 for ADR 0023: MapLibre Android, in place of MapLibre React Native.
 
 ## Question
 
-Can an Expo app show Para's map as well as the web: our tiles and style from `para-tiles`, every route from the published map, smooth on a cheap Android phone?
+Can a native Android app show Para's map as well as the web does: our tiles and style, every route from the published map, smooth on a cheap Android phone?
 
 ## What to build
 
-- A throwaway Expo app in its own folder (`native/`), never touching the web app: a development build with MapLibre React Native and its Expo config plugin (Expo Go cannot load it).
-- The style from `https://para-tiles.para-ph-info.workers.dev/styles/liberty` (the custom domain once it exists), and every direction from `index.v5.json` and its line files as a line layer, read with the existing `routes/published/` reader if it imports cleanly, or a copy for the spike.
-- Measure on a real cheap Android phone and an iPhone: first map drawn, pan and zoom smoothness, memory.
+- A throwaway Compose screen in `para-mobile`, with MapLibre Android in it. The library draws in an Android view, so the spike also answers how best to hold it in Compose.
+- The style from `https://tiles.para.ph/styles/liberty`, and every direction's overview from `https://para.ph/data/index.v6.json` as a line layer.
+- One direction lit, its full line read from its line file.
+- Measured on a real cheap Android phone (the spec's open question 3): the first map drawn, how smooth panning and zooming are, and memory. An emulator's numbers don't count.
 
 ## Acceptance checks
 
-- Screenshots and the numbers under Comments; what in `published/` failed to import in React Native, if anything (feeds 03).
-- An answer: is MapLibre React Native good enough, or what would be needed.
+- Screenshots and the numbers, under Comments.
+- An answer: is MapLibre Android good enough, or what would be needed.
+- What the website's map does that the native library can't, or does differently (style expressions, patterns, symbol placement). It feeds 05.
 
 ## Comments

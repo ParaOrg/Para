@@ -1,6 +1,6 @@
 # 06: Reports from the commuter app's Record tab (after launch)
 
-Status: needs-info (owner, after launch: should the Record tab report errors, and is the commuter app still React Native with Expo, ADR 0008?)
+Status: needs-info (owner, after launch: should the Record tab report errors?)
 Type: task
 Who: Opus
 Blocked by: 03; the commuter app's Record tab being planned
@@ -26,3 +26,5 @@ Written 2026-12-16 as "the contributor app's reports". On 2026-12-22 the owner t
 The owner answers both questions once the Record tab is planned. Then this becomes `ready-for-agent`, with `Blocked by:` the Record tab's own tickets.
 
 ## Comments
+
+**2026-12-31.** Question 2 is answered: the commuter app is native, Jetpack Compose and SwiftUI on a shared Kotlin core, not React Native ([ADR 0023](../../../docs/adr/0023-the-commuter-apps-are-native-on-a-shared-kotlin-core.md)). Its reporter would be Kotlin, with the scrub ported, and the hard part named under React Native is the same: a request with no `Sec-Fetch-Site` and no browser user-agent. Question 1 still waits on the Record tab.
