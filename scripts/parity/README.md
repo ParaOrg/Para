@@ -48,6 +48,13 @@ Each file of cases says what its fields mean (`about`) and which functions gave 
 - Place search and Go here, which the first version does not have.
 - When to use a kept copy of the map, which depends on the network. [The contract](../../docs/published-map-contract.md) says it.
 
+## Where the website itself is not settled
+
+Two answers the website gives today look like faults. The cases don't hold the apps to them:
+
+- **The hintuan card's cards** follow the rule its counter uses (`hintuanCardShows`): a route's default way is read from all its directions. The website's card list reads it from only the directions at the box (`hintuan-card.tsx`), and can come out empty at a box served one way only. The two agree on every box of the kept map, and part on the made-up map's `gitna-west`.
+- **Vice Versa on a trip opened from the routes near you** can board the trip at another box of the very place it goes to (`placesBoarding` in `board-split.ts` leaves out only the destination's own box). `boarding.json` leaves those points out.
+
 ## Add a case
 
 Add it to the file under `cases/` that covers its rule, by calling the rule. A new file of cases goes in `parity-files.mjs` and in the table above. If the kept map has nothing like it, add to the made-up map.

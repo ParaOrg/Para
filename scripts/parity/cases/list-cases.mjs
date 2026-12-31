@@ -12,10 +12,15 @@ const nearsOf = ({ hotspots }) => [
   hotspots.at(-1).point.coordinates,
 ];
 
+/** Every direction of the routes that stop at a hotspot, in the index's order, as a tap lists a road's. */
+function routesAt(map, hotspot) {
+  const stopping = directionsAtHotspots(map.directions, map.links)(hotspot.id);
+  const routeIds = new Set(stopping.map((v) => v.routeId));
+  return map.directions.filter((v) => routeIds.has(v.routeId));
+}
+
 const cardsCase = (map, near, isBack, hotspot) => {
-  const directions = hotspot
-    ? directionsAtHotspots(map.directions, map.links)(hotspot.id)
-    : map.directions;
+  const directions = hotspot ? routesAt(map, hotspot) : map.directions;
   return {
     rule: 'routeCards',
     input: { map: map.name, near, isBack, hotspot: hotspot?.id ?? null },
@@ -31,7 +36,7 @@ const restingCase = (map, near) => ({
 
 export const listCases = (maps) => ({
   about:
-    "Lists of routes with every line in them: a route with nothing drawn the way round shown is listed by its other direction. `near` is where the commuter is, or null; `isBack` is the way control turned. The routes listed are the whole map's, or with a `hotspot` those that stop there, in the order of its links. `restingDirections` are the directions the idle map draws, one a route.",
+    "Lists of routes with every line in them: a route with nothing drawn the way round shown is listed by its other direction. `near` is where the commuter is, or null; `isBack` is the way control turned. The routes listed are the whole map's, or with a `hotspot` those that stop there, both directions of each, in the order of the index. `restingDirections` are the directions the idle map draws, one a route.",
   functions: [
     'src/features/routes/model/departures.ts routeCards ("every-line")',
     'src/features/routes/model/compass-way.ts compassWay, restingDirections',
