@@ -40,6 +40,7 @@ function bindings(overrides = {}) {
     ERRORS: { writeDataPoint: (point) => seen.points.push(point) },
     ERROR_LIMIT: limit(seen.senders),
     ERROR_ALL_LIMIT: limit(seen.all),
+    IS_PREVIEW: 'yes',
     ...overrides,
   };
   return { env, seen };
@@ -165,7 +166,7 @@ test('only a POST is taken', async () => {
 });
 
 test('production for now, the old address, an unknown host and a bot are answered 204, and nothing is kept', async () => {
-  const { env, seen } = bindings();
+  const { env, seen } = bindings({ IS_PREVIEW: undefined });
   const asked = [
     { host: 'para.ph' },
     { host: 'www.para-commute.org' },
@@ -179,6 +180,33 @@ test('production for now, the old address, an unknown host and a bot are answere
     assert.equal(response.status, 204, JSON.stringify(options));
   }
   assert.deepEqual(seen, { points: [], senders: [], all: [] });
+});
+
+test('a Preview’s reports are kept as preview’s, and staging’s as staging’s', async () => {
+  const { env, seen } = bindings();
+  for (const host of [
+    'claude-foo-para.para-ph-info.workers.dev',
+    'staging-para.para-ph-info.workers.dev',
+  ]) {
+    assert.equal((await send(request(batch(NOTE), { host }), env)).status, 204, host);
+  }
+  assert.deepEqual(
+    seen.points.map(({ blobs }) => blobs[0]),
+    ['preview', 'staging'],
+  );
+});
+
+test('a production version’s own address looks like a Preview’s, and keeps nothing', async () => {
+  for (const IS_PREVIEW of [undefined, '']) {
+    const { env, seen } = bindings({ IS_PREVIEW });
+    for (const host of [
+      '1a2b3c4d-para.para-ph-info.workers.dev',
+      'staging-para.para-ph-info.workers.dev',
+    ]) {
+      assert.equal((await send(request(batch(NOTE), { host }), env)).status, 204, host);
+    }
+    assert.deepEqual(seen, { points: [], senders: [], all: [] });
+  }
 });
 
 test('another type is 415 and another site’s page 403, before a limit is asked', async () => {

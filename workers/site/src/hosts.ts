@@ -16,3 +16,13 @@ export function isPreviewHost(hostname: string): boolean {
   const name = hostname.toLowerCase().replace(/\.$/, '');
   return PREVIEW_HOST.test(name) || LOCAL_HOSTS.includes(name);
 }
+
+/**
+ * Whether `hostname` is the address of one production version (`<version>-para…workers.dev`). It
+ * looks like a Preview's but runs with production's bindings, so what is sent there must not be
+ * kept. Only the Worker's own settings tell the two apart: `isPreview` is theirs (IS_PREVIEW, which
+ * wrangler.jsonc sets under `previews` alone).
+ */
+export function isVersionAddress(hostname: string, isPreview: boolean): boolean {
+  return !isPreview && PREVIEW_HOST.test(hostname.toLowerCase().replace(/\.$/, ''));
+}

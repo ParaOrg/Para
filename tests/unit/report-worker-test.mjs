@@ -7,7 +7,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { handleReport, MAX_BODY_BYTES } from '../../workers/site/src/report.ts';
+import { isVersionAddress } from '../../workers/site/src/hosts.ts';
+import site from '../../workers/site/src/index.ts';
 import { isTurnstileVerified } from '../../workers/site/src/turnstile.ts';
+
+import { readWranglerConfig } from './fixtures/run-worker-first.mjs';
 
 const ROUTE = '7e7e7e90-0000-4000-8000-0000000000b1';
 const REPORT = { routeId: ROUTE, kind: 'wrong_fare', note: ' Now 15. ', turnstileToken: 'token-1' };
@@ -215,4 +219,60 @@ test("Turnstile: success only on siteverify's own yes; no address is passed", as
   assert.equal(sent[0].url, 'https://challenges.cloudflare.com/turnstile/v0/siteverify');
   const fields = new URLSearchParams(sent[0].body);
   assert.deepEqual([...fields.keys()].sort(), ['response', 'secret']);
+});
+
+/** Asks the Worker itself, whose limiter refuses, so a report let in is a 429 and goes no further. */
+async function askSite(host, bindings) {
+  const asked = [];
+  const env = {
+    REPORT_LIMIT: {
+      limit: async ({ key }) => {
+        asked.push(key);
+        return { success: false };
+      },
+    },
+    ...bindings,
+  };
+  const made = new Request(`https://${host}/api/report`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.7' },
+    body: JSON.stringify(REPORT),
+  });
+  const response = await site.fetch(made, env, { waitUntil: () => {} });
+  return { status: response.status, code: await codeOf(response), asked: asked.length };
+}
+
+const PRODUCTION_BINDINGS = {
+  REPORT_DB: { connectionString: 'postgres://report_sender@127.0.0.1:1/none' },
+  TURNSTILE_SECRET_KEY: 's3cret',
+};
+const VERSION = '1a2b3c4d-para.para-ph-info.workers.dev';
+const STAGING = 'staging-para.para-ph-info.workers.dev';
+
+test('with production’s bindings, para.ph takes a report and a version’s own address does not', async () => {
+  const taken = { status: 429, code: 'too_many', asked: 1 };
+  const unavailable = { status: 503, code: 'unavailable', asked: 0 };
+  for (const host of ['para.ph', 'para.para-ph-info.workers.dev', 'localhost']) {
+    assert.deepEqual(await askSite(host, PRODUCTION_BINDINGS), taken, host);
+  }
+  for (const host of [VERSION, `${VERSION.toUpperCase()}.`, STAGING]) {
+    assert.deepEqual(await askSite(host, PRODUCTION_BINDINGS), unavailable, host);
+  }
+});
+
+test('a Preview and staging have no way to the database, so a report there is unavailable', async () => {
+  const { previews } = readWranglerConfig();
+  assert.equal(previews.hyperdrive, undefined);
+  for (const host of ['claude-foo-para.para-ph-info.workers.dev', STAGING]) {
+    const answered = await askSite(host, previews.vars);
+    assert.deepEqual(answered, { status: 503, code: 'unavailable', asked: 0 }, host);
+  }
+});
+
+test('only a name like a Preview’s, without the Previews’ setting, is a version’s own address', () => {
+  assert.equal(isVersionAddress(VERSION, false), true);
+  assert.equal(isVersionAddress(VERSION, true), false);
+  for (const host of ['para.ph', 'www.para.ph', 'para.para-ph-info.workers.dev', 'localhost']) {
+    assert.equal(isVersionAddress(host, false), false, host);
+  }
 });

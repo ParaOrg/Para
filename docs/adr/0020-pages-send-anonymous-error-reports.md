@@ -27,6 +27,8 @@ This records the decision; the plan and what is built so far are in `.scratch/er
   there is no CORS and no change to a content policy.
 - **The reports are kept in Workers Analytics Engine for three months**, then gone, with no clean-up job.
   Production writes to the dataset `para_errors`; staging and every Preview to `para_errors_preview`.
+  A production version's own address (`<version>-para…workers.dev`) runs with production's settings, so it
+  keeps nothing (amended 2027-01-01).
 - **A report carries only:**
   - the page, and what kind of failure it was;
   - the error's name, its message and a trimmed stack, scrubbed;
