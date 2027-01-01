@@ -388,7 +388,7 @@ Each ticket's `Status` line says what it waits on.
 | 04 | [The website's counters](issues/04-website-counters.md) | Para | the switch's design |
 | 05 | [The weekly digest](issues/05-weekly-digest.md) | Para, and `para-numbers` | `para-numbers` and its secrets, for the workflow |
 
-Production counts nothing until the privacy policy names usage counts, whatever is built (02). 03 and 04 don't wait for each other. 03 should be in the app's first public release: a first day can only be counted by an app that already counts. 04 should come before Coming soon lifts if it can, but isn't a need for it.
+Production counts nothing until the privacy policy names usage counts, whatever is built (02). 03 and 04 don't wait for each other. 03 is in the app's first public release, which waits for its switch: a first day can only be counted by an app that already counts. 04 should come before Coming soon lifts if it can, but isn't a need for it.
 
 ## The owner's answers
 
