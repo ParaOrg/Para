@@ -92,7 +92,9 @@ test('every file the contributor page draws is in its CSS sources', () => {
 // Without the import Tailwind makes no such class and says nothing: the switch's off track vanished.
 test('the sheet imports the shared colours, if a file the page draws wears one', () => {
   const wearing = [...reachedFrom(entry)]
-    .filter((file) => /-para-[a-z]/.test(readFileSync(file, 'utf8')))
+    .filter((file) =>
+      /\b(?:bg|text|border|ring|fill|stroke|outline)-para-[a-z]/.test(readFileSync(file, 'utf8')),
+    )
     .map(fromRoot);
   assert.ok(wearing.includes('src/design-system/primitives/switch.tsx'), 'the switch not found');
   const css = readFileSync(cssFile, 'utf8');
