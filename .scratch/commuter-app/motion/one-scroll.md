@@ -60,6 +60,6 @@ Before on the left, after on the right, the same touches (the map's tiles are th
 
 ![Before, the flick up stops part of the way; after, it goes to full and on into the list, and the flick down brings the sheet back](one-scroll.gif)
 
-The same with a slow drag up past full height, and back:
+A slow drag up past full height, and back, after (the slow drag already did this):
 
 ![The sheet follows the finger to full, the list scrolls under it, and back](one-scroll-drag.gif)
