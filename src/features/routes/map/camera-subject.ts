@@ -24,7 +24,8 @@ export interface CommuterView {
 /*
  * What the commuter is looking at, for the map to keep in the middle as a sheet moves
  * (sheet-follow.ts): themselves while the camera follows them, a trip taken in whole, or the point
- * the routes near are listed from, under the ghost. With none it is the point in the middle of the map in sight, which needs no telling.
+ * the routes near are listed from, under the ghost. With none it is the point in the middle of the
+ * map in sight, which needs no telling.
  */
 const commuters = new WeakMap<MapLibreMap, CommuterView>();
 const trips = new WeakMap<MapLibreMap, FramedTrip>();

@@ -47,7 +47,8 @@ export function followSheet(map: MapLibreMap): void {
   /** The camera moved to stand clear of `covered` px of sheet; whether it has caught up with it. */
   const follow = (covered: number): boolean => {
     const now = cameraNow(map, above);
-    const ghost = placed && !isCard(placed.sheet) ? ghostInView(map) : null;
+    const isOverCard = placed !== null && isCard(placed.sheet);
+    const ghost = closed ? closed.ghost : isOverCard ? null : ghostInView(map);
     kept ??= ghost ?? now.center;
     const trip = closed ? closed.trip : tripInView(map);
     const wanted = cameraAbove(map, covered, { trip, kept });
@@ -85,6 +86,7 @@ export function followSheet(map: MapLibreMap): void {
     if (isGliding || !isCaughtUp) look();
     else if (isAtRest) {
       if (closed) {
+        lookAtGhost(map, closed.ghost);
         letGo();
         moveToSheet(map, cameraNow(map, covered)); // For the ghost alone (MiddleInSight): no move.
       }
@@ -100,7 +102,7 @@ export function followSheet(map: MapLibreMap): void {
     placed = sheetLastPlaced(host);
     if (placed && placed.sheet !== was) {
       // A flight under way is where the camera goes, whatever closed.
-      const left = { from: above, trip: tripInView(map) };
+      const left = { from: above, trip: tripInView(map), ghost: ghostInView(map) };
       closed = was && !isFlying ? opened.closed(was, placed.sheet, left) : null;
       hasRested = false;
       catchUp = null;
