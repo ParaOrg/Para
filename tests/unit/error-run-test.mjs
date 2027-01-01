@@ -210,8 +210,8 @@ test('a refused token or a failed query fails the run without naming the token',
   }
 });
 
-test('an answer cut short fails the run without quoting a row', async () => {
-  const fetchImpl = async () => new Response('{"data":[{"messages":"a made-up row"');
+test('an answer that is not JSON fails the run without being quoted', async () => {
+  const fetchImpl = async () => new Response('<html>a made-up row');
   const options = { accountId: 'abc', token: TOKEN, fetchImpl, retries: { tries: 1 } };
   const reader = errorReader({ ...options, source: 'production' });
   await assert.rejects(reader.hasReports(), (error) => {
