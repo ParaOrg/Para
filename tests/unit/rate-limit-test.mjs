@@ -34,7 +34,7 @@ const broken = {
 const from = (url, headers = {}) =>
   new Request(url, { headers: { 'cf-connecting-ip': ADDRESS, ...headers } });
 
-/** The site's Worker over files that count their reads. */
+/** The site's Worker over files and a signboards' bucket that count their reads. */
 function siteWith(DATA_LIMIT) {
   const read = [];
   const ASSETS = {
@@ -43,8 +43,14 @@ function siteWith(DATA_LIMIT) {
       return new Response('{}', { headers: { 'content-type': 'application/json' } });
     },
   };
+  const SIGNBOARDS = {
+    get: async (key) => {
+      read.push(key);
+      return null;
+    },
+  };
   const get = (path, host = 'para.ph') =>
-    site.fetch(from(`https://${host}${path}`), { ASSETS, DATA_LIMIT }, ctx);
+    site.fetch(from(`https://${host}${path}`), { ASSETS, SIGNBOARDS, DATA_LIMIT }, ctx);
   return { read, get };
 }
 

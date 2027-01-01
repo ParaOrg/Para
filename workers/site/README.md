@@ -101,7 +101,7 @@ One address may ask for 300 files a minute under `/data/`, the published map: th
 - **Who is one caller:** an IPv4 address, or the first half (the /64) of an IPv6 one, which is what one phone or server holds. It is handed to Cloudflare's limiter, in memory, and never stored or logged (Q196).
 - **It is approximate.** Cloudflare counts at each of its locations apart, and a little late, so a burst may pass the number before it is refused.
 - **If the binding is missing or the limiter fails, everything is served.**
-- **Staging and every Preview** have the same number in a namespace of their own (`1021`), so a 429 can be seen there before a release and never uses up production's.
+- **Staging and every Preview** have the same number in a namespace of their own (`1021`), so a 429 can be seen there before a release. What they read from production still counts there: the tiles, and a signboard a Preview hasn't got.
 
 **Why 300.** Measured on 2027-01-01 with a build of the public map on an emulated phone, counting what reached the server:
 
