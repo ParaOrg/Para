@@ -4466,7 +4466,7 @@ if (runsPart(3)) {
     // A short list, its highest too near Low for a gentle throw (200 px) to stop short of it, is
     // thrown up once, then flicked back down from there on its own check below.
     const isShort = listFull - listLow < 320;
-    const gentle = has && !isShort ? await listThrown(12, 30) : null;
+    const gentle = has && !isShort ? await listThrown(24, 24) : null;
     const hard = has ? await listThrown(4, 16, !isShort) : null;
     // Raised, its names drawn whole may stand taller than at Low: its highest is its cards then.
     const raised = has && isShort ? await cardsNow() : null;
@@ -5391,8 +5391,8 @@ if (runsPart(3)) {
     );
 
     // Momentum (glideTo): thrown, the sheet coasts on from where the finger lifts, slowing
-    // evenly, further the faster, and rests between Low and full. The same release point, a slow
-    // throw and a fast one, each let go while moving: no hold before the lift.
+    // evenly, and rests between Low and full; a flick up (CARRY_SPEED) goes on to full. The same
+    // release point, a slow throw and a fast one, each let go while moving: no hold before the lift.
     /** The handle thrown by `dy` px over `steps` moves `gap` ms apart (throwFrom); then shown. */
     const throwHandle = async (dy, steps, gap) => {
       const hb = await handle().first().boundingBox();
@@ -5405,7 +5405,7 @@ if (runsPart(3)) {
         .first()
         .evaluate((el) => el.offsetHeight - 24);
     const readySlow = await restore('low');
-    const slowRest = readySlow ? await throwHandle(-200, 12, 30) : null;
+    const slowRest = readySlow ? await throwHandle(-200, 24, 24) : null;
     const readyFast = await restore('low');
     const fastRest = readyFast ? await throwHandle(-200, 4, 16) : null;
     const top = await fullShown();

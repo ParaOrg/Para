@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
-import type { Glide, ListCoast } from './sheet-coast';
-import type { Snap } from './sheet-gesture';
+import { CARRY_SPEED, glideTo, type Glide, type ListCoast } from './sheet-coast';
+import type { SheetHeights, Snap } from './sheet-gesture';
 import { useListCoast } from './use-list-coast';
 import { useSheetGlide } from './use-sheet-glide';
 
@@ -16,6 +16,8 @@ interface SheetReleaseOptions {
   rest: (snap: Snap) => void;
   /** False: a pull down that would close it rests it at Low. */
   closesOnPull: boolean;
+  /** The two ends of the sheet on a map `h` tall. */
+  heightsOf: (h: number) => SheetHeights;
 }
 
 /**
@@ -25,6 +27,7 @@ interface SheetReleaseOptions {
  * shows as the sheet stopping as the finger lifts. A list coast carried on from a throw starts
  * with it. A sheet nobody held (a tap, a key, a wheel) renders at once. `touched` lands what is
  * still owed and stops the list's coast, as a finger comes down, and says where the sheet is going.
+ * `carryDown` takes the sheet down from full at the speed its list reached its top (CARRY_SPEED).
  */
 export function useSheetRelease({
   sheet,
@@ -34,6 +37,7 @@ export function useSheetRelease({
   setDragging,
   rest,
   closesOnPull,
+  heightsOf,
 }: SheetReleaseOptions) {
   const glider = useSheetGlide(sheet);
   const list = useListCoast(body);
@@ -81,15 +85,25 @@ export function useSheetRelease({
       return;
     }
     rest(at);
-    if (coast) list.run(coast);
     owed.current = { to: at, commit };
     frame.current = requestAnimationFrame(() => {
       frame.current = requestAnimationFrame(payOwed);
     });
+    // Last: with less motion asked for it may reach its top, and carry the sheet down, at once.
+    if (coast) list.run(coast, carryDown);
   };
   const touched = (): Snap | null => {
     list.stop();
     return payOwed();
   };
-  return { glider, hold, settle, touched };
+  const carryDown = (speed: number) => {
+    const h = sheet.current?.offsetHeight ?? 0;
+    if (speed < CARRY_SPEED || h === 0) return;
+    touched();
+    hold();
+    const heights = heightsOf(h);
+    const out = glideTo(heights.full, -speed, heights, h);
+    settle(out.to, out.glide);
+  };
+  return { glider, hold, settle, touched, carryDown };
 }
