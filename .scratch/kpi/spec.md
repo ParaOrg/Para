@@ -38,11 +38,11 @@ The owner's choices so far: measure the commuter's KPIs without PostHog or any t
 
 ### 2. First-use success
 
-- **Definition:** of the phones that opened the app for the first time, the share that reached a route card or a trip that same day. A route card counts once a list with at least one route has been up for 2 seconds: routes near the commuter's own place, routes here, or a hintuan's card. Routes near the middle of the map don't count: that list appears by itself when the map is moved.
+- **Definition:** of the phones that opened the app for the first time, the share that reached a route card or a trip that same day. A route card counts once a list with at least one route has been up for 2 seconds: routes here, or a hintuan's card. A routes near list doesn't count, though it is often the answer: round the middle of the map it appears by itself, and round the commuter it would tell Para that one of its routes was near them (KPI 5). A trip opened from it does count.
 - **Source:** the app's notes, `firstDay`: `trip`, `routes` (a route card but no trip) or `none`. It is there on a phone's first day only.
 - **Formula:** (`trip` + `routes`) ÷ all with a `firstDay`. The share with `trip` is shown beside it.
 - **Decides:** whether the first screen, the location question and the search need work before any money or effort goes into getting more installs.
-- **It will read a little high.** A phone whose maker stops background work, or that is uninstalled the same day, never sends its first day, and those are more often the disappointed ones. Watch its direction more than its height.
+- **It misses in both directions.** Low, for someone who read the routes near list and opened nothing. High, because a phone whose maker stops background work, or that is uninstalled the same day, never sends its first day, and those are more often the disappointed ones. Watch where it is heading more than its height.
 - **The first day, not the first open:** someone who installs at home and tries again at the terminal has succeeded, and a day needs no record of sessions. Reinstalling counts as a first use again, since the app keeps no backup (`AndroidManifest.xml`, *(app)*).
 - **Not on the website:** telling a first visit from a second would mean storing something on the phone for it.
 
@@ -65,6 +65,7 @@ The owner's choices so far: measure the commuter's KPIs without PostHog or any t
 
 - **Definition:** how many opens, in every 100, gave a list from the commuter's own place with no route within 400 m.
   - Counted at most once an open, 2 seconds after the first list from their own place.
+  - Only once the published map is in: until then every list is empty.
   - Not counted: a list from the middle of the map (panning makes many, some over water), and one with the filter on (the filter may be why it is empty).
 - **Source:** both, `nearEmpty`, against `opens`.
 - **Formula:** sum of `nearEmpty` ÷ sum of `opens`.
@@ -169,7 +170,7 @@ A part can't be more than its whole (`searchesNone` than `searches`; in the app,
    | Anything else, or none: 429, a server's error, 403 while the stop is on, 404 after a Worker is rolled back | Keeps it, within point 4's limits. Waits at least as long as `Retry-After`, plus a random while up to an hour, and tries at most 3 times a day |
 
 4. **Days with no signal.** The phone keeps the 7 newest unsent notes, none older than 30 days. They go one to a request, hours apart, so that they don't arrive as one phone's week.
-5. **A job that is lost,** on a phone that stops background work, is asked for again at the next open, still at a random time. A phone never opened again then never sends, which is why first-use success reads high.
+5. **A job that is lost,** on a phone that stops background work, is asked for again at the next open, still at a random time. A phone never opened again then never sends, which pushes first-use success up.
 6. **The address** is `https://para.ph/api/counts`, with a fixed user-agent, `Para-Android`. Debug builds send nothing unless pointed at staging by hand.
 
 A note whose 204 got lost on the way is sent twice and counted twice. Telling them apart would need an ID on each note. The error is small, and is accepted.

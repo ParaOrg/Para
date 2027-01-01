@@ -10,7 +10,7 @@ Blocked by: 02; the switch's design (spec, questions 1 and 2)
 The public map's counts. Read `../spec.md` ("The KPIs", "The note", "The website") first, then `src/shared/lib/error-reports.ts` and its sender. The studio and the contributor page count nothing.
 
 1. **The counter,** a small feature of its own folder under `src/app/public-map/` or `src/shared/lib/`, whichever the import rules allow with the least code: it keeps the visit's numbers in memory and sends what is new when the page is hidden or closed, at most 10 times, with `sendBeacon`.
-2. **Where it listens,** by the spec's definitions: the open trip and its card, the search field's results, `useNearRoutes` while `useRoutesNear` says `isListedFromMiddle` is false and no filter is on, and the map's `onLoadStateChange` reaching `drawn`.
+2. **Where it listens,** by the spec's definitions: the open trip and its card, the search field's results, `useNearRoutes` while `useRoutesNear` says `isListedFromMiddle` is false, no filter is on and the routes are loaded, and the map's `onLoadStateChange` reaching `drawn`.
 3. **Off** where there is no channel, in development, with Global Privacy Control, or when the commuter turned it off. That "off" is the only thing stored, read with Zod.
 4. **The switch,** from the owner's design, with a story.
 5. **The weight:** a chunk of its own, fetched once the page is idle, under 2 kB gzipped and never in the first load, with a build check as `scripts/checks/build/error-reports-weight.mjs` is. What happens before it arrives is kept as numbers and handed over.

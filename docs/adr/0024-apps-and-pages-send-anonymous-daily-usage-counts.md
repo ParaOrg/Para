@@ -33,7 +33,7 @@ If approved, it amends [ADR 0001](0001-commuters-read-a-published-file.md) and [
 - **The apps' rule changes** from "reads only the published map and the tiles" to that, plus this note.
 - **A stored note is still one phone's day.** With few phones, and someone who knows them, a row could be guessed at. So the fields are few and coarse, unusual counts are capped, and no small number is published.
 - **The website's note is weaker than the app's in one way:** it arrives as the page is left, so the time Cloudflare stamps on it is the time of the visit. The app's usually arrives at a random time the next day.
-- **The counts miss people:** whoever turned it off, whoever uninstalled the same day, whoever had no signal for weeks, and phones that stop background work. First-use success reads a little high for it. They show a direction and a share, not a census.
+- **The counts miss people:** whoever turned it off, whoever uninstalled the same day, whoever had no signal for weeks, and phones that stop background work. So first-use success shows a direction, not a true share. They show a direction and a share, not a census.
 - **Anyone can send a note,** so a number can be forged. The ceilings and the rate limits bound it, as in ADR 0020. A WAF rule on `para.ph`, "Stop usage counts", ends it, and production counts on no other address. The apps keep their notes while it is on.
 - **An app in a store sends its shape for months.** A change to the note only adds, or takes a new shape number, and the Worker keeps reading the old one for as long as a store version sends it.
 - **The cost stays inside Workers Paid** at launch traffic: 10,000 phones a day is about 300,000 requests a month, 3% of what is included.
