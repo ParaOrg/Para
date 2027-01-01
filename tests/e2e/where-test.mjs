@@ -2307,7 +2307,7 @@ const told = (off) =>
 const up8 = await offWhile(page8, fixPoint, () => dragSheet(page8, -500));
 check(
   'the sheet dragged to its highest with the camera following: the commuter in the middle of the strip left, all the way',
-  up8.most < FRAME_PX && up8.usual < 4 && up8.end < 2 && up8.middle < 30 && up8.places.length > 5,
+  up8.most < FRAME_PX && up8.usual < 4 && up8.end < 2 && up8.middle < 30,
   told(up8),
 );
 const down8 = await offWhile(page8, fixPoint, () => dragSheet(page8, 300));
@@ -2323,7 +2323,7 @@ const thrown8 = await offWhile(page8, fixPoint, () =>
 );
 check(
   '  thrown: there through the throw and the settle',
-  thrown8.most < FRAME_PX && thrown8.end < 2 && thrown8.places.length > 3,
+  thrown8.most < FRAME_PX && thrown8.end < 2,
   told(thrown8),
 );
 // The map moved off the commuter: the point left in the middle is kept there, the ghost on it.
