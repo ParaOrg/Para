@@ -42,6 +42,8 @@ export const ACCURACY_MAX_M = 80;
  * starts a new one. A phone with location on gives one about every second.
  */
 export const QUIET_MS = 10_000;
+/** How long the camera takes to each new fix, and the dot with it (glideDot). */
+export const FOLLOW_MS = 400;
 /** How long the browser may look for a fix before it says there is none yet. */
 export const FIX_WAIT_MS = 20_000;
 
@@ -130,6 +132,6 @@ export function commuterCamera({
     zoom: camera === 'compass' ? zoomForScale(COMPASS_SCALE_M, fix.at[1]) : keptZoom,
     pitch: restPitch,
     bearing: camera === 'compass' ? (turn ?? mapBearing) : 0,
-    duration: tapped ? 800 : 400,
+    duration: tapped ? 800 : FOLLOW_MS,
   };
 }

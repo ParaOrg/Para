@@ -7,6 +7,7 @@ import { metresPerPixel } from '@/shared/utils/geo';
 
 import { useCursorGaze } from './cursor-gaze';
 import { useDotGaze, type Subject } from './dot-gaze';
+import { glideDot } from './glide-dot';
 import { DOT_PX, LocatorIndicatorOverlay, haloFor } from './locator-indicator-overlay';
 import type { Face, Mood } from './locator-mood';
 import { circleRadius, indicatorScale, type Fix } from './locator-rules';
@@ -57,6 +58,7 @@ export function LocatorOnMap({
     rotationAlignment: 'map',
     onTap: onPoke,
     dragsPass: true,
+    moveTo: glideDot,
   });
   const [zoom, setZoom] = useState(() => map.getZoom());
   useEffect(() => {

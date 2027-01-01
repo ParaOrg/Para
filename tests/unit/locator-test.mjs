@@ -27,6 +27,7 @@ import {
   fixFrom,
   motionFrom,
 } from '../../src/features/locator/locator-motion.ts';
+import { cameraEase, glideDot } from '../../src/features/locator/glide-dot.ts';
 import { M_PER_DEG, SCALE_PX, metresPerPixel, zoomForScale } from '../../src/shared/utils/geo.ts';
 
 /** A point `east` metres east and `north` metres north of 121.05, 14.70: sample geometry, not the map. */
@@ -287,4 +288,87 @@ test('the camera takes 800 ms on a tap or a change of the card, 400 on a fix', (
     });
   assert.equal(view(true).duration, 800);
   assert.equal(view(false).duration, 400);
+});
+
+/** The commuter's marker at `start`, and a page whose frames and clock the test turns. */
+function dotAt(t, start, { lessMotion = false } = {}) {
+  const { window, requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  let now = 0;
+  let waiting = null;
+  t.mock.method(performance, 'now', () => now);
+  Object.assign(globalThis, {
+    window: { matchMedia: () => ({ matches: lessMotion }) },
+    requestAnimationFrame: (step) => {
+      waiting = step;
+      return 1;
+    },
+    cancelAnimationFrame: () => {
+      waiting = null;
+    },
+  });
+  t.after(() => Object.assign(globalThis, { window, requestAnimationFrame, cancelAnimationFrame }));
+  let place = start;
+  const marker = {
+    getLngLat: () => ({ lng: place[0], lat: place[1] }),
+    setSubpixelPositioning: () => marker,
+    setLngLat: (to) => {
+      place = to;
+      return marker;
+    },
+  };
+  /** The next frame, `ms` after the glide began. */
+  const frameAt = (ms) => {
+    now = ms;
+    const step = waiting;
+    waiting = null;
+    step?.();
+  };
+  const eastM = () => (place[0] - at(0)[0]) * M_PER_DEG * Math.cos((14.7 * Math.PI) / 180);
+  return { marker, frameAt, eastM, isMoving: () => waiting !== null };
+}
+
+test("the dot's easing is the camera's: cubic-bezier(0.25, 0.1, 0.25, 1)", () => {
+  // The same points as CSS's `ease`, which is that curve.
+  for (const [time, along] of [
+    [0, 0],
+    [0.25, 0.4085],
+    [0.5, 0.8024],
+    [0.75, 0.9605],
+    [1, 1],
+  ])
+    assert.ok(Math.abs(cameraEase(time) - along) < 0.0005, `${time}: ${cameraEase(time)}`);
+});
+
+test('the dot glides to a near fix in the 400 ms the camera takes', (t) => {
+  const dot = dotAt(t, at(0));
+  glideDot(dot.marker, at(10));
+  assert.equal(dot.eastM(), 0);
+  dot.frameAt(200);
+  assert.ok(Math.abs(dot.eastM() - 8.02) < 0.01, `${dot.eastM()} m`);
+  dot.frameAt(400);
+  assert.deepEqual(dot.marker.getLngLat(), { lng: at(10)[0], lat: at(10)[1] });
+  assert.ok(!dot.isMoving());
+});
+
+test('a glide stopped by the next fix is taken on from where the dot is', (t) => {
+  const dot = dotAt(t, at(0));
+  const stop = glideDot(dot.marker, at(10));
+  dot.frameAt(200);
+  stop();
+  assert.ok(!dot.isMoving());
+  glideDot(dot.marker, at(20));
+  assert.ok(Math.abs(dot.eastM() - 8.02) < 0.01);
+  dot.frameAt(600);
+  assert.ok(Math.abs(dot.eastM() - 20) < 0.001);
+});
+
+test('a fix over 200 m away, and any with less motion asked for, is jumped to', (t) => {
+  const far = dotAt(t, at(0));
+  glideDot(far.marker, at(201));
+  assert.ok(Math.abs(far.eastM() - 201) < 0.1);
+  assert.ok(!far.isMoving());
+  const still = dotAt(t, at(0), { lessMotion: true });
+  glideDot(still.marker, at(10));
+  assert.ok(Math.abs(still.eastM() - 10) < 0.001);
+  assert.ok(!still.isMoving());
 });

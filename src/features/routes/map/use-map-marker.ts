@@ -30,6 +30,11 @@ interface MapMarkerOptions extends Omit<MarkerOptions, 'element'> {
   onTap?: () => void;
   /** A press that moves still pans the map (marker-tap.ts's dragsPass). */
   dragsPass?: boolean;
+  /**
+   * How the marker goes to a new `at`, one function for its life: the commuter's dot glides there.
+   * Returns what stops it, for the next place and the marker's end. Without it, it is simply there.
+   */
+  moveTo?: (marker: Marker, at: LngLat) => (() => void) | undefined;
 }
 
 /**
@@ -42,7 +47,7 @@ export function useMapMarker(
   map: MapLibreMap,
   el: HTMLElement,
   at: LngLat,
-  { onTap, dragsPass = false, ...options }: MapMarkerOptions = {},
+  { onTap, dragsPass = false, moveTo, ...options }: MapMarkerOptions = {},
 ): void {
   const marker = useRef<Marker | null>(null);
   useEffect(() => {
@@ -55,8 +60,10 @@ export function useMapMarker(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- made once per map, its options for its life; the effect below moves it
   }, [map, el]);
   useEffect(() => {
-    marker.current?.setLngLat(at);
-  }, [at]);
+    if (!marker.current) return;
+    if (moveTo) return moveTo(marker.current, at);
+    marker.current.setLngLat(at);
+  }, [at, moveTo]);
   const tap = useRef(onTap);
   useEffect(() => {
     tap.current = onTap;
