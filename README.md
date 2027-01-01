@@ -82,6 +82,7 @@ the headless checks — drawing works, saving still needs an account.
                                     # once per clone: git config blame.ignoreRevsFile .git-blame-ignore-revs
     node tests/e2e/commuter-test.mjs # and the other headless suites, see tests/e2e/README.md
     npm run check:data              # the committed map against the app's own rules
+    npm run fares:write             # after a fare changes: writes the fares file the commuter apps read
     npm run storybook               # the cards, the chooser, the panels, on their own
 
 If the architecture page's check fails, run `npm run docs:architecture` and

@@ -3,6 +3,7 @@
 //   index.v5.json, index.v4.json, index.v3.json, index.json
 //                      the older shapes, for installed apps (publish-map.mjs's header)
 //   lines/<id>.json    each direction's full line, with its orange stretches
+//   fares.v1.json      the fares, for the commuter apps (fare-file.mjs)
 //   signboards/<name>  each direction's boards, which upload-boards.sh then puts
 //                      in R2, where the site serves them from (ADR 0016)
 // A line or board is written only when it changed, and the files of directions
@@ -24,6 +25,7 @@ export function dataPaths(root) {
     v4: join(data, 'index.v4.json'),
     v5: join(data, 'index.v5.json'),
     v6: join(data, 'index.v6.json'),
+    fares: join(data, 'fares.v1.json'),
     lines: join(data, 'lines'),
     signboards: join(data, 'signboards'),
   };
@@ -73,6 +75,13 @@ export function writeMapFiles(paths, files) {
   writeFileSync(paths.v5, files.v5);
   writeFileSync(paths.v6, files.v6);
   return previous;
+}
+
+/** Writes the fares file when it changed, and says whether it did. */
+export function writeFares(paths, text) {
+  if (existsSync(paths.fares) && readFileSync(paths.fares, 'utf8') === text) return false;
+  writeFileSync(paths.fares, text);
+  return true;
 }
 
 /**

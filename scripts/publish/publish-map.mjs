@@ -3,7 +3,7 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/publish/publish-map.mjs
 //                                                   writes public/data/
 //
-// Six things:
+// Seven things:
 //   data/index.v6.json      schema 6, what the app reads (MAP_FILE_URL): the
 //                           index below with every line in, the EDSA
 //                           Carousel's too (mode 'busway', its stations'
@@ -44,6 +44,9 @@
 //                           stretches worked out (`pass`, and `passKey`, what
 //                           they were worked out against:
 //                           src/features/routes/model/line-pass.ts).
+//   data/fares.v1.json      the fares, for the commuter apps: the website's own
+//                           tables as data (fare-file.mjs). From this code, not
+//                           the database, so a fare changes with a commit.
 // A line file of a direction that no longer exists is removed.
 //
 // Reading is read-database.mjs's, the rows are assembled by assemble.mjs (with
@@ -86,7 +89,15 @@ import { laneSides } from './lane-sides.mjs';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { databaseConfig, databaseReader } from './read-database.mjs';
 import { boardsNamed, sortBoards } from './signboard-files.mjs';
-import { dataPaths, readPrevious, writeBoards, writeLines, writeMapFiles } from './write-files.mjs';
+import { fareFileText } from './fare-file.mjs';
+import {
+  dataPaths,
+  readPrevious,
+  writeBoards,
+  writeFares,
+  writeLines,
+  writeMapFiles,
+} from './write-files.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** Says why, sets the exit code and stops. Not process.exit(): on Windows, Node 24 asserts when that runs with a fetch timeout still pending. */
@@ -231,6 +242,7 @@ try {
   if (e instanceof ShapeError) fail(e.message);
   throw e;
 }
+const fares = fareFileText();
 for (const [name, cut] of [
   ['shape 5', files.left.v5],
   ['shape 4', files.left.v4],
@@ -249,6 +261,7 @@ for (const [name, cut] of [
 const before = writeMapFiles(paths, files);
 const lines = writeLines(paths, all, fullLines);
 const boards = writeBoards(paths, boardText, boardsOf);
+const hasNewFares = writeFares(paths, fares);
 
 // ------------------------------------------------------------------ report
 
@@ -267,6 +280,9 @@ for (const [shape, name] of [
     `${before[shape] === files[shape] ? 'Unchanged' : 'Wrote'} public/data/${name}: ${files[shape].length} bytes, ${gz(files[shape])} gzipped`,
   );
 }
+console.log(
+  `${hasNewFares ? 'Wrote' : 'Unchanged'} public/data/fares.v1.json: ${fares.length} bytes, ${gz(fares)} gzipped`,
+);
 const loopCount = variants.filter((v) => v.route.is_loop === true).length;
 console.log(
   `${before.v6 === files.v6 ? 'Unchanged' : 'Wrote'} public/data/index.v6.json: ${variants.length} direction(s) (${loopCount} loop(s)), ` +

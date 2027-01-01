@@ -1,0 +1,317 @@
+{
+ "schema": 1,
+ "weather": "rain",
+ "free": [
+  {
+   "mode": "ferry",
+   "colour": "violet"
+  },
+  {
+   "mode": "cable_car"
+  }
+ ],
+ "by_distance": [
+  {
+   "mode": "jeepney",
+   "rules": [
+    {
+     "from": "2026-01-01",
+     "minimum": 1400,
+     "minimum_km": 4,
+     "per_km": 200,
+     "discount_percent": 20,
+     "round_to": 25,
+     "source": "Made up"
+    },
+    {
+     "from": "2030-01-01",
+     "minimum": 1300,
+     "minimum_km": 2,
+     "per_km": 350,
+     "discount_percent": 50,
+     "round_to": 100,
+     "source": "Made up",
+     "aircon": true
+    }
+   ]
+  },
+  {
+   "mode": "bus",
+   "rules": [
+    {
+     "from": "2026-01-01",
+     "minimum": 1800,
+     "minimum_km": 5,
+     "per_km": 298,
+     "discount_percent": 20,
+     "round_to": 25,
+     "source": "Made up"
+    }
+   ]
+  }
+ ],
+ "by_station": [
+  {
+   "line": "LRT-1",
+   "stations": [
+    [
+     "Uno",
+     "First Street"
+    ],
+    [
+     "Dos"
+    ],
+    [
+     "Tres"
+    ]
+   ],
+   "tables": [
+    {
+     "from": "2026-01-01",
+     "source": "Made up",
+     "regular": {
+      "card": [
+       [
+        null,
+        1350,
+        2000
+       ],
+       [
+        1350,
+        null,
+        1350
+       ],
+       [
+        2000,
+        1350,
+        null
+       ]
+      ],
+      "ticket": [
+       [
+        null,
+        1550,
+        2200
+       ],
+       [
+        1550,
+        null,
+        1550
+       ],
+       [
+        2200,
+        1550,
+        null
+       ]
+      ]
+     },
+     "discounted": {
+      "card": [
+       [
+        null,
+        675,
+        1000
+       ],
+       [
+        675,
+        null,
+        675
+       ],
+       [
+        1000,
+        675,
+        null
+       ]
+      ],
+      "ticket": [
+       [
+        null,
+        775,
+        1100
+       ],
+       [
+        775,
+        null,
+        775
+       ],
+       [
+        1100,
+        775,
+        null
+       ]
+      ]
+     }
+    },
+    {
+     "from": "2030-01-01",
+     "source": "Made up",
+     "regular": {
+      "card": [
+       [
+        null,
+        1350,
+        null
+       ],
+       [
+        1350,
+        null,
+        1350
+       ],
+       [
+        null,
+        1350,
+        null
+       ]
+      ],
+      "ticket": [
+       [
+        null,
+        1550,
+        null
+       ],
+       [
+        1550,
+        null,
+        1550
+       ],
+       [
+        null,
+        1550,
+        null
+       ]
+      ]
+     },
+     "discounted": {
+      "card": [
+       [
+        null,
+        675,
+        null
+       ],
+       [
+        675,
+        null,
+        675
+       ],
+       [
+        null,
+        675,
+        null
+       ]
+      ],
+      "ticket": [
+       [
+        null,
+        775,
+        null
+       ],
+       [
+        775,
+        null,
+        775
+       ],
+       [
+        null,
+        775,
+        null
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "line": "MRT-7",
+   "stations": [
+    [
+     "Uno",
+     "First Street"
+    ],
+    [
+     "Dos"
+    ],
+    [
+     "Tres"
+    ]
+   ],
+   "tables": [
+    {
+     "from": "2026-01-01",
+     "source": "Made up",
+     "regular": {
+      "card": [
+       [
+        null,
+        1350,
+        3000
+       ],
+       [
+        1350,
+        null,
+        1350
+       ],
+       [
+        3000,
+        1350,
+        null
+       ]
+      ],
+      "ticket": [
+       [
+        null,
+        1550,
+        3200
+       ],
+       [
+        1550,
+        null,
+        1550
+       ],
+       [
+        3200,
+        1550,
+        null
+       ]
+      ]
+     },
+     "discounted": {
+      "card": [
+       [
+        null,
+        675,
+        1500
+       ],
+       [
+        675,
+        null,
+        675
+       ],
+       [
+        1500,
+        675,
+        null
+       ]
+      ],
+      "ticket": [
+       [
+        null,
+        775,
+        1600
+       ],
+       [
+        775,
+        null,
+        775
+       ],
+       [
+        1600,
+        775,
+        null
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

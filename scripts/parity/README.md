@@ -24,6 +24,9 @@ Copy every `.json` file in `tests/parity-cases/` into `parity-fixtures/`, and no
 | `map-made-up.json` | A small made-up map for what the kept one has none of: a box with a bound, a station's entrances, the EDSA Carousel, a P2P, a line drawn from its far end (`made-up-map.mjs`) |
 | `reader.json` | Which files the reader takes, which rows it leaves out, what it refuses |
 | `fares.json` | A jeep's and the Carousel's fares by distance and date, a train's between every two stations, and the date in Manila |
+| `fare-file-published.json` | The published fares file, `fares.v1.json`, as the publish writes it |
+| `fare-file-made-up.json` | A small made-up fares file for what the published one has none of: a fare not begun yet, other modes and lines, another discount and rounding (`made-up-fares.mjs`) |
+| `fares-from-file.json` | The same rides as `fares.json`, priced from the published fares file, with the same answers; the made-up file's rides; and which fares files the reader takes |
 | `directions.json` | Each direction's ends, words, vehicle, colours, bound and default way round |
 | `timelines.json` | Each trip's rows, length, fare, time and green stretches |
 | `rides.json` | Rides picked on a trip, and where each row's dot sits |
@@ -32,7 +35,7 @@ Copy every `.json` file in `tests/parity-cases/` into `parity-fixtures/`, and no
 | `boarding.json` | Where a trip opened from the routes near you is boarded, and where a loop's trip leaves from |
 | `nearby.json` | The routes near a point and their fares, whose point that is, and a walk's distance in words |
 
-Each file of cases says what its fields mean (`about`) and which functions gave the answers (`functions`). A case is an `input` and its `expected`. A file that covers several rules names one in each case (`rule`). `map` in an input is a map file: `kept` or `made-up`.
+Each file of cases says what its fields mean (`about`) and which functions gave the answers (`functions`). A case is an `input` and its `expected`. A file that covers several rules names one in each case (`rule`). `map` in an input is a map file: `kept` or `made-up`. `file` in `fares-from-file.json` is a fares file: `published` or `made-up`, or the file itself where the case is about reading it.
 
 ## Comparing
 

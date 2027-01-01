@@ -13,6 +13,7 @@
     "test": "npm run test:unit",
     "test:unit": "node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test \"tests/unit/*-test.mjs\"",
     "parity:export": "node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/parity/export.mjs",
+    "fares:write": "node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/publish/fare-file.mjs",
     "check:data": "node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/checks/check-map-data.mjs",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
