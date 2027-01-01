@@ -362,7 +362,7 @@ Only for the counts:
    3. Cloudflare → My Profile → API Tokens → Create Custom Token: name "Para usage digest (read)", Account → Account Analytics → Read, the Para account only. A token of its own, so that either can be replaced alone.
    4. In `para-numbers`, Settings → Secrets and variables → Actions: `CLOUDFLARE_ANALYTICS_TOKEN` (that token) and `CLOUDFLARE_ACCOUNT_ID`.
    5. Press Watch → All activity, for the email.
-   6. When ticket 05's script is merged, its session hands over one short workflow file. Paste it in: Add file → Create new file → `.github/workflows/usage-digest.yml`. That way no session needs access to the repository.
+   6. When ticket 05's script is on `main`, its session hands over one short workflow file. Paste it in: Add file → Create new file → `.github/workflows/usage-digest.yml`. That way no session needs access to the repository.
 2. **Add the usage counts' paragraph** to the policy. Until it is published, production keeps nothing.
 3. **Design the switch:** how it looks in the website's credits sheet, where "the same place" is in the app, whose credits open no sheet, and its words.
 4. **Make the stop, and leave it off:** Cloudflare → `para.ph` → Security → WAF → Custom rules → "Stop usage counts", URI Path equals `/api/counts`, action Block. It covers `para.ph`, the only address production counts on. The zone's plan allows 5 rules, and error reports plan one.
@@ -392,7 +392,7 @@ Given on 2027-01-01. All are as this plan recommended, but the third.
 1. **The switch starts on,** and the policy says so.
 2. **The switch goes in the map credits' sheet** on the website, and the same place in the app.
 3. **The weekly digest is private.** The plan had recommended a public issue, like the error digests. How it is kept private: "Keeping and reading it".
-4. **2 seconds is a trip looked up.** Looked at again after four weeks: the fourth digest asks the owner to, beside the share of trips closed early.
+4. **2 seconds is a trip looked up.** Looked at again after four weeks: the fourth digest that can show the share of trips closed early asks the owner to.
 5. **The website counts too,** the shorter list, with nothing stored on the phone but an "off".
 6. **A number is shown only from 20 phones or visits up.** During the closed test the digest will mostly say "too few to show".
 7. **No note says that a list of routes near had routes in it.** It would tell Para the phone was near one of its routes, and so where it was.
