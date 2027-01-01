@@ -5,7 +5,7 @@ import type { LngLat } from '@/shared/utils/geo';
 import { prefersReducedMotion } from '@/shared/utils/motion';
 
 import { paddingOf } from './camera-padding';
-import { ghostInView, lookAtCommuter, lookAtGhost, lookAtTrip, tripInView } from './camera-subject';
+import { ghostInView, lookAtGhost, lookAway, tripInView } from './camera-subject';
 import { isCard, openedSheets, type ClosedCard } from './closed-card';
 import { cameraAbove, cameraNow, coveredBy, moveToSheet, restOnPadding } from './sheet-camera';
 import { cameraGap, givenBack, leftToCatchUp, withGap } from './sheet-follow-camera';
@@ -125,9 +125,7 @@ export function followSheet(map: MapLibreMap): void {
     if (event.originalEvent) handleTouch();
     else isFlying = !isCommuterMove(event);
     letGo();
-    lookAtTrip(map, null);
-    lookAtCommuter(map, null);
-    lookAtGhost(map, null);
+    lookAway(map);
   };
   const handleMoveEnd = (event: object) => {
     isFlying &&= isSheetMove(event);

@@ -57,3 +57,10 @@ export function lookAtGhost(map: MapLibreMap, at: LngLat | null): void {
 
 /** The point the ghost marks, kept while a card over the map hides it. */
 export const ghostInView = (map: MapLibreMap): LngLat | null => ghosts.get(map) ?? null;
+
+/** The camera moved off whatever it was on, by a hand or the app: what it goes to says so after. */
+export function lookAway(map: MapLibreMap): void {
+  commuters.delete(map);
+  trips.delete(map);
+  ghosts.delete(map);
+}
