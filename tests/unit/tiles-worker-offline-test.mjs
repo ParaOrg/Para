@@ -156,6 +156,18 @@ test('an older build still in the bucket keeps answering, so a paused download c
   assert.equal((await bytesOf(response)).toString(), 'older build');
 });
 
+test('a file replaced between its two reads is a 503, never other bytes under the old ETag', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { bucket, get } = setup();
+  const { head } = bucket;
+  bucket.head = async (key) => {
+    const meta = await head(key);
+    bucket.replace(key, Buffer.alloc(SIZE));
+    return meta;
+  };
+  assert.equal((await get(FILE)).status, 503);
+});
+
 test('any other name is a 404, and the bucket is not asked for it', async () => {
   const { bucket, get } = setup();
   const names = [
@@ -170,6 +182,6 @@ test('any other name is a 404, and the bucket is not asked for it', async () => 
   ];
   for (const name of names) assert.equal((await get(`/offline/v1/${name}`)).status, 404, name);
   assert.equal((await get(`/offline/v2/${LIVE}`)).status, 404);
-  assert.deepEqual(bucket.reads, []);
+  assert.deepEqual([...bucket.heads, ...bucket.reads], []);
   assert.equal((await get('/offline/v1/parapo-2020-01-01-1.pmtiles')).status, 404);
 });

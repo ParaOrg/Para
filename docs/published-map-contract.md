@@ -244,7 +244,8 @@ It is sent with a strong `ETag` and `Cache-Control: public, max-age=300, no-tran
 
 - **Check the size and the SHA-256 of the whole file before using it,** after a resumed download too. When either is wrong, delete it and start again. Never draw from a file not checked yet.
 - **Resume with `Range` and `If-Range`,** the `If-Range` being the file's `ETag` from the first answer, exactly as received. **Look at the status:** a 206 goes on from where it stopped, a 200 is the whole file again and replaces what was kept.
-- **Finish the build that was started,** against the description it started with, even when the description has moved on. Older builds stay for a while (the last three are kept), so a download paused over a monthly build can finish. On a 404, forget the part and read the description again.
+- **Don't ask for more once the part is `bytes` long:** check it. On a 416, do the same with what is there, and start again when it fails.
+- **Finish the build that was started,** against the description it started with, even when the description has moved on. An older build usually stays for a while, so a download paused over a monthly build can finish, but that is not promised. On a 404, forget the part and read the description again.
 - **Keep the old file until the new one is checked.**
 - **After a 429, wait** as for any other file (What a reader must do). Each request counts once, whatever its size, so one download is one request.
 - **Show the basemap's credit** over it, as online.

@@ -17,11 +17,11 @@
     "EXTRA_ORIGINS": "https://para.ph,https://www.para-commute.org,https://para-commute.org",
   },
   // One address's requests a minute, tiles, styles, sprites, glyphs and the offline download
-  // together, at each Cloudflare location; past it, 429 (src/rate-limit.ts). Generous on purpose: Philippine mobile networks put
-  // many phones behind one address. A phone asks for 8 to 30 to open the map and about 40 in a
-  // minute of steady zooming (README.md, Rate limit). `period` may be 10 or 60 only; keep it equal
-  // to RETRY_AFTER_S. The namespaces are numbers of our own, one a binding across the account's
-  // Workers: the site's are in the root wrangler.jsonc.
+  // together, at each Cloudflare location; past it, 429 (src/rate-limit.ts). Generous on purpose:
+  // Philippine mobile networks put many phones behind one address. A phone asks for 8 to 30 to open
+  // the map and about 40 in a minute of steady zooming (README.md, Rate limit). `period` may be 10
+  // or 60 only; keep it equal to RETRY_AFTER_S. The namespaces are numbers of our own, one a
+  // binding across the account's Workers: the site's are in the root wrangler.jsonc.
   "ratelimits": [
     {
       "name": "TILES_LIMIT",

@@ -137,8 +137,16 @@ export function buildPmtiles(
  */
 export function fakeBucket(files) {
   const versions = new Map();
+  const metaOf = (key) => {
+    const data = files.get(key);
+    if (!data) return null;
+    const etag = `${key}@${versions.get(key) ?? 0}`;
+    return { etag, httpEtag: `"${etag}"`, size: data.length };
+  };
   const bucket = {
     reads: [],
+    /** Keys asked for without their bytes. */
+    heads: [],
     files,
     /** Replaces a file, as a new upload under the same name would. */
     replace(key, data) {
@@ -146,14 +154,12 @@ export function fakeBucket(files) {
       versions.set(key, (versions.get(key) ?? 0) + 1);
     },
     async head(key) {
-      const data = files.get(key);
-      if (!data) return null;
-      const etag = `${key}@${versions.get(key) ?? 0}`;
-      return { etag, httpEtag: `"${etag}"`, size: data.length };
+      bucket.heads.push(key);
+      return metaOf(key);
     },
     async get(key, options) {
       bucket.reads.push(key);
-      const meta = await bucket.head(key);
+      const meta = metaOf(key);
       if (!meta) return null;
       const { etag } = meta;
       const data = files.get(key);
