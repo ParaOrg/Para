@@ -1,8 +1,9 @@
 -- Para: read-only counts for the data-licensing map (README.md beside this file).
 --
 -- For the owner to run in the Supabase SQL editor, one numbered block at a time. Every statement is
--- a SELECT: nothing is changed. They answer counts only, and show no person's name, email, number,
--- words or location. No agent has run them on the live database.
+-- a SELECT: nothing is changed. They answer counts, dates and route names, and show no person's
+-- name, email, number, words or location. "approved" is what is approved now, so the totals may
+-- differ a little from the last published map. No agent has run them on the live database.
 
 -- 1. How many published road and line directions have each kind of stretch.
 --    "snapped" came from the OSM-based router; "freehand" is straight, curved or drawn by hand, or
@@ -44,7 +45,8 @@ select mode,
   round((sum(metres) filter (where snap = 'freehand') / 1000)::numeric, 1) as km_freehand
 from step group by mode order by mode;
 
--- 3. Directions with no snapped stretch at all: the only candidates for "drawn without the router".
+-- 3. Directions with no snapped stretch at all. 0 stretches means the row records none, so its
+--    origin is unknown. Directions with both kinds are in queries 1 and 2, not here.
 select r.mode, r.route_code, v.direction_name, jsonb_array_length(v.segments) as stretches
 from public.route_variant v
 join public.route r on r.id = v.route_id
@@ -61,7 +63,8 @@ select count(distinct l.route_id) as routes_linked_to_osm,
   min(l.linked_at)::date as first_link, max(l.linked_at)::date as last_link
 from public.osm_route_link l left join public.route r on r.id = l.route_id;
 
--- 5. Hotspots by what their note says of their source.
+-- 5. Hotspots by what their note says of their source. MRT-7's 12 stations have no line, so they
+--    count under '(road)'.
 select kind, coalesce(line, '(road)') as line,
   count(*) as hotspots,
   count(*) filter (where note ~* '^OpenStreetMap (way|node|relation)/') as noted_from_osm,
@@ -73,7 +76,9 @@ group by kind, line order by kind, line;
 
 -- 6. How many directions and hintuans were drawn from contributors' recordings, and under which
 --    consent text each recording was sent (1 to 3: a consent screen; 4: no screen, having an
---    account was the agreement; 5 or later: a choice recorded in contributor_consent).
+--    account was the agreement, or a recording that carried no version; 5 or later: a choice
+--    recorded in contributor_consent). It includes drafts and drawings never published, and misses
+--    drawings an editor marked as not from the recording.
 select c.consent_version, u.kind,
   count(distinct u.subject_id) as drawn_things,
   count(distinct u.contribution_id) as recordings_used
@@ -89,7 +94,7 @@ select consent_version, count(*) as recordings,
   min(started_at)::date as first, max(started_at)::date as last
 from public.contribution group by consent_version order by consent_version;
 
--- 8. How many people made the published data: the number of different accounts, not who they are.
+-- 8. How many people made the published routes and hotspots (not each direction): the number of different accounts, not who they are.
 --    owner_id is who made the row; last_saved_by is who last saved it (approximate before 2026-11-05).
 select 'routes' as what, count(*) as rows, count(distinct owner_id) as makers,
   count(distinct last_saved_by) as last_savers
