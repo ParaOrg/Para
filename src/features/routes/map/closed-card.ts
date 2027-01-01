@@ -11,7 +11,7 @@ export interface ClosedCard {
 }
 
 /** A card opened over the map, not one of the first sheets there, which come and go under cards. */
-const isCard = (sheet: HTMLElement): boolean =>
+export const isCard = (sheet: HTMLElement): boolean =>
   sheet.dataset.snap !== undefined && sheet.dataset.resting === undefined;
 
 /** What each sheet covered as it first rested, told as it does, and the card made of one closed. */
@@ -21,10 +21,18 @@ export function openedSheets() {
     note: (sheet: HTMLElement, covered: number): void => {
       if (!openedAt.has(sheet)) openedAt.set(sheet, covered);
     },
-    /** `sheet`, gone from the page, as a closed card; null where it was none, or is only hidden. */
-    closed: (sheet: HTMLElement, rest: Omit<ClosedCard, 'openedAt'>): ClosedCard | null => {
+    /**
+     * `sheet` as a closed card, `next` showing in its place; null where it was none, is only hidden,
+     * or left for a card that opens now rather than one it had opened over.
+     */
+    closed: (
+      sheet: HTMLElement,
+      next: HTMLElement,
+      rest: Omit<ClosedCard, 'openedAt'>,
+    ): ClosedCard | null => {
       const opened = openedAt.get(sheet);
       if (opened === undefined || sheet.isConnected || !isCard(sheet)) return null;
+      if (isCard(next) && !openedAt.has(next)) return null;
       return { openedAt: opened, ...rest };
     },
   };
