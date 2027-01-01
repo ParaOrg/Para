@@ -5,7 +5,7 @@ date: 2027-01-01
 
 # Apps and pages send anonymous daily usage counts
 
-Nothing tells the owner whether Para helps a commuter: whether trips get looked up, whether a first use finds anything, where search or the routes near come back empty. On 2027-01-01 the owner chose to measure it Para's own way, as [ADR 0020](0020-pages-send-anonymous-error-reports.md) does for errors, with no PostHog and no other third party. The owner approved the plan the same day, with one change: the weekly summary is private. The numbers, the fields and the owner's answers are in `.scratch/kpi/spec.md`. Nothing is built yet.
+Nothing tells the owner whether Para helps a commuter: whether trips get looked up, whether a first use finds anything, where search or the routes near come back empty. On 2027-01-01 the owner chose to measure it Para's own way, as [ADR 0020](0020-pages-send-anonymous-error-reports.md) does for errors, with no PostHog and no other third party. The owner approved the plan the same day, with one change: the weekly summary is private. The numbers, the fields and the owner's answers are in `.scratch/kpi/spec.md`, and so is what is built so far.
 
 It amends [ADR 0001](0001-commuters-read-a-published-file.md) and [ADR 0023](0023-the-commuter-apps-are-native-on-a-shared-kotlin-core.md): the public map and the apps send one more thing. [ADR 0004](0004-location-leaves-the-phone-only-by-choice.md) gets a note too: what the public map sends grows by one thing, and a location still isn't in it. A count can say that no Para route was within 400 m, never where that was, and never that one was.
 

@@ -1,10 +1,10 @@
 # 03: The app's counters
 
-Status: needs-info (steps 1 to 3 wait on 02; step 4 on the owner's design of the switch). What it sends is kept only once the privacy policy is published
+Status: needs-info (02 is built, so steps 1 to 3 can start; step 4 waits on the owner's design of the switch). What it sends is kept only once the privacy policy is published
 Type: task
 Who: Opus
 Where: `Roviicc/Para-mobile`, by a session that may push there
-Blocked by: 02; the switch's design (spec, "The switch")
+Blocked by: the switch's design, for step 4 (spec, "The switch")
 
 ## What to build
 
@@ -50,3 +50,5 @@ The Android app's daily note. Read `../spec.md` ("The KPIs", "The note", "The ap
 - A capture of the request shows the spec's fields and nothing else, headers included.
 
 ## Comments
+
+- 2027-01-01, from 02: staging is behind a Cloudflare Access login, so a debug build pointed at it gets a 302 to the login page and its note isn't kept. Before this ticket's first acceptance check, the owner decides how a test note gets through, such as an Access rule that lets `/api/counts` on staging past the login. The app must not follow a redirect: a 302 is "anything else", and keeps the note.

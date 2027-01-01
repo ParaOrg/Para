@@ -1,9 +1,9 @@
 # 04: The website's counters
 
-Status: needs-info (waits on 02, and on the owner's design of the switch). What it sends is kept only once the privacy policy is published
+Status: needs-info (02 is built; waits on the owner's design of the switch). What it sends is kept only once the privacy policy is published
 Type: task
 Who: Opus
-Blocked by: 02; the switch's design, in the map credits' sheet (spec, "The switch")
+Blocked by: the switch's design, in the map credits' sheet (spec, "The switch")
 
 ## What to build
 

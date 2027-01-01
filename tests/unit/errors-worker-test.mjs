@@ -341,6 +341,12 @@ test('wrangler.jsonc: Previews write to a dataset and count under limits of thei
   assert.deepEqual(dataset(config.previews), ['ERRORS', 'para_errors_preview']);
   const limits = [...config.ratelimits, ...config.previews.ratelimits];
   const names = config.previews.ratelimits.map(({ name }) => name);
-  assert.deepEqual(names, ['ERROR_LIMIT', 'ERROR_ALL_LIMIT', 'DATA_LIMIT']);
+  assert.deepEqual(names, [
+    'ERROR_LIMIT',
+    'ERROR_ALL_LIMIT',
+    'DATA_LIMIT',
+    'COUNT_LIMIT',
+    'COUNT_ALL_LIMIT',
+  ]);
   assert.equal(new Set(limits.map((limit) => limit.namespace_id)).size, limits.length);
 });

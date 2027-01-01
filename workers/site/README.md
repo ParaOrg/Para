@@ -1,9 +1,9 @@
 # para (the site's Worker)
 
 The Worker that serves the site, `para` (`wrangler.jsonc` at the repo root). Every address runs this script
-first (`"run_worker_first": true`) and is served from `dist/` as before, but for what follows. It answers two
-addresses, `/api/report`, a commuter's route report, and `/api/errors`, the pages' anonymous error reports,
-redirects `/app` and everything under it to the map
+first (`"run_worker_first": true`) and is served from `dist/` as before, but for what follows. It answers three
+addresses, `/api/report`, a commuter's route report, `/api/errors`, the pages' anonymous error reports, and
+`/api/counts`, the apps' and the public map's anonymous usage counts, redirects `/app` and everything under it to the map
 (302): the download page that was there is gone, and old links and the posters' QR codes still land
 somewhere. It serves the published signboards (below). On the production site it shows Coming soon
 and on the old address it sends pages to `para.ph` (below). Its record and ADR are in open draft
@@ -216,6 +216,75 @@ The owner's steps for it:
    "Stop error reports", URI Path equals `/api/errors`, action Block, then turn it off. Turned on, it stops
    every report to `para.ph` before the Worker runs. The `workers.dev` addresses are not covered.
 
+## /api/counts
+
+The anonymous usage counts the apps and the public map send (`src/counts.ts`; the plan is `.scratch/kpi/spec.md`,
+the decision ADR 0024). Nothing sends one yet. A POST of JSON, one note to a request, as `application/json` or,
+from `sendBeacon`, as text, checked in this order:
+
+1. **Method:** only a POST, or 405.
+2. **Host:** the channel the note is kept under (`src/shared/config/report-channel.ts`). A host with none is
+   answered 204, and nothing is kept.
+
+   | Host | Channel |
+   | --- | --- |
+   | `para.ph` | none for now; `production` once the published privacy policy names usage counts (Turning production's counts on, below) |
+   | `staging-para.para-ph-info.workers.dev` | `staging` |
+   | any other `<name>-para.para-ph-info.workers.dev` | `preview` |
+   | `para.para-ph-info.workers.dev`, the old address, a local server, any other name | none, whatever the switch says: the stop below can't cover them |
+
+   Each production version has an address that looks like a Preview's (`<version>-para.para-ph-info.workers.dev`)
+   but writes to production's dataset. So `staging` and `preview` are kept only where `IS_PREVIEW` is set
+   (`src/count-channel.ts`), which `wrangler.jsonc` does under `previews` alone, and a production version's own
+   address keeps nothing.
+
+3. **Type:** `text/plain` or `application/json`, or 415.
+4. **Same site:** a `Sec-Fetch-Site` other than `same-origin` is 403. No header is let through: the apps send none.
+5. **Bots:** a user-agent that is empty, or names itself a bot, crawler, spider or headless browser, is answered
+   204, and nothing is kept.
+6. **Rate limits:** `COUNT_LIMIT` allows 30 requests a minute from one address, an IPv6 one cut to its /64
+   (`callerKey`, `workers/tiles/src/rate-limit.ts`), and `COUNT_ALL_LIMIT` 600 a minute from everyone at each
+   Cloudflare location. Past either, 429. The address is passed only to the first, in Cloudflare's memory, and is
+   never stored or logged (Q196).
+7. **Size:** a body over 1 KB is 413, read as `/api/report`'s is.
+8. **Shape:** the spec's fields (`src/shared/lib/usage-note-schema.ts`), or 400. Each is a whole number with a
+   ceiling, a real date, a version or a value from a fixed list, so none can hold a word, a place or an id. A
+   field the source doesn't send is refused from it, and one the schema doesn't know is dropped.
+9. **The day,** in Manila, or 400: the app's is over and no more than 30 days back, the website's is today or
+   yesterday (`src/count-day.ts`).
+10. **The write:** one row. The answer is 204 with no body, and doesn't wait for the write.
+
+If a binding is missing, or the write or a limit fails, the answer is 204 and nothing is kept.
+
+**What is written** (`src/count-point.ts`), to the dataset `para_counts` in production and `para_counts_preview`
+on staging and every Preview, kept three months: the channel and the note's own fields, by the spec's columns.
+**Never written or logged:** the address, the user-agent string, cookies, the country, or the body as it came.
+
+**The promise to the apps:** an app in a store sends its shape for months. So shape 1 only gains fields, each one
+optional, and is read for as long as a store version sends it. A change that can't be made that way takes a new
+`schema` number, read beside 1. An app deletes a note on 204, 400, 413 or 415, and keeps it on any other answer, so
+those four can't change their meaning either.
+
+**Anyone can send a note,** so a number can be forged; the ceilings and the limits bound it.
+
+**Turning production's counts on.** Only in the pull request that publishes a privacy policy naming usage counts,
+and never before. In it:
+
+1. In `src/shared/config/report-channel.ts`, `PRODUCTION_COUNT_CHANNEL` from `null` to `'production'`. That line is
+   the whole switch. The error reports have their own, `PRODUCTION_CHANNEL`, and neither moves the other.
+2. Two tests hold it off, and fail until they say otherwise: "production keeps no usage counts while its switch is
+   off" (`tests/unit/report-channel-test.mjs`), and `para.ph` in the list of hosts that keep nothing
+   (`tests/unit/counts-worker-test.mjs`).
+3. The `para.ph` row of the table above.
+
+It takes effect when that change is released to `main`. Back to `null` and released, production keeps nothing new;
+what it kept goes after three months.
+
+The owner's step for it, before production is turned on: **the emergency stop, made and left off.** Cloudflare →
+`para.ph` → Security → WAF → Custom rules → Create: name "Stop usage counts", URI Path equals `/api/counts`, action
+Block, then turn it off. Turned on, it stops every note to `para.ph` before the Worker runs, and the apps keep
+theirs. Analytics Engine is on already, and the datasets are made by the first note.
+
 ## The owner's steps, for the route report
 
 These run only after the route_report migration is applied (`supabase/apply/README.md`, "Applying route_report",
@@ -268,7 +337,7 @@ From the repo root:
 - `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs`,
   `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs`,
   `site-old-address-test.mjs`, `site-retiring-contribute-worker-test.mjs`, `report-database-tls-test.mjs`,
-  `errors-worker-test.mjs`, `error-scrub-test.mjs`, `error-stack-test.mjs`, `error-fingerprint-test.mjs`,
+  `counts-worker-test.mjs`, `usage-note-schema-test.mjs`, `errors-worker-test.mjs`, `error-scrub-test.mjs`, `error-stack-test.mjs`, `error-fingerprint-test.mjs`,
   `browser-family-test.mjs`, `report-channel-test.mjs` and `rate-limit-test.mjs`;
 - `npm run lint` and `npm run format:check`.
 

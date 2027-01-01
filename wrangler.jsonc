@@ -17,7 +17,8 @@
 // every page to para.ph, same path and query, and serves its files and /data/
 // as before (workers/site/src/old-address.ts). It answers a commuter's route
 // report at /api/report, keeps the pages' anonymous error reports from
-// /api/errors in Analytics Engine (workers/site/src/errors.ts), redirects /app
+// /api/errors and their usage counts at /api/counts in Analytics Engine
+// (workers/site/src/errors.ts and counts.ts), redirects /app
 // and /app/*, the download page that was, to the map, reads
 // /data/signboards/* from the R2 bucket para-signboards and, failing that,
 // from dist/ (a Preview, which has no binding, then asks production;
@@ -48,15 +49,20 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": true,
   },
-  // The error reports (docs/adr/0020): a dataset, made by the first write and
-  // kept three months. The deploy needs Analytics Engine turned on for the
-  // account.
-  "analytics_engine_datasets": [{ "binding": "ERRORS", "dataset": "para_errors" }],
+  // The error reports (docs/adr/0020) and the usage counts (docs/adr/0024): a
+  // dataset each, made by its first write and kept three months. The deploy
+  // needs Analytics Engine turned on for the account.
+  "analytics_engine_datasets": [
+    { "binding": "ERRORS", "dataset": "para_errors" },
+    { "binding": "COUNTS", "dataset": "para_counts" },
+  ],
   // Five route reports a minute from one sender. The limiter is keyed by the
   // sender's address in Cloudflare's memory; the address is never stored or
   // logged. Error reports have two limits: 60 requests a minute from one
   // address, since many phones share one, and 120 a minute from everyone at
-  // each Cloudflare location. 1002 to 1004 are kept for the route votes.
+  // each Cloudflare location. Usage counts have the same two: 30 a minute from
+  // one address and 600 from everyone at each location, where 100,000 phones
+  // over 12 hours are about 140. 1002 to 1004 are kept for the route votes.
   // DATA_LIMIT is one address's requests a minute under /data/, the published
   // map; past it, 429 (workers/tiles/src/rate-limit.ts). Generous on purpose,
   // for the same shared addresses: a phone asks for 3 to open the map, about
@@ -85,6 +91,16 @@
       "namespace_id": "1020",
       "simple": { "limit": 300, "period": 60 },
     },
+    {
+      "name": "COUNT_LIMIT",
+      "namespace_id": "1030",
+      "simple": { "limit": 30, "period": 60 },
+    },
+    {
+      "name": "COUNT_ALL_LIMIT",
+      "namespace_id": "1031",
+      "simple": { "limit": 600, "period": 60 },
+    },
   ],
   // The published signboards, uploaded by the publish. A deploy fails if the
   // bucket is missing, so it must exist before this reaches a branch.
@@ -96,12 +112,18 @@
   // settings above. The signboards' bucket is left out on purpose: a binding
   // can write, and a Preview runs code no one has reviewed yet. A Preview
   // serves the boards in dist/, and reads any other from production. The error
-  // reports are here because they get a dataset of their own, which only
-  // Previews write, so production's counts hold production alone. Their limits
-  // have namespaces of their own too: two bindings with one namespace share
-  // its counts, and a busy Preview would use up production's.
+  // reports and the usage counts are here because they get datasets of their
+  // own, which only Previews write. A production version's own address
+  // (<version>-para…workers.dev) runs with the settings above, though, so the
+  // usage counts are kept under a Preview's name only where IS_PREVIEW is set.
+  // Their limits have namespaces of their own too: two bindings with one
+  // namespace share its counts, and a busy Preview would use up production's.
   "previews": {
-    "analytics_engine_datasets": [{ "binding": "ERRORS", "dataset": "para_errors_preview" }],
+    "vars": { "IS_PREVIEW": "yes" },
+    "analytics_engine_datasets": [
+      { "binding": "ERRORS", "dataset": "para_errors_preview" },
+      { "binding": "COUNTS", "dataset": "para_counts_preview" },
+    ],
     "ratelimits": [
       {
         "name": "ERROR_LIMIT",
@@ -117,6 +139,16 @@
         "name": "DATA_LIMIT",
         "namespace_id": "1021",
         "simple": { "limit": 300, "period": 60 },
+      },
+      {
+        "name": "COUNT_LIMIT",
+        "namespace_id": "1032",
+        "simple": { "limit": 30, "period": 60 },
+      },
+      {
+        "name": "COUNT_ALL_LIMIT",
+        "namespace_id": "1033",
+        "simple": { "limit": 600, "period": 60 },
       },
     ],
   },

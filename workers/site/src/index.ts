@@ -1,4 +1,7 @@
 import { servePage } from './coming-soon';
+import { keptCountChannel } from './count-channel';
+import type { CountPoint } from './count-point';
+import { countsTaken, handleCounts } from './counts';
 import type { ErrorPoint } from './error-point';
 import { errorsTaken, handleErrors } from './errors';
 import { oldAddressResponse } from './old-address';
@@ -8,16 +11,16 @@ import type { BoardBucket } from './signboards';
 import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
 import { reportChannelOf } from '../../../src/shared/config/report-channel';
-import { isOverLimit, tooManyRequests } from '../../tiles/src/rate-limit';
+import { callerKey, isOverLimit, tooManyRequests } from '../../tiles/src/rate-limit';
 import type { RateLimit } from '../../tiles/src/rate-limit';
 
 /**
  * The site's Worker, `para`. wrangler.jsonc sends every address here first (run_worker_first):
- * /api/report is the route report, /api/errors the pages' error reports (errors.ts), /app/ redirects
- * to the map, the old address's pages redirect to para.ph (old-address.ts), /data/ has a limit for
- * each address (workers/tiles/src/rate-limit.ts), the signboards are read
- * from R2 (signboards.ts), and any other address is the built file, with Coming soon in the map's
- * place on the production site (coming-soon.ts).
+ * /api/report is the route report, /api/errors the pages' error reports (errors.ts), /api/counts the
+ * anonymous usage counts (counts.ts), /app/ redirects to the map, the old address's pages redirect to
+ * para.ph (old-address.ts), /data/ has a limit for each address (workers/tiles/src/rate-limit.ts),
+ * the signboards are read from R2 (signboards.ts), and any other address is the built file, with
+ * Coming soon in the map's place on the production site (coming-soon.ts).
  */
 
 /** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
@@ -30,6 +33,12 @@ interface Env {
   ERRORS?: { writeDataPoint: (point: ErrorPoint) => void };
   ERROR_LIMIT?: RateLimit;
   ERROR_ALL_LIMIT?: RateLimit;
+  /** The usage counts' dataset and limits, in the same way. Any absent, none is kept. */
+  COUNTS?: { writeDataPoint: (point: CountPoint) => void };
+  COUNT_LIMIT?: RateLimit;
+  COUNT_ALL_LIMIT?: RateLimit;
+  /** 'yes' on staging and every Preview (wrangler.jsonc, `previews`). Absent on production. */
+  IS_PREVIEW?: string;
   /** The published signboards' R2 bucket (wrangler.jsonc). Absent, boards come from dist/ alone. */
   SIGNBOARDS?: BoardBucket;
   /**
@@ -89,6 +98,18 @@ async function answerErrorReports(request: Request, env: Env): Promise<Response>
   });
 }
 
+async function answerUsageCounts(request: Request, env: Env): Promise<Response> {
+  const { COUNTS: dataset, COUNT_LIMIT: senderLimit, COUNT_ALL_LIMIT: allLimit } = env;
+  if (!dataset || !senderLimit || !allLimit) return countsTaken();
+  return handleCounts(request, {
+    channelOf: (hostname) => keptCountChannel(hostname, env.IS_PREVIEW === 'yes'),
+    isAllowed: async () => (await senderLimit.limit({ key: callerKey(request) })).success,
+    isAllAllowed: async () => (await allLimit.limit({ key: 'all' })).success,
+    now: Date.now,
+    write: (point) => dataset.writeDataPoint(point),
+  });
+}
+
 async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
@@ -103,6 +124,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
   }
   if (!pathname.startsWith('/api/')) return servePage(request, env.ASSETS);
   if (pathname === '/api/errors') return answerErrorReports(request, env);
+  if (pathname === '/api/counts') return answerUsageCounts(request, env);
   if (pathname !== '/api/report') return notFound();
   const { REPORT_DB: database, TURNSTILE_SECRET_KEY: turnstileSecret } = env;
   if (!database || !turnstileSecret) return unavailable();
