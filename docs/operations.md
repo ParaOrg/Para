@@ -75,8 +75,8 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 ### The street map is blank but routes show (the tiles)
 
 - **You'd see:** the routes and hotspots, on an empty background.
-- **First check:** `https://tiles.para.ph/health` (`workers/tiles/README.md`). A `503` means no `tiles/current.json` in the bucket. An error page or `429` means the rate rule.
-- **Fix:** the rate rule: wait, or raise its limit in the zone's Security rules. A broken build: see "The tiles build failed". In an emergency, go back to OpenFreeMap: remove `VITE_BASEMAP_HOST` from `.env.production` and release (ADR 0007).
+- **First check:** `https://tiles.para.ph/health` (`workers/tiles/README.md`). A `503` means no `tiles/current.json` in the bucket. A `429` means the Worker's rate limit, for the address you ask from.
+- **Fix:** the rate limit: wait a minute, or raise it ("A commuter or a script is being refused (429)"). A broken build: see "The tiles build failed". In an emergency, go back to OpenFreeMap: remove `VITE_BASEMAP_HOST` from `.env.production` and release (ADR 0007).
 
 ### The published map is stale
 
@@ -172,6 +172,15 @@ Planned: it applies once `/api/errors` is live and the owner has made the rule (
 - **You'd see:** a jump in the `para` Worker's requests, or many error alarms at once.
 - **First check:** Cloudflare → Workers & Pages → `para` → Metrics, and the requests to `/api/errors` in the `para.ph` zone's analytics.
 - **Fix:** Cloudflare → `para.ph` → Security → WAF → Custom rules → turn on "Stop error reports". It blocks `/api/errors` at the edge, before the Worker runs; the pages drop what they can't send and carry on. It doesn't cover the `workers.dev` addresses. Turn it off once the fix is out.
+
+### A commuter or a script is being refused (429)
+
+- **You'd see:** on a phone, routes that stay rough or a street map with holes that fill in after a minute; a script that gets "Too many requests"; or many 429s in the count below.
+- **What it is:** one address asked for more than its share in a minute: 300 files under `para.ph/data/` (`DATA_LIMIT`, `wrangler.jsonc`) or 600 from `tiles.para.ph` (`TILES_LIMIT`, `workers/tiles/wrangler.jsonc`). Why those numbers: the two Workers' READMEs.
+- **Read the 429 count:** Cloudflare → Workers & Pages → `para` or `para-tiles` → Metrics → "Responses by status code", up to 32 days back. To see 429s alone, filter on `httpResponseStatus`. `para`'s count has the route report's and the error reports' 429s in it too. Nothing records who was refused.
+- **Is it a crowd or one caller?** A few 429s at rush hour, on busy days, are a crowd behind one mobile network's address: raise the limit. Thousands in an hour with no more people than usual are one caller: the limit is doing its work.
+- **Change a limit:** edit `simple.limit` beside the name, in the main block and in `previews`, by a pull request into `staging`; it is live when `main` is released. Leave `period` at 60, which the answer's `Retry-After` says, and `namespace_id` as it is. To take a limit off, remove its entry: with none, everything is served. Cloudflare's dashboard doesn't list these limits and can't change them.
+- **Against a flood that should never reach the Workers** (refused requests are billed as Worker requests too): a WAF custom rule on the `para.ph` zone that blocks the address or its network. Not Bot Fight Mode: it would challenge the Android and iPhone apps.
 
 ## The restore rehearsal
 

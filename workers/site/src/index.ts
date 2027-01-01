@@ -8,24 +8,24 @@ import type { BoardBucket } from './signboards';
 import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
 import { reportChannelOf } from '../../../src/shared/config/report-channel';
+import { isOverLimit, tooManyRequests } from '../../tiles/src/rate-limit';
+import type { RateLimit } from '../../tiles/src/rate-limit';
 
 /**
  * The site's Worker, `para`. wrangler.jsonc sends every address here first (run_worker_first):
  * /api/report is the route report, /api/errors the pages' error reports (errors.ts), /app/ redirects
- * to the map, the old address's pages redirect to para.ph (old-address.ts), the signboards are read
+ * to the map, the old address's pages redirect to para.ph (old-address.ts), /data/ has a limit for
+ * each address (workers/tiles/src/rate-limit.ts), the signboards are read
  * from R2 (signboards.ts), and any other address is the built file, with Coming soon in the map's
  * place on the production site (coming-soon.ts).
  */
-
-/** A Workers Rate Limiting binding (wrangler.jsonc, `ratelimits`). */
-interface RateLimit {
-  limit: (options: { key: string }) => Promise<{ success: boolean }>;
-}
 
 /** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
 interface Env {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
   REPORT_LIMIT: RateLimit;
+  /** One address's requests a minute under /data/. Absent, there is no limit. */
+  DATA_LIMIT?: RateLimit;
   /** The error reports' dataset and limits, one sender's and everyone's. Any absent, none is kept. */
   ERRORS?: { writeDataPoint: (point: ErrorPoint) => void };
   ERROR_LIMIT?: RateLimit;
@@ -45,6 +45,9 @@ interface Env {
 interface Hyperdrive {
   connectionString: string;
 }
+
+/** The published map's files: the index, the lines, the signboards, the areas, the landmarks. */
+const DATA_PATH = '/data/';
 
 interface ExecutionContext {
   waitUntil: (promise: Promise<unknown>) => void;
@@ -92,6 +95,9 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
   const oldAddress = oldAddressResponse(request, isRetiredDownloadPage(pathname));
   if (oldAddress) return oldAddress;
   if (isRetiredDownloadPage(pathname)) return Response.redirect(new URL('/', url).toString(), 302);
+  if (pathname.startsWith(DATA_PATH) && (await isOverLimit(env.DATA_LIMIT, request))) {
+    return tooManyRequests();
+  }
   if (pathname.startsWith(SIGNBOARDS_PATH)) {
     return handleSignboard(request, env.ASSETS, env.SIGNBOARDS);
   }

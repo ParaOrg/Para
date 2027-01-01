@@ -57,6 +57,13 @@
   // logged. Error reports have two limits: 60 requests a minute from one
   // address, since many phones share one, and 120 a minute from everyone at
   // each Cloudflare location. 1002 to 1004 are kept for the route votes.
+  // DATA_LIMIT is one address's requests a minute under /data/, the published
+  // map; past it, 429 (workers/tiles/src/rate-limit.ts). Generous on purpose,
+  // for the same shared addresses: a phone asks for 3 to open the map, about
+  // 15 in a busy minute, and up to 40 opening the biggest hub
+  // (workers/site/README.md, The limit on /data/). 1022 and 1023 are the
+  // tiles Worker's (workers/tiles/wrangler.jsonc): a namespace is counted
+  // across the account's Workers.
   "ratelimits": [
     {
       "name": "REPORT_LIMIT",
@@ -72,6 +79,11 @@
       "name": "ERROR_ALL_LIMIT",
       "namespace_id": "1011",
       "simple": { "limit": 120, "period": 60 },
+    },
+    {
+      "name": "DATA_LIMIT",
+      "namespace_id": "1020",
+      "simple": { "limit": 300, "period": 60 },
     },
   ],
   // The published signboards, uploaded by the publish. A deploy fails if the
@@ -100,6 +112,11 @@
         "name": "ERROR_ALL_LIMIT",
         "namespace_id": "1013",
         "simple": { "limit": 120, "period": 60 },
+      },
+      {
+        "name": "DATA_LIMIT",
+        "namespace_id": "1021",
+        "simple": { "limit": 300, "period": 60 },
       },
     ],
   },

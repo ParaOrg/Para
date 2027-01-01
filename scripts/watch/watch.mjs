@@ -60,7 +60,7 @@ const checks = [
   {
     key: 'tiles',
     title: 'Alert: the map tiles are not loading',
-    hint: `Open ${TILES}/health. A 503 means the bucket has no current.json; a 429 or 1027 error means the Worker's daily limit was reached; anything else, check the para-tiles Worker's logs in Cloudflare.`,
+    hint: `Open ${TILES}/health. A 503 means the bucket has no current.json; a 429 means this address passed the Worker's rate limit (workers/tiles/README.md); anything else, check the para-tiles Worker's logs in Cloudflare.`,
     runbook: runbookLink('the-street-map-is-blank-but-routes-show-the-tiles'),
     run: tilesCheck(fetch, tiles),
     isSkipped: !shouldCheckTiles,

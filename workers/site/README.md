@@ -92,6 +92,32 @@ Worker (a zone rule redirects it today), in any case and with a trailing dot (`s
 the pull request that added `src/old-address.ts`: the 302s were never stored, so the old address serves
 everything again at once.
 
+## The limit on /data/
+
+One address may ask for 300 files a minute under `/data/`, the published map: the index, the lines, the signboards, the areas, the landmarks and the rest (`DATA_LIMIT` in `wrangler.jsonc`, `workers/tiles/src/rate-limit.ts`, which the tiles Worker shares). Past it the answer is a **429** with `Retry-After: 60`, `Cache-Control: no-store` and one line of text, before any file or the signboards' bucket is read.
+
+- **What it is for:** keeping one caller from loading the site's files and the bucket hard enough to slow Para or add to its bill. It doesn't keep the data from being copied: the map is public under the ODbL, and at 300 a minute the whole of it can be read in minutes. A refused request is still a Worker request, and is billed as one; only a WAF rule on the zone stops a request before the Worker.
+- **Pages, scripts and `/api/` are not counted.**
+- **Who is one caller:** an IPv4 address, or the first half (the /64) of an IPv6 one, which is what one phone or server holds. It is handed to Cloudflare's limiter, in memory, and never stored or logged (Q196).
+- **It is approximate.** Cloudflare counts at each of its locations apart, and a little late, so a burst may pass the number before it is refused.
+- **If the binding is missing or the limiter fails, everything is served.**
+- **Staging and every Preview** have the same number in a namespace of their own (`1021`), so a 429 can be seen there before a release and never uses up production's.
+
+**Why 300.** Measured on 2027-01-01 with a build of the public map on an emulated phone, counting what reached the server:
+
+| What a phone does | Requests under `/data/` |
+| --- | --- |
+| Opens the map for the first time | 3 |
+| Opens it again | 2 |
+| Six taps on routes and hotspots in 13 seconds | 12 |
+| Zooms to the street and pans for 42 seconds | 13 |
+| Opens the biggest hub there is (21 directions, 4 signboards; counted from the index) | 25 |
+| Opens the hub with the most signboards (14 directions, 19 signboards; counted from the index) | 33 |
+
+Philippine mobile networks put many phones behind one address, so the number is for a crowd: 300 is 100 first visits, or about 10 phones each opening a big hub, in the same minute from one address. 120 would be 4 such phones. It should rise as routes are added, since a hub then lists more of them.
+
+**To change it,** or to read how often it answers 429: `docs/operations.md`, "A commuter or a script is being refused (429)".
+
 ## /data/signboards/*
 
 The signboards the commuter's card shows (`src/features/routes/cards/trip-facts.ts`, `publishedSignboard`),
@@ -243,7 +269,7 @@ From the repo root:
   `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs`,
   `site-old-address-test.mjs`, `site-retiring-contribute-worker-test.mjs`, `report-database-tls-test.mjs`,
   `errors-worker-test.mjs`, `error-scrub-test.mjs`, `error-stack-test.mjs`, `error-fingerprint-test.mjs`,
-  `browser-family-test.mjs` and `report-channel-test.mjs`;
+  `browser-family-test.mjs`, `report-channel-test.mjs` and `rate-limit-test.mjs`;
 - `npm run lint` and `npm run format:check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.

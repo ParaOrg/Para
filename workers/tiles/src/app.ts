@@ -11,6 +11,7 @@ import { answerConditional, etagMatches, notModified, text, withCors } from './h
 import { STAGING_KEY, STYLE_NAMES, styleKey } from './keys';
 import type { StyleName } from './keys';
 import { isValidTile } from './pmtiles';
+import { isOverLimit, tooManyRequests } from './rate-limit';
 import { rewriteStyle } from './styles';
 import { isBody } from './types';
 import type { Env, ExecutionContext, WorkerResponseInit } from './types';
@@ -196,6 +197,8 @@ export function createApp() {
     if (request.method === 'OPTIONS') return withCors(new Response(null, { status: 204 }), origin);
     if (request.method !== 'GET' && request.method !== 'HEAD')
       return text(405, 'Method not allowed.');
+    // With the CORS headers, or the map could not tell it from a lost connection.
+    if (await isOverLimit(env.TILES_LIMIT, request)) return withCors(tooManyRequests(), origin);
     try {
       return withCors(answerConditional(request, await route(request, env, ctx)), origin);
     } catch (error) {
