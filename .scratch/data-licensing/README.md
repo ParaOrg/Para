@@ -78,8 +78,9 @@ The ODbL rows name OSM's contributors as their authors, the Overture rows the Ov
 | `contribution`, `point_batch`, `hinto`, `contribution_use` | Recorded rides and what was drawn from them. Never public (ADR 0004) | Contributors | **Unclear.** The same README sentence could be read to cover them |
 | `contributor`, `contributor_consent`, `editor_name`, `waitlist` (emails; its removal is written, not applied), and the `private` tables | People | – | Personal data, not for licensing |
 | `signboard`, `signboard_stop` | The signboard library | Editors | **Unclear**, as above |
+| Commuters' route reports, sent to a `report` schema (`workers/site/src/submit.ts:19`). Its migration is not in the repository, so what is kept is **Unknown** | A kind of problem and a free-text note | Commuters | **Unclear**, as above |
 | The weekly backup, encrypted, in R2 | Most of the tables above, but not `editor_name`, and **not `osm_route_link`**, the only record of which routes came from OSM (`.github/workflows/backup.yml:187-198`) | – | Not published |
-| The old app's backup file | The repository says it is dated 2026-10-30, that only route data was taken from it, and that it is never committed (`.scratch/old-para-routes/spec.md:16-19`). It holds personal data, per this task's brief. It was not opened for this | – | Not published |
+| The old app's backup file | The repository says it is dated 2026-10-30, that only route data was taken from it, and that it is never committed (`.scratch/old-para-routes/spec.md:16-19`). The instructions for this research say it holds personal data. It was not opened for this | – | Not published |
 
 Test files hold small copies of OSM data too (`tests/unit/fixtures/street-walk/`, `tests/e2e/fixtures/basemap/`, `tests/e2e/fixtures/osrm/`, `tests/e2e/fixtures/frozen-map.json.gz`).
 
@@ -215,7 +216,7 @@ The studio's sign-in shows no terms, and none are in the repository. ADR 0003 me
 
 - **People who sent code or route reports through GitHub:** "The repo has no separate contributor agreement, so please only send work that is yours to give" (`CONTRIBUTING.md:158-159`). The route report form states no licence (`.github/ISSUE_TEMPLATE/wrong-or-missing-route.yml`).
 - **The old app's community:** no terms in the repository.
-- **Commuters' route reports** from the map (`src/features/routes/model/route-report-schema.ts`): a kind of problem and an optional note, with nothing about the person. Where they are kept is not in the schema snapshot. No licence is mentioned.
+- **Commuters' route reports** from the map (`src/features/routes/model/route-report-schema.ts`): a kind of problem and an optional note. They ask for nothing about the person, though the note is free text. No licence is mentioned.
 - **The credit** is "© Para **contributors**", not one owner, and the map's credits say the routes are "drawn by Para's riders" (`src/features/routes/map/map-attribution.ts:41`), while in the code editors draw them. Changing a licence usually needs the rights holders to agree.
 
 ## 4. Other sources
@@ -263,7 +264,7 @@ None is recommended here. Each needs the lawyer's answers first.
 ### Option A: keep everything under the ODbL
 
 - **Needs:** little change. Say what the README means for the Overture files, the old Para routes and the recordings. Write contributor and editor terms so that the ODbL grant is clear.
-- **Costs:** anyone may reuse the data, in business too. `PLAN.md:3114-3116` calls it "incompatible with exclusive data licensing later".
+- **Costs:** anyone may reuse the data, in business too. `PLAN.md:3114-3116` adds that OSM's share-alike, if it reaches the route database, is "incompatible with exclusive data licensing later". That holds for the OSM-based lines under Option B too.
 - **Gives:** credit, and share-alike against a competitor who publishes a changed copy.
 - **Can't:** stop commercial use. The ODbL allows it.
 
