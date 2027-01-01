@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   CATCH_UP_MS,
   cameraGap,
+  framedAbove,
   heightOutOfFit,
   leftToCatchUp,
   middleInSight,
@@ -35,15 +36,21 @@ test('a sheet let down before the padding has caught up asks for none below zero
   assert.equal(withGap(camera(100, 100, [121, 14.5], 14), gap, 1).padding, 0);
 });
 
-test('a trip is fitted above the sheet up to 55% of the map, and only slides above that', () => {
+test('a trip is fitted above the sheet up to 70% of the map, and only slides above that', () => {
   assert.equal(heightOutOfFit(H, 100, 0), 100 + 96);
-  assert.ok(heightOutOfFit(H, 300, 0) < heightOutOfFit(H, 400, 0));
-  const held = heightOutOfFit(H, H * 0.55, 0);
-  assert.equal(heightOutOfFit(H, 600, 0), held);
+  assert.equal(heightOutOfFit(H, 500, 0), 500 + 96);
+  const held = heightOutOfFit(H, H * 0.7, 0);
+  assert.equal(heightOutOfFit(H, 700, 0), held);
   assert.equal(heightOutOfFit(H, 820, 0), held);
 });
 
 test('a trip framed above a higher sheet keeps that framing, so taking hold moves nothing', () => {
-  assert.equal(heightOutOfFit(H, 600, 600), 600 + 96);
-  assert.equal(heightOutOfFit(H, 700, 600), 600 + 96);
+  const framed = framedAbove(H, 680);
+  assert.equal(framed, 680);
+  assert.equal(heightOutOfFit(H, 680, framed), 680 + 96);
+  assert.equal(heightOutOfFit(H, 820, framed), 680 + 96);
+});
+
+test('with only a strip left a trip is framed as above a sheet at 70%, to be there as it comes down', () => {
+  assert.equal(framedAbove(H, 820), 0);
 });

@@ -1,4 +1,3 @@
-import { FRAMED_SHARE } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { FIT_MARGIN_PX, FIT_ROOM_MIN_PX } from './sheet-room';
@@ -51,13 +50,25 @@ export function withGap(camera: SheetCamera, gap: SheetCamera, left: number): Sh
 export const middleInSight = (mapPx: number, above: number): number =>
   Math.max(0, mapPx - above) / 2;
 
+/** The least map above the sheet a trip is fitted whole into: FIT_ROOM_MIN_PX and its margins. */
+const TRIP_ROOM_PX = FIT_ROOM_MIN_PX + 2 * FIT_MARGIN_PX;
+/**
+ * The highest sheet, as a share of the map, a trip is fitted afresh above. Past it the trip only
+ * slides: smaller still, a long one would need more map below the strip than the page's map has.
+ */
+const TRIP_FITTED_SHARE = 0.7;
+
+/** The sheet a trip is framed above, pressed for with it at `above`: 0 where too little map is left. */
+export const framedAbove = (mapPx: number, above: number): number =>
+  mapPx - above >= TRIP_ROOM_PX ? above : 0;
+
 /**
  * What a trip taken in whole gives up of the map's height as the sheet stands at `above`: the
- * sheet, and the margins a fit keeps. Above FRAMED_SHARE, or above where it was framed if that was
- * higher, the trip stays the size it was there and only slides: the strip left is too thin for one.
+ * sheet, and the margins a fit keeps. Past TRIP_FITTED_SHARE, or past where it was framed (`framed`)
+ * if that was higher, it stays the size it was there.
  */
-export function heightOutOfFit(mapPx: number, above: number, framedAbove: number): number {
-  const sheet = Math.min(above, Math.max(framedAbove, mapPx * FRAMED_SHARE));
+export function heightOutOfFit(mapPx: number, above: number, framed: number): number {
+  const sheet = Math.min(above, Math.max(framed, mapPx * TRIP_FITTED_SHARE));
   const margin = Math.max(0, Math.min(FIT_MARGIN_PX, (mapPx - sheet - FIT_ROOM_MIN_PX) / 2));
   return sheet + 2 * margin;
 }

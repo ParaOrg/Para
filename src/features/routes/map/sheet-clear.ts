@@ -1,6 +1,7 @@
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import { prefersReducedMotion } from '@/shared/utils/motion';
 
+import { framedAbove, heightOutOfFit } from './sheet-follow-camera';
 import { clearOfDock, framedAt, roomBeside, showsAt, type Room } from './sheet-room';
 
 /** Whether the map follows its sheet (sheet-follow.ts), which marks its container so. */
@@ -27,22 +28,22 @@ export function clearOfSheet(
   return clearOfDock(map, dock, isHeld && !prefersReducedMotion() ? undefined : snap);
 }
 
-/** The room a trip taken in whole is fitted with, and the height of sheet that leaves it. */
+/** The room a trip taken in whole is fitted with, and the height of sheet it is framed above. */
 interface FitRoom {
   room: Room;
   abovePx: number;
 }
 
 /**
- * roomBeside, for the map that follows its sheet too: where the sheet stands higher than the trip
- * is framed above (full height), the trip keeps that size and sits in the middle of the strip left,
- * which the map brings down with the sheet.
+ * roomBeside, for the map that follows its sheet too: there the trip is fitted as the sheet's own
+ * moves fit it (heightOutOfFit), in the middle of whatever map is in sight above the sheet.
  */
 export function roomToFit(map: HTMLElement, dock: HTMLElement | null, snap: Snap): FitRoom {
   const room = roomBeside(map, dock, snap);
   const isBeside = !dock || dock.hidden || dock.offsetWidth < map.clientWidth;
   if (isBeside || !followsSheet(map)) return { room, abovePx: 0 };
-  const abovePx = room.bottom - room.top;
-  const lift = (showsAt(dock, snap) - abovePx) / 2;
-  return { room: { ...room, top: room.top - lift, bottom: room.bottom + lift }, abovePx };
+  const above = showsAt(dock, snap);
+  const abovePx = framedAbove(map.clientHeight, above);
+  const out = heightOutOfFit(map.clientHeight, above, abovePx);
+  return { room: { ...room, top: (out - above) / 2, bottom: (out + above) / 2 }, abovePx };
 }

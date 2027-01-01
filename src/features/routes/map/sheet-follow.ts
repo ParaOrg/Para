@@ -55,6 +55,18 @@ export function followSheet(map: MapLibreMap): void {
     return left === 0;
   };
 
+  /**
+   * After a card gave way to another: the padding the last one left brought to this one's height,
+   * so a tilt or a key's zoom turns about the middle in sight. On a flat map nothing on screen
+   * moves for it; a tilted one would, and waits for its sheet to.
+   */
+  const restOnPadding = (covered: number) => {
+    const padding = paddingOf(map).bottom;
+    if (padding === 0 || Math.abs(padding - covered) < 1) return;
+    if (map.getPitch() !== 0 || map.isMoving()) return;
+    moveToSheet(map, { ...cameraNow(map, covered), padding: covered });
+  };
+
   function step() {
     frame = 0;
     if (!placed?.sheet.isConnected || placed.sheet.hidden) {
@@ -79,6 +91,7 @@ export function followSheet(map: MapLibreMap): void {
     else if (isAtRest) {
       catchUp = null;
       isHandOn = false;
+      restOnPadding(covered);
     }
   }
 

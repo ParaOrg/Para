@@ -818,11 +818,12 @@ const buttonTap = async (locator, done, more = async () => '') => {
 /** A finger's tap on `locator`, for a check that a click with no touch before it would pass by mistake: buttonTap's. */
 const touchTap = (locator, done) => buttonTap(locator, done);
 
-/** Where the camera is: its centre and zoom. */
+/** Where the camera is: the point in the map's own middle, whatever its padding, and its zoom. */
 const camNow = () =>
   page.evaluate(() => {
     const m = window.__map;
-    const c = m.getCenter();
+    const { clientWidth, clientHeight } = m.getContainer();
+    const c = m.unproject([clientWidth / 2, clientHeight / 2]);
     return { lng: c.lng, lat: c.lat, zoom: m.getZoom() };
   });
 /**
