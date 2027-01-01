@@ -5,8 +5,8 @@ import type { LngLat } from '@/shared/utils/geo';
 import { prefersReducedMotion } from '@/shared/utils/motion';
 
 import { paddingOf } from './camera-padding';
-import { lookAtCommuter, lookAtTrip, tripInView } from './camera-subject';
-import { openedSheets, type ClosedCard } from './closed-card';
+import { ghostInView, lookAtCommuter, lookAtGhost, lookAtTrip, tripInView } from './camera-subject';
+import { isCard, openedSheets, type ClosedCard } from './closed-card';
 import { cameraAbove, cameraNow, coveredBy, moveToSheet, restOnPadding } from './sheet-camera';
 import { cameraGap, givenBack, leftToCatchUp, withGap } from './sheet-follow-camera';
 import { isCommuterMove, isSheetMove } from './sheet-move';
@@ -36,8 +36,7 @@ export function followSheet(map: MapLibreMap): void {
   let closed: ClosedCard | null = null;
   let isHandOn = false;
   let isFlying = false;
-  // The point kept in the middle, through one move of the sheet after another.
-  let kept: LngLat | null = null;
+  let kept: LngLat | null = null; // In the middle, through one move of the sheet after another.
   let catchUp: { since: number; gap: ReturnType<typeof cameraGap> } | null = null;
   let frame = 0;
 
@@ -48,7 +47,8 @@ export function followSheet(map: MapLibreMap): void {
   /** The camera moved to stand clear of `covered` px of sheet; whether it has caught up with it. */
   const follow = (covered: number): boolean => {
     const now = cameraNow(map, above);
-    kept ??= now.center;
+    const ghost = placed && !isCard(placed.sheet) ? ghostInView(map) : null;
+    kept ??= ghost ?? now.center;
     const trip = closed ? closed.trip : tripInView(map);
     const wanted = cameraAbove(map, covered, { trip, kept });
     catchUp ??= { since: performance.now(), gap: cameraGap(now, wanted) };
@@ -98,10 +98,10 @@ export function followSheet(map: MapLibreMap): void {
   const handleSheetMoved = () => {
     const was = placed?.sheet;
     placed = sheetLastPlaced(host);
-    if (placed?.sheet !== was) {
+    if (placed && placed.sheet !== was) {
       // A flight under way is where the camera goes, whatever closed.
-      const isLeft = was && !isFlying;
-      closed = isLeft ? opened.closed(was, { from: above, trip: tripInView(map) }) : null;
+      const left = { from: above, trip: tripInView(map) };
+      closed = was && !isFlying ? opened.closed(was, placed.sheet, left) : null;
       hasRested = false;
       catchUp = null;
       kept = null;
@@ -125,6 +125,7 @@ export function followSheet(map: MapLibreMap): void {
     letGo();
     lookAtTrip(map, null);
     lookAtCommuter(map, null);
+    lookAtGhost(map, null);
   };
   const handleMoveEnd = (event: object) => {
     isFlying &&= isSheetMove(event);

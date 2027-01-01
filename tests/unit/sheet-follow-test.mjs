@@ -2,7 +2,7 @@
 // it, and how a trip taken in whole is fitted above it (sheet-follow-camera.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lookAtTrip } from '../../src/features/routes/map/camera-subject.ts';
+import { lookAtGhost, lookAtTrip } from '../../src/features/routes/map/camera-subject.ts';
 import { followSheet } from '../../src/features/routes/map/sheet-follow.ts';
 import {
   CATCH_UP_MS,
@@ -78,6 +78,8 @@ test('a card that closes gives the map back as it found it', () => {
 
 /** The explore cards, which carry no `data-snap`. */
 const EXPLORE = {};
+/** The routes near, resting on the map. */
+const NEAR = { snap: 'free', resting: '' };
 
 /**
  * A phone's map that follows its sheet, in a world of pixels: a flat stand-in for MapLibre, its
@@ -241,18 +243,43 @@ test('a card opening over the explore cards, lowered before, moves nothing', (t)
   assert.equal(top(), was);
 });
 
-test('a place flown to from the raised search stays where the flight put it', (t) => {
-  const { map, sheet, place, top } = phone(t);
-  const explore = sheet(300, EXPLORE);
-  place(explore, 300);
-  place(explore, 788);
-  map.fire('movestart', { appMove: true });
-  explore.isConnected = false;
+test('a card that leaves for another that opens moves nothing, lowered before or not', (t) => {
+  const { sheet, place, top } = phone(t);
+  const list = sheet(422);
+  place(list, 422);
+  place(list, 80);
   const was = top();
-  place(sheet(422), 422);
-  map.fire('moveend', { appMove: true });
+  list.isConnected = false;
   place(sheet(422), 422);
   assert.equal(top(), was);
+});
+
+test('a flight under way wins over the card that closes: its place stays where it landed', (t) => {
+  const { map, sheet, place, top } = phone(t);
+  const near = sheet(422, NEAR);
+  place(near, 422);
+  const card = sheet(422);
+  place(card, 422);
+  place(card, 788);
+  const was = top();
+  map.fire('movestart', { appMove: true });
+  card.isConnected = false;
+  place(near, 422);
+  map.fire('moveend', { appMove: true });
+  place(near, 422);
+  assert.equal(top(), was);
+});
+
+test('the ghost’s point, off the middle as the routes near came in, is the one kept there', (t) => {
+  const { map, view, sheet, place } = phone(t);
+  const explore = sheet(80, EXPLORE);
+  place(explore, 80);
+  lookAtGhost(map, [0, 1000 - 40]);
+  explore.isConnected = false;
+  const near = sheet(422, NEAR);
+  place(near, 422);
+  place(near, 432, true);
+  assert.equal(view.centre, 960);
 });
 
 test('the routes near coming in the explore cards’ place tell the ghost of no move', (t) => {
@@ -263,6 +290,6 @@ test('the routes near coming in the explore cards’ place tell the ghost of no 
   const seen = [];
   map.on('movestart', (e) => seen.push(e.sheetMiddleY));
   explore.isConnected = false;
-  place(sheet(422, { snap: 'free', resting: '' }), 422);
+  place(sheet(422, NEAR), 422);
   assert.deepEqual(seen, [null]);
 });
