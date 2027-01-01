@@ -15,6 +15,7 @@ import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Direction } from '@/features/routes/model/routes';
 
 import { useLeftTrips, useTripBehind } from './trip-behind';
+import { useTripCount } from './usage-counts/use-trip-count';
 import { useSearchPick } from './use-search-pick';
 
 /** What an open trip goes back to: the card kept behind it, Go here, the routes near, or the map. */
@@ -70,6 +71,7 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
   const isPlaceBehind = hotspots.selected !== null;
   const leftTrips = useLeftTrips(saved.selected, hotspots.selected);
   const { isTripBehind } = leftTrips;
+  const onTripDrawn = useTripCount(saved.selected, leftTrips.left);
   const placeOverTrip = isTripBehind ? { close: options.hush(leftTrips.goBack) } : null;
   const { way } = searchPick;
   const isOverGoHere = way !== null && isTripOpen;
@@ -124,6 +126,8 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
     backToTrip: options.hush(backToTrip),
     closePlace: options.hush(backToTrip) ?? routeCards.closePlace,
     leaveTrip: options.hush(hasCardBehind ? backFromTrip : null) ?? closeAll,
+    /** For the trip's card to say its body is drawn (useTripCount). */
+    onTripDrawn,
     /** Null with no trip open. */
     backsTo: isTripOpen ? tripBacksTo : null,
     searchPick: {

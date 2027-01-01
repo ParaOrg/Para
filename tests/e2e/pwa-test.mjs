@@ -14,6 +14,8 @@
 //     once they can be
 //   - back online the notice goes; a changed worker (a deploy) is offered as
 //     "Update Para!" and waits until tapped
+//   - the usage counts: a visit's one note, and none once turned off or refused by the browser
+//     (lib/usage-counts.mjs)
 //   - housekeeping: no page errors, no request to the database
 //
 // A build made for a basemap host other than OpenFreeMap (VITE_BASEMAP_HOST, read off the built
@@ -28,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { until } from './lib/harness.mjs';
 import { checkPolicies, watchPolicies } from './lib/policy.mjs';
 import { serveBasemapOverHttps } from './lib/stand-ins.mjs';
+import { checkUsageCounts } from './lib/usage-counts.mjs';
 import { OPENFREEMAP_HOST, builtBasemapHost, startOwnTilesStandIn } from './own-tiles-stand-in.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -251,6 +254,9 @@ try {
     check('/studio/ registers no service worker', studio.registrations === 0 && !studio.controlled);
     await ctx.close();
   }
+
+  // ------------------------------------------------------- the usage counts
+  await checkUsageCounts(check, browser, { phone, base, basemapHost, mapLoad, openSomeTrip });
 
   // ---------------------------------------------- the map: online, then off
   const ctx = await browser.newContext(phone);

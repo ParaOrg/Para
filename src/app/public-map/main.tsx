@@ -15,6 +15,7 @@ import { PageErrorScreen } from '@/shared/ui/page-error-screen';
 
 import { addressForAuthResult } from './auth-forward';
 import { PublicMapWithTabs } from './public-map-with-tabs.tsx';
+import { startUsageCounts } from './usage-counts/usage-counts';
 
 /** The line under the error screen's heading: a stand-in until the owner writes it. */
 const PAGE_ERROR_DESCRIPTION = 'Check your signal, then tap Try again.';
@@ -39,6 +40,7 @@ if (forwardTo) {
   // With no signal, the map file the worker kept from an earlier visit (fetch-index.ts).
   setMapFileStore(cacheStorageMapFiles);
   listenForInstallOffer();
+  startUsageCounts();
   const root = document.getElementById('root');
   if (!root) throw new Error('index.html has no #root to draw the map into');
   createRoot(root).render(

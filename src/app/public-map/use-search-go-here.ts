@@ -27,7 +27,7 @@ interface SearchGoHereInputs {
 export function useSearchGoHere({
   saved,
   hotspots,
-  routeCards: { cards, camera, searchPick, leaveTrip },
+  routeCards: { cards, camera, searchPick, leaveTrip, onTripDrawn },
   where,
   notices,
 }: SearchGoHereInputs): SearchGoHere {
@@ -84,7 +84,10 @@ export function useSearchGoHere({
       onBack: leaveTrip,
       onReplan: handleReplan,
       onClose: handleCloseWay,
-      onShown: camera.overviewButton.go,
+      onShown: () => {
+        camera.overviewButton.go();
+        onTripDrawn();
+      },
     },
   };
 }

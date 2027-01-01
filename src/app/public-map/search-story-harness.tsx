@@ -20,6 +20,8 @@ import { createWentAway } from './went-away';
 
 /** The search's raised height on a story's map, 852 high (raisedSnapOn). */
 const RAISED = 1 - 56 / 852;
+/** A story counts nothing. */
+const NOT_COUNTED = { countSearch: NOTHING, onLeave: () => NOTHING };
 const isAllowed = () => Promise.resolve(true);
 const isNotAllowed = () => Promise.resolve(false);
 
@@ -120,6 +122,7 @@ export function SearchStory({
           onCloseCards={NOTHING}
           goHere={{ ...GO_HERE, onOpen: handleGoHere, start }}
           isUnderUpdate={isUnderUpdate}
+          counter={NOT_COUNTED}
           search={search}
         />
       )}

@@ -7,6 +7,7 @@ import { TabBar, type TabBarItem } from '@/shared/ui/tab-bar';
 
 import { hasAppTabs } from './app-tabs-hosts';
 import { PublicMapApp } from './public-map-app';
+import { isInStudio } from './studio-frame';
 import { usePublicMapCredits } from './use-public-map-credits';
 
 /** Map is this page; Record and Account are the contributor page's (APP_TAB_HREF). */
@@ -22,9 +23,7 @@ const TABS: readonly TabBarItem[] = APP_TABS.map((tab) => ({
  * nor where the contributor page is unlisted (app-tabs-hosts.ts): there the map stands alone, as in
  * that panel.
  */
-const HAS_TABS =
-  hasAppTabs(window.location.hostname) &&
-  new URLSearchParams(window.location.search).get('studio-public') !== '1';
+const HAS_TABS = hasAppTabs(window.location.hostname) && !isInStudio();
 
 /**
  * The public map with the app's tabs under it. The tabs stand in a strip of their own below the
