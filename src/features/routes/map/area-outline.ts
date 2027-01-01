@@ -1,9 +1,10 @@
-import type { MapLibreMap, PaddingOptions } from 'maplibre-gl';
+import { LngLat, type MapLibreMap, type PaddingOptions } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 import type { BBox } from '@/shared/utils/geo';
 
+import { flyTo } from './flight';
 import { APP_MOVE } from './map-view';
 import { drawOnEachStyle, onceStyled } from './on-style';
 import type { AreaOutlineGeometry } from '../published/area-file-schema';
@@ -100,12 +101,15 @@ export function fitArea(
   [west, south, east, north]: BBox,
   padding: number | PaddingOptions = FIT_PADDING,
 ): void {
-  map?.fitBounds(
+  const camera = map?.cameraForBounds(
     [
       [west, south],
       [east, north],
     ],
     { padding, maxZoom: FIT_MAX_ZOOM },
-    APP_MOVE,
   );
+  // None: the padding leaves no room for it.
+  if (!map || !camera?.center || camera.zoom === undefined) return;
+  const { lng, lat } = LngLat.convert(camera.center);
+  flyTo(map, { ...camera, center: [lng, lat], zoom: camera.zoom }, APP_MOVE);
 }

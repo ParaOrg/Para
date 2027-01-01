@@ -2,6 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import type { LngLat } from '@/shared/utils/geo';
 
+import { flyTo } from './flight';
 import { APP_MOVE } from './map-view';
 
 /** How close a look at a point comes, as a box shown does (useSavedHotspots' show). */
@@ -17,7 +18,8 @@ export function lookAt(
   point: LngLat,
   offset: [number, number] = [0, 0],
 ): void {
-  map?.flyTo({ center: point, zoom: Math.max(map.getZoom(), LOOK_ZOOM), offset }, APP_MOVE);
+  if (!map) return;
+  flyTo(map, { center: point, zoom: Math.max(map.getZoom(), LOOK_ZOOM), offset }, APP_MOVE);
 }
 
 /** Where the camera is centred, for a list "near the map's centre"; null before the map loads. */
