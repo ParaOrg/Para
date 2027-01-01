@@ -31,6 +31,12 @@ test('a week is Monday to Sunday in Manila, 8 hours ahead of UTC', () => {
   assert.equal(digestWeek('2026-12-27T15:59:59Z').date, '2026-12-14', 'the next Sunday');
 });
 
+test('a digest that waits 2 days takes a week from Wednesday in Manila', () => {
+  const dateAt = (now) => digestWeek(now, { waitDays: 2 }).date;
+  assert.equal(dateAt('2026-12-22T15:59:59Z'), '2026-12-07', 'still Tuesday');
+  assert.equal(dateAt('2026-12-22T16:00:00Z'), '2026-12-14', 'Wednesday the 23rd, 00:00');
+});
+
 test('the commonest first, against the week before, with the build each was first seen in', () => {
   const rare = row({ fingerprint: 'a'.repeat(32), reports: '9', before: '0' });
   const common = row({ fingerprint: 'b'.repeat(32), reports: '10', before: '3' });

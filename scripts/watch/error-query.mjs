@@ -1,11 +1,8 @@
-// Reads the error reports out of Workers Analytics Engine, through its SQL API
-// (developers.cloudflare.com/analytics/analytics-engine/sql-api/), with a token that can only read.
-// The columns are by place, as workers/site/src/error-point.ts writes them.
+// Reads the error reports out of Workers Analytics Engine (analytics-engine.mjs). The columns
+// are by place, as workers/site/src/error-point.ts writes them.
 
-import { withRetries } from './checks.mjs';
+import { analyticsEngine } from './analytics-engine.mjs';
 import { fingerprintOf } from './error-text.mjs';
-
-const API = 'https://api.cloudflare.com/client/v4/accounts';
 
 /** Production's reports, and those of staging and the Previews, which are only ever printed. */
 const SOURCES = {
@@ -33,39 +30,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 /** The rows of a reader's query, as objects by column. */
-export function errorReader({ accountId, token, source, fetchImpl = fetch, retries }) {
+export function errorReader({ accountId, token, source, fetchImpl, retries }) {
   const { dataset, channel } = SOURCES[source];
 
-  async function post(sql) {
-    const response = await fetchImpl(
-      `${API}/${encodeURIComponent(accountId)}/analytics_engine/sql`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: `${sql}\nFORMAT JSON`,
-      },
-    );
-    if (response.status === 401 || response.status === 403) {
-      throw new Error(
-        `Cloudflare refused the read token (${response.status}): check CLOUDFLARE_ANALYTICS_TOKEN and CLOUDFLARE_ACCOUNT_ID`,
-      );
-    }
-    const text = await response.text();
-    if (!response.ok) {
-      throw new Error(
-        `Analytics Engine answered ${response.status}: ${JSON.stringify(text.slice(0, 300))}`,
-      );
-    }
-    const { data } = JSON.parse(text);
-    if (!Array.isArray(data)) throw new Error('Analytics Engine answered with no rows field');
-    return { ok: true, rows: data };
-  }
-
-  async function rowsOf(sql) {
-    const outcome = await withRetries(() => post(sql), retries);
-    if (!outcome.ok) throw new Error(outcome.answer);
-    return outcome.rows;
-  }
+  const { hasDataset, rowsOf } = analyticsEngine({ accountId, token, fetchImpl, retries });
 
   const byFingerprint = (rows) => rows.filter((row) => fingerprintOf(row.fingerprint));
   const inList = (fingerprints) =>
@@ -76,10 +44,7 @@ export function errorReader({ accountId, token, source, fetchImpl = fetch, retri
 
   return {
     /** The dataset is made by its first report: until then a query of it fails. */
-    async hasReports() {
-      const tables = await rowsOf('SHOW TABLES');
-      return tables.some((row) => Object.values(row).includes(dataset));
-    },
+    hasReports: () => hasDataset(dataset),
 
     /** Each error with `minReports` or more since `from`, with its count on each of 7 days before. */
     async frequent({ from, minReports }) {

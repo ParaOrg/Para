@@ -12,9 +12,12 @@ const DAY_MS = 24 * HOUR_MS;
 const MANILA_MS = 8 * HOUR_MS;
 const KEY = 'digest:';
 
-/** The last whole week before `now`, in milliseconds, and the date of its Monday in Manila. */
-export function digestWeek(now) {
-  const manila = Date.parse(now) + MANILA_MS;
+/**
+ * The last whole week before `now`, in milliseconds, and the date of its Monday in Manila. With
+ * `waitDays`, a week is taken only once that many days have passed since it ended.
+ */
+export function digestWeek(now, { waitDays = 0 } = {}) {
+  const manila = Date.parse(now) + MANILA_MS - waitDays * DAY_MS;
   const today = manila - (manila % DAY_MS);
   const daysSinceMonday = (new Date(today).getUTCDay() + 6) % 7;
   const monday = today - daysSinceMonday * DAY_MS;
@@ -36,6 +39,15 @@ export function digestIssues(issues, date) {
     current: digests.find(({ key }) => key === `${KEY}${date}`),
     older: digests.filter(({ key, state }) => state === 'open' && key !== `${KEY}${date}`),
   };
+}
+
+/** What closes the digests of `older` weeks, once `number` is the newest one's. */
+export function closeOlder(older, number) {
+  return older.map((issue) => ({
+    type: 'close',
+    number: issue.number,
+    comment: `The next week's digest is #${number}.`,
+  }));
 }
 
 function entry(row, index, firstBuilds) {
