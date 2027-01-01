@@ -1,9 +1,9 @@
 # 04: The website's counters
 
-Status: needs-info (02 is built; waits on the owner's design of the switch). What it sends is kept only once the privacy policy is published
+Status: built by the pull request from `claude/kpi-04-website-counters`, 2027-01-01. What it sends is kept only once the privacy policy is published
 Type: task
 Who: Opus
-Blocked by: the switch's design, in the map credits' sheet (spec, "The switch")
+Blocked by: none
 
 ## What to build
 
@@ -32,3 +32,7 @@ The public map's counts. Read `../spec.md` ("The KPIs", "The note", "The website
 - It reaches `main` at any time: production keeps nothing until the policy's switch (02) is on.
 
 ## Comments
+
+- 2027-01-01, the build: the counter is `src/app/public-map/usage-counts/`, its browser checks are in `pwa-test` (`tests/e2e/lib/usage-counts.mjs`), the one suite that runs the built page.
+- The sheet has no "Privacy policy" row yet: the component draws it, and `credits-and-whats-new.tsx` gives it the address once the page exists (a comment on launch-v1 02 says so).
+- The Preview's acceptance check is open, as 02's is: every Preview is behind a Cloudflare Access login.

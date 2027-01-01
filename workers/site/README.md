@@ -221,7 +221,7 @@ The owner's steps for it:
 ## /api/counts
 
 The anonymous usage counts the apps and the public map send (`src/counts.ts`; the plan is `.scratch/kpi/spec.md`,
-the decision ADR 0024). Nothing sends one yet. A POST of JSON, one note to a request, as `application/json` or,
+the decision ADR 0024). The public map sends them as it is left (`src/app/public-map/usage-counts/`). A POST of JSON, one note to a request, as `application/json` or,
 from `sendBeacon`, as text, checked in this order:
 
 1. **Method:** only a POST, or 405.
@@ -271,9 +271,10 @@ and never before. In it:
 
 1. In `src/shared/config/report-channel.ts`, `PRODUCTION_COUNT_CHANNEL` from `null` to `'production'`. That line is
    the whole switch. The error reports have their own, `PRODUCTION_CHANNEL`, and neither moves the other.
-2. Two tests hold it off, and fail until they say otherwise: "production keeps no usage counts while its switch is
-   off" (`tests/unit/report-channel-test.mjs`), and `para.ph` in the list of hosts that keep nothing
-   (`tests/unit/counts-worker-test.mjs`).
+2. Three tests hold it off, and fail until they say otherwise: "production keeps no usage counts while its switch is
+   off" (`tests/unit/report-channel-test.mjs`), `para.ph` in the list of hosts that keep nothing
+   (`tests/unit/counts-worker-test.mjs`), and production among the ways of being off
+   (`tests/unit/usage-counts-test.mjs`).
 3. The `para.ph` row of the table above.
 
 It takes effect when that change is released to `main`. Back to `null` and released, production keeps nothing new;

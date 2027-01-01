@@ -133,7 +133,7 @@ export function MapDataSourceSheet({
         aria-labelledby={titleId}
         tabIndex={-1}
         inert={isClosing}
-        className="map-data-source-sheet absolute inset-x-0 bottom-0 z-50 max-h-dvh overflow-y-auto rounded-t-4xl bg-surface font-sn-pro shadow-bottom-sheet-top-shadow outline-none"
+        className="map-data-source-sheet absolute inset-x-0 bottom-0 z-50 max-h-full overflow-y-auto rounded-t-4xl bg-surface font-sn-pro shadow-bottom-sheet-top-shadow outline-none"
       >
         <div className="flex items-center justify-between px-4 pt-4 pb-3">
           <h2 id={titleId} className="min-w-0 flex-1 text-lg/7 font-bold text-content-primary">

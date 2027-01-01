@@ -5,7 +5,7 @@
 // map's own cards, in its hooks: a place's card opened over a trip gives the trip back.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/card-stack-test.mjs
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { act, createElement } from 'react';
@@ -259,6 +259,7 @@ globalThis.document = {
   documentElement: container,
   body: container,
   activeElement: null,
+  readyState: 'complete',
 };
 container.ownerDocument = globalThis.document;
 /** The browser's history: the page's own entry, `before` it another page's. */
@@ -284,6 +285,8 @@ const history = {
 };
 globalThis.window = Object.assign(globalThis, {
   history,
+  // A host the usage counts count on, for what this file says of them.
+  location: { hostname: 'staging-para.para-ph-info.workers.dev' },
   addEventListener: page.addEventListener.bind(page),
   removeEventListener: page.removeEventListener.bind(page),
 });
@@ -459,6 +462,38 @@ test("everything closed at once, as a pick in search does, lets the trip behind 
   await cards.does(({ camera }) => camera.openPlace('east'));
   await cards.does((now) => now.closePlace());
   assert.equal(cards.up(), 'map', 'a card opened after has no trip behind it');
+  await cards.done();
+});
+
+test('a trip is counted as it is opened: not turned round, nor given back from behind a card', async () => {
+  const { chooseUsageCounts, startUsageCounts } =
+    await import('../../src/app/public-map/usage-counts/usage-counts.ts');
+  const notes = [];
+  startUsageCounts(() => Promise.resolve({ sendCounts: (counts) => notes.push(counts) }));
+  chooseUsageCounts('on');
+  const cards = await publicCards();
+  // Each closed well within 2 seconds, so each opening is one short trip.
+  const openings = async () => {
+    await cards.does(() => page.dispatchEvent(new Event('pagehide')));
+    return notes.at(-1).tripsShort;
+  };
+  await tripFromList(cards); // Opened, then turned round.
+  await cards.does(({ camera }) => camera.openPlace('west'));
+  assert.equal(await openings(), 1);
+  await cards.back();
+  assert.equal(cards.up(), 'trip a-back');
+  assert.equal(await openings(), 0, 'the same trip, given back');
+  await cards.does(({ camera }) => camera.openTrip(DIRECTIONS[2], 'ejeep'));
+  assert.equal(await openings(), 1, 'another route, opened from the card');
+
+  await cards.back();
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1 });
+  await cards.does(({ camera }) => camera.openTrip(DIRECTIONS[0], 'bus'));
+  await cards.does(({ onTripDrawn }) => onTripDrawn());
+  await cards.does(() => mock.timers.tick(2000));
+  mock.timers.reset();
+  await openings();
+  assert.equal(notes.at(-1).trips, 1, 'drawn, and 2 seconds on the screen');
   await cards.done();
 });
 
