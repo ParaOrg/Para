@@ -99,7 +99,8 @@ export function useSheetRelease({
   const carryDown = (speed: number) => {
     const h = sheet.current?.offsetHeight ?? 0;
     if (speed < CARRY_SPEED || h === 0) return;
-    touched();
+    // At full as it is, or as it is about to be drawn: moved by anything else since, it stays.
+    if ((touched() ?? sheet.current?.dataset.snap) !== 'full') return;
     hold();
     const heights = heightsOf(h);
     const out = glideTo(heights.full, -speed, heights, h);

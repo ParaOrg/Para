@@ -114,8 +114,12 @@ test('thrown slowly past full over a list, the list takes it on all the same', (
 
 test('the list stops softly at its end, short of its coast', () => {
   const landing = glideTo(700, 2, heights, H, 700, 100);
-  assert.equal(landing.list.px, 100);
-  near(landing.list.ms, (3 * 100) / 2);
+  near(landing.list.px, 100);
+  // A fifth of the coast's room: the sheet arrives, and the list leaves, at a fifth of the speed.
+  const [, , , y2] = bezier(landing.glide.ease);
+  const arriving = (3 * (1 - y2) * (heights.full - 700)) / landing.glide.ms;
+  near(arriving, 2 / 5, 0.01);
+  near((3 * 100) / landing.list.ms, 2 / 5);
 });
 
 test('the list’s own coast: as far as the reach, never past its end', () => {
@@ -231,6 +235,11 @@ test('a list flung to its top hands on its speed there, its cut last step left o
   // Over: what scrolls the list to its top next is not that finger's.
   scrolls(200, 50, 0);
   assert.equal(speeds.length, 1);
+});
+
+test('a pull down at full taken hold of past its first move is still one begun at full', () => {
+  const short = { low: LOW_PX, full: LOW_PX };
+  assert.equal(glideTo(LOW_PX - 40, -2, short, H, LOW_PX + 12).to, 'close');
 });
 
 test('a swipe whose list is at its top as the finger lifts hands on the same', () => {

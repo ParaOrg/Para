@@ -4,7 +4,7 @@ import { DRAG_PX } from './sheet-gesture';
 const RECENT_MS = 100;
 
 /** Still this long, a fling is over: what scrolls the list after it is something else's. */
-const OVER_MS = 200;
+const OVER_MS = 300;
 
 interface ListFling {
   /** A finger came down on the list: its own fling, if it makes one, is the next. */

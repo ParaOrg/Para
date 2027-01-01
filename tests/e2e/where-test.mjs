@@ -2433,6 +2433,23 @@ check(
     flickedUp.rest.scrolled > 100,
   `from ${toldSurface(lowOne)}; now ${toldSurface(flickedUp.rest)}`,
 );
+// A second flick before the sheet is up, as a hurried commuter does: caught, and sent on.
+await toLow(pageOne);
+const hurried = surface(pageOne).then(({ top }) => swipeList(pageOne, top + 48, -120, 0.6));
+await pageOne.waitForFunction(
+  () =>
+    document.querySelector('[data-testid="near"]:not([hidden])').dataset.snap === 'full' ||
+    document
+      .querySelector('[data-testid="near"]:not([hidden])')
+      .style.transitionDuration.endsWith('ms'),
+);
+const second = await swipeList(pageOne, 700, -200, 1.5);
+await hurried;
+check(
+  '  flicked again while the sheet is on its way up: still to full and on into the list',
+  second.rest.snap === 'full' && second.rest.scrolled > 100,
+  toldSurface(second.rest),
+);
 // The keyboard scrolls the list to its top and past it: the sheet stays where it is.
 await pageOne.evaluate(() => {
   const list = document.querySelector('[data-testid="near"]:not([hidden])').children[2];

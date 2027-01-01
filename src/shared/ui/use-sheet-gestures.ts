@@ -147,8 +147,11 @@ export function useSheetGestures({
     setGoingUp(next === 'full' ? false : next === 'low' ? true : up);
     return next;
   };
+  // A drag under way, let go of if the sheet closes before the finger lifts.
+  const drag = useRef<AbortController | null>(null);
+  const isDragged = () => drag.current !== null;
   // Read by the listeners bound once, written as each render commits, before a finger comes.
-  const live = { snap, settle, throwTo, heightsOf, touched, carryDown, afterTap };
+  const live = { snap, settle, throwTo, heightsOf, touched, carryDown, isDragged, afterTap };
   const now = useRef(live);
   useLayoutEffect(() => {
     now.current = live;
@@ -156,9 +159,6 @@ export function useSheetGestures({
 
   // When a finger or a mouse last pressed: focus that follows a press is not the keyboard's.
   const lastPress = useRef(-Infinity);
-
-  // A drag under way, let go of if the sheet closes before the finger lifts.
-  const drag = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => drag.current?.abort(), []);
 
   useSheetPull({ sheet: own, body: bodyRef, now, docked, hold, show });

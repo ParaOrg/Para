@@ -247,6 +247,35 @@ export const PullRestsAtLow: Story = {
   },
 };
 
+/** A flick up on the list at Low: the sheet goes on to full height, and its list scrolls on. */
+export const FlickRaisesIntoList: Story = {
+  render: (args) => <Keeping {...args} startsAt="low" />,
+  args: { height: { snap: 'low', onSnap: fn() }, children: <Rows count={60} /> },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const sheet = canvas.getByTestId('card');
+    const row = canvas.getByText('Hintuan 1');
+    const list = canvas.getByRole('list').parentElement;
+    const { left, top } = row.getBoundingClientRect();
+    const at = (y: number) => ({
+      pointerId: 7,
+      button: 0,
+      clientX: left + 20,
+      clientY: y,
+      bubbles: true,
+    });
+    row.dispatchEvent(new PointerEvent('pointerdown', at(top)));
+    // A move a frame: its speed is read from the moves' own times.
+    for (let moved = 40; moved <= 240; moved += 40) {
+      await new Promise(requestAnimationFrame);
+      window.dispatchEvent(new PointerEvent('pointermove', at(top - moved)));
+    }
+    window.dispatchEvent(new PointerEvent('pointerup', at(top - 240)));
+    await waitFor(() => expect(sheet).toHaveAttribute('data-snap', 'full'));
+    await waitFor(() => expect(list?.scrollTop).toBeGreaterThan(20), { timeout: 3000 });
+  },
+};
+
 /** Kept, but not shown: the list behind a trip it opened. Nothing is drawn, and Escape is not its. */
 export const Hidden: Story = {
   args: { hidden: true },

@@ -1,7 +1,8 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
 import { followFling } from './list-fling';
-import { DRAG_PX, follow, shownAt, stepFrom, type SheetHeights, type Snap } from './sheet-gesture';
+import { DRAG_PX, follow, shownAt, type SheetHeights, type Snap } from './sheet-gesture';
+import { stepOnWheel } from './sheet-wheel';
 
 /** What the pull reads of the sheet as it is now, written as each render commits. */
 export interface SheetNow {
@@ -18,6 +19,8 @@ export interface SheetNow {
   ) => void;
   /** The list reached its top at `speed` px/ms, no finger on it: the sheet takes it down from full. */
   carryDown: (speed: number) => void;
+  /** A finger or a mouse drags the sheet itself (useSheetGestures): the pull leaves it be. */
+  isDragged: () => boolean;
   /** A finger on the sheet: a glide still to land lands first, and a list's coast stops. */
   touched: () => Snap | null;
 }
@@ -36,10 +39,9 @@ interface SheetPullOptions {
 /**
  * At full height, the pull down from the list's top: touch events, as the browser takes a scroll
  * and cancels the pointer, but a non-passive touchmove can still be claimed. One gesture: a list
- * scrolled up to its top under the finger hands on to the sheet, which then follows the finger
- * down; pulled back above where it took hold, the list scrolls again. Flung to its top, the list
- * hands on to the sheet the same (followFling). A wheel's deliberate push
- * steps the sheet a third, as a tap on the handle does, never raising it from Low.
+ * scrolled up to its top under the finger, or flung there (followFling), hands on to the sheet,
+ * which then goes down with it; pulled back above where it took hold, the list scrolls again. The
+ * wheel's push is bound beside it (stepOnWheel).
  */
 export function useSheetPull({
   sheet: own,
@@ -54,7 +56,8 @@ export function useSheetPull({
     const sheet = own.current;
     if (!body || !sheet) return;
     let pull: {
-      startY: number;
+      downY: number; // Where the finger came down.
+      startY: number; // Where it last was while the list had it: the sheet takes hold from there.
       t: number;
       track: ReturnType<typeof follow> | null;
       // Whether this gesture scrolls the list itself (it claimed the touch), or the browser does.
@@ -64,20 +67,29 @@ export function useSheetPull({
     const bound = new AbortController();
     const on = { signal: bound.signal };
     const fling = followFling(body, bound.signal, (speed) => {
-      if (now.current.snap === 'full' && docked()) now.current.carryDown(speed);
+      if (docked()) now.current.carryDown(speed);
     });
 
     const start = (e: TouchEvent) => {
       now.current.touched();
       fling.touched(e.timeStamp);
-      if (now.current.snap !== 'full' || !docked() || e.touches.length !== 1) return;
-      pull = { startY: e.touches[0].clientY, t: e.timeStamp, track: null, isOwned: false };
+      if (
+        now.current.isDragged() ||
+        now.current.snap !== 'full' ||
+        !docked() ||
+        e.touches.length !== 1
+      )
+        return;
+      const y = e.touches[0].clientY;
+      pull = { downY: y, startY: y, t: e.timeStamp, track: null, isOwned: false };
     };
     const move = (e: TouchEvent) => {
+      // Caught on its way to full, the sheet has the finger: not the browser's to scroll with.
+      if (now.current.isDragged() && e.cancelable) e.preventDefault();
       if (!pull) return;
       const y = e.touches[0].clientY;
       if (!pull.track) {
-        fling.moved(y - pull.startY);
+        fling.moved(y - pull.downY);
         // The list scrolls until it is at its top and the finger goes on down: held from there.
         if (body.scrollTop > 0 || y < pull.startY) {
           pull.startY = y;
@@ -106,41 +118,18 @@ export function useSheetPull({
       const track = pull?.track;
       const isOwned = !!pull?.isOwned;
       pull = null;
-      // Pulled back up, with the browser scrolling the list: the fling is the list's.
-      const isListsOwn = !isOwned && body.scrollTop > 0;
+      // Pulled back up past full, with the browser scrolling the list: the fling is the list's.
+      const isListsOwn = !isOwned && body.scrollTop > 0 && !!track && track.beyond() > 0;
       if (track && isListsOwn) now.current.settle('full');
-      if (!track || isListsOwn) fling.lifted(e.timeStamp);
-      else now.current.throwTo(track, e.timeStamp, undefined, isOwned);
-    };
-    // A wheel moves the sheet only on a push its deltas add up past DRAG_PX, never a scroll's tail.
-    let pushed = 0;
-    let lastWheel = 0;
-    let scrolledAt = -Infinity;
-    const wheel = (e: WheelEvent) => {
-      if (!docked()) return;
-      if (e.timeStamp - lastWheel > 200) pushed = 0;
-      lastWheel = e.timeStamp;
-      const at = now.current.snap;
-      if ((at === 'full' && body.scrollTop > 0) || e.timeStamp - scrolledAt < 300) {
-        scrolledAt = e.timeStamp;
-        pushed = 0;
-        return;
-      }
-      pushed += e.deltaY;
-      const h = sheet.offsetHeight;
-      if (at !== 'low' && pushed < -DRAG_PX) {
-        pushed = 0;
-        now.current.settle(stepFrom(at, false, h, now.current.heightsOf(h)));
-      } else if (at !== 'full' && at !== 'low' && pushed > DRAG_PX) {
-        pushed = 0;
-        now.current.settle(stepFrom(at, true, h, now.current.heightsOf(h)));
-      }
+      if (!track || isListsOwn) {
+        if (e.touches.length === 0) fling.lifted(e.timeStamp);
+      } else now.current.throwTo(track, e.timeStamp, undefined, isOwned);
     };
     body.addEventListener('touchstart', start, { ...on, passive: true });
     body.addEventListener('touchmove', move, { ...on, passive: false });
     body.addEventListener('touchend', end, on);
     body.addEventListener('touchcancel', end, on);
-    body.addEventListener('wheel', wheel, { ...on, passive: true });
+    stepOnWheel(sheet, body, { now, docked, signal: bound.signal });
     return () => bound.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- bound once; what changes is read through `now`
   }, []);

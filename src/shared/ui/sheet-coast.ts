@@ -19,7 +19,8 @@ const MIN_THROW = 0.1;
 /**
  * The least speed, in px/ms, that carries between the sheet and its list, the two one surface: a
  * flick up at least this fast takes the sheet all the way to full and on into the list, and a list
- * that reaches its top at least this fast brings the sheet down. Slower, each keeps to itself.
+ * that reaches its top at least this fast brings the sheet down. Slower, a throw up goes only as
+ * far as it coasts, and the list stops at its top.
  */
 export const CARRY_SPEED = 0.5;
 
@@ -86,9 +87,9 @@ function easeBetween(from: number, to: number, px: number, ms: number): string {
 
 /**
  * Where a sheet let go rests, with its momentum. Flicked up (CARRY_SPEED), or thrown past full, it
- * goes on to full as the top of one long surface: at the finger's speed all the way where there is
- * `listRoom` px of list below, which coasts on from there at that speed, and to a soft stop where
- * there is none. Slower, or down, it coasts on from where the finger lifted (`shown`, px on
+ * goes on to full as the top of one long surface: at the finger's speed all the way where the list
+ * has room below (`listRoom` px) for the whole of its coast, which goes on from there at that
+ * speed; the less room, the slower both arrive, to a soft stop at full where there is none. Slower, or down, it coasts on from where the finger lifted (`shown`, px on
  * screen), slowing on COAST_EASE, and rests where it stops, never below Low, with no bounce; Low's
  * magnet catches it there. A fast flick down begun at Low closes it (`from`, px on screen as the
  * drag began), and a sheet let go below half of Low still closes, as snapFor rules.
@@ -101,21 +102,25 @@ export function glideTo(
   from = shown,
   listRoom = 0,
 ): Landing {
-  const isClosing = velocity <= -FLICK && from <= heights.low + 1;
+  // Taken hold of at full, the finger's first move can count it as begun past there.
+  const began = Math.min(from, heights.full);
+  const isClosing = velocity <= -FLICK && began <= heights.low + 1;
   if (isClosing || shown < heights.low / 2) {
-    return { to: snapFor(shown, velocity, heights, h, from), glide: null, list: null };
+    return { to: snapFor(shown, velocity, heights, h, began), glide: null, list: null };
   }
   const reach = coast(velocity);
   const speed = Math.abs(velocity);
   const toFull = heights.full - shown;
   if (reach > 0 && (velocity >= CARRY_SPEED || reach >= toFull)) {
-    const list = listCoast(velocity, listRoom);
-    const ms = Math.min(FREE_GLIDE_MS, ((list ? 1 : 3) * toFull) / speed);
+    // The share of its coast the list has room for, and of its speed the sheet arrives with.
+    const share = Math.min(1, listRoom / reach);
+    const px = share * reach;
+    const ms = Math.min(FREE_GLIDE_MS, ((3 - 2 * share) * toFull) / speed);
     const isGliding = toFull >= 1;
     return {
       to: 'full',
-      glide: isGliding ? { ms, ease: easeBetween(speed, list ? speed : 0, toFull, ms) } : null,
-      list: list && { afterMs: isGliding ? ms : 0, ...list },
+      glide: isGliding ? { ms, ease: easeBetween(speed, share * speed, toFull, ms) } : null,
+      list: px >= 1 ? { afterMs: isGliding ? ms : 0, px, ms: FREE_GLIDE_MS } : null,
     };
   }
   const to = snapFor(Math.max(heights.low, shown + reach), 0, heights, h);

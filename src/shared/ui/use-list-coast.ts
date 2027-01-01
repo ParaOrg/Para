@@ -10,7 +10,7 @@ import { speedAtTop, type ListCoast } from './sheet-coast';
  * to start a list's own momentum, so it is drawn frame by frame, and timed from the release, not
  * from the frame it starts on: a late frame leaves no stop between the sheet's glide and it. One
  * that reaches the list's top hands `onTop` the speed it has left. A finger, a mouse or a wheel on
- * the list stops it where it is, as they stop a list's own. With less motion asked for, the list
+ * the list, or a key, stops it where it is. With less motion asked for, the list
  * is at the coast's end at once.
  */
 export function useListCoast(body: RefObject<HTMLDivElement | null>) {
@@ -27,6 +27,7 @@ export function useListCoast(body: RefObject<HTMLDivElement | null>) {
     const on = { signal: bound.signal, passive: true };
     for (const type of ['pointerdown', 'touchstart', 'wheel'] as const)
       el?.addEventListener(type, halt, on);
+    window.addEventListener('keydown', halt, on);
     return () => {
       bound.abort();
       halt();
