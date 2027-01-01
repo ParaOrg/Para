@@ -119,7 +119,7 @@ jobs:
 - A share that adds the app and the website together (closed early, empty routes near, the map's load) is held back as the total is, when either of them is. So until the app has 20 phones a week, those three lines say "too few to show", whatever the website has.
 - An app with no notes at all says "too few to show" like one with 19: "none" would be a number under the floor.
 - "Under 20" and "all but under 20" count cases in every line, the one per 100 opens included. A line under the table says so.
-- First-use success and the map's load each show two shares side by side, and what is left between them is a group too: phones that reached a route card but no trip, and maps drawn in 4 to 8 seconds. When that group is under 20, the second share says "too few to show".
+- First-use success and the map's load each show two shares side by side, and what is left between them is a group too: phones that reached a route card but no trip, and maps drawn in 4 to 8 seconds. When that group is under 20, the second share says "too few to show", unless it is in words already.
 - A share under 2% or over 98% has one decimal, so that it never reads 0% or 100%.
 - The count towards the fourth digest is of earlier digests whose hidden line holds the share as a percentage. One that says "too few to show", "none", "under 20" or "all but under 20" doesn't count.
 - A run that finds the week's digest written reads no count. It still closes an older one left open by a run that failed half-way.
