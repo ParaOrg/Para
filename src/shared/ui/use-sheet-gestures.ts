@@ -21,7 +21,7 @@ import {
   type SheetShape,
   type Snap,
 } from './sheet-gesture';
-import { isReducedMotion, shownOnScreen } from './use-sheet-glide';
+import { shownOnScreen } from './use-sheet-glide';
 import { useSheetPull } from './use-sheet-pull';
 import { useSheetRelease } from './use-sheet-release';
 
@@ -98,7 +98,10 @@ export function useSheetGestures({
   shape,
   closesOnPull,
 }: SheetGesturesOptions): SheetGestures {
-  const { glider, hold, settle, touched } = useSheetRelease({
+  /** The two ends of a sheet on a map `h` tall. */
+  const heightsOf = (h: number): SheetHeights =>
+    fitted ? fitted.heightsFor(h) : heightsFor(h, shape);
+  const { glider, hold, settle, touched, carryDown } = useSheetRelease({
     sheet: own,
     body: bodyRef,
     setSnap,
@@ -106,10 +109,8 @@ export function useSheetGestures({
     setDragging,
     rest,
     closesOnPull,
+    heightsOf,
   });
-  /** The two ends of a sheet on a map `h` tall. */
-  const heightsOf = (h: number): SheetHeights =>
-    fitted ? fitted.heightsFor(h) : heightsFor(h, shape);
   /**
    * A drag let go at `now`: where its momentum carries the sheet, and the list after (glideTo). A
    * drag that scrolled the list past full (`isListDriven`) leaves the list to coast on alone.
@@ -123,15 +124,14 @@ export function useSheetGestures({
     const h = own.current?.offsetHeight ?? 0;
     const body = bodyRef.current;
     const { shown, velocity, from } = track.lift(now, at);
-    const isReduced = isReducedMotion();
     if (isListDriven && body && body.scrollTop > 0 && track.beyond(at) > 0) {
-      const coast = isReduced ? null : listCoast(velocity, body.scrollTop, roomBelow(body));
+      const coast = listCoast(velocity, roomBelow(body));
       settle('full', null, coast && { afterMs: 0, ...coast });
       return;
     }
     // Where the browser scrolled the list itself, its own fling carries on: no coast drawn over it.
     const room = body && isListDriven ? roomBelow(body) : 0;
-    const out = glideTo(shown, velocity, heightsOf(h), h, isReduced, from, room);
+    const out = glideTo(shown, velocity, heightsOf(h), h, from, room);
     settle(out.to, out.glide, out.list);
   };
   // The way the handle's steps go: up from Low, down from full, and on the way they went between.
@@ -147,8 +147,11 @@ export function useSheetGestures({
     setGoingUp(next === 'full' ? false : next === 'low' ? true : up);
     return next;
   };
+  // A drag under way, let go of if the sheet closes before the finger lifts.
+  const drag = useRef<AbortController | null>(null);
+  const isDragged = () => drag.current !== null;
   // Read by the listeners bound once, written as each render commits, before a finger comes.
-  const live = { snap, settle, throwTo, heightsOf, touched, afterTap };
+  const live = { snap, settle, throwTo, heightsOf, touched, carryDown, isDragged, afterTap };
   const now = useRef(live);
   useLayoutEffect(() => {
     now.current = live;
@@ -156,9 +159,6 @@ export function useSheetGestures({
 
   // When a finger or a mouse last pressed: focus that follows a press is not the keyboard's.
   const lastPress = useRef(-Infinity);
-
-  // A drag under way, let go of if the sheet closes before the finger lifts.
-  const drag = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => drag.current?.abort(), []);
 
   useSheetPull({ sheet: own, body: bodyRef, now, docked, hold, show });

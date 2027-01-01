@@ -234,7 +234,7 @@ export function follow(
 /**
  * Where a drag lets go (the owner's rule): where it ends, the sheet following the finger and
  * staying. Low alone keeps a magnet: let go within LOW_MAGNET_PX of it, or flicked down from above
- * it, the sheet goes to Low, even past it (a short list has little room). A flick up is no jump.
+ * it, the sheet goes to Low, even past it (a short list has little room). A flick up is glideTo's.
  * Pulled below half of Low it closes, however slowly, and so does a flick down begun at Low.
  * `shown` is how much of the sheet is on screen as the finger lifts, `from` as the drag began,
  * `velocity` the finger's speed upwards in px/ms (negative: downwards), `h` the map's height.

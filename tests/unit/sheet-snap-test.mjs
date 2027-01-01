@@ -96,7 +96,7 @@ test('lifted while moving fast down it is a flick: to Low, and down from Low it 
   assert.equal(short.release(64 + 16), 'low');
 });
 
-test('without momentum (reduced motion), lifted while moving fast up it rests where it lifted', () => {
+test('by its place alone, lifted while moving fast up it rests where it lifted', () => {
   const up = follow(400, 0, 464, H);
   for (let i = 1; i <= 4; i++) up.move(400 - i * 50, i * 16);
   assert.equal(up.release(64 + 16), 664 / H);

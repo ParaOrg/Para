@@ -1,13 +1,8 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
-import { SHEET_GLIDE, motionOf } from '@/shared/utils/motion';
+import { SHEET_GLIDE, motionOf, prefersReducedMotion } from '@/shared/utils/motion';
 
 import type { Glide } from './sheet-coast';
-
-/** Whether the person asks for less motion: then a let-go sheet does not coast (glideTo). */
-export function isReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 /**
  * How much of the sheet shows on screen right now, mid-glide too, in the px slideShowing takes:
@@ -58,7 +53,7 @@ export function useSheetGlide(sheet: RefObject<HTMLDivElement | null>) {
     clear();
     isCoast.current = coast !== null;
     const el = sheet.current;
-    if (!el || isReducedMotion()) return;
+    if (!el || prefersReducedMotion()) return;
     const host = el.closest<HTMLElement>('[data-dock-host]');
     glided.current = [el, ...(host?.querySelectorAll<HTMLElement>('[data-dock-follower]') ?? [])];
     // On each element itself, not the token variables: those would pass down to what it holds.

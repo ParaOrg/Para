@@ -135,15 +135,15 @@ const FLOATS_AT = {
  * leaves only a strip of map (MAX_STRIP_PX), clear of a phone's notch: the
  * owner's rule. It is always the whole map tall and slides (`--sheet-y`), so
  * moving is one smooth `translate`: a drag on the handle or the header follows
- * the finger and, thrown, coasts on as a list does, further the faster, and
- * rests where it stops (sheetCoast's glideTo); only Low keeps a magnet, let go
- * or coming to rest near it (sheetGesture's snapFor). Pulled below half of
- * Low, or flicked down from it, the sheet closes. Below full height the body
- * does not scroll: a swipe on it moves the sheet, the owner's pick; raised past
- * full the list scrolls on, in the same gesture and with the throw's momentum;
- * at full it scrolls, and a pull down from its top takes hold of the sheet, as
- * a drag does. A tap on the handle or Enter on it steps a third of the map, up from
- * Low and down from full (stepFrom); a wheel's push steps the same, but never raises it from Low.
+ * the finger and rests where it is let go, or, thrown, where its coast stops
+ * (sheetCoast's glideTo); only Low keeps a magnet, let go or coming to rest
+ * near it (sheetGesture's snapFor). Pulled below half of Low, or flicked down
+ * from it, the sheet closes. It and its list are one long surface: below full a
+ * swipe on the body moves the sheet, raised past full the list scrolls on under
+ * the finger, and a flick up goes on to full and into the list; pulled or flung
+ * to its top, the list brings the sheet down, but not when a key or a screen
+ * reader scrolls it there. A tap on the handle or Enter on it steps a third of the
+ * map, up from Low, down from full (stepFrom); so does a wheel, never up from Low.
  *
  * Its siblings: sheet-gesture.ts decides the heights and the drags; use-sheet-gestures.ts binds the
  * finger, the mouse and the wheel; features/studio/common/reading-sheet.tsx is the studio's;
@@ -346,9 +346,9 @@ export function BottomSheet({
       <div
         ref={bodyRef}
         onFocus={isResting ? undefined : onBodyFocus}
-        // At full, no bounce at the list's ends: a pull down at its top moves the sheet instead.
+        // At full, no bounce: a pull down at the top moves the sheet. The status bar's room eases in.
         className={
-          'min-h-0 flex-1 scrollbar-none sheet-floating:touch-auto sheet-floating:overflow-y-auto [&::-webkit-scrollbar]:hidden ' +
+          'min-h-0 flex-1 scrollbar-none transition-[padding-top] duration-sheet ease-enter motion-reduce:transition-none sheet-floating:touch-auto sheet-floating:overflow-y-auto [&::-webkit-scrollbar]:hidden ' +
           (snap === 'full' ? 'overflow-y-auto overscroll-y-none' : 'touch-none overflow-hidden')
         }
         style={snap === 'full' ? fullBodyStyle(shape) : undefined}
