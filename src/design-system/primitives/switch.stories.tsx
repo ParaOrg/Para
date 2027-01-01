@@ -12,8 +12,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Rest: off, the knob at the start of the grey track. */
+/** Rest: off, the knob at the start of the dark grey track. */
 export const Rest: Story = {};
+
+/** Rest on each ground it sits on: the white surface, a Map Style row, the usage counts' grey box. */
+export const RestOnGrounds: Story = {
+  render: () => (
+    <div className="flex">
+      <div className="bg-surface p-4">
+        <Switch state="rest" label="On the surface" />
+      </div>
+      <div className="bg-surface-secondary p-4">
+        <Switch state="rest" label="On a row" />
+      </div>
+      <div className="bg-bg-fill-secondary p-4">
+        <Switch state="rest" label="On a grey box" />
+      </div>
+    </div>
+  ),
+};
 
 /** On: the brand track, the knob at its end. The only state a screen reader hears as on. */
 export const On: Story = { args: { state: 'on' } };
