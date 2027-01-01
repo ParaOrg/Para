@@ -207,7 +207,7 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
   - a share counts cases, such as phone-days, not phones, and the digest says so. First-use success alone counts phones;
   - a count of trips under 20 says "under 20" too, however many phones there were;
   - when the app's or the website's trips aren't shown, neither is their total: else one is the total less the other. Trips per phone goes with the app's;
-  - a share that adds the two (closed early, empty routes near, the map's load) is about the other alone when one is held back, and says "website only" or "app only". For the question about the 2 seconds, such a week counts as one that shows the share, and the question says when its own week is one;
+  - a share that adds the two (closed early, empty routes near, the map's load) is about the other alone when one is held back, and says "website only" or "app only". The question about the 2 seconds counts only weeks whose share has the app in it, so a "website only" week is not one of the four, and it says when its own week is "app only";
   - each week is written once, and never corrected later: the difference would be a few phones' notes;
   - nothing is split by version in the digest. A new version's first days would be a handful of phones;
   - raw rows are read only with the owner's token, and are never copied into an issue, a chat or a file;
@@ -255,7 +255,7 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
 > | Map within 4 s / over 8 s or not at all | 78% / 7% | 76% / 8% |
 > | Offline opens | 11% | 10% |
 > | Stale maps | under 20 | under 20 |
-> | Phones refused (429) | under 20 | 1.1% |
+> | Phone-days refused (429) | under 20 | 1.1% |
 
 **Example queries** (Analytics Engine has no `JOIN`, so each reads the one dataset). Trips and active phones in a week:
 
@@ -320,6 +320,7 @@ Not legal advice. The lawyer who reads the policy (`.scratch/ready-for-100k/issu
 - **On from the start** (the owner, 2027-01-01). Nothing in a note identifies anyone, and with it off few would ever find it, so the numbers would describe only those few, and almost no first day at all.
 - Off: counting stops at once, and the day's counts and any unsent notes are deleted. On again: counting starts from nothing. Two marks stay on the phone so that it isn't counted twice: that Para has been opened before, and which week was last counted.
 - **Where:** on the website, the sheet the map's credits open in; in the app, the same place (the owner, 2027-01-01). The app's credits open no sheet today: they unfold where they stand (`MapNotes.kt`, *(app)*). Its offline work adds a Settings sheet (Para-mobile #28), which could hold the switch. The owner's design settles that, and how it looks.
+- **The app's first public release waits for the switch (owner, 2027-01-01).**
 
 **Google Play's Data safety form.** Google's words: to "collect" is "transmitting data from your app off a user's device" ([the form's help page](https://support.google.com/googleplay/android-developer/answer/10787469), read 2027-01-01). It excuses anonymous data from "sharing", not from "collecting". So, for the counts alone:
 
@@ -396,7 +397,7 @@ Given on 2027-01-01. All are as this plan recommended, but the third.
 1. **The switch starts on,** and the policy says so.
 2. **The switch goes in the map credits' sheet** on the website, and the same place in the app.
 3. **The weekly digest is private.** The plan had recommended a public issue, like the error digests. How it is kept private: "Keeping and reading it".
-4. **2 seconds is a trip looked up.** Looked at again after four weeks: the fourth digest that can show the share of trips closed early asks the owner to.
+4. **2 seconds is a trip looked up.** Looked at again after four weeks: the fourth digest that can show the share of trips closed early, with the app in it, asks the owner to.
 5. **The website counts too,** the shorter list, with nothing stored on the phone but an "off".
 6. **A number is shown only from 20 phones or visits up.** During the closed test the digest will mostly say "too few to show".
 7. **No note says that a list of routes near had routes in it.** It would tell Para the phone was near one of its routes, and so where it was.

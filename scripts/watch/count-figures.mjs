@@ -22,6 +22,10 @@ function addedUpOf(hasApp, hasWebsite) {
   return hasApp ? APP_ONLY : WEBSITE_ONLY;
 }
 
+/** Whether the figures show the share of trips closed early with the app's trips in it. */
+export const hasAppShortShare = (figures) =>
+  isShare(figures?.tripsShort) && figures.addedUp !== WEBSITE_ONLY;
+
 /** Whether the lines that add up are about one of the two alone. */
 export const isOneOnly = (addedUp) => addedUp === APP_ONLY || addedUp === WEBSITE_ONLY;
 

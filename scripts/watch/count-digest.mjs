@@ -3,10 +3,10 @@
 // repository alone (docs/adr/0024), and count-run.mjs sees to that.
 
 import { markerOf, readMarker } from './alert-body.mjs';
-import { FLOOR, TOO_FEW, isOneOnly, isShare } from './count-figures.mjs';
+import { FLOOR, TOO_FEW, hasAppShortShare, isOneOnly } from './count-figures.mjs';
 import { digestIssues, digestKey } from './error-digest.mjs';
 
-/** The digest, of those that show the share of trips closed early, that asks about the 2 seconds. */
+/** The digest, of those that show the app's share of trips closed early, that asks about the 2 seconds. */
 const ASKING_DIGEST = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -40,7 +40,7 @@ const LINES = [
   ['Map within 4 s / over 8 s or not at all', (f) => addedUp(beside(f.mapFast, f.mapSlow), f)],
   ['Offline opens', (f) => f.offline],
   ['Stale maps', (f) => f.stale],
-  ['Phones refused (429)', (f) => f.refused],
+  ['Phone-days refused (429)', (f) => f.refused],
 ];
 
 /** The figures a digest's hidden line carries, as it published them, or null for none. */
@@ -62,16 +62,16 @@ const weekBefore = (date) => new Date(Date.parse(date) - 7 * DAY_MS).toISOString
 
 /** Whether this is the digest to ask in, by how many of the weeks before showed the share. */
 function isAskingDigest(figures, issues, date) {
-  if (!isShare(figures.tripsShort)) return false;
+  if (!hasAppShortShare(figures)) return false;
   const shown = issues.filter(({ body }) => {
     const key = readMarker(body)?.key;
-    return key && key < digestKey(date) && isShare(publishedFigures(body)?.tripsShort);
+    return key && key < digestKey(date) && hasAppShortShare(publishedFigures(body));
   });
   return shown.length === ASKING_DIGEST - 1;
 }
 
 const questionOf = (figures) => [
-  '**To decide: are 2 seconds still right?** A trip counts as looked up once its card has been up for 2 seconds, and four digests have now shown the share closed sooner.',
+  '**To decide: are 2 seconds still right?** A trip counts as looked up once its card has been up for 2 seconds, and four digests with the app in them have now shown the share closed sooner.',
   ...(isOneOnly(figures.addedUp)
     ? ['', `This week's share is of one alone: ${figures.addedUp}.`]
     : []),

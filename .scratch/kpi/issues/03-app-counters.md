@@ -52,3 +52,4 @@ The Android app's daily note. Read `../spec.md` ("The KPIs", "The note", "The ap
 ## Comments
 
 - 2027-01-01, from 02: staging is behind a Cloudflare Access login, so a debug build pointed at it gets a 302 to the login page and its note isn't kept. Before this ticket's first acceptance check, the owner decides how a test note gets through, such as an Access rule that lets `/api/counts` on staging past the login. The app must not follow a redirect: a 302 is "anything else", and keeps the note.
+- The app's first public release waits for the switch (owner, 2027-01-01).

@@ -226,21 +226,22 @@ test('the hidden line holds what was shown alone, and one changed by hand is not
     assert.equal(publishedFigures(`<!-- usage-digest: ${changed} -->`), null);
 });
 
-test('only the fourth digest that shows the share closed early asks about the 2 seconds', () => {
+test('only the fourth digest that shows the share closed early with the app in it asks about the 2 seconds', () => {
   const week = { app: APP, website: WEBSITE };
   const held = { app: { ...APP, active_phones: 3 }, website: { ...WEBSITE, opens: 3 } };
   const websiteOnly = { app: held.app, website: WEBSITE };
-  const weeks = [week, held, websiteOnly, week, websiteOnly, week];
+  const appOnly = { app: APP, website: held.website };
+  const weeks = [week, websiteOnly, held, appOnly, week, websiteOnly, appOnly, week];
   const issues = [];
   const asked = weeks.map((each, index) => {
     const date = new Date(Date.parse(MONDAY) + index * 7 * 86_400_000).toISOString().slice(0, 10);
     const { body } = write(each, issues, date);
     issues.push(issueOf(index + 1, body));
-    assert.equal(body.includes('of one alone: website only.'), index === 4);
+    assert.equal(body.includes('of one alone: app only.'), index === 6);
     return body.includes('are 2 seconds still right?');
   });
-  assert.deepEqual(asked, [false, false, false, false, true, false]);
-  assert.ok(!write(held, issues.slice(0, 4), '2027-03-29').body.includes('2 seconds still'));
+  assert.deepEqual(asked, [false, false, false, false, false, false, true, false]);
+  assert.ok(!write(held, issues.slice(0, 6), '2027-04-12').body.includes('2 seconds still'));
 });
 
 const row = (source, { mapLoad: _, firstDay: __, ...sums }) => ({
