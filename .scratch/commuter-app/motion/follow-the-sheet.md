@@ -48,7 +48,10 @@ The map stays still while the sheet is held, and moves once, with no glide, as i
 - **The padding stays for the next move too.** Every other camera move (a fix, a flight, a fit) has to be aimed from the middle the padding leaves, or it counts the sheet twice. The website does this in `camera-padding.ts`.
 - **Let a flight finish first.** A sheet dragged while the camera flies to a place waits for it, then catches up in the 250 ms.
 - **Draw the map in the sheet's own frame.** One frame late shows as the dot trembling under a fast finger.
-- **A known gap in 3D:** the first time a sheet is moved over a card just opened, what is in the middle also grows by up to about a quarter, over the same 250 ms, as the tilt's middle comes up to it. In 2D nothing but the slide shows.
+- **Three known gaps on the website:**
+  - In 3D, the first time a sheet is moved over a card just opened, what is in the middle also grows by up to about a quarter, over the same 250 ms, as the tilt's middle comes up to it. In 2D nothing but the slide shows.
+  - Zoomed so far out that the map meets the edge of the area it is held to (Greater Manila), the subject can fall short of the middle.
+  - When a raised card in 3D closes, the point in the middle comes back but the tilt's middle stays where the card left it, until the next sheet moves.
 
 Measured in Chromium at 390 × 844: the dot, the ghost or the trip within 1 px of the middle at rest, and within a frame of the finger on the way. Not yet tried on a real phone.
 
