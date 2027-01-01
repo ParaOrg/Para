@@ -4,6 +4,7 @@ import type { CountPoint } from './count-point';
 import { countsTaken, handleCounts } from './counts';
 import type { ErrorPoint } from './error-point';
 import { errorsTaken, handleErrors } from './errors';
+import { isVersionAddress } from './hosts';
 import { oldAddressResponse } from './old-address';
 import { handleReport } from './report';
 import { handleSignboard, SIGNBOARDS_PATH } from './signboards';
@@ -87,11 +88,14 @@ const unavailable = (): Response =>
  */
 const senderOf = (request: Request): string => request.headers.get('cf-connecting-ip') ?? 'unknown';
 
+const isPreview = (env: Env): boolean => env.IS_PREVIEW === 'yes';
+
 async function answerErrorReports(request: Request, env: Env): Promise<Response> {
   const { ERRORS: dataset, ERROR_LIMIT: senderLimit, ERROR_ALL_LIMIT: allLimit } = env;
   if (!dataset || !senderLimit || !allLimit) return errorsTaken();
   return handleErrors(request, {
-    channelOf: reportChannelOf,
+    channelOf: (hostname) =>
+      isVersionAddress(hostname, isPreview(env)) ? null : reportChannelOf(hostname),
     isAllowed: async () => (await senderLimit.limit({ key: senderOf(request) })).success,
     isAllAllowed: async () => (await allLimit.limit({ key: 'all' })).success,
     write: (point) => dataset.writeDataPoint(point),
@@ -102,7 +106,7 @@ async function answerUsageCounts(request: Request, env: Env): Promise<Response> 
   const { COUNTS: dataset, COUNT_LIMIT: senderLimit, COUNT_ALL_LIMIT: allLimit } = env;
   if (!dataset || !senderLimit || !allLimit) return countsTaken();
   return handleCounts(request, {
-    channelOf: (hostname) => keptCountChannel(hostname, env.IS_PREVIEW === 'yes'),
+    channelOf: (hostname) => keptCountChannel(hostname, isPreview(env)),
     isAllowed: async () => (await senderLimit.limit({ key: callerKey(request) })).success,
     isAllAllowed: async () => (await allLimit.limit({ key: 'all' })).success,
     now: Date.now,
@@ -128,6 +132,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
   if (pathname !== '/api/report') return notFound();
   const { REPORT_DB: database, TURNSTILE_SECRET_KEY: turnstileSecret } = env;
   if (!database || !turnstileSecret) return unavailable();
+  // A report there would reach the live database, which no Preview's does.
+  if (isVersionAddress(url.hostname, isPreview(env))) return unavailable();
   return handleReport(request, {
     isAllowed: async () => (await env.REPORT_LIMIT.limit({ key: senderOf(request) })).success,
     isVerified: (token) => isTurnstileVerified(turnstileSecret, token),

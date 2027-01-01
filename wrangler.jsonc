@@ -115,8 +115,9 @@
   // reports and the usage counts are here because they get datasets of their
   // own, which only Previews write. A production version's own address
   // (<version>-para…workers.dev) runs with the settings above, though, so the
-  // usage counts are kept under a Preview's name only where IS_PREVIEW is set.
-  // Their limits have namespaces of their own too: two bindings with one
+  // script keeps nothing sent to an address like a Preview's unless IS_PREVIEW
+  // is set (isVersionAddress, workers/site/src/hosts.ts).
+  // The limits have namespaces of their own too: two bindings with one
   // namespace share its counts, and a busy Preview would use up production's.
   "previews": {
     "vars": { "IS_PREVIEW": "yes" },

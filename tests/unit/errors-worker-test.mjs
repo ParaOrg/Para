@@ -40,6 +40,7 @@ function bindings(overrides = {}) {
     ERRORS: { writeDataPoint: (point) => seen.points.push(point) },
     ERROR_LIMIT: limit(seen.senders),
     ERROR_ALL_LIMIT: limit(seen.all),
+    IS_PREVIEW: 'yes',
     ...overrides,
   };
   return { env, seen };
@@ -164,21 +165,55 @@ test('only a POST is taken', async () => {
   assert.deepEqual(seen.senders, []);
 });
 
-test('production for now, the old address, an unknown host and a bot are answered 204, and nothing is kept', async () => {
-  const { env, seen } = bindings();
+test('production for now, the old address and an unknown host are answered 204, and nothing is kept', async () => {
+  const { env, seen } = bindings({ IS_PREVIEW: undefined });
   const asked = [
     { host: 'para.ph' },
     { host: 'www.para-commute.org' },
     { host: 'localhost' },
     { host: 'para.ph.example.com' },
-    { headers: { 'user-agent': 'Googlebot/2.1' } },
-    { headers: { 'user-agent': '' } },
   ];
   for (const options of asked) {
     const response = await send(request(batch(NOTE), options), env);
     assert.equal(response.status, 204, JSON.stringify(options));
   }
   assert.deepEqual(seen, { points: [], senders: [], all: [] });
+});
+
+test('a bot is answered 204, and nothing is kept', async () => {
+  const { env, seen } = bindings();
+  for (const userAgent of ['Googlebot/2.1', '']) {
+    const headers = { 'user-agent': userAgent };
+    assert.equal((await send(request(batch(NOTE), { headers }), env)).status, 204, userAgent);
+  }
+  assert.deepEqual(seen, { points: [], senders: [], all: [] });
+});
+
+test('a Preview’s reports are kept as preview’s, and staging’s as staging’s', async () => {
+  const { env, seen } = bindings();
+  for (const host of [
+    'claude-foo-para.para-ph-info.workers.dev',
+    'staging-para.para-ph-info.workers.dev',
+  ]) {
+    assert.equal((await send(request(batch(NOTE), { host }), env)).status, 204, host);
+  }
+  assert.deepEqual(
+    seen.points.map(({ blobs }) => blobs[0]),
+    ['preview', 'staging'],
+  );
+});
+
+test('a production version’s own address looks like a Preview’s, and keeps nothing', async () => {
+  for (const IS_PREVIEW of [undefined, '']) {
+    const { env, seen } = bindings({ IS_PREVIEW });
+    for (const host of [
+      '1a2b3c4d-para.para-ph-info.workers.dev',
+      'staging-para.para-ph-info.workers.dev',
+    ]) {
+      assert.equal((await send(request(batch(NOTE), { host }), env)).status, 204, host);
+    }
+    assert.deepEqual(seen, { points: [], senders: [], all: [] });
+  }
 });
 
 test('another type is 415 and another site’s page 403, before a limit is asked', async () => {

@@ -142,7 +142,8 @@ to `public/_headers`. Change both together.
 
 ## /api/report
 
-A POST of JSON, checked in this order:
+A POST of JSON, checked in this order. A production version's own address takes none (A production version's own
+address, below).
 
 1. **Method and type:** only a POST of JSON is read. Anything else is 405 or 415.
 2. **Rate limit:** the `REPORT_LIMIT` binding allows 5 reports a minute from one sender, or 429 `too_many`.
@@ -180,6 +181,7 @@ checked in this order:
    | `staging-para.para-ph-info.workers.dev` | `staging` |
    | any other `<name>-para.para-ph-info.workers.dev` | `preview` |
    | the old address, a local server, any other name | none |
+   | a production version's own address (A production version's own address, below) | none |
 
 3. **Type:** `text/plain` or `application/json`, or 415.
 4. **Same site:** a `Sec-Fetch-Site` other than `same-origin` is 403. No header is let through: curl and old
@@ -233,10 +235,7 @@ from `sendBeacon`, as text, checked in this order:
    | any other `<name>-para.para-ph-info.workers.dev` | `preview` |
    | `para.para-ph-info.workers.dev`, the old address, a local server, any other name | none, whatever the switch says: the stop below can't cover them |
 
-   Each production version has an address that looks like a Preview's (`<version>-para.para-ph-info.workers.dev`)
-   but writes to production's dataset. So `staging` and `preview` are kept only where `IS_PREVIEW` is set
-   (`src/count-channel.ts`), which `wrangler.jsonc` does under `previews` alone, and a production version's own
-   address keeps nothing.
+   A production version's own address keeps nothing (A production version's own address, below).
 
 3. **Type:** `text/plain` or `application/json`, or 415.
 4. **Same site:** a `Sec-Fetch-Site` other than `same-origin` is 403. No header is let through: the apps send none.
@@ -284,6 +283,13 @@ The owner's step for it, before production is turned on: **the emergency stop, m
 `para.ph` → Security → WAF → Custom rules → Create: name "Stop usage counts", URI Path equals `/api/counts`, action
 Block, then turn it off. Turned on, it stops every note to `para.ph` before the Worker runs, and the apps keep
 theirs. Analytics Engine is on already, and the datasets are made by the first note.
+
+## A production version's own address
+
+Each production version has an address that looks like a Preview's (`<version>-para.para-ph-info.workers.dev`)
+but runs with production's bindings. The name can't tell them apart, so `wrangler.jsonc` sets `IS_PREVIEW` under
+`previews` alone, and where it is missing (`isVersionAddress`, `src/hosts.ts`) such an address keeps nothing:
+`/api/errors` and `/api/counts` answer 204, and `/api/report` answers 503 `unavailable`, as on a Preview.
 
 ## The owner's steps, for the route report
 
