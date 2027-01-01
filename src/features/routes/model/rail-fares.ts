@@ -234,19 +234,19 @@ export const HALF_FARE_FROM = '2026-03-23';
 /** The day the half fare for students, seniors and PWDs covered all three: seniors' and PWDs' start. */
 export const DISCOUNT_FROM = '2025-07-16';
 
-const STATIONS: Record<RailLine, readonly Station[]> = {
+export const RAIL_STATIONS: Record<RailLine, readonly Station[]> = {
   'LRT-1': LRT1_STATIONS,
   'LRT-2': LRT2_STATIONS,
   'MRT-3': MRT3_STATIONS,
 };
 
 /** Case, spaces and punctuation aside: "Betty Go - Belmonte" is "Betty Go-Belmonte". */
-const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+export const stationKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** Where a station sits in its line's table, by any of its names; -1 when the table has no such station. */
 export function stationIndex(line: RailLine, name: string): number {
-  const k = key(name);
-  return STATIONS[line].findIndex((names) => names.some((n) => key(n) === k));
+  const key = stationKey(name);
+  return RAIL_STATIONS[line].findIndex((names) => names.some((n) => stationKey(n) === key));
 }
 
 const up5 = (pesos: number) => Math.ceil(pesos / 5) * 5;

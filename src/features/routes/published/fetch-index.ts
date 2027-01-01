@@ -2,6 +2,7 @@ import { askMapFile } from './ask-map-file';
 import type { Index } from './index-schema';
 import { MAP_FILE_SCHEMA, MAP_FILE_URL, SERVED_FROM_HEADER, STORED_OLD } from './map-file';
 import { parseIndex, type ReadIndex } from './parse-index';
+import { failedRead } from './refused';
 
 /**
  * The published index, fetched, validated and shared: the public map's one
@@ -91,16 +92,15 @@ export function fetchIndex(): Promise<Index> {
   inFlight = askMapFile()
     .then(
       async ({ res, json, text }) => {
-        // The server answered, but not with the map — an error, or the
-        // page itself, 200, which the host sends for a file it does not
-        // have (wrangler.jsonc): the stored copy, marked stale.
-        const kept = async (why: string) => {
+        // The server answered, but not with the map: an error, or the page itself, 200, which the
+        // host sends for a file it does not have (wrangler.jsonc): the stored copy, marked stale.
+        const kept = async (why: Error) => {
           const copy = await storedCopy();
-          if (!copy) throw new Error(`${MAP_FILE_URL}: ${why}`);
+          if (!copy) throw why;
           stale = true;
           return copy;
         };
-        if (!res.ok) return kept(`HTTP ${res.status}`);
+        if (!res.ok) return kept(failedRead(MAP_FILE_URL, res));
         // A return visit's answer is most often the very copy just read (openingIndex,
         // index-to-draw.ts). Compared once the answer's text is in: on a weak signal the copy is
         // read while the body still comes.
@@ -114,7 +114,7 @@ export function fetchIndex(): Promise<Index> {
         try {
           raw = await json();
         } catch {
-          return kept('not JSON');
+          return kept(new Error(`${MAP_FILE_URL}: not JSON`));
         }
         stale = res.headers.get(SERVED_FROM_HEADER) === 'cache';
         // A file that reads but is not this app's (too new, another shape,

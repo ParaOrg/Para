@@ -62,4 +62,7 @@ range, card to ticket, in whole pesos like every fare it shows: LRT-2's
 
 The half fare on LRT-2 and MRT-3 can end without notice. `HALF_FARE_FROM`
 starts it; to end it, add the date it ends and keep the base tables, which
-are stored whole for that reason.
+are stored whole for that reason. Then add that day to `RAIL_TABLES` in
+`scripts/publish/fare-file.mjs` and run `npm run fares:write`, so the
+commuter apps get it too; a unit check fails within a week of a
+day left out.

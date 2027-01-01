@@ -312,6 +312,7 @@ flowchart TD
   features_routes_cards --> design_system_primitives
   features_routes_cards --> features_routes_map
   features_routes_cards --> features_routes_model
+  features_routes_cards --> features_routes_published
   features_routes_cards --> features_routes_search
   features_routes_cards --> shared_lib
   features_routes_cards --> shared_ui
@@ -531,7 +532,7 @@ flowchart TD
 | `features/contribute/uploads` | `features/contribute/api`, `features/contribute/consent`, `features/contribute/recorder`, `features/contribute/storage`, `features/routes/model`, `shared/ui`, `shared/utils` |
 | `features/locator` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/published-map` | `design-system/primitives`, `features/routes/map`, `features/routes/published`, `shared/lib`, `shared/ui`, `shared/utils` |
-| `features/routes/cards` | `design-system/foundation`, `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `shared/lib`, `shared/ui`, `shared/utils` |
+| `features/routes/cards` | `design-system/foundation`, `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `features/routes/search`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/routes/geo` | `features/routes/model`, `shared/utils` |
 | `features/routes/map` | `design-system/foundation`, `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/model`, `features/routes/published`, `shared/config`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/routes/model` | `features/routes/geo`, `features/routes/published`, `shared/utils` |

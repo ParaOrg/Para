@@ -253,6 +253,62 @@ drawnTest(
   },
 );
 
+/** A server that refuses the first `times` requests (429), then answers the index. */
+function busyNetwork(times) {
+  const asked = [];
+  globalThis.fetch = async (url) => {
+    asked.push(String(url));
+    return asked.length <= times
+      ? new Response('Too many requests.', { status: 429, headers: { 'retry-after': '0.02' } })
+      : new Response(text, { headers: { 'content-type': 'application/json' } });
+  };
+  Math.random = () => 0;
+  return asked;
+}
+
+drawnTest('refused for now with a copy kept: the copy stays, "Not refreshed"', async () => {
+  const asked = busyNetwork(1);
+  kept(text);
+  const reader = await fresh();
+  const told = await updatesDuring(async () => {
+    assert.equal((await reader.indexToDraw()).publishedAt, published.published_at);
+    await new Promise((done) => setTimeout(done, 60));
+  });
+  assert.equal(reader.indexIsStale(), true);
+  assert.ok(!told.includes('file'));
+  assert.equal(asked.length, 1);
+});
+
+drawnTest(
+  'refused for now on a first visit: said as a failed load, then loaded by itself',
+  async () => {
+    const asked = busyNetwork(2);
+    kept(null);
+    const reader = await fresh();
+    // The hooks' reload, as useMapFreshness runs it.
+    const reloads = [];
+    reader.onIndexUpdate(() => reloads.push(reader.indexToDraw().catch((e) => e)));
+    await assert.rejects(reader.indexToDraw(), /HTTP 429/);
+    await new Promise((done) => setTimeout(done, 150));
+    assert.equal(asked.length, 3, 'asked again after each refusal, and no more once answered');
+    assert.match((await reloads[0]).message, /HTTP 429/);
+    assert.equal((await reloads[1]).publishedAt, published.published_at);
+  },
+);
+
+drawnTest('Try again before the wait is over: no second reload on top of it', async () => {
+  const asked = busyNetwork(1);
+  kept(null);
+  const reader = await fresh();
+  const told = await updatesDuring(async () => {
+    await assert.rejects(reader.indexToDraw());
+    await reader.indexToDraw();
+    await new Promise((done) => setTimeout(done, 60));
+  });
+  assert.deepEqual(told, []);
+  assert.equal(asked.length, 2);
+});
+
 // The contributor page's read is the network's answer: no copy drawn first.
 drawnTest(
   "fetchIndex, the contributor page's read, is the network's answer, not the copy",

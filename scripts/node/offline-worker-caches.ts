@@ -94,6 +94,14 @@ export function runtimeCaches(basemapRules: BasemapCacheRules): RuntimeCaching {
               (cachedResponse.headers.get('content-type') ?? '').startsWith('application/json')
                 ? cachedResponse
                 : null,
+            // Refused for now (429, workers/tiles/src/rate-limit.ts) is an answer, so NetworkFirst
+            // passes it on: the copy kept is better. With none the page gets the 429, and waits.
+            handlerWillRespond: async ({ request, response }) => {
+              if (response.status !== 429) return response;
+              const copy = await (await caches.open('map-lines')).match(request);
+              const type = copy?.headers.get('content-type') ?? '';
+              return copy && type.startsWith('application/json') ? copy : response;
+            },
           },
         ],
       },

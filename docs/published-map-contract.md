@@ -4,7 +4,7 @@ What a reader of Para's published map may rely on, and what Para promises not to
 
 The published map is a set of static files. The publish writes them each night from what editors approved, and Cloudflare serves them. Commuters read these files and never the database ([ADR 0001](adr/0001-commuters-read-a-published-file.md)).
 
-**The schemas are the source of truth.** This page explains them and does not replace them. Each file's schema is in `src/features/routes/published/` or `src/features/routes/model/`, and the publish checks the index and every line file against it before writing. Words in _italics_ are the glossary's ([CONTEXT.md](../CONTEXT.md)).
+**The schemas are the source of truth.** This page explains them and does not replace them. Each file's schema is in `src/features/routes/published/` or `src/features/routes/model/`, and the publish checks the index, every line file and the fares against it before writing. Words in _italics_ are the glossary's ([CONTEXT.md](../CONTEXT.md)).
 
 ## The promises
 
@@ -27,6 +27,7 @@ These are what the website's reader does (`fetch-index.ts`, `parse-index.ts`, `f
 - **Drop only the field** when a hotspot's `bound` or `entry_points`, or a direction's `lane_side`, cannot be read. The row stays.
 - **Check that the answer is JSON.** A JSON address with no file answers **200 with an HTML page**, not a 404. Never store that answer, and treat it as a failure. A signboard that does not exist answers 404.
 - **Keep the last good copy of the index,** and show it, marked as not refreshed, when there is no network, no answer in time (the website waits 3 seconds), any answer that is not a 200 or 304, or one that is not JSON. A file that is JSON but is refused (too new, another shape, no direction it can read) is said as it is, never covered by the copy.
+- **Wait after a 429.** It means this address, which a mobile network shares among many phones, asked for too much in a minute; it says nothing about the file. Keep showing what is there, never store the answer, and don't ask for that file again before the seconds in `Retry-After` have passed (a minute where there is none), plus a random 0 to 15 seconds so that phones refused together don't come back together. Refused again, wait again. `para.ph/data/` and `tiles.para.ph` each have a limit of their own. The website's is `refused.ts`.
 - **Show the credit** in the file's `attribution` wherever its data is shown. The basemap has a credit of its own, which its style does not carry (see The basemap).
 
 ## Caching
@@ -122,6 +123,62 @@ A coordinate is always `[longitude, latitude]`.
 - **Use `pass` only when `passKey` matches** the key worked out from the index in hand (`passKey` in `line-pass.ts`, `publishedStretches` in `published-pass.ts`). An index and a line file kept from different nights may not agree. When they don't, work the stretches out from the line, or draw none.
 - A direction with no line has no file.
 
+## Fares
+
+`https://para.ph/data/fares.v1.json`, shape 1 (`FARE_FILE_URL` and `FARE_FILE_SCHEMA` in `fare-file-schema.ts`). What a ride costs, so that a new fare reaches a phone without an app update. About 32 kB, 3 kB compressed. Ask for it when you ask for the index, with its own `ETag`.
+
+The website does not read it. It prices from its own tables (`fares.ts`, `rail-fares.ts`), the file is written from those tables, and a check holds the two equal. `fare-file.ts` prices a ride from the file alone: port that.
+
+**Every amount is a whole number of centavos. Every date is a day in Manila,** `YYYY-MM-DD`, from its midnight.
+
+| Field | What it is |
+| --- | --- |
+| `schema` | 1 |
+| `free` | The modes nobody pays for, each `{ "mode": "ferry" }` |
+| `by_distance` | The modes priced by how far the ride is, each a `mode` and its `rules`, oldest first |
+| `by_station` | The lines priced from station to station, each a `line` (a route's `route_code`), its `stations` and its `tables`, oldest first |
+
+A rule of `by_distance`:
+
+| Field | What it is |
+| --- | --- |
+| `from` | The day it took effect, or will |
+| `minimum`, `minimum_km` | The fare of the first kilometres, and how many they are |
+| `per_km` | What each kilometre after them adds |
+| `discount_percent` | What students, seniors and PWDs are let off |
+| `round_to` | A fare is rounded to the nearest multiple of this, a half up |
+| `source` | Where the numbers come from, in words |
+
+A table of `by_station`:
+
+| Field | What it is |
+| --- | --- |
+| `from` | The first day of these prices, regular and discounted together. The operator's own matrix may be older: `source` says |
+| `source` | Where the numbers come from, in words |
+| `regular`, `discounted` | Each two grids, `card` (a beep card) and `ticket` (a single journey ticket). A row for each station ridden from and a column for each ridden to, in the order of `stations`; null where there is no ride |
+
+`stations` is a list of names for each station, the map's own first.
+
+### Pricing a ride
+
+1. **Is its mode in `free`?** It is free, and has no regular or discounted fare.
+2. **Is its `route_code` a line of `by_station`?** Price it by its stations, and never by its metres. Find each station by any of its names, comparing lower-cased with everything but `a`–`z` and `0`–`9` left out. The low end of the fare is the card's, the high end the ticket's. A station the line does not have, or a null, is no fare. Show a fare only when it has both the regular and the discounted.
+3. **Is its mode in `by_distance`?** Price it by the metres ridden: between the two places picked, or the whole ride from the trip's Start to its End, which may be shorter than the direction's `metres` (`trip-timeline.ts`, `ride.ts`). Count a part kilometre both down and up, which gives the two ends of the fare. For each: `minimum + per_km × (km − minimum_km)`, or `minimum` under `minimum_km`. For the discounted fare, take the discount off that first. Then round, once: don't cut to whole centavos in between.
+4. **Anything else has no fare.** Say so. Never guess one.
+
+**Of a list of rules or tables, use the last whose `from` is on or before the day of the ride.** A new fare may be published before its date, and the app then changes by itself at Manila's midnight. None begun yet is no fare.
+
+**Show whole pesos:** the low end rounded down and the high end up, one number when they agree (`₱14`, `₱24–26`; `pesoRange` in `peso.ts`).
+
+### Reading it
+
+- **Take the modes, lines and stations from the file,** not from a list in the app. One priced for the first time is a new entry in this shape. One the app does not know is simply never asked for.
+- **Check `schema` before the rest.** Refuse any number but 1, and a file with no number.
+- **Refuse the file whole if any of it cannot be read,** unlike the index's rows: a rule left out would let an older fare pass for today's. Unreadable is also an empty `rules` or `tables`, one not oldest first, a mode or a line listed twice, a grid without one row and one column for each station, a ticket cheaper than the card, and a fare in one of the two grids and null in the other.
+- **Keep the last good copy whenever the new file does not come or is refused,** too new included. Here the fares differ from the index, whose refusal is said and never covered by the copy: a whole file a few days old is nearer the truth than no fare, and the map still shows.
+- **Ship a copy in the app** for a phone that has not reached the network yet. Any good copy fetched wins over it, after an app update too.
+- **A fare these fields cannot say** (another way of rounding, a fare by the hour) is a new shape at a new address. This one keeps what it can still say rightly, and leaves out the mode it cannot.
+
 ## Signboards
 
 `https://para.ph/data/signboards/<name>`, where `<name>` comes from a direction's `signboards`. Each is an SVG picture. They are Para's own drawings under their own licence, CC BY-NC-ND, not the map data's ODbL (`public/data/signboards/LICENSE.md`).
@@ -153,9 +210,50 @@ These readers are stricter than the index's: a file with a row they cannot read 
 - **Send no `Origin` header.** A native app has none, and is answered. An origin the tiles server does not know gets a 403.
 - The website draws its own changes over these styles in `src/features/routes/map/`. They are not in the style file.
 
+## The offline map
+
+The whole basemap's tiles as one file, for a download a person asks for. Two addresses, and no tile is ever fetched one by one to fill a phone: the rate limit refuses that.
+
+### What to download
+
+`https://tiles.para.ph/offline/v1/metro-manila.json`, shape 1 (`workers/tiles/src/offline.ts`). Always the build commuters are served now.
+
+| Field | What it is |
+| --- | --- |
+| `schema` | 1 |
+| `file` | The file's name. Treat it as text, and read nothing into it |
+| `bytes` | Its exact size |
+| `sha256` | The SHA-256 of the whole file, 64 lower-case hexadecimal digits |
+| `built_at` | When it was built, ISO 8601, UTC |
+
+It is sent with a strong `ETag` and `Cache-Control: public, max-age=300, no-transform`. **A 404 means there is nothing to offer now** (the live build has no SHA-256): don't show the download, or keep the one on the phone, and ask again another day.
+
+### The file
+
+`https://tiles.para.ph/offline/v1/<file>`, with `file` from the description. About 80 MB, a PMTiles v3 archive: gzipped vector tiles to zoom 14 in the OpenMapTiles schema, the same ones the style names. It holds no style, sprite or glyphs: keep those from the addresses the style gives.
+
+| Asked with | Answer |
+| --- | --- |
+| nothing, or `HEAD` | 200, with `Content-Length`, `Accept-Ranges: bytes`, a strong `ETag` and `Cache-Control: public, max-age=31536000, immutable` |
+| `Range: bytes=<n>-` | 206 from byte `n`, with `Content-Range`. One range at a time: several are answered with the whole file |
+| `Range`, and `If-Range` with another file's ETag | 200, the whole file from its start |
+| a `Range` that starts past the end | 416, with `Content-Range: bytes */<size>` |
+| a name that is no build, or a build no longer kept | 404 |
+
+### What a client must do
+
+- **Check the size and the SHA-256 of the whole file before using it,** after a resumed download too. When either is wrong, delete it and start again. Never draw from a file not checked yet.
+- **Resume with `Range` and `If-Range`,** the `If-Range` being the file's `ETag` from the first answer, exactly as received. **Look at the status:** a 206 goes on from where it stopped, a 200 is the whole file again and replaces what was kept.
+- **Don't ask for more once the part is `bytes` long:** check it. On a 416, do the same with what is there, and start again when it fails.
+- **Finish the build that was started,** against the description it started with, even when the description has moved on. An older build usually stays for a while, so a download paused over a monthly build can finish, but that is not promised. On a 404, forget the part and read the description again.
+- **Keep the old file until the new one is checked.**
+- **After a 429, wait** as for any other file (What a reader must do). Each request counts once, whatever its size, so one download is one request.
+- **Show the basemap's credit** over it, as online.
+
+A new field may be added to the description. Anything else gets a new folder, `/offline/v2/`, and `v1` keeps answering for as long as a store version reads it.
+
 ## What is not published
 
-- **Fares.** The fare tables are in the code (`fares.ts`, `rail-fares.ts`), so an app carries its own copy, and a new fare reaches phones with a store release (ADR 0023, Consequences).
 - **Anything about a person,** a recording or a vote.
 
 ## Changing a published file
@@ -163,4 +261,5 @@ These readers are stricter than the index's: a file with a row they cannot read 
 1. Adding a field? Add it to the schema as optional, and to this page. No new shape.
 2. Anything else is a new shape: a new number at a new address, with the old one still written (`map-file.ts` has the steps, `scripts/publish/shapes.mjs` writes them).
 3. Before dropping an old shape, check that no store version in use reads it.
-4. Export the parity cases again if an answer changed, and tell `para-mobile`.
+4. A new fare is not a new shape. Change the table in `fares.ts` or `rail-fares.ts`, run `npm run fares:write`, and commit both, with the parity cases exported again. It reaches the website and the file with the same deploy, and a phone the next time it asks, which the app does daily.
+5. Export the parity cases again if an answer changed, and tell `para-mobile`.

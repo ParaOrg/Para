@@ -1,4 +1,5 @@
 // The slice of Cloudflare's runtime types this Worker uses, so it bundles with no install step.
+import type { RateLimit } from './rate-limit';
 
 export interface R2Object {
   readonly etag: string;
@@ -18,12 +19,15 @@ export interface R2GetOptions {
 }
 
 export interface R2Bucket {
+  head(key: string): Promise<R2Object | null>;
   get(key: string, options?: R2GetOptions): Promise<R2Object | R2ObjectBody | null>;
 }
 
 export interface Env {
   TILES: R2Bucket;
   EXTRA_ORIGINS?: string;
+  /** One address's requests a minute (wrangler.jsonc). Absent, as in the tests, there is no limit. */
+  TILES_LIMIT?: RateLimit;
 }
 
 export interface EdgeCache {
