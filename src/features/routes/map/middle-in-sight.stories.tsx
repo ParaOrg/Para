@@ -84,6 +84,20 @@ export const GhostAtRest: Story = {
   },
 };
 
+/** The sheet at its highest: the ghost solid in the middle of the strip of map left above it. */
+export const InTheStrip: Story = {
+  play: async ({ canvasElement }) => {
+    const ghost = markerOf(canvasElement);
+    const box = ghost?.closest<HTMLElement>('[data-testid="middle-in-sight"]');
+    box?.style.setProperty('--dock-foot', 'calc(100% - 24px)');
+    const [strip, drawn] = [box?.getBoundingClientRect(), ghost?.getBoundingClientRect()];
+    await expect(strip?.height).toBe(24);
+    await expect((drawn?.top ?? 0) + 14).toBe((strip?.top ?? 0) + 12);
+    const body = bodyOf(canvasElement);
+    await expect(body && getComputedStyle(body).opacity).toBe('1');
+  },
+};
+
 /** The map moving: the ghost see-through, its shape the same and still, till the map rests. */
 export const GhostMoving: Story = {
   play: async ({ canvasElement }) => {

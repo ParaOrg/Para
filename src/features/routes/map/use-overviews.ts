@@ -4,16 +4,21 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import { bboxOf, type LngLat } from '@/shared/utils/geo';
 
+import { paddingOf, roomInPadding } from './camera-padding';
+import { lookAtTrip, TRIP_MAX_ZOOM } from './camera-subject';
+import type { Bounds } from './framing';
 import { APP_MOVE } from './map-view';
-import { roomBeside } from './sheet-room';
+import { roomToFit } from './sheet-clear';
+import type { Room } from './sheet-room';
 import { restingPitch } from './view-mode';
 
 /*
  * The camera taking in routes whole — the Overview button (useOverview), an end
  * picked — zooming in or out, clear of the card's sheet. Choosing a route moves
- * nothing: opening a trip, SWITCH, the filter, opening the route list and the
- * sheet changing height leave the camera the commuter's until they ask (the
- * owner, 2026-11-23). Choosing a place, or yourself, still takes the camera there.
+ * nothing: opening a trip, SWITCH, the filter and opening the route list leave
+ * the camera the commuter's until they ask. Choosing a place, or yourself,
+ * still takes the camera there. A sheet moved keeps what is in the middle
+ * there, a trip taken in whole with it (sheet-follow.ts).
  */
 
 type MoveData = Readonly<Record<string, unknown>>;
@@ -33,15 +38,15 @@ export function overview(
   const points = lines.filter((l) => l.length >= 2).flat();
   if (points.length < 2) return;
   const [w, s, e, n] = bboxOf(points);
-  const padding = roomBeside(map.getContainer(), dock, snap);
-  map.fitBounds(
-    [
-      [w, s],
-      [e, n],
-    ],
-    { padding, maxZoom: 16, duration: 700, linear: true },
-    data,
-  );
+  const bounds: Bounds = [
+    [w, s],
+    [e, n],
+  ];
+  const { room, abovePx } = roomToFit(map.getContainer(), dock, snap);
+  const padding = roomInPadding(map, room);
+  map.fitBounds(bounds, { padding, maxZoom: TRIP_MAX_ZOOM, duration: 700, linear: true }, data);
+  // After the move starts, which lets go of the trip in view before it.
+  lookAtTrip(map, { bounds, abovePx });
 }
 
 /**
@@ -73,10 +78,23 @@ export function useRideOverview(
 }
 
 /** A kept camera: where it was, not its tilt, which comes back as the view chosen now (restingPitch). */
-interface Camera {
+export interface KeptCamera {
   center: LngLat;
   zoom: number;
   bearing: number;
+  /** The sheet's height it stood clear of (sheet-follow.ts), for the same view back. */
+  padding: Room;
+}
+
+/** The camera as it is, to come back to. */
+export function cameraToKeep(map: MapLibreMap): KeptCamera {
+  const { lng, lat } = map.getCenter();
+  return {
+    center: [lng, lat],
+    zoom: map.getZoom(),
+    bearing: map.getBearing(),
+    padding: paddingOf(map),
+  };
 }
 
 /**
@@ -86,19 +104,13 @@ interface Camera {
  * camera from before them all — and `back` as it is let go.
  */
 export function useCameraBefore(map: MapLibreMap | null) {
-  const kept = useRef<Camera | null>(null);
+  const kept = useRef<KeptCamera | null>(null);
   // One object for the map's life, so an effect may name it.
   return useMemo(
     () => ({
       /** The camera now kept — or, given, one kept by another (`held`). */
-      keep: (at: Camera | null = null) => {
-        if (!map) return;
-        const c = map.getCenter();
-        kept.current = at ?? {
-          center: [c.lng, c.lat],
-          zoom: map.getZoom(),
-          bearing: map.getBearing(),
-        };
+      keep: (at: KeptCamera | null = null) => {
+        if (map) kept.current = at ?? cameraToKeep(map);
       },
       /** What is kept, if anything. */
       held: () => kept.current,

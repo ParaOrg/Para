@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { lookAtTrip } from './camera-subject';
 import { APP_MOVE } from './map-view';
+import { isSheetMove } from './sheet-move';
 import { overview } from './use-overviews';
 import type { Framed } from '../cards/card-stack';
 
@@ -42,6 +44,7 @@ interface Overview {
  * The Overview button's camera. The camera is "at the overview" only once the button's own fit
  * has settled on what is framed now, and leaves it with any other move, the commuter's hand (an
  * `originalEvent`) or the app's (a hintuan's glide, locate-me), rather than by comparing bounds.
+ * A sheet's move is not one: the framing goes with it.
  * `framing` names what is framed (a trip, the picked cards), null when nothing is; a new name
  * starts away from its overview. It shows only where a press would move the camera: a map, and
  * routes to take in. Nothing else frames them: a trip opening, SWITCH and the filter leave the
@@ -64,10 +67,17 @@ export function useOverview(
     now.current = { framing, lines, dock, snap };
   });
 
+  // Another framing, or none: a sheet moved no longer keeps the last one whole. Before any fit this
+  // commit makes (useEffect), after the sheet's own word that it closed (sheet-follow.ts).
+  useLayoutEffect(() => {
+    if (map) lookAtTrip(map, null);
+  }, [map, framing]);
+
   useEffect(() => {
     if (!map) return;
     const handleMoveStart = (e: object) => {
-      if (isOverviewMove(e)) return;
+      // A sheet's move keeps what was taken in whole as it is, above the sheet (sheet-follow.ts).
+      if (isOverviewMove(e) || isSheetMove(e)) return;
       fitting.current = null;
       setSettledOn(null);
     };

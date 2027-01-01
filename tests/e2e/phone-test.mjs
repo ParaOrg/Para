@@ -818,11 +818,12 @@ const buttonTap = async (locator, done, more = async () => '') => {
 /** A finger's tap on `locator`, for a check that a click with no touch before it would pass by mistake: buttonTap's. */
 const touchTap = (locator, done) => buttonTap(locator, done);
 
-/** Where the camera is: its centre and zoom. */
+/** Where the camera is: the point in the map's own middle, whatever its padding, and its zoom. */
 const camNow = () =>
   page.evaluate(() => {
     const m = window.__map;
-    const c = m.getCenter();
+    const { clientWidth, clientHeight } = m.getContainer();
+    const c = m.unproject([clientWidth / 2, clientHeight / 2]);
     return { lng: c.lng, lat: c.lat, zoom: m.getZoom() };
   });
 /**
@@ -873,6 +874,37 @@ const shownOf = (sheet) =>
     const unslid = (el.offsetParent?.getBoundingClientRect().top ?? 0) + el.offsetTop;
     return Math.round(el.offsetHeight - (el.getBoundingClientRect().top - unslid));
   });
+/** How far down the map the middle of what shows above the sheet is, in px. */
+const middleAboveSheet = () =>
+  page.evaluate(() => {
+    const sheet = document.querySelector('[data-snap]:not([hidden])').getBoundingClientRect();
+    return (sheet.top - window.__map.getContainer().getBoundingClientRect().top) / 2;
+  });
+/** The point in the middle of the map above the sheet, once the map is still. */
+const pointInMiddle = async () => {
+  await page
+    .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
+    .catch(() => {});
+  const y = await middleAboveSheet();
+  return page.evaluate((middleY) => {
+    const { clientWidth } = window.__map.getContainer();
+    return window.__map.unproject([clientWidth / 2, middleY]).toArray();
+  }, y);
+};
+/** How far `point` is from there now, in px: 0 while the map goes with the sheet (sheet-follow.ts). */
+const offMiddle = async (point) => {
+  await page
+    .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
+    .catch(() => {});
+  const y = await middleAboveSheet();
+  return page.evaluate(
+    ([at, middleY]) => {
+      const { x, y: down } = window.__map.project(at);
+      return Math.hypot(x - window.__map.getContainer().clientWidth / 2, down - middleY);
+    },
+    [point, y],
+  );
+};
 /** Whether two readings of camNow are one camera. */
 const sameCamera = (a, b) =>
   Math.abs(a.zoom - b.zoom) < 0.01 &&
@@ -1783,12 +1815,14 @@ const canvasBox = () => page.locator('canvas.maplibregl-canvas').boundingBox();
 // GitHub runner the zoom-18 tiles were still arriving 500 ms after the jump,
 // and a tap then hit a route beside a hotspot instead of the hotspot (the
 // second CI run, 2026-09-25). The desktop suite has always waited for `idle`.
+// `center` in the map's own middle, whatever sheet the map has gone with before (its padding).
 const jumpTo = async (p, center, zoom = ZOOM) => {
   await p.evaluate(
     ([c, z]) =>
       new Promise((r) => {
         const m = window.__map;
-        m.jumpTo({ center: c, zoom: z });
+        const padding = { top: 0, bottom: 0, left: 0, right: 0 };
+        m.jumpTo({ center: c, zoom: z, padding });
         m.once('idle', r);
         setTimeout(r, 10000);
       }),
@@ -5321,7 +5355,7 @@ if (runsPart(3)) {
     // does not report the next three as broken too. A start that cannot be
     // reached is itself a failure: the drag after it would prove nothing.
     const readyUp = await restore('low');
-    const camBeforeDrag = await camNow();
+    const middleBeforeDrag = await pointInMiddle();
     // The finger's first DRAG_PX (24 px) only takes hold: the sheet follows from there, no jump.
     const up = await dragHandle((await dragTo('low', 'half')) - 24);
     const leftAt = await shownNow();
@@ -5332,15 +5366,12 @@ if (runsPart(3)) {
       upRests,
       `${readyUp ? '' : 'could not get to Low first; '}${up.how}; data-snap=${await sheetState()}, ${leftAt} px shown for ${want}${upRests ? '' : `; ${await sheetDiag()}`}`,
     );
-    // A drag of the sheet moves the sheet alone: the camera stays where the commuter left it.
-    await page
-      .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 })
-      .catch(() => {});
-    const camAfterDrag = await camNow();
+    // The map goes with the sheet: what was in the middle of the map in sight still is.
+    const driftAfterDrag = await offMiddle(middleBeforeDrag);
     check(
-      '  and the camera stays where it was',
-      upRests && sameCamera(camBeforeDrag, camAfterDrag),
-      JSON.stringify({ camBeforeDrag, camAfterDrag }),
+      '  and the map goes with it: what was in the middle of the map in sight still is',
+      upRests && driftAfterDrag < 2,
+      `${driftAfterDrag.toFixed(1)} px off`,
     );
 
     const readyDown = await restore('half');
@@ -5931,17 +5962,21 @@ if (runsPart(1)) {
       await page.setViewportSize({ width: 390, height: 844 });
       await cardsSettled(page);
 
-      // The sheet at another height leaves the camera where it is: the camera is the
-      // commuter's until they ask, by the Overview button.
-      const toFull = await handleTo('full');
-      const camAtFull = await camNow();
+      // The sheet at another height takes the map with it: what is in the middle of the map in sight
+      // stays there, in the strip above full height too, and back at Low the map is where it was.
+      const toLowFirst = await handleTo('low');
+      const middleAtLow = await pointInMiddle();
+      const camAtLowFirst = await camNow();
+      const toFull = toLowFirst && (await handleTo('full'));
+      const driftAtFull = await offMiddle(middleAtLow);
       const toLow = toFull && (await handleTo('low'));
+      const driftAtLow = await offMiddle(middleAtLow);
       const camAtLow = await camNow();
       check(
-        '  the sheet up to full height, then Low: the camera stays where it was',
-        toLow && sameCamera(camAfterOpen, camAtFull) && sameCamera(camAfterOpen, camAtLow),
+        '  the sheet up to full height, then Low: the map goes with it and comes back',
+        toLow && driftAtFull < 2 && driftAtLow < 2 && camAtLow.zoom === camAtLowFirst.zoom,
         toLow
-          ? JSON.stringify({ camAfterOpen, camAtFull, camAtLow })
+          ? `${driftAtFull.toFixed(1)} px off at full height, ${driftAtLow.toFixed(1)} back at Low`
           : `the handle would not step there: data-snap=${await sheetState()}`,
       );
       // The sheet stepped and the screen resized (the small phone above, and back): nothing has
@@ -5962,6 +5997,20 @@ if (runsPart(1)) {
         pressed && fitted.inside && !(await overview.isVisible()),
         JSON.stringify(fitted),
       );
+      // The sheet raised: the route is fitted again above it, still at the overview.
+      const lowBox = await card().first().boundingBox();
+      await fingerPan(lowBox.x + 24, lowBox.y + 24, 0, -260);
+      await cardsSettled(page);
+      await page
+        .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
+        .catch(() => {});
+      const refitted = await framedAboveCard(r.bbox);
+      check(
+        '  the sheet raised: the whole route still above it, smaller, and no button',
+        refitted.inside && refitted.zoom < fitted.zoom && !(await overview.isVisible()),
+        JSON.stringify({ fitted, refitted }),
+      );
+      await handleTo('low');
       // A finger's pan takes the camera off the overview: the button again.
       await fingerPan(195, 300, -90, -60);
       check(
@@ -5987,6 +6036,38 @@ if (runsPart(1)) {
         '  opened on its own, leaving the trip closes it to the map, no list opened',
         leftR && !listedR,
         `left ${leftR}; list ${listedR}`,
+      );
+
+      // Raised and left: the map went up with the sheet, and is given back as the trip found it.
+      await jumpTo(page, routeA.point);
+      const camBeforeTrip = await camNow();
+      const again = await project(page, routeA.point);
+      await mapTap(box.x + again[0] + perp[0] * 14, box.y + again[1] + perp[1] * 14);
+      await cardsSettled(page);
+      const raisedAgain = (await trip().count()) > 0 && (await handleTo('full'));
+      const camRaised = await camNow();
+      const leftAgain = await leaveTrip(async () => (await trip().count()) === 0);
+      await cardsSettled(page);
+      await page
+        .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
+        .catch(() => {});
+      const camGivenBack = await camNow();
+      // In px: a sheet rests on fractions of one.
+      const offBy = await page.evaluate(
+        ([a, b]) => {
+          const [was, now] = [a, b].map((c) => window.__map.project([c.lng, c.lat]));
+          return Math.hypot(was.x - now.x, was.y - now.y);
+        },
+        [camBeforeTrip, camGivenBack],
+      );
+      check(
+        '  opened again, raised to full height and left: the map as it was before the trip',
+        raisedAgain &&
+          leftAgain &&
+          !sameCamera(camBeforeTrip, camRaised) &&
+          offBy < 1 &&
+          Math.abs(camBeforeTrip.zoom - camGivenBack.zoom) < 0.01,
+        `${offBy.toFixed(2)} px off; ${JSON.stringify({ raisedAgain, leftAgain, camBeforeTrip, camRaised, camGivenBack })}`,
       );
     }
     await closeCard();
@@ -7543,6 +7624,10 @@ if (runsPart(3)) {
       .first()
       .evaluate((e, share) => Math.round(share * e.offsetHeight), middle)
       .catch(() => null);
+  // The line on the ground too: the map goes with a sheet, so it may be elsewhere on the screen later.
+  const lineAt =
+    at.many &&
+    (await page.evaluate((p) => window.__map.unproject([p[0], p[1]]).toArray(), at.many));
   const openPx = await exploreShown();
   await tapAt(at.many);
   const listAtOpen = (await chooser.count()) ? await shownOf(chooser) : null;
@@ -7696,12 +7781,19 @@ if (runsPart(3)) {
   if (eBox) await fingerPan(eBox.x + 24, eBox.y + 24, 0, (ePx ?? 0) - 40);
   await cardsSettled(page).catch(() => {});
   const lowRest = await explore.getAttribute('data-rest').catch(() => null);
-  await tapAt(at.many);
+  const camAtLow = await camNow();
+  await tapAt(lineAt && (await project(page, lineAt)));
+  const camWithList = await camNow();
   const listFromLow = (await chooser.count()) ? await shownOf(chooser) : null;
   check(
     '  the first card at Low, the list a line tap opens stands at the middle',
     lowRest === 'low' && near(listFromLow, await listMiddlePx()),
     `first card ${lowRest}; list ${listFromLow} px; the middle ${await listMiddlePx()} px`,
+  );
+  check(
+    '  and the map stays where it was as it opens',
+    sameCamera(camAtLow, camWithList),
+    JSON.stringify({ camAtLow, camWithList }),
   );
   await leaveTrip(allClosed);
   await explore.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});

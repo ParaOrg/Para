@@ -5,12 +5,13 @@ import assert from 'node:assert/strict';
 import { flightMs, flyTo } from '../../src/features/routes/map/flight.ts';
 
 /** A phone's map at `zoom` over Cubao, which notes the flight it is asked for. */
-function phoneMap(zoom = 16) {
+function phoneMap(zoom = 16, coveredPx = 0) {
   const asked = [];
   return {
     asked,
     getContainer: () => ({ clientWidth: 390, clientHeight: 844 }),
     getZoom: () => zoom,
+    getPadding: () => ({ top: 0, bottom: coveredPx, left: 0, right: 0 }),
     getCenter: () => ({ lng: 121.0526, lat: 14.6195 }),
     project: () => ({ x: 195, y: 422 }),
     unproject: () => ({ lng: 121.0526, lat: 14.6195 }),
@@ -64,5 +65,20 @@ test('a near place keeps the time MapLibre gives it', (t) => {
   const map = phoneMap();
   const camera = { center: [121.0546, 14.6215], zoom: 16 };
   flyTo(map, camera);
-  assert.deepEqual(map.asked, [camera]);
+  assert.deepEqual(map.asked, [{ ...camera, offset: [0, 0] }]);
+});
+
+test('where a place lands is told from the map’s middle, whatever sheet the camera stands clear of', (t) => {
+  withLimit(t, '2000ms');
+  const map = phoneMap(16, 400);
+  flyTo(map, { center: [121.0546, 14.6215], zoom: 16, offset: [0, -200] });
+  flyTo(map, { center: [121.0546, 14.6215], zoom: 16 });
+  // MapLibre aims 200 px above the map's own middle already.
+  assert.deepEqual(
+    map.asked.map((camera) => camera.offset),
+    [
+      [0, 0],
+      [0, 200],
+    ],
+  );
 });

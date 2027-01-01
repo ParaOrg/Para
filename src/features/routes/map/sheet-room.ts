@@ -143,7 +143,7 @@ export function roomFromRects(
  * of a phone's home indicator by its bottom padding, as `slide` lifts it, and so is a fitted
  * sheet short of the map's top at its own full height.
  */
-function showsAt(sheet: HTMLElement, snap: Snap): number {
+export function showsAt(sheet: HTMLElement, snap: Snap): number {
   const h = sheet.offsetHeight;
   const shape = shapeOf(sheet);
   const ends = heightsFor(h, shape);
@@ -163,21 +163,6 @@ function shapeOf(sheet: HTMLElement): SheetShape {
     isMaxFull: sheet.hasAttribute('data-max-full'),
     stripPx: stripPx > 0 ? stripPx : undefined,
   };
-}
-
-/**
- * The camera is about to glide to a point on the map — a hintuan picked on a
- * trip, one of its ends, another box of a place. The sheet stays at the
- * height it was left at, the owner's pick, since the card can settle
- * anywhere. Returns where the point should sit (clearOfDock): above the sheet
- * at `framedAt`'s height, or beside it in the corner.
- */
-export function clearOfSheet(
-  map: HTMLElement,
-  dock: HTMLElement | null,
-  snap: Snap,
-): [number, number] {
-  return clearOfDock(map, dock, framedAt(snap));
 }
 
 /** A sheet whose top is within this share of the map's top covers it (isMapOutOfSight): above 90%. */

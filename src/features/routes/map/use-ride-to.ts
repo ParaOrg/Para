@@ -6,6 +6,7 @@ import { lineLength } from '@/shared/utils/geo';
 
 import { APP_MOVE } from './map-view';
 import { glideFor } from './ride-glide';
+import { cameraToKeep, type KeptCamera } from './use-overviews';
 import { useRidePicks } from './use-ride-picks';
 import { restingPitch } from './view-mode';
 import { endLabelsAt } from '../model/end-labels';
@@ -73,7 +74,7 @@ export function useRideTo(
   // picked row brings it back. Another row picked meanwhile keeps the first one's;
   // another ride lets it go.
   // Not its tilt: that comes back as the view chosen now (restingPitch), 2D or 3D.
-  const before = useRef<{ center: LngLat; zoom: number; bearing: number } | null>(null);
+  const before = useRef<KeptCamera | null>(null);
 
   // A different direction is a different ride, and so is the same one opened
   // again: its picks are let go (useRidePicks), the camera kept for a second
@@ -119,13 +120,7 @@ export function useRideTo(
 
   /** Keeps the camera as the first pick is made; a later pick keeps the first one's. */
   const remember = useCallback(() => {
-    if (!map || before.current) return;
-    const c = map.getCenter();
-    before.current = {
-      center: [c.lng, c.lat],
-      zoom: map.getZoom(),
-      bearing: map.getBearing(),
-    };
+    if (map) before.current ??= cameraToKeep(map);
   }, [map]);
   /** The picked row again: the camera back where it was. */
   const goBack = useCallback(() => {
@@ -205,8 +200,8 @@ export function useRideTo(
 
   // Glide to where the rider would get off, at the commuter's own zoom and
   // only when that place is not in view clear of the card (glideFor). `offset`,
-  // never `padding`: MapLibre keeps a padding for every later move, and a
-  // trip's fit or "Where am I" would land off centre ever after. An end
+  // not `padding`, which MapLibre keeps for every later move: the map's is the
+  // sheet's alone (sheet-follow.ts). An end
   // picked after a start, with a ride between them, does not glide: the
   // camera takes in that ride (useCardCamera's pickOnTrip). With none to take
   // in (a box the line misses) it glides to the end as any pick does. Read as

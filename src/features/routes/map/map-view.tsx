@@ -47,6 +47,7 @@ import {
 import { MAP_LOADER_ACTIONS, pageLoader, showLoadState } from './page-loader';
 import { followPhotoGround } from './photo-ground';
 import { routesDrawn } from './saved-routes-layers';
+import { followSheet } from './sheet-follow';
 import { noteTile, tilesFirstScreenIn } from './tiles-asked';
 
 /**
@@ -383,21 +384,20 @@ export function MapView({
       watcher?.watch(map);
       followDrawingPixelRatio(map);
 
-      // The public map: opened on a view of its own, never the routes' fit, or on its way to one
-      // that comes late (framing.ts, useOpeningCamera). And the map is handed over as soon as its style is in, for the
-      // routes to go on it then, not after every basemap tile in view has come and been read
-      // ('load'): the first 'style.load' only, never a basemap switch's. Registered here, before
-      // anything can load.
+      // The public map: opened on a view of its own, never the routes' fit, or on its way to one that
+      // comes late (framing.ts, useOpeningCamera); its camera follows the sheet over it. Handed over
+      // as soon as its style is in, for the routes to go on it then, not after every basemap tile in
+      // view ('load'): the first 'style.load' only, never a switch's. Here, before anything loads.
       if (openOn) {
         openedOn(map);
+        followSheet(map);
         made.once('style.load', () => onReadyRef.current?.(made));
       }
 
-      // The loader goes at the map's 'load'; on the public map at the
-      // first frame that draws its routes, if that comes first: the routes
-      // are drawn seconds before 'load', which waits for every basemap tile
-      // in view too. Only the loader: the design buttons, the clock and the
-      // failure box still go by 'load' (below; the page's by onLoadedChange).
+      // The loader goes at the map's 'load'; on the public map at the first frame that draws its
+      // routes, if that comes first: seconds before 'load', which waits for every basemap tile in
+      // view too. Only the loader: the design buttons, the clock and the failure box still go by
+      // 'load' (below; the page's by onLoadedChange).
       stopLift = loadingLifts(map, openOn ? routesDrawn : null, () => {
         setLifted(true);
         follow?.note('isDrawn');

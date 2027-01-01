@@ -587,9 +587,11 @@ const back = async (page) => {
     await settled();
     stands[name] = await tripStands();
     if (stands[name] === null) break;
-    // The place's name back in sight, and off its own sheet, for the next.
+    // The place's name back in sight, and off its own sheet, for the next: the view from before the
+    // sheet was raised, which the map went with (sheet-follow.ts), so its padding goes too.
     await page.evaluate(() => {
-      window.__map.jumpTo({ center: [121.074, 14.653], zoom: 14.3 });
+      const padding = { top: 0, bottom: 0, left: 0, right: 0 };
+      window.__map.jumpTo({ center: [121.074, 14.653], zoom: 14.3, padding });
     });
     await settled();
   }

@@ -5,7 +5,7 @@ import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { clearOfSheet } from './sheet-room';
+import { clearOfSheet } from './sheet-clear';
 import { useOverview } from './use-overview';
 import { useCameraBefore, useRideOverview } from './use-overviews';
 import { useRideTo } from './use-ride-to';
@@ -54,8 +54,8 @@ interface Cards {
  * (useOverview); and the camera from before a RouteCard was picked on a
  * hotspot's card, back as it is let go. Choosing a route moves nothing (the
  * owner, 2026-11-23): opening a trip, leaving it, SWITCH, the filter, opening
- * the route list and the sheet changing height leave the camera where the
- * commuter had it, and the Overview button frames what is open when asked.
+ * the route list leave the camera where the commuter had it, and the Overview
+ * button frames what is open when asked. A sheet moved: sheet-follow.ts.
  * `root` goes on the page, `tripDock` on the trip card, `hotspotDock` on a
  * hotspot's.
  *
