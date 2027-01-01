@@ -18,6 +18,8 @@ export interface SheetCamera {
   padding: number;
   center: LngLat;
   zoom: number;
+  bearing: number;
+  pitch: number;
 }
 
 /** How much of a catch-up is left `ms` in: 1 as it starts, 0 from CATCH_UP_MS, slowing to it. */
@@ -33,6 +35,9 @@ export function cameraGap(from: SheetCamera, to: SheetCamera): SheetCamera {
     padding: from.padding - to.padding,
     center: [from.center[0] - to.center[0], from.center[1] - to.center[1]],
     zoom: from.zoom - to.zoom,
+    // The short way round.
+    bearing: ((((from.bearing - to.bearing) % 360) + 540) % 360) - 180,
+    pitch: from.pitch - to.pitch,
   };
 }
 
@@ -43,6 +48,8 @@ export function withGap(camera: SheetCamera, gap: SheetCamera, left: number): Sh
     padding: Math.max(0, camera.padding + gap.padding * left),
     center: [camera.center[0] + gap.center[0] * left, camera.center[1] + gap.center[1] * left],
     zoom: camera.zoom + gap.zoom * left,
+    bearing: camera.bearing + gap.bearing * left,
+    pitch: camera.pitch + gap.pitch * left,
   };
 }
 

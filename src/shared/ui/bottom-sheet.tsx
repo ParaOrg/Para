@@ -145,9 +145,9 @@ const FLOATS_AT = {
  * a drag does. A tap on the handle or Enter on it steps a third of the map, up from
  * Low and down from full (stepFrom); a wheel's push steps the same, but never raises it from Low.
  *
- * Its siblings: sheet-gesture.ts decides the heights and the drags, and measures the status bar; use-sheet-gestures.ts binds the finger, the mouse
- * and the wheel; features/studio/common/reading-sheet.tsx is the studio's;
- * features/routes/map/sheet-room.ts is the room the sheet leaves the camera.
+ * Its siblings: sheet-gesture.ts decides the heights and the drags; use-sheet-gestures.ts binds the
+ * finger, the mouse and the wheel; features/studio/common/reading-sheet.tsx is the studio's;
+ * features/routes/map/sheet-room.ts is the room it leaves the camera.
  *
  * A page that builds its own Tailwind with source(none) must @source this file: its
  * classes are not seen otherwise (contribute.css does).

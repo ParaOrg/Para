@@ -5,13 +5,12 @@ import { framedAbove, heightOutOfFit } from './sheet-follow-camera';
 import { clearOfDock, framedAt, roomBeside, showsAt, type Room } from './sheet-room';
 
 /** Whether the map follows its sheet (sheet-follow.ts), which marks its container so. */
-const followsSheet = (map: HTMLElement): boolean => map.dataset.followsSheet !== undefined;
+export const followsSheet = (map: HTMLElement): boolean => map.dataset.followsSheet !== undefined;
 
 /**
  * The camera is about to glide to a point on the map — a hintuan picked on a
  * trip, one of its ends, another box of a place. The sheet stays at the
- * height it was left at, the owner's pick, since the card can settle
- * anywhere. Returns where the point should sit (clearOfDock), from the map's
+ * height it was left at, since the card can settle anywhere. Returns where the point should sit (clearOfDock), from the map's
  * middle: beside the sheet in the corner, above it along the bottom. A map that
  * follows the sheet has it in the middle of whatever is in sight, a strip at
  * full height, and keeps it there as the sheet comes down; while a finger holds

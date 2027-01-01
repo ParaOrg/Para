@@ -62,25 +62,23 @@ export function useFollowCamera({
       lastTaps.current = taps;
       lastSnap.current = snap;
       trackedZoomRef.current ??= trackedZoom(map.getZoom(), fix.at[1]);
+      const { duration, ...view } = commuterCamera({
+        camera,
+        fix,
+        turn,
+        keptZoom: trackedZoomRef.current,
+        mapBearing: map.getBearing(),
+        tapped,
+        // The view the commuter chose, read now: a tap on 2D/3D since the last fix counts.
+        restPitch: restingPitch(),
+      });
       map.easeTo(
-        {
-          ...commuterCamera({
-            camera,
-            fix,
-            turn,
-            keptZoom: trackedZoomRef.current,
-            mapBearing: map.getBearing(),
-            tapped,
-            // The view the commuter chose, read now: a tap on 2D/3D since the last fix counts.
-            restPitch: restingPitch(),
-          }),
-          offset: offsetInPadding(map, offsetRef.current()),
-        },
+        { ...view, duration, offset: offsetInPadding(map, offsetRef.current()) },
         // A sheet moving may take over from a follow, never from the flight a tap asked for.
         isTap ? undefined : COMMUTER_MOVE,
       );
       // After the move starts, which lets go of whatever was in view before it.
-      lookAtCommuter(map, fix.at);
+      lookAtCommuter(map, view);
     };
     // The card's height changed: the camera following the commuter keeps
     // them clear of it, taking over from any overview the page starts in this

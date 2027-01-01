@@ -5997,16 +5997,16 @@ if (runsPart(1)) {
         pressed && fitted.inside && !(await overview.isVisible()),
         JSON.stringify(fitted),
       );
-      // The sheet raised a third: the route is fitted again above it, still at the overview.
-      const lowTop = await sheetTop();
-      await buttonTap(handle(), async () => (await sheetTop()) !== lowTop);
+      // The sheet raised: the route is fitted again above it, still at the overview.
+      const lowBox = await card().first().boundingBox();
+      await fingerPan(lowBox.x + 24, lowBox.y + 24, 0, -260);
       await cardsSettled(page);
       await page
         .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
         .catch(() => {});
       const refitted = await framedAboveCard(r.bbox);
       check(
-        '  the sheet raised a third: the whole route still above it, smaller, and no button',
+        '  the sheet raised: the whole route still above it, smaller, and no button',
         refitted.inside && refitted.zoom < fitted.zoom && !(await overview.isVisible()),
         JSON.stringify({ fitted, refitted }),
       );
@@ -7615,6 +7615,10 @@ if (runsPart(3)) {
       .first()
       .evaluate((e, share) => Math.round(share * e.offsetHeight), middle)
       .catch(() => null);
+  // The line on the ground too: the map goes with a sheet, so it may be elsewhere on the screen later.
+  const lineAt =
+    at.many &&
+    (await page.evaluate((p) => window.__map.unproject([p[0], p[1]]).toArray(), at.many));
   const openPx = await exploreShown();
   await tapAt(at.many);
   const listAtOpen = (await chooser.count()) ? await shownOf(chooser) : null;
@@ -7768,7 +7772,7 @@ if (runsPart(3)) {
   if (eBox) await fingerPan(eBox.x + 24, eBox.y + 24, 0, (ePx ?? 0) - 40);
   await cardsSettled(page).catch(() => {});
   const lowRest = await explore.getAttribute('data-rest').catch(() => null);
-  await tapAt(at.many);
+  await tapAt(lineAt && (await project(page, lineAt)));
   const listFromLow = (await chooser.count()) ? await shownOf(chooser) : null;
   check(
     '  the first card at Low, the list a line tap opens stands at the middle',

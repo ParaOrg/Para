@@ -2,6 +2,8 @@
 // it, and how a trip taken in whole is fitted above it (sheet-follow-camera.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { lookAtTrip } from '../../src/features/routes/map/camera-subject.ts';
+import { followSheet } from '../../src/features/routes/map/sheet-follow.ts';
 import {
   CATCH_UP_MS,
   cameraGap,
@@ -12,9 +14,17 @@ import {
   middleInSight,
   withGap,
 } from '../../src/features/routes/map/sheet-follow-camera.ts';
+import { tellSheetMoved } from '../../src/shared/ui/sheet-moved.ts';
 
 const H = 844;
-const camera = (above, padding, center, zoom) => ({ above, padding, center, zoom });
+const camera = (above, padding, center, zoom) => ({
+  above,
+  padding,
+  center,
+  zoom,
+  bearing: 0,
+  pitch: 0,
+});
 
 test('the middle in sight goes half as far as the sheet, up to the middle of the strip', () => {
   assert.equal(middleInSight(H, 0), 422);
@@ -64,4 +74,153 @@ test('a card that closes gives the map back as it found it', () => {
   assert.equal(givenBack(374, 748, 748), 748);
   // Pulled down to close: the middle above what is under it, as the sheet went down.
   assert.equal(givenBack(374, 30, 80), 80);
+});
+
+/**
+ * A phone's map that follows its sheet, in a world of pixels: a flat stand-in for MapLibre, its
+ * `centre` the y on the ground under the middle its padding leaves. `frames` plays the frames asked
+ * for, 20 ms apart, until none is.
+ */
+function phone(t) {
+  const real = { ...globalThis };
+  let now = 0;
+  let queue = [];
+  Object.assign(globalThis, {
+    requestAnimationFrame: (step) => queue.push(step),
+    cancelAnimationFrame: () => {},
+  });
+  t.mock.method(performance, 'now', () => now);
+  t.after(() =>
+    Object.assign(globalThis, {
+      requestAnimationFrame: real.requestAnimationFrame,
+      cancelAnimationFrame: real.cancelAnimationFrame,
+    }),
+  );
+  const host = new EventTarget();
+  const rect = { top: 0, bottom: H, left: 0, right: 390, width: 390, height: H };
+  const container = {
+    clientWidth: 390,
+    clientHeight: H,
+    dataset: {},
+    closest: () => host,
+    getBoundingClientRect: () => rect,
+  };
+  const on = new Map();
+  const view = { centre: 1000, padding: 0, zoom: 14 };
+  const middle = () => Math.max(0, H - view.padding) / 2;
+  const map = {
+    on: (type, f) => on.set(type, [...(on.get(type) ?? []), f]),
+    once: () => {},
+    fire: (type, e = {}) => (on.get(type) ?? []).forEach((f) => f(e)),
+    getContainer: () => container,
+    getCanvas: () => container,
+    getPadding: () => ({ bottom: view.padding }),
+    getCenter: () => ({ lng: 0, lat: view.centre }),
+    unproject: ([, y]) => ({ lng: 0, lat: view.centre + y - middle() }),
+    getZoom: () => view.zoom,
+    getBearing: () => 0,
+    getPitch: () => 0,
+    isMoving: () => false,
+    redraw: () => {},
+    cameraForBounds: () => ({ center: [0, 50], zoom: 11 }),
+    easeTo({ center, zoom, padding, offset }, e) {
+      map.fire('movestart', e);
+      Object.assign(view, { zoom, padding: padding.bottom });
+      view.centre = center[1] - offset[1];
+      map.fire('moveend', e);
+    },
+  };
+  const frames = () => {
+    for (let i = 0; i < 100 && queue.length > 0; i++) {
+      now += 20;
+      const steps = queue;
+      queue = [];
+      for (const step of steps) step(now);
+    }
+  };
+  const sheet = (covers) => ({
+    covers,
+    isConnected: true,
+    hidden: false,
+    getAnimations: () => [],
+    getBoundingClientRect() {
+      return { ...rect, top: H - this.covers };
+    },
+  });
+  const place = (on, covers, isHeld = false) => {
+    on.covers = covers;
+    tellSheetMoved(host, { sheet: on, isHeld });
+    frames();
+  };
+  followSheet(map);
+  /** The y on the ground at the top of the screen: what moves as the map does. */
+  const top = () => view.centre - middle();
+  return { map, view, sheet, place, top };
+}
+
+test('a sheet raised takes the map up half as far, and a card that opens leaves it alone', (t) => {
+  const { sheet, place, top } = phone(t);
+  const first = sheet(400);
+  place(first, 400);
+  const was = top();
+  place(first, 600, true);
+  assert.equal(top(), was + 100);
+  place(first, 100);
+  assert.equal(top(), was - 150);
+  // Another over it, higher: nothing moves. Then that one nudged: no more than a nudge's worth.
+  first.hidden = true;
+  const second = sheet(400);
+  place(second, 400);
+  assert.equal(top(), was - 150);
+  place(second, 402, true);
+  assert.equal(top(), was - 149);
+});
+
+test('a card raised and closed gives the map back', (t) => {
+  const { sheet, place, top } = phone(t);
+  place(sheet(80), 80);
+  const was = top();
+  const card = sheet(400);
+  place(card, 400);
+  place(card, 800);
+  assert.equal(top(), was + 200);
+  card.isConnected = false;
+  place(sheet(80), 80);
+  assert.equal(top(), was);
+});
+
+test('a trip taken in whole is kept whole only while it is in view', (t) => {
+  const { map, view, sheet, place } = phone(t);
+  const card = sheet(400);
+  place(card, 400);
+  lookAtTrip(map, {
+    bounds: [
+      [0, 0],
+      [1, 100],
+    ],
+    abovePx: 400,
+  });
+  place(card, 500);
+  assert.equal(view.zoom, 11);
+  view.zoom = 15;
+  // Its card closed, or another trip's in its place (useOverview).
+  lookAtTrip(map, null);
+  place(card, 300);
+  assert.equal(view.zoom, 15);
+});
+
+test('the map waits for a flight, and lets go under the commuter’s hand', (t) => {
+  const { map, sheet, place, top } = phone(t);
+  const card = sheet(400);
+  place(card, 400);
+  const was = top();
+  map.fire('movestart', { appMove: true });
+  place(card, 500, true);
+  assert.equal(top(), was);
+  map.fire('moveend', { appMove: true });
+  place(card, 500, true);
+  assert.equal(top(), was + 50);
+  map.fire('touchstart');
+  place(card, 700, true);
+  assert.equal(top(), was + 50);
 });

@@ -2270,6 +2270,12 @@ const offWhile = async (page, at, act) => {
     return {
       most: most(frames.map((f) => f.point)),
       end: Math.abs(last.point),
+      // Usually, while the sheet moves: near 0 drawn in the sheet's frame, half a step a frame late.
+      usual: frames
+        .filter((f, i) => i > 0 && Math.abs(f.middle - frames[i - 1].middle) > 1)
+        .map((f) => Math.abs(f.point))
+        .sort((a, b) => a - b)
+        .find((_, i, moving) => i >= Math.floor(moving.length / 2)),
       ghostMost: most(frames.map((f) => f.ghost)),
       hasGhost: last.ghost !== null,
       middle: last.middle,
@@ -2297,11 +2303,11 @@ const fixPoint = [P0.longitude, P0.latitude];
 /** A frame's worth of a fast finger: what a busy runner may draw the map behind the sheet by. */
 const FRAME_PX = 30;
 const told = (off) =>
-  `at most ${off.most.toFixed(1)} px off, ${off.end.toFixed(1)} at rest, the middle at ${off.middle.toFixed(0)}, ${off.places.length} places`;
+  `at most ${off.most.toFixed(1)} px off, ${off.usual?.toFixed(1)} usually, ${off.end.toFixed(1)} at rest, the middle at ${off.middle.toFixed(0)}, ${off.places.length} places`;
 const up8 = await offWhile(page8, fixPoint, () => dragSheet(page8, -500));
 check(
   'the sheet dragged to its highest with the camera following: the commuter in the middle of the strip left, all the way',
-  up8.most < FRAME_PX && up8.end < 2 && up8.middle < 30 && up8.places.length > 5,
+  up8.most < FRAME_PX && up8.usual < 4 && up8.end < 2 && up8.middle < 30 && up8.places.length > 5,
   told(up8),
 );
 const down8 = await offWhile(page8, fixPoint, () => dragSheet(page8, 300));

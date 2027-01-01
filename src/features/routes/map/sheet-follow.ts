@@ -20,7 +20,7 @@ import { isCommuterMove, isSheetMove } from './sheet-move';
  * Only a sheet's own moves are followed: a card opening leaves the camera where it is, and one
  * closing gives the map back as it found it (givenBack). The app's flights end before the sheet is
  * caught up with, and the commuter's hand on the map lets go of the sheet till it rests. With less
- * motion asked for, the map moves once, as the sheet comes to rest. For as long as the map lives.
+ * motion asked for, the map moves once, as the sheet comes to rest.
  */
 export function followSheet(map: MapLibreMap): void {
   const container = map.getContainer();
@@ -84,7 +84,10 @@ export function followSheet(map: MapLibreMap): void {
     }
     if (isGliding || !isCaughtUp) look();
     else if (isAtRest) {
-      if (closed) letGo();
+      if (closed) {
+        letGo();
+        moveToSheet(map, cameraNow(map, covered)); // For the ghost alone (MiddleInSight): no move.
+      }
       catchUp = null;
       isHandOn = false;
       above = covered;
@@ -102,6 +105,7 @@ export function followSheet(map: MapLibreMap): void {
       closed = opened === undefined ? null : { openedAt: opened, from: above, trip };
       hasRested = false;
       catchUp = null;
+      kept = null;
     }
     look();
   };
@@ -125,7 +129,7 @@ export function followSheet(map: MapLibreMap): void {
     lookAtCommuter(map, null);
   };
   const handleMoveEnd = (event: object) => {
-    if (!isSheetMove(event)) isFlying = false;
+    isFlying &&= isSheetMove(event);
     look();
   };
   // The sheet settles at its place on the screen as it is now: a map it has not moved yet stays.

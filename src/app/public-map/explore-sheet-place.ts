@@ -1,5 +1,5 @@
 // How the explore cards and what rides on them are moved: written on the page, never read from it
-// in a drag (useExploreSheet).
+// in a drag (useExploreSheet). The map's camera reads them once a frame (sheet-follow.ts).
 
 import { tellSheetMoved } from '@/shared/ui/sheet-moved';
 
@@ -8,7 +8,7 @@ export function isAlongBottom(cards: HTMLElement, host: HTMLElement) {
   return cards.offsetWidth >= host.clientWidth;
 }
 
-/** What rides on the cards' top (`data-dock-follower`): the locate-me column. */
+/** What rides on the cards' top (`data-dock-follower`): the locate-me column, the ghost's box. */
 export function followersOf(host: HTMLElement) {
   return [...host.querySelectorAll<HTMLElement>('[data-dock-follower]')];
 }

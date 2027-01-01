@@ -200,8 +200,8 @@ export function useRideTo(
 
   // Glide to where the rider would get off, at the commuter's own zoom and
   // only when that place is not in view clear of the card (glideFor). `offset`,
-  // never `padding`: MapLibre keeps a padding for every later move, and a
-  // trip's fit or "Where am I" would land off centre ever after. An end
+  // not `padding`, which MapLibre keeps for every later move: the map's is the
+  // sheet's alone (sheet-follow.ts). An end
   // picked after a start, with a ride between them, does not glide: the
   // camera takes in that ride (useCardCamera's pickOnTrip). With none to take
   // in (a box the line misses) it glides to the end as any pick does. Read as

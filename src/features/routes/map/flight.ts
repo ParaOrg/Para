@@ -2,6 +2,7 @@ import type { FlyToOptions, MapLibreMap } from 'maplibre-gl';
 
 import { cssDurationMs } from '@/shared/utils/css-duration';
 import type { LngLat } from '@/shared/utils/geo';
+import { prefersReducedMotion } from '@/shared/utils/motion';
 
 import { offsetInPadding } from './camera-padding';
 
@@ -80,5 +81,7 @@ export function flyTo(
   );
   const isTooLong = limit !== null && natural > limit;
   const flight = { ...camera, offset: [right, down] satisfies [number, number] };
-  map.flyTo(isTooLong ? { ...flight, duration: limit } : flight, data);
+  // MapLibre's flight drops the offset with less motion asked for; its ease, at once too, keeps it.
+  if (prefersReducedMotion()) map.easeTo(flight, data);
+  else map.flyTo(isTooLong ? { ...flight, duration: limit } : flight, data);
 }

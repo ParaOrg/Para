@@ -16,9 +16,9 @@ import { restingPitch } from './view-mode';
  * The camera taking in routes whole — the Overview button (useOverview), an end
  * picked — zooming in or out, clear of the card's sheet. Choosing a route moves
  * nothing: opening a trip, SWITCH, the filter and opening the route list leave
- * the camera the commuter's until they ask (the owner, 2026-11-23). Choosing a
- * place, or yourself, still takes the camera there. A sheet moved keeps what is
- * in the middle there, a trip taken in whole with it (sheet-follow.ts).
+ * the camera the commuter's until they ask. Choosing a place, or yourself,
+ * still takes the camera there. A sheet moved keeps what is in the middle
+ * there, a trip taken in whole with it (sheet-follow.ts).
  */
 
 type MoveData = Readonly<Record<string, unknown>>;

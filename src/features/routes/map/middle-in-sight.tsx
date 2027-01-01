@@ -39,8 +39,9 @@ interface MiddleInSightProps {
  * at rest, see-through while the map moves. The commuter's camera keeps them under it
  * too (useCardCamera's clearOfOpen). The middle is read as a move starts and as the map comes to
  * rest. A sheet moved takes the map's middle and the ghost together (sheet-follow.ts), solid, so it
- * stays on the point the routes offered were found round. It flies out of the commuter's dot and home into it (useSoulFlight); reduced motion
- * keeps it and its eyes still.
+ * stays on the point the routes offered were found round, read again there as it rests. The box does not
+ * clip: it takes a let-go sheet's rest at once, the ghost still gliding there. It flies out of the
+ * commuter's dot and home into it (useSoulFlight); reduced motion keeps it and its eyes still.
  */
 export function MiddleInSight(props: MiddleInSightProps) {
   const { map, isUsed, isAway, dotAt, onHome, onMoved, onSettle, ghostEyes } = props;
@@ -55,20 +56,23 @@ export function MiddleInSight(props: MiddleInSightProps) {
   useEffect(() => {
     if (!map) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    // The box's middle, where the dot is put, outside React.
-    const placeDot = (el: HTMLElement): [number, number] => {
-      const here: [number, number] = [el.clientWidth / 2, el.clientHeight / 2];
+    let isSettling = false;
+    // The box's middle, where the dot is put, outside React; `y` down it where a sheet's move says.
+    const placeDot = (el: HTMLElement, y = el.clientHeight / 2): [number, number] => {
+      const here: [number, number] = [el.clientWidth / 2, y];
       dot.current?.style.setProperty('left', `${here[0]}px`);
       dot.current?.style.setProperty('top', `${here[1]}px`);
       return here;
     };
     const ghost = (isMoving: boolean) => dot.current?.toggleAttribute('data-moving', isMoving);
-    const settle = () => {
+    const settle = (sheetMiddleY?: number) => {
+      clearTimeout(timer);
+      isSettling = false;
       ghost(false);
       const el = frame.current;
       // Not while the ghost flies home: the routes near are the commuter's again.
       if (!el || !latest.current.isUsed || !latest.current.isAway) return;
-      const [x, y] = placeDot(el);
+      const [x, y] = placeDot(el, sheetMiddleY);
       // The same point, as the map's canvas measures it.
       const box = el.getBoundingClientRect();
       const canvas = map.getContainer().getBoundingClientRect();
@@ -76,8 +80,13 @@ export function MiddleInSight(props: MiddleInSightProps) {
       latest.current.onSettle([at.lng, at.lat]);
     };
     const start = (e: { originalEvent?: unknown }) => {
+      if (isSheetMove(e)) {
+        // A pan's rest not read yet: read now, before the sheet takes the middle with it.
+        if (isSettling) settle();
+        return;
+      }
       clearTimeout(timer);
-      if (isSheetMove(e)) return;
+      isSettling = false;
       ghost(true);
       if (!e.originalEvent) return;
       if (frame.current) placeDot(frame.current);
@@ -86,9 +95,12 @@ export function MiddleInSight(props: MiddleInSightProps) {
     const move = (e: object) => {
       if (isSheetMove(e)) dot.current?.style.setProperty('top', `${e.sheetMiddleY}px`);
     };
-    const end = () => {
+    const end = (e: object) => {
       clearTimeout(timer);
-      timer = setTimeout(settle, SETTLE_MS);
+      isSettling = true;
+      // As the sheet left it: the explore cards raised for a search keep their low foot in CSS.
+      const middleY = isSheetMove(e) ? e.sheetMiddleY : undefined;
+      timer = setTimeout(() => settle(middleY), SETTLE_MS);
     };
     // Used with the map at rest (a card closed): read its middle now.
     if (isUsed && !map.isMoving()) settle();
