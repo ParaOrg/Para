@@ -68,7 +68,7 @@ const fly = (ghost: HTMLElement | null, flight: 'out' | 'home', onDone: () => vo
   }).fly(flight, () => COMMUTER_DOT, onDone);
 
 /**
- * The map moved and at rest: the ghost, 28 px, solid, at the middle of the map above the sheet,
+ * The map moved and at rest: the ghost, 24 px, solid, at the middle of the map above the sheet,
  * upright and still, no ring round it, and a tap on it going through to the map.
  */
 export const GhostAtRest: Story = {
@@ -76,7 +76,7 @@ export const GhostAtRest: Story = {
     const ghost = markerOf(canvasElement);
     await expect(ghost).toBeVisible();
     const box = ghost?.getBoundingClientRect();
-    await expect([box?.width, box?.height]).toEqual([28, 28]);
+    await expect([box?.width, box?.height]).toEqual([24, 24]);
     await expect(ghost && getComputedStyle(ghost).pointerEvents).toBe('none');
     const body = bodyOf(canvasElement);
     await expect(body && getComputedStyle(body).opacity).toBe('1');
@@ -92,7 +92,7 @@ export const InTheStrip: Story = {
     box?.style.setProperty('--dock-foot', 'calc(100% - 24px)');
     const [strip, drawn] = [box?.getBoundingClientRect(), ghost?.getBoundingClientRect()];
     await expect(strip?.height).toBe(24);
-    await expect((drawn?.top ?? 0) + 14).toBe((strip?.top ?? 0) + 12);
+    await expect((drawn?.top ?? 0) + 12).toBe((strip?.top ?? 0) + 12);
     const body = bodyOf(canvasElement);
     await expect(body && getComputedStyle(body).opacity).toBe('1');
   },
