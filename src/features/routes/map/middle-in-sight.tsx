@@ -34,7 +34,7 @@ interface MiddleInSightProps {
  * explore cards' foot (`--dock-foot`, use-explore-sheet.ts), else above the routes near's top
  * (`--dock-y`, BottomSheet), so the sheet never hides it. From `@float:`, where the routes near and
  * the explore cards float in a panel on the left, the middle of the whole map, the screen's own
- * middle, the panel drawn over it. A box CSS sizes to that part of the map, with a 28 px ghost at
+ * middle, the panel drawn over it. A box CSS sizes to that part of the map, with a 24 px ghost at
  * its middle while the routes near are listed from there (MiddleGhost): no ring, at any zoom; solid
  * at rest, see-through while the map moves. The commuter's camera keeps them under it
  * too (useCardCamera's clearOfOpen). The middle is read as a move starts and as the map comes to
@@ -130,7 +130,7 @@ export function MiddleInSight(props: MiddleInSightProps) {
         ref={dot}
         data-testid="middle-in-sight-dot"
         className={cn(
-          'group pointer-events-none absolute top-1/2 left-1/2 size-7 -translate-1/2',
+          'group pointer-events-none absolute top-1/2 left-1/2 size-6 -translate-1/2',
           // Out of the page, not only unseen, so its eyes' animations stop.
           !isUsed && 'hidden',
         )}

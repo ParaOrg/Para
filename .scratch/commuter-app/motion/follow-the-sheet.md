@@ -25,6 +25,7 @@ Moving the map by hand, or the app flying somewhere, starts afresh from whatever
 | The time and easing | None of its own: the sheet's, read off the sheet at every frame | `sheet-follow.ts` beside it |
 | The camera's bottom padding | The height the sheet covers | `sheet-camera.ts` beside it |
 | Catching up, where the camera starts off its subject (a fix came mid-drag, a flight had to end first) | 250 ms, slowing to the end: the part left is `(1 − t ÷ 250)²` | `CATCH_UP_MS`, `leftToCatchUp` |
+| The ghost in the middle | 24 px across (it was 28), its eyes smaller in the same proportion | `src/features/routes/map/middle-ghost.tsx` |
 | The room round a trip | 48 px on each side | `FIT_MARGIN_PX` in `sheet-room.ts` |
 | The closest a trip is shown | Zoom 16 | `TRIP_MAX_ZOOM` in `camera-subject.ts` |
 | The highest sheet a trip is fitted again above | 70% of the map. Past it the trip keeps its size and only slides, into the strip at the top | `TRIP_FITTED_SHARE` in `sheet-follow-camera.ts` |

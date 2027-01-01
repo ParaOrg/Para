@@ -199,7 +199,7 @@ const middleDot = (page, p) =>
     [p.longitude, p.latitude],
   );
 const isDotOn = (dot) =>
-  dot?.off <= 2 && dot.size[0] === 28 && dot.size[1] === 28 && dot.isAlone && dot.isTapThrough;
+  dot?.off <= 2 && dot.size[0] === 24 && dot.size[1] === 24 && dot.isAlone && dot.isTapThrough;
 /**
  * How far the fix is from where the camera following it keeps it: the map's centre, or with a
  * docked sheet up (a card, the list, the routes near at the middle) the middle of the map left
@@ -1029,7 +1029,7 @@ check(
 );
 // Moved off them, the routes near are those within 400 m of the middle of the map in sight, above
 // the routes near or the explore cards, read as the map comes to rest at any zoom: out at a city's
-// view they still follow it. A 28 px ghost is drawn there, and no ring; taps go through it.
+// view they still follow it. A 24 px ghost is drawn there, and no ring; taps go through it.
 /** The middle of the map in sight, on the map's canvas: above what stands along its foot. */
 const sightMiddle = () =>
   page.evaluate(() => {
@@ -1073,7 +1073,7 @@ check(
 );
 const dotAtP0 = await middleDot(page, P0);
 check(
-  '  the ghost on the middle in sight, 28 across, no ring round it, taps going through it',
+  '  the ghost on the middle in sight, 24 across, no ring round it, taps going through it',
   isDotOn(dotAtP0),
   JSON.stringify(dotAtP0),
 );
