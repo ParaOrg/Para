@@ -9,10 +9,10 @@ import { FOLLOW_MS } from './locator-rules';
  * Farther than this from where the dot stands, a new fix is a jump: after a long gap or a bad fix,
  * a glide would show a way nobody went. A bus at 100 km/h covers it in about 7 s.
  */
-export const GLIDE_MAX_M = 200;
+const GLIDE_MAX_M = 200;
 
 /** Whether the dot glides from one place to the other, or is simply there. */
-export function isGlide(from: LngLat, to: LngLat): boolean {
+function isGlide(from: LngLat, to: LngLat): boolean {
   const metres = haversine(from, to);
   return metres > 0 && metres <= GLIDE_MAX_M;
 }

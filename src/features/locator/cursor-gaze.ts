@@ -71,7 +71,7 @@ export function useCursorGaze(
 ): void {
   // Where the cursor is in the page while the eyes follow it; null while they do not.
   const cursor = useRef<ScreenPoint | null>(null);
-  // Read as it is aimed: where the dot is now, and how the map lies.
+  // Read as it is aimed: where the dot is, or is gliding to, and how the map lies.
   const aim = useEffectEvent(() => {
     if (!cursor.current) return;
     const box = map.getCanvasContainer().getBoundingClientRect();

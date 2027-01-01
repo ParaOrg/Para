@@ -310,7 +310,11 @@ function dotAt(t, start, { lessMotion = false } = {}) {
   let place = start;
   const marker = {
     getLngLat: () => ({ lng: place[0], lat: place[1] }),
-    setSubpixelPositioning: () => marker,
+    isBetweenPixels: false,
+    setSubpixelPositioning: (isBetween) => {
+      marker.isBetweenPixels = isBetween;
+      return marker;
+    },
     setLngLat: (to) => {
       place = to;
       return marker;
@@ -345,8 +349,10 @@ test('the dot glides to a near fix in the 400 ms the camera takes', (t) => {
   assert.equal(dot.eastM(), 0);
   dot.frameAt(200);
   assert.ok(Math.abs(dot.eastM() - 8.02) < 0.01, `${dot.eastM()} m`);
+  assert.ok(dot.marker.isBetweenPixels);
   dot.frameAt(400);
   assert.deepEqual(dot.marker.getLngLat(), { lng: at(10)[0], lat: at(10)[1] });
+  assert.ok(!dot.marker.isBetweenPixels, 'at rest on a whole pixel');
   assert.ok(!dot.isMoving());
 });
 
@@ -362,11 +368,14 @@ test('a glide stopped by the next fix is taken on from where the dot is', (t) =>
   assert.ok(Math.abs(dot.eastM() - 20) < 0.001);
 });
 
-test('a fix over 200 m away, and any with less motion asked for, is jumped to', (t) => {
+test('a fix over 200 m away is jumped to', (t) => {
   const far = dotAt(t, at(0));
   glideDot(far.marker, at(201));
   assert.ok(Math.abs(far.eastM() - 201) < 0.1);
   assert.ok(!far.isMoving());
+});
+
+test('with less motion asked for, every fix is jumped to', (t) => {
   const still = dotAt(t, at(0), { lessMotion: true });
   glideDot(still.marker, at(10));
   assert.ok(Math.abs(still.eastM() - 10) < 0.001);
