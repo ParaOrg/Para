@@ -2368,7 +2368,7 @@ const surface = (page) =>
 /**
  * A finger on the list from `y`, moved `dy` px at `speed` px/ms by its own timestamps, and lifted
  * moving (a flick) or, `isHeld`, once still. What the surface is at its most while the finger is
- * down, and how it rests.
+ * down, as it has just lifted, and how it rests.
  */
 const swipeList = async (page, y, dy, speed, { isHeld = false } = {}) => {
   const cdp = await page.context().newCDPSession(page);
@@ -2385,6 +2385,7 @@ const swipeList = async (page, y, dy, speed, { isHeld = false } = {}) => {
   if (isHeld) await page.waitForTimeout(250);
   const held = await surface(page);
   await touch('touchEnd', isHeld ? Date.now() - startedAt : steps * gap + 4, []);
+  const lifted = await surface(page);
   let last = '';
   await until(async () => {
     const now = JSON.stringify(await surface(page));
@@ -2393,7 +2394,7 @@ const swipeList = async (page, y, dy, speed, { isHeld = false } = {}) => {
     await page.waitForTimeout(250);
     return isStill;
   }, 8000);
-  return { held, rest: await surface(page) };
+  return { held, lifted, rest: await surface(page) };
 };
 const toldSurface = (s) => `${s.snap}, its top at ${s.top}, scrolled ${s.scrolled} of ${s.room}`;
 /** The sheet put at Low by a slow pull on its top, held before it lifts. */
@@ -2425,13 +2426,19 @@ const oneScrollPage = async (options = {}) => {
 const pageOne = await oneScrollPage();
 const lowOne = await surface(pageOne);
 const flickedUp = await swipeList(pageOne, lowOne.top + 48, -200, 1.5);
+const followedPx = lowOne.top - flickedUp.held.top;
 check(
   'a flick up on the list at Low: the sheet at full height and the list scrolled on, in one gesture',
   lowOne.snap === 'low' &&
     lowOne.room > 300 &&
+    // Under the finger until it lifts, from where it took hold (DRAG_PX), wherever it landed:
+    // the search field at the sheet's top, pressed, does not raise the sheet by itself. Its last
+    // move may still wait for a frame.
+    followedPx > 100 &&
+    followedPx <= 200 - 24 + 3 &&
     flickedUp.rest.snap === 'full' &&
     flickedUp.rest.scrolled > 100,
-  `from ${toldSurface(lowOne)}; now ${toldSurface(flickedUp.rest)}`,
+  `from ${toldSurface(lowOne)}; held ${toldSurface(flickedUp.held)}; now ${toldSurface(flickedUp.rest)}`,
 );
 // A second flick before the sheet is up, as a hurried commuter does: caught, and sent on.
 await toLow(pageOne);
@@ -2511,7 +2518,10 @@ const downStill = await swipeList(pageStill, 300, 420, 2.5);
 check(
   'less motion asked for: the same ends, the sheet at full and the list scrolled on, and down again, with no glide',
   upStill.rest.snap === 'full' &&
-    Math.abs(upStill.rest.scrolled - flickedUp.rest.scrolled) < 60 &&
+    upStill.rest.scrolled > 100 &&
+    // There at once, as the finger lifts.
+    upStill.lifted.top === upStill.rest.top &&
+    upStill.lifted.scrolled === upStill.rest.scrolled &&
     glides === 0 &&
     downStill.rest.scrolled === 0 &&
     downStill.rest.top > upStill.rest.top + 100,

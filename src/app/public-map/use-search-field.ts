@@ -11,7 +11,7 @@ import type { SearchPick } from './use-search-pick';
  * The commuter's search field and what hangs on it, held by the page: the field is drawn before
  * any search code is fetched (in a phone's first card, or the wide map's panel), and the search
  * (SearchResultsPart) is fetched on its first focus, then answers through `keysRef` and `onCombo`.
- * On a phone a press, a focus or a letter typed raises the first card's sheet (`raised`, its
+ * On a phone a tap, a focus or a letter typed raises the first card's sheet (`raised`, its
  * numeric snap), and Cancel, a pick or a card opening lowers it again. While a picked place's card
  * is open the field says its name; pressed then, on a wide map, it goes back to what was typed.
  */
@@ -117,10 +117,13 @@ export function useSearchField(
         change(event.currentTarget.value);
       },
       onClear: () => change(''),
-      // Focused already (after Escape, or Cancel from the keys), a press brings no focus event.
-      onPointerDown: (event: { currentTarget: HTMLElement }) => {
+      onPointerDown: () => {
         if (picked) back();
-        else raise(event.currentTarget);
+      },
+      // Focused already (after Escape, or Cancel from the keys), a tap brings no focus event. A tap,
+      // not a press: a finger that drags the sheet up by the field is not asking to search.
+      onClick: (event: { currentTarget: HTMLElement }) => {
+        if (!picked) raise(event.currentTarget);
       },
       onFocus: (event: { currentTarget: HTMLElement }) => {
         setAsked(true);
