@@ -50,6 +50,14 @@ export function withGap(camera: SheetCamera, gap: SheetCamera, left: number): Sh
 export const middleInSight = (mapPx: number, above: number): number =>
   Math.max(0, mapPx - above) / 2;
 
+/**
+ * The height of sheet the map goes back to as a card closes at `from` and what is under it covers
+ * `covered`: the one it opened at, `openedAt`, so the map is as the card found it, or as near to
+ * that as the two heights come.
+ */
+export const givenBack = (openedAt: number, from: number, covered: number): number =>
+  Math.max(Math.min(from, covered), Math.min(Math.max(from, covered), openedAt));
+
 /** The least map above the sheet a trip is fitted whole into: FIT_ROOM_MIN_PX and its margins. */
 const TRIP_ROOM_PX = FIT_ROOM_MIN_PX + 2 * FIT_MARGIN_PX;
 /**

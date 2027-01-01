@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { lookAtTrip } from './camera-subject';
 import { APP_MOVE } from './map-view';
 import { isSheetMove } from './sheet-move';
 import { overview } from './use-overviews';
@@ -65,6 +66,12 @@ export function useOverview(
   useLayoutEffect(() => {
     now.current = { framing, lines, dock, snap };
   });
+
+  // Another framing, or none: a sheet moved no longer keeps the last one whole. Before any fit this
+  // commit makes (useEffect), after the sheet's own word that it closed (sheet-follow.ts).
+  useLayoutEffect(() => {
+    if (map) lookAtTrip(map, null);
+  }, [map, framing]);
 
   useEffect(() => {
     if (!map) return;

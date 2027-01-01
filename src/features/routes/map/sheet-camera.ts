@@ -3,7 +3,7 @@ import { LngLat as MapLngLat, type MapLibreMap } from 'maplibre-gl';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { paddingOf } from './camera-padding';
-import { commuterInView, TRIP_MAX_ZOOM, tripInView } from './camera-subject';
+import { commuterInView, TRIP_MAX_ZOOM, type FramedTrip } from './camera-subject';
 import { heightOutOfFit, middleInSight, type SheetCamera } from './sheet-follow-camera';
 import { FIT_MARGIN_PX } from './sheet-room';
 
@@ -29,12 +29,15 @@ export function cameraNow(map: MapLibreMap, above: number): SheetCamera {
 }
 
 /**
- * The camera clear of `covered` px of sheet: on a trip taken in whole, fitted afresh there, else
+ * The camera clear of `covered` px of sheet: on `trip`, taken in whole, fitted afresh there, else
  * on the commuter it follows, else on `kept`.
  */
-export function cameraAbove(map: MapLibreMap, covered: number, kept: LngLat): SheetCamera {
+export function cameraAbove(
+  map: MapLibreMap,
+  covered: number,
+  { trip, kept }: { trip: FramedTrip | null; kept: LngLat },
+): SheetCamera {
   const clear = { above: covered, padding: covered };
-  const trip = tripInView(map);
   if (trip) {
     // Even on both sides, so the fit's centre is the trip's own middle; on top of the padding.
     const out = heightOutOfFit(map.getContainer().clientHeight, covered, trip.abovePx);
@@ -67,4 +70,16 @@ export function moveToSheet(map: MapLibreMap, to: SheetCamera): void {
     { sheetMiddleY },
   );
   map.redraw();
+}
+
+/**
+ * After one card gave way to another: the padding the last left brought to `covered`, this one's
+ * height, so a tilt or a key's zoom turns about the middle in sight. On a flat map nothing on
+ * screen moves for it; a tilted one would, and waits for its sheet to.
+ */
+export function restOnPadding(map: MapLibreMap, covered: number): void {
+  const { bottom } = paddingOf(map);
+  if (bottom === 0 || Math.abs(bottom - covered) < 1) return;
+  if (map.getPitch() !== 0 || map.isMoving()) return;
+  moveToSheet(map, { ...cameraNow(map, covered), padding: covered });
 }

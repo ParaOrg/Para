@@ -6,6 +6,7 @@ import {
   CATCH_UP_MS,
   cameraGap,
   framedAbove,
+  givenBack,
   heightOutOfFit,
   leftToCatchUp,
   middleInSight,
@@ -53,4 +54,14 @@ test('a trip framed above a higher sheet keeps that framing, so taking hold move
 
 test('with only a strip left a trip is framed as above a sheet at 70%, to be there as it comes down', () => {
   assert.equal(framedAbove(H, 820), 0);
+});
+
+test('a card that closes gives the map back as it found it', () => {
+  // Opened at 374, raised to the top, closed to the low cards: the map as the card opened over it.
+  assert.equal(givenBack(374, 748, 80), 374);
+  // Never raised: nothing moves. Nor where what is under it stands as high.
+  assert.equal(givenBack(374, 374, 80), 374);
+  assert.equal(givenBack(374, 748, 748), 748);
+  // Pulled down to close: the middle above what is under it, as the sheet went down.
+  assert.equal(givenBack(374, 30, 80), 80);
 });

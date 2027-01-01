@@ -1815,12 +1815,14 @@ const canvasBox = () => page.locator('canvas.maplibregl-canvas').boundingBox();
 // GitHub runner the zoom-18 tiles were still arriving 500 ms after the jump,
 // and a tap then hit a route beside a hotspot instead of the hotspot (the
 // second CI run, 2026-09-25). The desktop suite has always waited for `idle`.
+// `center` in the map's own middle, whatever sheet the map has gone with before (its padding).
 const jumpTo = async (p, center, zoom = ZOOM) => {
   await p.evaluate(
     ([c, z]) =>
       new Promise((r) => {
         const m = window.__map;
-        m.jumpTo({ center: c, zoom: z });
+        const padding = { top: 0, bottom: 0, left: 0, right: 0 };
+        m.jumpTo({ center: c, zoom: z, padding });
         m.once('idle', r);
         setTimeout(r, 10000);
       }),
@@ -6034,6 +6036,29 @@ if (runsPart(1)) {
         '  opened on its own, leaving the trip closes it to the map, no list opened',
         leftR && !listedR,
         `left ${leftR}; list ${listedR}`,
+      );
+
+      // Raised and left: the map went up with the sheet, and is given back as the trip found it.
+      await jumpTo(page, routeA.point);
+      const camBeforeTrip = await camNow();
+      const again = await project(page, routeA.point);
+      await mapTap(box.x + again[0] + perp[0] * 14, box.y + again[1] + perp[1] * 14);
+      await cardsSettled(page);
+      const raisedAgain = (await trip().count()) > 0 && (await handleTo('full'));
+      const camRaised = await camNow();
+      const leftAgain = await leaveTrip(async () => (await trip().count()) === 0);
+      await cardsSettled(page);
+      await page
+        .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
+        .catch(() => {});
+      const camGivenBack = await camNow();
+      check(
+        '  opened again, raised to full height and left: the map as it was before the trip',
+        raisedAgain &&
+          leftAgain &&
+          !sameCamera(camBeforeTrip, camRaised) &&
+          sameCamera(camBeforeTrip, camGivenBack),
+        JSON.stringify({ raisedAgain, leftAgain, camBeforeTrip, camRaised, camGivenBack }),
       );
     }
     await closeCard();

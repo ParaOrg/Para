@@ -32,7 +32,8 @@ Moving the map by hand, or the app flying somewhere, starts afresh from whatever
 
 ## What does not move the map
 
-- **A card opening, closing or giving way to another.** Choosing a route still moves nothing (the owner, 2026-11-23); only a sheet already there, moving, takes the map with it.
+- **A card opening.** Choosing a route still moves nothing (the owner, 2026-11-23); only a sheet already there, moving, takes the map with it.
+- **A card closing that was left at the height it opened at.** One that was raised or lowered gives the map back as it found it: the subject goes back to the middle above the height the card opened at, or as near as the closing card's height and the one under it allow (`givenBack`). A closing trip's size goes back too.
 - **A finger on the map while the sheet glides.** The map stops following until the sheet rests.
 - **A wide screen,** where the sheet is a panel beside the map.
 - **The studio and the contributor page.** Only the commuter's map follows.
@@ -47,6 +48,7 @@ The map stays still while the sheet is held, and moves once, with no glide, as i
 - **The padding stays for the next move too.** Every other camera move (a fix, a flight, a fit) has to be aimed from the middle the padding leaves, or it counts the sheet twice. The website does this in `camera-padding.ts`.
 - **Let a flight finish first.** A sheet dragged while the camera flies to a place waits for it, then catches up in the 250 ms.
 - **Draw the map in the sheet's own frame.** One frame late shows as the dot trembling under a fast finger.
+- **A known gap in 3D:** the first time a sheet is moved over a card just opened, what is in the middle also grows by up to about a quarter, over the same 250 ms, as the tilt's middle comes up to it. In 2D nothing but the slide shows.
 
 Measured in Chromium at 390 × 844: the dot, the ghost or the trip within 1 px of the middle at rest, and within a frame of the finger on the way. Not yet tried on a real phone.
 
