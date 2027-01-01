@@ -118,13 +118,14 @@ jobs:
 - The query helper, the week's wait and the closing of older digests came first, in a pull request of their own.
 - The owner's answers of 2027-01-01, after the first build: a share that adds the app and the website together (closed early, empty routes near, the map's load) shows the one that has enough alone, marked "website only" or "app only", when the other is held back. Under 20 trips say "under 20", however many phones there were; the total then says "too few to show", and so does trips per phone when they are the app's, or the two would give them away. Shares go on counting cases, not phones, and the line under the table says so.
 - The share closed early never says "none", which would say that the trips are 0: with none of either it says "under 20".
-- Accepted: in a rare week the exact counts shown can still give a small one away by arithmetic. About 20 trips closed early beside about 19 looked up fix each other, and with about 40 to 60 active phones and 20 to 40 first days, so can the phones that came back. Holding those lines back would blank them in most early weeks.
-- A share marked "website only" or "app only" counts towards the fourth digest too.
+- Accepted (the owner, 2027-01-01): in a rare week the exact counts shown can still give a small one away by arithmetic. About 20 trips closed early beside about 19 looked up fix each other, and with about 40 to 60 active phones and 20 to 40 first days, so can the phones that came back. Holding those lines back would blank them in most early weeks.
+- Only a share with the app in it counts towards the fourth digest: one marked "website only" doesn't (the owner, 2027-01-01).
+- The row is "Phone-days refused (429)", since it counts phone-days (the owner, 2027-01-01).
 - An app with no notes at all says "too few to show" like one with 19: "none" would be a number under the floor.
 - "Under 20" and "all but under 20" count cases in every line, the one per 100 opens included. A line under the table says so.
 - First-use success and the map's load each show two shares side by side, and what is left between them is a group too: phones that reached a route card but no trip, and maps drawn in 4 to 8 seconds. When that group is under 20, the second share says "too few to show", unless it is in words already.
 - A share under 2% or over 98% has one decimal, so that it never reads 0% or 100%.
-- The count towards the fourth digest is of earlier digests whose hidden line holds the share as a percentage. One that says "too few to show", "none", "under 20" or "all but under 20" doesn't count.
+- The count towards the fourth digest is of earlier digests whose hidden line holds the share as a percentage. One that says "too few to show", "none", "under 20" or "all but under 20" doesn't count, and nor does one marked "website only".
 - A run that finds the week's digest written reads no count. It still closes an older one left open by a run that failed half-way.
 - A repository is private only if GitHub says `private`, not `internal`. In any other the run fails.
 - The workflow has two jobs a day, and GitHub counts each as a whole minute: about 60 a month, not the 30 first planned.
