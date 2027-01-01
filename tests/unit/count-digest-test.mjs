@@ -2,7 +2,7 @@
 // what it may show, what it asks and writes, and that it reads nothing where others could see it.
 // Every number here is made up.
 //
-//   node --test tests/unit/count-digest-test.mjs
+//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/count-digest-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -15,6 +15,8 @@ import { countReader } from '../../scripts/watch/count-query.mjs';
 import { digestRunResult } from '../../scripts/watch/count-run-alert.mjs';
 import { runUsageDigest } from '../../scripts/watch/count-run.mjs';
 import { gitHub } from '../../scripts/watch/github.mjs';
+import { countPoint } from '../../workers/site/src/count-point.ts';
+import { ANDROID_NOTE } from './fixtures/usage-notes.mjs';
 
 const WEDNESDAY = '2027-03-09T16:00:00Z'; // the 10th, 00:00 in Manila
 const MONDAY = '2027-03-01';
@@ -256,6 +258,37 @@ test("a run asks for production's seven days, and writes one issue from sampled 
     for (const sum of sql.match(/sum\w*\(.*?\) AS/g)) assert.match(sum, /_sample_interval/);
   }
   assert.doesNotMatch(lines.join('\n'), /1,?300|13%|100/, 'no number of the digest is logged');
+});
+
+test('each sum reads the column the Worker writes it to', async () => {
+  const { queries, reader } = cloudflare();
+  await reader.week(MONDAY);
+  const sql = queries.join('\n');
+  const blank = Object.fromEntries(Object.keys(ANDROID_NOTE).map((field) => [field, '']));
+  const columnOf = (field) => {
+    const { blobs, doubles } = countPoint('', { ...blank, [field]: 1 });
+    const double = doubles.indexOf(1);
+    return double >= 0 ? `double${double + 1}` : `blob${blobs.indexOf(1) + 1}`;
+  };
+  const SUMS = {
+    opens: 'opens',
+    opensOffline: 'opens_offline',
+    trips: 'trips',
+    tripsShort: 'trips_short',
+    searches: 'searches',
+    searchesNone: 'searches_none',
+    nearEmpty: 'near_empty',
+    isStale: 'stale_days',
+    isWeekFirst: 'active_phones',
+  };
+  for (const [field, name] of Object.entries(SUMS))
+    assert.ok(sql.includes(`sum(${columnOf(field)} * _sample_interval) AS ${name}`), field);
+  assert.ok(sql.includes(`sumIf(_sample_interval, ${columnOf('refused')} > 0) AS refused_days`));
+  const [, mapLoads, firstDays] = queries;
+  assert.ok(mapLoads.includes(`${columnOf('mapLoad')} AS answer`));
+  assert.ok(firstDays.includes(`${columnOf('firstDay')} AS answer`));
+  assert.ok(sql.includes(`${columnOf('source')} AS source`));
+  assert.ok(sql.includes(`${columnOf('day')} IN (`));
 });
 
 test('a week is read from Wednesday in Manila, and a written one is left as it is', async () => {

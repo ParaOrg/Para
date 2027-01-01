@@ -1,6 +1,6 @@
 # 05: The weekly digest
 
-Status: needs-info (02 is built, so the script can start; the workflow and its first run wait on the owner making the private repository `para-numbers` with its two secrets; spec, "What the owner does")
+Status: needs-info (the script is built, by the pull request from `claude/kpi-05-digest-script`, 2027-01-01; the workflow and its first run wait on the script reaching `main` and on the owner making the private repository `para-numbers` with its two secrets; spec, "What the owner does")
 Type: task
 Who: Opus (CI: always Opus)
 Blocked by: `para-numbers` and its secrets, for step 5
@@ -124,4 +124,5 @@ jobs:
 - The count towards the fourth digest is of earlier digests whose hidden line holds the share as a percentage. One that says "too few to show", "none", "under 20" or "all but under 20" doesn't count.
 - A run that finds the week's digest written reads no count. It still closes an older one left open by a run that failed half-way.
 - A repository is private only if GitHub says `private`, not `internal`. In any other the run fails.
+- The workflow has two jobs a day, and GitHub counts each as a whole minute: about 60 a month, not the 30 first planned.
 - The queries were run on made-up answers only. Both acceptance checks are open: the first needs notes in `para_counts_preview` and a token that reads it, the second `para-numbers`.
