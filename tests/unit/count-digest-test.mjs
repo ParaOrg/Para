@@ -130,6 +130,8 @@ test('under 20 trips say so, and neither the total nor the trips per phone gives
     [fewOnWebsite.trips, fewOnWebsite.tripsWebsite, fewOnWebsite.tripsApp],
     [TOO_FEW, 'under 20', '300'],
   );
+  const none = figures({ trips: 0, trips_short: 0 }, { opens: 19 });
+  assert.deepEqual([none.tripsApp, none.tripsShort], ['under 20', 'under 20']);
   const enough = figures({ trips: 20 }, { trips: 20 });
   assert.deepEqual([enough.trips, enough.tripsApp, enough.tripsPerPhone], ['40', '20', '0.2']);
 });
@@ -198,6 +200,8 @@ test('a line that adds up names the one it is about, and the digest says what a 
   assert.match(lineOf(body, 'closed early'), /\| 13% \(website only\) \|/);
   assert.match(lineOf(body, 'per 100 opens'), /\| 10 \(website only\) \|/);
   assert.match(lineOf(body, 'Map within'), /\| 56% \/ 37% \(website only\) \|/);
+  const ofApp = write({ app: APP, website: { ...WEBSITE, opens: 19 } }).body;
+  assert.match(lineOf(ofApp, 'closed early'), /\| 14% \(app only\) \|/);
   assert.doesNotMatch(write({ app: APP, website: WEBSITE }).body, /only\)/);
   assert.match(body, /counts cases, not phones/);
 });
@@ -225,12 +229,14 @@ test('the hidden line holds what was shown alone, and one changed by hand is not
 test('only the fourth digest that shows the share closed early asks about the 2 seconds', () => {
   const week = { app: APP, website: WEBSITE };
   const held = { app: { ...APP, active_phones: 3 }, website: { ...WEBSITE, opens: 3 } };
-  const weeks = [week, held, week, week, week, week];
+  const websiteOnly = { app: held.app, website: WEBSITE };
+  const weeks = [week, held, websiteOnly, week, websiteOnly, week];
   const issues = [];
   const asked = weeks.map((each, index) => {
     const date = new Date(Date.parse(MONDAY) + index * 7 * 86_400_000).toISOString().slice(0, 10);
     const { body } = write(each, issues, date);
     issues.push(issueOf(index + 1, body));
+    assert.equal(body.includes('of one alone: website only.'), index === 4);
     return body.includes('are 2 seconds still right?');
   });
   assert.deepEqual(asked, [false, false, false, false, true, false]);

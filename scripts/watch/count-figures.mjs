@@ -88,7 +88,10 @@ export function figuresOf({ app, website }) {
     tripsApp: ifApp(() => countOf(app.trips)),
     tripsWebsite: ifWebsite(() => countOf(website.trips)),
     addedUp: addedUpOf(hasApp, hasWebsite),
-    tripsShort: ifAny(() => shareOf(sum('trips_short'), sum('trips') + sum('trips_short'))),
+    // Never "none", which would say that the trips, "under 20" in their own line, are 0.
+    tripsShort: ifAny(() =>
+      shareOf(sum('trips_short'), Math.max(1, sum('trips') + sum('trips_short'))),
+    ),
     firstUse: ifFirstDays(() =>
       shareOf(total([app.firstDay.trip, app.firstDay.routes]), firstDays),
     ),

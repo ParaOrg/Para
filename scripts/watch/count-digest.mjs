@@ -19,7 +19,7 @@ const pair = (one, two, join) => (one === TOO_FEW && two === TOO_FEW ? one : joi
 const beside = (one, two) => pair(one, two, () => `${one} / ${two}`);
 const withSecond = (one, two) => pair(one, two, () => `${one} (${two})`);
 
-/** A cell that adds the app and the website up, or names the one of them it is about. */
+/** A cell of a line that adds the two up, marked when it is about one of them alone. */
 const addedUp = (cell, f) => (isOneOnly(f.addedUp) ? `${cell} (${f.addedUp})` : cell);
 
 /** Each line of the table: its name, and its cell from a digest's figures. */
@@ -70,8 +70,11 @@ function isAskingDigest(figures, issues, date) {
   return shown.length === ASKING_DIGEST - 1;
 }
 
-const QUESTION = [
+const questionOf = (figures) => [
   '**To decide: are 2 seconds still right?** A trip counts as looked up once its card has been up for 2 seconds, and four digests have now shown the share closed sooner.',
+  ...(isOneOnly(figures.addedUp)
+    ? ['', `This week's share is of one alone: ${figures.addedUp}.`]
+    : []),
   '',
   '- Under 10%: the 2 seconds hardly matter, and stay.',
   '- Over 30%: people open the wrong trips. Look at the design before the 2 seconds.',
@@ -81,7 +84,7 @@ const QUESTION = [
   '',
 ];
 
-const LEGEND = `"${TOO_FEW}": it rests on under ${FLOOR} phones, or visits for the website, or would give away a group that small. "under ${FLOOR}" and "all but under ${FLOOR}" count how many, in every line: they are not a percentage or a rate. A share counts cases, not phones: one phone with a stale map on 5 days is 5 phone-days.`;
+const LEGEND = `"${TOO_FEW}": it rests on under ${FLOOR} phones, or visits for the website, or would give away a group that small. "under ${FLOOR}" and "all but under ${FLOOR}" count how many, in every line: they are not a percentage or a rate. "website only" and "app only": the line leaves the other out, which has too few to show. Except first-use success, a share counts cases, not phones: one phone with a stale map on 5 days is 5 phone-days.`;
 
 /**
  * The digest's issue.
@@ -107,7 +110,7 @@ export function usageDigestIssue(figures, issues, date, now) {
       '',
       LEGEND,
       '',
-      ...(isAskingDigest(figures, issues, date) ? QUESTION : []),
+      ...(isAskingDigest(figures, issues, date) ? questionOf(figures) : []),
       `_The week from Monday ${date}, Manila time. Written once by \`.github/workflows/usage-digest.yml\`, never corrected, and closed when the next week's is out. No number here goes into a public repository._`,
       '',
       `<!-- usage-digest: ${JSON.stringify(figures)} -->`,
