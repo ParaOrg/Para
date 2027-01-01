@@ -109,7 +109,9 @@ if (isOn) {
   });
   // A chunk fetched on demand that is gone, as after a release. Vite's own handling goes on.
   window.addEventListener('vite:preloadError', ({ payload }) => {
-    hear(payload, 'preload');
+    // The usage counts' sender lost is a visit not counted, no failure. (Safari's
+    // error names no file, so there it is reported as any chunk.)
+    if (!payload.message.includes('usage-count-sender')) hear(payload, 'preload');
   });
 }
 

@@ -6052,13 +6052,22 @@ if (runsPart(1)) {
         .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
         .catch(() => {});
       const camGivenBack = await camNow();
+      // In px: a sheet rests on fractions of one.
+      const offBy = await page.evaluate(
+        ([a, b]) => {
+          const [was, now] = [a, b].map((c) => window.__map.project([c.lng, c.lat]));
+          return Math.hypot(was.x - now.x, was.y - now.y);
+        },
+        [camBeforeTrip, camGivenBack],
+      );
       check(
         '  opened again, raised to full height and left: the map as it was before the trip',
         raisedAgain &&
           leftAgain &&
           !sameCamera(camBeforeTrip, camRaised) &&
-          sameCamera(camBeforeTrip, camGivenBack),
-        JSON.stringify({ raisedAgain, leftAgain, camBeforeTrip, camRaised, camGivenBack }),
+          offBy < 1 &&
+          Math.abs(camBeforeTrip.zoom - camGivenBack.zoom) < 0.01,
+        `${offBy.toFixed(2)} px off; ${JSON.stringify({ raisedAgain, leftAgain, camBeforeTrip, camRaised, camGivenBack })}`,
       );
     }
     await closeCard();

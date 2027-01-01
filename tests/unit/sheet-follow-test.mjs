@@ -2,7 +2,11 @@
 // it, and how a trip taken in whole is fitted above it (sheet-follow-camera.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lookAtGhost, lookAtTrip } from '../../src/features/routes/map/camera-subject.ts';
+import {
+  ghostInView,
+  lookAtGhost,
+  lookAtTrip,
+} from '../../src/features/routes/map/camera-subject.ts';
 import { followSheet } from '../../src/features/routes/map/sheet-follow.ts';
 import {
   CATCH_UP_MS,
@@ -154,9 +158,10 @@ function phone(t) {
       return { ...rect, top: H - this.covers };
     },
   });
-  const place = (on, covers, isHeld = false) => {
+  const place = (on, covers, isHeld = false, beforeFrames = () => {}) => {
     on.covers = covers;
     tellSheetMoved(host, { sheet: on, isHeld });
+    beforeFrames();
     frames();
   };
   followSheet(map);
@@ -268,6 +273,22 @@ test('a flight under way wins over the card that closes: its place stays where i
   map.fire('moveend', { appMove: true });
   place(near, 422);
   assert.equal(top(), was);
+});
+
+test('a raised card closed gives the map back whatever the ghost reads as it comes out again', (t) => {
+  const { map, sheet, place, top } = phone(t);
+  const near = sheet(422, NEAR);
+  place(near, 422);
+  const card = sheet(422);
+  place(card, 422);
+  const was = top();
+  place(card, 788);
+  // The card gone and its sheet back, the ghost reads the middle before the next frame (settle).
+  card.isConnected = false;
+  place(near, 422, false, () => lookAtGhost(map, [0, 1234]));
+  assert.equal(top(), was);
+  // That point is let go of, for the ghost to read the middle afresh.
+  assert.equal(ghostInView(map), null);
 });
 
 test('the ghost’s point, off the middle as the routes near came in, is the one kept there', (t) => {

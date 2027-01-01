@@ -39,10 +39,10 @@ interface MiddleInSightProps {
  * its middle while the routes near are listed from there (MiddleGhost): no ring, at any zoom; solid
  * at rest, see-through while the map moves. The commuter's camera keeps them under it
  * too (useCardCamera's clearOfOpen). The middle is read as a move starts and as the map comes to
- * rest. A sheet moved takes the map's middle and the ghost together (sheet-follow.ts), solid, so it
- * stays on the point the routes offered were found round, read again there as it rests. The box does
- * not clip: it takes a let-go sheet's rest at once, the ghost still gliding there. It flies out of
- * the commuter's dot and home into it (useSoulFlight); reduced motion keeps it and its eyes still.
+ * rest. A sheet moved takes the ghost's point with it, the ghost on it and solid (sheet-follow.ts),
+ * and nothing is read again. The box does not clip: it takes a let-go sheet's rest at once, the
+ * ghost still gliding there. It flies out of the commuter's dot and home into it (useSoulFlight);
+ * reduced motion keeps it and its eyes still.
  */
 export function MiddleInSight(props: MiddleInSightProps) {
   const { map, isUsed, isAway, dotAt, onHome, onMoved, onSettle, ghostEyes } = props;

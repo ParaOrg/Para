@@ -45,13 +45,13 @@ import { MapTitle } from './map-title';
 import { MapViewCorner } from './map-view-corner';
 import { useIsWide } from './map-width';
 import { OpeningCredits } from './opening-credits';
-import type { PageToastsProps } from './page-toasts';
 import { ResultsHeadSlot } from './results-head-slot';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
 import { TripBackButton } from './trip-back-button';
 import { tripBackRoom, tripSheet } from './trip-back-room';
+import { useMapLoad } from './usage-counts/use-map-load';
 import { useCommuterWhere } from './use-commuter-where';
 import { useLocatorSaid } from './use-locator-said';
 import { useNearRoutes } from './use-near-routes';
@@ -85,7 +85,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   // Its 'load' in and not failed: the map-style button waits for it (LocationAndMapControl).
   const [isMapLoaded, setIsMapLoaded] = useState(false);
-  const [mapLoad, setMapLoad] = useState<PageToastsProps['mapLoad']>('loading'); // MapView's opening.
+  const [mapLoad, handleMapLoad] = useMapLoad(); // MapView's opening.
   const nearer = useNearerWay(); // A list's routes from the commuter's nearer end, else by compass.
   // One index, fetched once, shared by both hooks; a line read as it is lit (fetch-line.ts).
   const savedOpts = { loadLine: fetchLine, shouldKeepPicks: true, heldWay: nearer };
@@ -172,12 +172,11 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
       )}
     >
       <MapTitle titleRef={credits.titleRef} />
-      {/* Out of reach under the credits and What's new, the map and every card alike. */}
       <div inert={credits.state === 'open' || isWhatsNewOpen} className="contents">
-        {/* No count of routes and hotspots, no +, − or compass: clutter for commuters (the owner).
-        Opened on the busiest spot at about 1 km, drawn once its style is in (`openOn`), or on the
-        commuter once located. MapLibre's corner credits step aside: a line shows them as the map
-        opens, and the Map Style card's last row opens them as the Map Data Source sheet. */}
+        {/* All here is out of reach under the credits and What's new. No count of routes, no +, −
+        or compass: clutter for commuters. Opened on the busiest spot at about 1 km, drawn once its
+        style is in (`openOn`), or on the commuter once located. MapLibre's corner credits step
+        aside: a line shows them at first, then the Map Style card's last row opens their sheet. */}
         <MapView
           onReady={setMap}
           onLoadedChange={setIsMapLoaded}
@@ -186,7 +185,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
           openOn={openingView}
           areCreditsShown={credits.isInCorner}
           hasMapStyleButton={false}
-          onLoadStateChange={setMapLoad}
+          onLoadStateChange={handleMapLoad}
         />
         {!credits.isInCorner && (
           <OpeningCredits
@@ -297,6 +296,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               dockRef={trip.tripDock}
               height={trip.height}
               onOtherRoute={trip.otherRoute}
+              onDrawn={routeCards.onTripDrawn}
             />
           )}
           // A hotspot's card: HintuanCard (Figma 3854:12690), its boxes, the Selected one's routes

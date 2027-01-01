@@ -10,11 +10,15 @@ import { isPlaceSearchShown } from '@/shared/config/env';
 import { SearchResultsPart } from './lazy-parts';
 import { SearchPanel } from './search-panel';
 import { searchPanelTop } from './sheet-top-under-search';
+import { countSearch, onLeave } from './usage-counts/usage-counts';
 import type { StartWhere } from './use-go-here-start';
 import type { usePublicRouteCards } from './use-public-route-cards';
 import type { SearchField } from './use-search-field';
 import { useSearchGoHere } from './use-search-go-here';
 import type { PickedPlace } from './use-search-pick';
+
+/** The fetched search's way to the usage counts, which the page opens with. */
+const SEARCH_COUNTER = { countSearch, onLeave };
 
 interface CommuterSearchProps {
   map: MapLibreMap | null;
@@ -94,6 +98,7 @@ export function CommuterSearch({
             onCloseCards={cards.closeAll}
             goHere={goHere}
             isUnderUpdate={notices.isUnderUpdate}
+            counter={SEARCH_COUNTER}
           />
         </Suspense>
       )}

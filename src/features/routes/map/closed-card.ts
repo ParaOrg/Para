@@ -1,3 +1,5 @@
+import type { LngLat } from '@/shared/utils/geo';
+
 import type { FramedTrip } from './camera-subject';
 
 /** A card that closed, for the map to be given back as it found it (sheet-follow.ts). */
@@ -8,6 +10,8 @@ export interface ClosedCard {
   from: number;
   /** The trip it had whole, which goes back with the map though no longer in view after. */
   trip: FramedTrip | null;
+  /** The point the ghost marked as it closed, before the ghost, back out, reads another. */
+  ghost: LngLat | null;
 }
 
 /** A card opened over the map, not one of the first sheets there, which come and go under cards. */

@@ -24,7 +24,8 @@ export interface CommuterView {
 /*
  * What the commuter is looking at, for the map to keep in the middle as a sheet moves
  * (sheet-follow.ts): themselves while the camera follows them, a trip taken in whole, or the point
- * the routes near are listed from, under the ghost. With none it is the point in the middle of the map in sight, which needs no telling.
+ * the routes near are listed from, under the ghost. With none it is the point in the middle of the
+ * map in sight, which needs no telling.
  */
 const commuters = new WeakMap<MapLibreMap, CommuterView>();
 const trips = new WeakMap<MapLibreMap, FramedTrip>();
@@ -56,3 +57,10 @@ export function lookAtGhost(map: MapLibreMap, at: LngLat | null): void {
 
 /** The point the ghost marks, kept while a card over the map hides it. */
 export const ghostInView = (map: MapLibreMap): LngLat | null => ghosts.get(map) ?? null;
+
+/** The camera moved off whatever it was on, by a hand or the app: what it goes to says so after. */
+export function lookAway(map: MapLibreMap): void {
+  commuters.delete(map);
+  trips.delete(map);
+  ghosts.delete(map);
+}
