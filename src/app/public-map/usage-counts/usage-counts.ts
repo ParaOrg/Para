@@ -99,14 +99,6 @@ function leave(isClosing: boolean): void {
   unsent = nothing();
 }
 
-/**
- * A sender that can't be fetched is not worth an error report: stopped before the reporter hears it
- * (error-reports.ts). Safari's error names no file, so there it is reported as any lost chunk.
- */
-function keepLossQuiet(event: VitePreloadErrorEvent): void {
-  if (event.payload.message.includes('usage-count-sender')) event.stopImmediatePropagation();
-}
-
 /** Starts this page's counts. Only the public map calls it: no other page sends any. */
 export function startUsageCounts(
   loadSender: () => Promise<UsageCountSender> = () => import('./usage-count-sender'),
@@ -125,11 +117,10 @@ export function startUsageCounts(
         leaveIfHidden();
       },
       () => {
-        // No sender, no note: this visit isn't counted, and the map is none the worse.
+        // No sender, no note: this visit isn't counted, and no error report says so (error-reports.ts).
       },
     );
   };
-  window.addEventListener('vite:preloadError', keepLossQuiet, { capture: true });
   document.addEventListener('visibilitychange', leaveIfHidden);
   window.addEventListener('pagehide', () => leave(true));
   const fetchNow = fetchSender;

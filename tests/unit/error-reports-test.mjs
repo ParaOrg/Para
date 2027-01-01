@@ -129,6 +129,17 @@ test('each listener names its kind, and once the sender is here a failure goes s
   assert.equal(sender.asked.times, 1);
 });
 
+test("the usage counts' sender lost is not worth a report", async () => {
+  const page = standInPage();
+  const { startErrorReports } = await loadReporter();
+  const sender = standInSender();
+  startErrorReports('public-map', sender.load);
+  const lost = new TypeError('Failed to fetch /assets/usage-count-sender-CBZAto_X.js');
+  page.fire('vite:preloadError', { payload: lost });
+  await settled();
+  assert.equal(sender.asked.times, 0, 'nothing waits');
+});
+
 test('at most 10 different failures wait; the same one again counts up', async () => {
   const page = standInPage();
   const { reportError, startErrorReports } = await loadReporter();

@@ -251,20 +251,6 @@ test('a phone whose storage is blocked still turns off, for the visit', async ()
   at.chooseUsageCounts('on'); // Kept by the module, which every visit here shares.
 });
 
-test('a sender that is lost is kept from the error reports, and no other chunk is', async () => {
-  const at = await visit();
-  const stopped = [];
-  for (const message of [
-    'Failed: /assets/usage-count-sender-x.js',
-    'Failed: /assets/page-toasts-x.js',
-  ])
-    at.page.fire('vite:preloadError', {
-      payload: new Error(message),
-      stopImmediatePropagation: () => stopped.push(message),
-    });
-  assert.deepEqual(stopped, ['Failed: /assets/usage-count-sender-x.js']);
-});
-
 test('a sender that never comes, or one that throws, is silent; one that comes late sends at once', async () => {
   const lost = await visit({ hasSender: false });
   await lost.arrive();
