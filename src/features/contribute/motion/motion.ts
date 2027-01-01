@@ -34,6 +34,7 @@ export const MOTION_DURATIONS: readonly string[] = [
   '--transition-duration-sheet',
   '--transition-duration-turn',
   '--transition-duration-slow',
+  '--transition-duration-flight',
   '--transition-duration-pill',
   '--transition-duration-pill-quick',
 ];
