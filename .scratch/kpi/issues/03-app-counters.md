@@ -18,7 +18,7 @@ The Android app's daily note. Read `../spec.md` ("The KPIs", "The note", "The ap
    | Opens | The app's own start and stop, with the 30 minutes |
    | Trips | `ShellViewModel` (`open`, `openTapped`; not `turnTo`, which is Vice Versa, `back`, nor what it restores) and the trip's content being drawn (`OpenCard.kt`) |
    | Searches | `SearchViewModel` |
-   | Routes near | `NearViewModel`: only from the commuter's own place, with no filter |
+   | Routes near | `NearViewModel`: only from the commuter's own place, with no filter, and only when it is empty |
    | Offline | The index's own request (`PublishedMapSource.map()`), which waits for the answer. Not `MapFiles.latest()`, which gives up after 3 seconds, so slow would look like offline |
    | Refused, last checked | `MapFiles.kt`. No answer and a bad status are both `Answer.None` today, apart only in its words: give it the status. The day of the last 200 or 304 has to be kept |
    | Tiles refused | MapLibre makes these requests itself. Check how 13.9 lets its HTTP client be watched. If it can't be without replacing it, count `para.ph` alone and say so in the spec |

@@ -26,7 +26,7 @@ If the owner prefers a private place (question 3), the script stays and the issu
 
 ## Tests
 
-- `tests/unit/count-digest-test.mjs`: 19 and 20 phones; a top of 19 and of 20; a top that leaves 19 out; 19 and 20 website visits; the total held back with its part; 0 searches; sampled rows; a week with no notes; Tuesday and Wednesday in Manila; the week before's numbers taken from its issue.
+- `tests/unit/count-digest-test.mjs`: 19 and 20 phones; a top of 19 and of 20; a top that leaves 19 out; 19 and 20 website visits; the total held back with its part; 0 searches; routes near shown per 100 opens; sampled rows; a week with no notes; Tuesday and Wednesday in Manila; the week before's numbers taken from its issue.
 - The error reports' tests pass unchanged.
 
 ## Acceptance checks

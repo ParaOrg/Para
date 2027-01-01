@@ -63,13 +63,13 @@ The owner's choices so far: measure the commuter's KPIs without PostHog or any t
 
 ### 5. Empty "routes near"
 
-- **Definition:** of the lists worked out from the commuter's own place, the share with no route within 400 m.
-  - Counted once an open, 2 seconds after the first list from their own place.
+- **Definition:** how many opens, in every 100, gave a list from the commuter's own place with no route within 400 m.
+  - Counted at most once an open, 2 seconds after the first list from their own place.
   - Not counted: a list from the middle of the map (panning makes many, some over water), and one with the filter on (the filter may be why it is empty).
-  - **A phone outside Metro Manila counts too,** and its list is always empty, so the share reads high. Leaving those out would be easy, but then every count would say "this phone was in Metro Manila", which is a location.
-- **Source:** both, `near` and `nearEmpty`.
-- **Formula:** sum of `nearEmpty` ÷ sum of `near`.
+- **Source:** both, `nearEmpty`, against `opens`.
+- **Formula:** sum of `nearEmpty` ÷ sum of `opens`.
 - **Decides:** how much of where commuters stand Para doesn't cover yet, and so whether editors should draw new routes before refining old ones. It doesn't say where, by design.
+- **What it gives up.** The cleaner number is empty lists out of all lists. But a list with routes in it says the phone stood within 400 m of a Para route, so near Metro Manila, and that is a location. So a list that found something is not counted, and nor is a phone outside Metro Manila left out. Opens with the location off are in the bottom, so the number reads low. Watch whether it moves, not its height (question 7).
 
 ### 6. Map load time
 
@@ -131,7 +131,6 @@ A JSON object, under 1 KB. The app sends one a day. The website sends up to ten 
 | `tripsShort` | 0–20, closed before 2 seconds or before it was drawn | yes | yes |
 | `searches` | 0–20 | yes | yes |
 | `searchesNone` | 0–20 | yes | yes |
-| `near` | 0–20 | yes | yes |
 | `nearEmpty` | 0–20 | yes | yes |
 | `refused` | 0–50 | yes | – |
 | `mapLoad` | `2`, `4`, `8`, `15`, `30`, `none`; left out when not recorded | yes | yes, once a visit |
@@ -139,12 +138,12 @@ A JSON object, under 1 KB. The app sends one a day. The website sends up to ten 
 | `isWeekFirst` | true or false: the phone's first day open this week | yes | – |
 | `firstDay` | `none`, `routes`, `trip`; only on the first day | yes | – |
 
-A part can't be more than its whole (`searchesNone` than `searches`, `nearEmpty` than `near`, `opensOffline` than `opens`). The phone stops both at their ceiling together, so that a capped day keeps its share.
+A part can't be more than its whole (`searchesNone` than `searches`; in the app, `opensOffline` and `nearEmpty` than `opens`). The phone stops both at their ceiling together, so that a capped day keeps its share.
 
 **Never sent, stored or logged:**
 
 - a phone, install or visit ID, an account, a name, an email or a phone number, a cookie;
-- a location, or whether the phone is in Metro Manila, the country, the time zone or the network. `near` and `nearEmpty` say that a list was empty, never where;
+- a location, or whether the phone is in Metro Manila, the country, the time zone or the network. `nearEmpty` says only that the phone was more than 400 m from every Para route, anywhere in the world. That a list had routes in it is never sent;
 - a route, direction, hotspot, place or area, or the filter picked;
 - anything typed, or how long it was;
 - the phone's model, maker, system version, screen or language;
@@ -157,7 +156,7 @@ A part can't be more than its whole (`searchesNone` than `searches`, `nearEmpty`
 
 ### The app
 
-1. **Counting.** Small numbers kept on the phone, in the app's own storage outside its backup, as the published map is (`AppModule.kt`, *(app)*), for the current day. Nothing else is kept: no list of what was opened, no times.
+1. **Counting.** Small numbers kept on the phone, in the app's own storage outside its backup, as the published map is (`AppModule.kt`, *(app)*), for the current day. Beside them it keeps only the unsent notes, the day the map was last checked, and two marks: that Para has been opened before, and which week was last counted. No list of what was opened, and no times.
 2. **When the day is over,** the day's note is made and sent, even if the app isn't opened again. At the day's first open, Android's own `JobScheduler` is asked to run at a random time between 01:00 and 13:00 the next day, once there is a connection, and to keep the job if the phone is restarted. It needs no new library. It does need two permissions, `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED`, which Android gives without asking the commuter ([Android's JobInfo page](https://developer.android.com/reference/android/app/job/JobInfo.Builder), read 2027-01-01).
    - **Why not simply at the next open:** a phone that opens Para once and never again would never send. First-use success would then count only the people who came back, and look far better than it is.
    - **Why a random time:** sent at an open, it would tell when the phone was used, and every phone would send at the same hour. It can't always be had: a phone with no signal, or asleep, sends when it next can. From 01:00, so that a clock a few minutes fast isn't refused.
@@ -217,15 +216,14 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
 
 | Column | Holds | Column | Holds |
 | --- | --- | --- | --- |
-| `blob1` | channel | `double4` | `tripsShort` |
-| `blob2` | source | `double5` | `searches` |
-| `blob3` | day | `double6` | `searchesNone` |
-| `blob4` | version | `double7` | `near` |
-| `blob5` | `mapLoad`, or empty | `double8` | `nearEmpty` |
-| `blob6` | `firstDay`, or empty | `double9` | `refused` |
-| `double1` | `opens` | `double10` | `isStale`, 0 or 1 |
-| `double2` | `opensOffline` | `double11` | `isWeekFirst`, 0 or 1 |
-| `double3` | `trips` | | |
+| `blob1` | channel | `double3` | `trips` |
+| `blob2` | source | `double4` | `tripsShort` |
+| `blob3` | day | `double5` | `searches` |
+| `blob4` | version | `double6` | `searchesNone` |
+| `blob5` | `mapLoad`, or empty | `double7` | `nearEmpty` |
+| `blob6` | `firstDay`, or empty | `double8` | `refused` |
+| `double1` | `opens` | `double9` | `isStale`, 0 or 1 |
+| `double2` | `opensOffline` | `double10` | `isWeekFirst`, 0 or 1 |
 
 **The weekly digest.** One GitHub issue, labelled `usage-digest`, which closes the week before's, made as the error digest is: the same read token, query helper and issue-keeping (`scripts/watch/error-query.mjs`, `github.mjs`, `alert-body.mjs`). It is written by the first run from **Wednesday**, Manila time, for the week that ended on Sunday. Two days let the app's notes arrive. Later ones are left out, which makes the offline and stale shares a little low. It looks like this (made-up numbers):
 
@@ -239,7 +237,7 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
 > | First-use success (a trip) | 71% (54%) | 69% (51%) |
 > | Trips per active phone | 3.4 (877 phones) | 3.2 (815 phones) |
 > | Searches with no result, app / website | 18% / 9% | 19% / 9% |
-> | Empty routes near | 22% | 24% |
+> | Empty routes near, per 100 opens | 9 | 10 |
 > | Map within 4 s / over 8 s or not at all | 78% / 7% | 76% / 8% |
 > | Offline opens | 11% | 10% |
 > | Stale maps | under 20 | under 20 |
@@ -251,7 +249,7 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
 SELECT blob2 AS source,
   sum(double3 * _sample_interval) AS trips,
   sum(double4 * _sample_interval) AS trips_short,
-  sum(double11 * _sample_interval) AS active_phones,
+  sum(double10 * _sample_interval) AS active_phones,
   sum(double1 * _sample_interval) AS opens
 FROM para_counts
 WHERE blob1 = 'production'
@@ -260,7 +258,7 @@ WHERE blob1 = 'production'
 GROUP BY source
 ```
 
-First-use success, and the map's load time the same way with `blob5`:
+First-use success. The map's load time is the same with `blob5`, for both sources, grouped by source too:
 
 ```sql
 SELECT blob6 AS first_day, sum(_sample_interval) AS phones
@@ -277,11 +275,11 @@ The `opens` of the website are its visits. The other shares, as tops and bottoms
 SELECT blob2 AS source,
   sum(double6 * _sample_interval) AS searches_none,
   sum(double5 * _sample_interval) AS searches,
-  sum(double8 * _sample_interval) AS near_empty,
-  sum(double7 * _sample_interval) AS near,
+  sum(double7 * _sample_interval) AS near_empty,
+  sum(double1 * _sample_interval) AS opens,
   sum(double2 * _sample_interval) AS opens_offline,
-  sum(double10 * _sample_interval) AS stale_days,
-  sumIf(_sample_interval, double9 > 0) AS refused_days,
+  sum(double9 * _sample_interval) AS stale_days,
+  sumIf(_sample_interval, double8 > 0) AS refused_days,
   sum(_sample_interval) AS notes
 FROM para_counts
 WHERE blob1 = 'production'
@@ -298,7 +296,7 @@ Not legal advice. The lawyer who reads the policy (`.scratch/ready-for-100k/issu
 
 **The privacy policy.** For the owner to add, or rewrite, beside the error reports' paragraph:
 
-> **Usage counts.** To learn whether Para is useful, the app and the website send Para a few anonymous numbers: how many times Para was opened and how many trips were looked up, how many searches or lists of nearby routes came back empty, how long the map took to load, whether there was no signal or the map was out of date, and how often our servers were too busy to answer. The app sends them once a day and also says whether it was your first day with Para, or your first that week. The website sends them when you leave the page, so the time they arrive is the time you left. They never include your location, the routes or places you looked at, what you typed, or anything that identifies you or your phone. Your IP address is used only to stop too many being sent from one place; Para doesn't store it. They are kept for three months by Cloudflare, which hosts Para. Each week's totals, never one phone's, are published in Para's open-source project on GitHub, where they stay. You can turn this off at any time with "Share anonymous usage counts". Because the numbers aren't linked to you, we can't find or delete yours once they are sent.
+> **Usage counts.** To learn whether Para is useful, the app and the website send Para a few anonymous numbers: how many times Para was opened and how many trips were looked up, how many searches found nothing, how often there was no route near you (never where you were), how long the map took to load, whether there was no signal or the map was out of date, and how often our servers were too busy to answer. The app sends them once a day and also says whether it was your first day with Para, or your first that week. The website sends them when you leave the page, so the time they arrive is the time you left. They never include your location, the routes or places you looked at, what you typed, or anything that identifies you or your phone. Your IP address is used only to stop too many being sent from one place; Para doesn't store it. They are kept for three months by Cloudflare, which hosts Para. Each week's totals, never one phone's, are published in Para's open-source project on GitHub, where they stay. You can turn this off at any time with "Share anonymous usage counts". Because the numbers aren't linked to you, we can't find or delete yours once they are sent.
 
 The last two sentences about GitHub and the switch follow questions 1 and 3 below. Change them if the answers do.
 
@@ -332,7 +330,7 @@ Ticket 07 of the commuter app (`.scratch/commuter-app/issues/07-store-testing.md
 
 1. **Is a note personal information?** Section 3(g) covers information from which a person's identity "is apparent or can be reasonably and directly ascertained by the entity holding the information". A note is meant to fall outside it. The closed test, with few testers the owner knows, is the weak spot.
 2. **The IP address** passes through Cloudflare. Ask whether the Commission treats it as personal information, and so whether limiting by it is processing, even if it is never stored.
-3. **An empty "routes near"** says a phone was more than 400 m from every Para route, somewhere. Ask whether that alone is anything.
+3. **An empty "routes near"** says a phone was more than 400 m from every Para route, somewhere. No note says that a phone was near one. Ask whether the empty case alone is anything.
 4. **If it is processing,** which ground: consent (12(a)), or legitimate interests (12(f)), which needs them weighed against the commuter's rights, in writing. Consent would mean the switch starts off.
 5. **Being told** (16(a), 16(b), and transparency in Section 11): the policy's paragraph, and a line where the switch is.
 6. **Proportionate** (Section 11): each field has a decision it serves, above. One that stops serving it should go.
@@ -382,3 +380,4 @@ Each is `needs-info` until the owner approves the plan.
 4. **Is 2 seconds right for a trip looked up?** Recommended: **yes**, and look again after four weeks at how many are closed sooner.
 5. **Should the website count too?** Recommended: **yes**, the shorter list, with nothing stored on the phone but an "off".
 6. **Is 20 the right floor for showing a number?** Recommended: **yes**. During the closed test the digest will then mostly say "too few to show", which is right for 12 people you know.
+7. **May a note say that a list of routes near had routes in it?** Recommended: **no**. It would give a cleaner "empty routes near", but it would also tell Para the phone was near one of its routes, and you chose no location.
