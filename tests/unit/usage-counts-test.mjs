@@ -33,8 +33,15 @@ function standInStorage(kept = {}) {
 }
 
 /** One loading of the page: its modules are its own, its sender fetched once it is idle. */
-async function visit({ host, kept, isRefused = false, hasSender = true, isHiddenFirst } = {}) {
-  const page = standInPage(host ? { host } : {});
+async function visit({
+  host,
+  address = '/',
+  kept,
+  isRefused = false,
+  hasSender = true,
+  isHiddenFirst,
+} = {}) {
+  const page = standInPage({ ...(host && { host }), address });
   page.document.readyState = 'complete';
   if (isHiddenFirst) page.document.visibilityState = 'hidden';
   const storage = standInStorage(kept);
@@ -174,6 +181,7 @@ test('nothing is counted, fetched or sent where counting is off', async () => {
     'a local server': { host: 'localhost' },
     'the old address': { host: 'www.para-commute.org' },
     'production, until its policy is published': { host: 'para.ph' },
+    "the studio's Public map panel": { address: '/?studio-public=1' },
     'Global Privacy Control': { isRefused: true },
     'turned off': { kept: { [KEY]: 'off' } },
   };
@@ -214,6 +222,10 @@ test('"off" said in another tab stops this one, and a visit that began off can b
   at.kept[KEY] = 'off';
   at.hide();
   assert.deepEqual(at.page.sent, []);
+  at.comeBack();
+  delete at.kept[KEY];
+  at.hide();
+  assert.equal(at.notes()[0].trips, 0, 'what waited went with the "off"');
 
   const began = await visit({ kept: { [KEY]: 'off' } });
   await began.arrive();
@@ -237,6 +249,20 @@ test('a phone whose storage is blocked still turns off, for the visit', async ()
   at.hide();
   assert.deepEqual(at.page.sent, []);
   at.chooseUsageCounts('on'); // Kept by the module, which every visit here shares.
+});
+
+test('a sender that is lost is kept from the error reports, and no other chunk is', async () => {
+  const at = await visit();
+  const stopped = [];
+  for (const message of [
+    'Failed: /assets/usage-count-sender-x.js',
+    'Failed: /assets/page-toasts-x.js',
+  ])
+    at.page.fire('vite:preloadError', {
+      payload: new Error(message),
+      stopImmediatePropagation: () => stopped.push(message),
+    });
+  assert.deepEqual(stopped, ['Failed: /assets/usage-count-sender-x.js']);
 });
 
 test('a sender that never comes, or one that throws, is silent; one that comes late sends at once', async () => {
@@ -373,6 +399,17 @@ test('another route opened from the card is a trip of its own, its card drawn al
   assert.deepEqual(trip.said, ['looked up', 'short', 'looked up']);
 });
 
+test('a page the browser brings back goes on: its trip was ended, its card is still drawn', () => {
+  const trip = tripTally();
+  trip.open();
+  trip.drawn();
+  trip.leave();
+  trip.wait(5000);
+  trip.open();
+  trip.wait(2000);
+  assert.deepEqual(trip.said, ['short', 'looked up']);
+});
+
 /** A search field's tally: `type` what it holds, resting `ms` there. */
 function searchTally() {
   mock.timers.enable({ apis: ['setTimeout'] });
@@ -445,9 +482,27 @@ test('leaving the page counts the search, and coming back to the same opening do
   assert.deepEqual(field.found, [false]);
 });
 
-/** useNearEmptyCount in real React, on a page drawn nowhere. */
-async function nearList() {
-  const at = await visit();
+test('a filter set once the words rested does not turn a search that found into one that did not', () => {
+  const field = searchTally();
+  field.type('cubao');
+  field.type('cubao', { hasNoMatch: true, isFiltered: true });
+  field.end();
+  assert.deepEqual(field.found, [true]);
+});
+
+test('a pick from Recents ends no search, and words closed too soon count once they rest', () => {
+  const field = searchTally();
+  field.pick();
+  field.type('xqz', { hasNoMatch: true, ms: 500 });
+  field.end();
+  assert.deepEqual(field.found, []);
+  field.type('xqz', { hasNoMatch: true });
+  field.end();
+  assert.deepEqual(field.found, [false]);
+});
+
+/** Draws a hook in real React, on a page drawn nowhere; `render` gives it its next props. */
+async function drawHook(useHook) {
   const noop = () => {};
   const container = {
     nodeType: 1,
@@ -465,26 +520,37 @@ async function nearList() {
   globalThis.window.HTMLIFrameElement = class {};
   const { act, createElement } = await import('react');
   const { createRoot } = await import('react-dom/client');
+  const root = createRoot(container);
+  let answer;
+  const Page = ({ props }) => {
+    answer = useHook(props);
+    return null;
+  };
+  return {
+    render: (props) => act(async () => root.render(createElement(Page, { props }))),
+    answer: () => answer,
+    wait: (ms) => act(async () => mock.timers.tick(ms)),
+    done: () => act(async () => root.unmount()),
+  };
+}
+
+/** useNearEmptyCount, and the notes of the visit it counts in. */
+async function nearList() {
+  const at = await visit();
   const { useNearEmptyCount } = await import(`${FOLDER}/use-near-empty-count.ts`);
   const shared = await import(`${FOLDER}/usage-counts.ts`);
   const notes = [];
   shared.startUsageCounts(() => Promise.resolve({ sendCounts: (counts) => notes.push(counts) }));
   shared.chooseUsageCounts('on');
   await settled();
-  const root = createRoot(container);
-  const List = (props) => {
-    useNearEmptyCount(props);
-    return null;
-  };
+  const hook = await drawHook(useNearEmptyCount);
   return {
-    list: (isFromCommuter, isEmpty) =>
-      act(async () => root.render(createElement(List, { isFromCommuter, isEmpty }))),
-    wait: (ms) => act(async () => mock.timers.tick(ms)),
+    ...hook,
+    list: (isFromCommuter, isEmpty) => hook.render({ isFromCommuter, isEmpty }),
     counted: () => {
       at.close();
       return notes.at(-1).nearEmpty;
     },
-    done: () => act(async () => root.unmount()),
   };
 }
 
@@ -519,4 +585,65 @@ test('no route near is counted once a visit, 2 seconds after the first list from
     'the first list had routes: nothing is said of it, then or later',
   );
   await found.done();
+});
+
+/** useSearchCount on a phone or a wide map: `now` changes what the page says of the field. */
+async function searchField(isFloating) {
+  await visit();
+  const { useSearchCount } = await import(`${FOLDER}/use-search-count.ts`);
+  const found = [];
+  const counter = { countSearch: (hasFound) => found.push(hasFound), onLeave: () => () => {} };
+  const hook = await drawHook((inputs) => useSearchCount(counter, inputs));
+  let page = { query: '', isHeld: !isFloating, isFocusIn: isFloating, isListShown: true };
+  const now = (change) => {
+    page = { ...page, ...change };
+    return hook.render({
+      search: { isFloating, isCardOpen: false, isHeld: page.isHeld, query: page.query },
+      results: { unmatched: page.unmatched ?? '' },
+      focus: { isIn: page.isFocusIn },
+      list: { isListShown: page.isListShown },
+      searchPick: { picked: page.picked ?? null },
+      modePicks: page.modePicks ?? [],
+    });
+  };
+  await now({});
+  return { now, found, wait: hook.wait, pick: () => hook.answer()(), done: hook.done };
+}
+
+test('on a phone a search goes on as its sheet is dragged down, and ends as the field is emptied', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const field = await searchField(false);
+  await field.now({ query: 'xqz', unmatched: 'xqz' });
+  await field.wait(1000);
+  await field.now({ isHeld: false });
+  assert.deepEqual(field.found, []);
+  await field.now({ query: '', unmatched: '' });
+  assert.deepEqual(field.found, [false]);
+  await field.done();
+});
+
+test('on a wide map a search ends as focus leaves it', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const field = await searchField(true);
+  await field.now({ query: 'cubao' });
+  await field.wait(1000);
+  assert.deepEqual(field.found, []);
+  await field.now({ isFocusIn: false });
+  assert.deepEqual(field.found, [true]);
+  await field.done();
+});
+
+test("a pick is a search that found, and the way back from its card is not another's", async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const field = await searchField(false);
+  await field.now({ query: 'cubao' });
+  await field.wait(1000);
+  field.pick();
+  await field.now({ isListShown: false, isHeld: false, picked: {} });
+  assert.deepEqual(field.found, [true]);
+  await field.now({ isListShown: true, isHeld: true, picked: null });
+  await field.wait(5000);
+  await field.now({ query: '' });
+  assert.deepEqual(field.found, [true]);
+  await field.done();
 });

@@ -5,7 +5,7 @@
 // map's own cards, in its hooks: a place's card opened over a trip gives the trip back.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/card-stack-test.mjs
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { act, createElement } from 'react';
@@ -485,6 +485,15 @@ test('a trip is counted as it is opened: not turned round, nor given back from b
   assert.equal(await openings(), 0, 'the same trip, given back');
   await cards.does(({ camera }) => camera.openTrip(DIRECTIONS[2], 'ejeep'));
   assert.equal(await openings(), 1, 'another route, opened from the card');
+
+  await cards.back();
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1 });
+  await cards.does(({ camera }) => camera.openTrip(DIRECTIONS[0], 'bus'));
+  await cards.does(({ onTripDrawn }) => onTripDrawn());
+  await cards.does(() => mock.timers.tick(2000));
+  mock.timers.reset();
+  await openings();
+  assert.equal(notes.at(-1).trips, 1, 'drawn, and 2 seconds on the screen');
   await cards.done();
 });
 

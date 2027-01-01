@@ -179,7 +179,7 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
 
 - Kept in the page's memory. Sent with `sendBeacon` when the page is hidden or closed, and only if there is something new: at most 10 a visit, never retried. A phone hides the page each time another app is opened, so a long visit can pass 10, and what comes after isn't counted.
 - A chunk of its own, loaded after the page is idle, as the error reports' sender is. Under 2 kB gzipped, outside the first load.
-- Off in development, on a local server and on the old address, as error reports are, and where the browser says Global Privacy Control.
+- Off in development, on a local server and on the old address, as error reports are, and where the browser says Global Privacy Control, and in the studio's Public map panel, which shows the page to an editor.
 - One thing is stored, and only for a commuter who turns the switch off: that it is off.
 - **What it can't do:** wait for a random time. So a website note reaches the Worker as the visit ends.
 - **Where the definitions left a choice,** the website's counter does this (ticket 04):

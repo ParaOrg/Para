@@ -31,6 +31,8 @@ export function createSearchTally(onSearch: (hasFound: boolean) => void): Search
   let now: SearchNow = { words: '', hasNoMatch: false, isFiltered: false };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let rested: { words: string; hasNoMatch: boolean } | null = null;
+  /** What the field held as its last search ended. */
+  let searched: string | null = null;
   let hasPicked = false;
   let isCounted = false;
 
@@ -43,21 +45,26 @@ export function createSearchTally(onSearch: (hasFound: boolean) => void): Search
     hear: (next) => {
       const isSame = next.words === now.words;
       now = next;
-      if (rested?.words === next.words) rested.hasNoMatch = next.hasNoMatch;
+      if (rested?.words === next.words && !next.isFiltered) rested.hasNoMatch = next.hasNoMatch;
       if (isSame) return;
       clearTimeout(timer);
+      if (next.words === searched) return;
+      searched = null;
       if (next.words.length < LETTERS_MIN) return;
       timer = setTimeout(() => {
         if (!now.isFiltered) rested = { words: now.words, hasNoMatch: now.hasNoMatch };
       }, REST_MS);
     },
     pick: () => {
-      hasPicked = true;
+      // With nothing rested there is no search for it to end: a pick from Recents.
+      if (rested) hasPicked = true;
     },
     leave,
     end: () => {
       clearTimeout(timer);
       leave();
+      if (rested) searched = now.words;
+      now = { ...now, words: '' };
       rested = null;
       hasPicked = false;
       isCounted = false;

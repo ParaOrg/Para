@@ -10,8 +10,8 @@ export const PageToasts = retryingLazy(() =>
   retryingImport(() => import('./page-toasts'))().then((module) => module.PageToasts),
 );
 
-// The usage counts' switch, fetched with the map's credits' sheet, which waits for it: the opening
-// page does not carry it. Precached, as the toasts.
+// The usage counts' switch, fetched as the map's credits' sheet first draws, which waits for it: the
+// opening page does not carry it. Precached, as the toasts.
 export const UsageCountsBox = retryingLazy(() =>
   retryingImport(() => import('./usage-counts/usage-counts-box'))().then(
     (module) => module.UsageCountsBox,

@@ -38,7 +38,7 @@ export function useTripCount(trip: OpenTrip | null, behind: TripsBehind): () => 
   useEffect(
     () =>
       onLeave((isClosing) => {
-        if (isClosing) tally.close();
+        if (isClosing) tally.leave();
       }),
     [tally],
   );

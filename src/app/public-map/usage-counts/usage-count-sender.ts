@@ -1,7 +1,7 @@
 import type { UsageNote } from '@/shared/lib/usage-note-schema';
 import { manilaDay } from '@/shared/utils/manila-day';
 
-import type { UsageCounts } from './usage-counts';
+import type { UsageCounts } from './visit-counts';
 
 /**
  * Makes this visit's notes and sends them to Para's Worker (docs/adr/0024): the second half of

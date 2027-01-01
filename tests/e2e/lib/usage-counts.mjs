@@ -10,7 +10,10 @@ const ORIGIN = 'https://usage-counts-para.para-ph-info.workers.dev';
 const KEY = 'para.usage-counts';
 
 /** A phone's visit at a Preview's address; `notes()` is every body it handed to sendBeacon. */
-async function visit(browser, { phone, base, basemapHost, isRefused = false }) {
+async function visit(
+  browser,
+  { phone, base, basemapHost, isRefused = false, isSenderLost = false },
+) {
   const context = await browser.newContext({ ...phone, serviceWorkers: 'block' });
   await context.route(`${ORIGIN}/**`, async (route) => {
     const response = await route.fetch({ url: route.request().url().replace(ORIGIN, base) });
@@ -23,6 +26,7 @@ async function visit(browser, { phone, base, basemapHost, isRefused = false }) {
     else if (IS_LIVE) await route.continue();
     else await route.fulfill(basemapAnswer(route.request().url()));
   });
+  if (isSenderLost) await context.route(/usage-count-sender/, (route) => route.abort());
   await context.addInitScript((isAsked) => {
     window.__notes = [];
     navigator.sendBeacon = (to, body) => window.__notes.push([to, body]) > 0;
@@ -123,6 +127,17 @@ export async function checkUsageCounts(check, browser, { mapLoad, openSomeTrip, 
     JSON.stringify({ startsOn, isTurned, notes: await off.notes(), stored: await off.stored() }),
   );
   await off.context.close();
+
+  const lost = await visit(browser, { ...options, isSenderLost: true });
+  await mapLoad(lost.page);
+  const isAsked = await until(() => hasSender(lost.page), Boolean, 15_000);
+  await lost.leave();
+  check(
+    'a sender that cannot be fetched sends no note, and no error report either',
+    isAsked && (await lost.notes()).length === 0,
+    JSON.stringify({ isAsked, sent: await lost.notes() }),
+  );
+  await lost.context.close();
 
   const refused = await visit(browser, { ...options, isRefused: true });
   await mapLoad(refused.page);

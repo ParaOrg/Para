@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+// eslint-disable-next-line no-restricted-imports -- the feature's index brings the installed app's worker (pwa.ts), whose module Storybook has not
+import { WhatsNewRow } from '@/features/published-map/whats-new-row';
 import { dataSourceCredits } from '@/features/routes/map/data-source-credits';
 import { MapDataSourceSheet } from '@/features/routes/map/map-data-source-sheet';
 
@@ -79,8 +81,9 @@ export const NarrowPhone: Story = {
   ],
 };
 
-/** In the Map Data Source sheet, above the credits, and it turns. */
+/** As the map has it: in the Map Data Source sheet, 8 under "What's new in Para", and it turns. */
 export const InTheSheet: Story = {
+  args: { privacyHref: undefined },
   decorators: [
     (Story) => (
       <div className="relative h-[844px] w-[390px] overflow-hidden bg-surface-quaternary">
@@ -96,7 +99,12 @@ export const InTheSheet: Story = {
         onClose={fn()}
         onClosed={fn()}
       >
-        {() => <UsageCountsBox {...args} choice={choice} onChoose={setChoice} />}
+        {() => (
+          <div className="flex flex-col gap-2">
+            <WhatsNewRow updatedOn="11 Dec 2026, 2:08 PM" onOpen={fn()} />
+            <UsageCountsBox {...args} choice={choice} onChoose={setChoice} />
+          </div>
+        )}
       </MapDataSourceSheet>
     );
   },

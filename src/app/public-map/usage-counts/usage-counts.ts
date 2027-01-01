@@ -2,6 +2,8 @@ import { countChannelOf } from '@/shared/config/report-channel';
 
 import { mapLoadWhenDrawn, mapLoadWhenLeft, type MapLoad } from './map-load-size';
 import { keepUsageChoice, usageChoice } from './usage-choice';
+import { nothing, type UsageCounts } from './visit-counts';
+import { isInStudio } from '../studio-frame';
 
 /**
  * The public map's anonymous usage counts (docs/adr/0024): this visit's numbers, kept in the page's
@@ -9,19 +11,10 @@ import { keepUsageChoice, usageChoice } from './usage-choice';
  * is idle) makes them a note. What it is told is always that something happened, never which trip,
  * word or place: every way in is a function below, and none takes more than a yes or no.
  *
- * Nothing is counted in development, on a host with no channel (countChannelOf), where the browser
+ * Nothing is counted in development, on a host with no channel (countChannelOf), in the studio's
+ * Public map panel, where the browser
  * asks sites not to track, or once the commuter turned it off (usage-choice.ts).
  */
-
-/** What is new since the last note. */
-export interface UsageCounts {
-  trips: number;
-  tripsShort: number;
-  searches: number;
-  searchesNone: number;
-  nearEmpty: number;
-  mapLoad: MapLoad | null;
-}
 
 interface UsageCountSender {
   sendCounts: (counts: UsageCounts) => void;
@@ -34,19 +27,11 @@ const VISIT_MAX = 20;
 /** How long after the page has loaded the sender is fetched, where the browser can't say it is idle. */
 const IDLE_MS = 2000;
 
-const nothing = (): UsageCounts => ({
-  trips: 0,
-  tripsShort: 0,
-  searches: 0,
-  searchesNone: 0,
-  nearEmpty: 0,
-  mapLoad: null,
-});
-
 const canCount =
   !import.meta.env.DEV &&
   typeof window !== 'undefined' &&
-  countChannelOf(window.location.hostname) !== null;
+  countChannelOf(window.location.hostname) !== null &&
+  !isInStudio();
 /** All this visit counted, sent or not: what VISIT_MAX holds. */
 const visit = nothing();
 let unsent = nothing();
@@ -108,9 +93,18 @@ export function onLeave(run: (isClosing: boolean) => void): () => void {
 function leave(isClosing: boolean): void {
   leavers.forEach((run) => run(isClosing));
   settleMapLoad(mapLoadWhenLeft(performance.now()));
-  if (!send || !isOn()) return;
-  send(unsent);
+  const isCounting = isOn();
+  if (isCounting && !send) return;
+  if (isCounting) send?.(unsent);
   unsent = nothing();
+}
+
+/**
+ * A sender that can't be fetched is not worth an error report: stopped before the reporter hears it
+ * (error-reports.ts). Safari's error names no file, so there it is reported as any lost chunk.
+ */
+function keepLossQuiet(event: VitePreloadErrorEvent): void {
+  if (event.payload.message.includes('usage-count-sender')) event.stopImmediatePropagation();
 }
 
 /** Starts this page's counts. Only the public map calls it: no other page sends any. */
@@ -135,6 +129,7 @@ export function startUsageCounts(
       },
     );
   };
+  window.addEventListener('vite:preloadError', keepLossQuiet, { capture: true });
   document.addEventListener('visibilitychange', leaveIfHidden);
   window.addEventListener('pagehide', () => leave(true));
   const fetchNow = fetchSender;

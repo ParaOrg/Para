@@ -15,6 +15,8 @@ export interface TripTally {
   drawn: () => void;
   /** No trip is open any more. */
   close: () => void;
+  /** The page is closed: the trip ends, its card kept, as the browser may bring the page back. */
+  leave: () => void;
 }
 
 /**
@@ -55,5 +57,6 @@ export function createTripTally({ onLookedUp, onShort }: TripTallyEvents): TripT
       end();
       isDrawn = false;
     },
+    leave: end,
   };
 }

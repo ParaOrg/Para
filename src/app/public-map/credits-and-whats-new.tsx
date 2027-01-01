@@ -27,10 +27,10 @@ function UsageCounts() {
 
 /**
  * The map's credits' sheet, with What's new as its first row on the public map (Figma "Proposal:
- * Update dialog", way in 1) and the usage counts' switch under it, and the changelog page over the whole page. The row slides the sheet
- * away as the page opens over it, the focus going to the layers button, and Back finds it there;
- * Back from a link to the page finds the map's title, as that button takes no focus until the map
- * has loaded.
+ * Update dialog", way in 1) and the usage counts' switch under it, and the changelog page over the
+ * whole page. The row slides the sheet away as the page opens over it, the focus going to the
+ * layers button, and Back finds it there; Back from a link to the page finds the map's title, as
+ * that button takes no focus until the map has loaded.
  */
 export function CreditsAndWhatsNew({ credits, isWhatsNewOpen }: CreditsAndWhatsNewProps) {
   return (
