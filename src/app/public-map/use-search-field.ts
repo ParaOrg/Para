@@ -117,9 +117,7 @@ export function useSearchField(
         change(event.currentTarget.value);
       },
       onClear: () => change(''),
-      onPointerDown: () => {
-        if (picked) back();
-      },
+      onPointerDown: picked ? () => back() : undefined,
       // Focused already (after Escape, or Cancel from the keys), a tap brings no focus event. A tap,
       // not a press: a finger that drags the sheet up by the field is not asking to search.
       onClick: (event: { currentTarget: HTMLElement }) => {
