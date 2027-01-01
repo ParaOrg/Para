@@ -53,12 +53,6 @@ let waiting: RawFailure[] = [];
 let send: SendFailure | null = null;
 let fetchSender: (() => void) | null = null;
 
-/**
- * The usage counts' sender (docs/adr/0024): a visit not counted is not worth a report. Safari's error
- * names no file, so there its loss is reported as any chunk's.
- */
-const UNREPORTED_CHUNK = /usage-count-sender/;
-
 /** What a browser writes for an error it doesn't hand over. Else it may quote a thrown string. */
 const BROWSER_WORDS = /^(?:Uncaught )?(?:\w*Error: |Script error|ResizeObserver loop)/;
 
@@ -115,7 +109,9 @@ if (isOn) {
   });
   // A chunk fetched on demand that is gone, as after a release. Vite's own handling goes on.
   window.addEventListener('vite:preloadError', ({ payload }) => {
-    if (!UNREPORTED_CHUNK.test(payload.message)) hear(payload, 'preload');
+    // The usage counts' sender lost is a visit not counted, no failure. (Safari's
+    // error names no file, so there it is reported as any chunk.)
+    if (!payload.message.includes('usage-count-sender')) hear(payload, 'preload');
   });
 }
 
