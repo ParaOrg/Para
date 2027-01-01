@@ -20,7 +20,10 @@ function percent(share) {
   return `${value.toFixed(1)}%`;
 }
 
-const perHundred = (share) => (share < 0.01 ? 'under 1' : String(Math.round(share * 100)));
+function perHundred(share) {
+  if (share < 0.01) return 'under 1';
+  return share > 0.99 ? 'over 99' : String(Math.round(share * 100));
+}
 
 /** `part` of `all`, in words where either side of the share is only a few. */
 function shareOf(part, all, format = percent) {
@@ -32,6 +35,12 @@ function shareOf(part, all, format = percent) {
 
 /** Whether a figure shows a share, and not words in the place of one. */
 export const isShare = (figure) => /\d%$/.test(figure);
+
+/**
+ * The second of two shares shown side by side, held back when `between`, the group that is in one
+ * and not the other, is only a few: the two would give it away.
+ */
+const shareBeside = (figure, between) => (isShare(figure) && between < FLOOR ? TOO_FEW : figure);
 
 /**
  * The digest's figures, by name.
@@ -49,11 +58,8 @@ export function figuresOf({ app, website }) {
   const firstDays = total(Object.values(app.firstDay));
   const ifFirstDays = (figure) => (firstDays >= FLOOR ? figure() : TOO_FEW);
   const mapLoads = total([app, website].flatMap(({ mapLoad }) => Object.values(mapLoad)));
-  const loadedIn = (...sizes) =>
-    shareOf(
-      total([app, website].flatMap(({ mapLoad }) => sizes.map((size) => mapLoad[size]))),
-      mapLoads,
-    );
+  const loadsOf = (...sizes) =>
+    total([app, website].flatMap(({ mapLoad }) => sizes.map((size) => mapLoad[size])));
 
   return {
     trips: ifBoth(() => whole(both('trips'))),
@@ -63,14 +69,18 @@ export function figuresOf({ app, website }) {
     firstUse: ifFirstDays(() =>
       shareOf(total([app.firstDay.trip, app.firstDay.routes]), firstDays),
     ),
-    firstUseTrip: ifFirstDays(() => shareOf(total([app.firstDay.trip]), firstDays)),
+    firstUseTrip: ifFirstDays(() =>
+      shareBeside(shareOf(total([app.firstDay.trip]), firstDays), total([app.firstDay.routes])),
+    ),
     tripsPerPhone: ifApp(() => (app.trips / app.active_phones).toFixed(1)),
     activePhones: ifApp(() => whole(app.active_phones)),
     searchesNoneApp: ifApp(() => shareOf(app.searches_none, app.searches)),
     searchesNoneWebsite: ifWebsite(() => shareOf(website.searches_none, website.searches)),
     nearEmpty: ifBoth(() => shareOf(both('near_empty'), both('opens'), perHundred)),
-    mapFast: ifBoth(() => loadedIn('2', '4')),
-    mapSlow: ifBoth(() => loadedIn('15', '30', 'none')),
+    mapFast: ifBoth(() => shareOf(loadsOf('2', '4'), mapLoads)),
+    mapSlow: ifBoth(() =>
+      shareBeside(shareOf(loadsOf('15', '30', 'none'), mapLoads), loadsOf('8')),
+    ),
     offline: ifApp(() => shareOf(app.opens_offline, app.opens)),
     stale: ifApp(() => shareOf(app.stale_days, app.notes)),
     refused: ifApp(() => shareOf(app.refused_days, app.notes)),

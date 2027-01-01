@@ -95,8 +95,8 @@ test('19 website visits hold back the website and every total with it; 20 show',
 test('first-use success needs 20 first days, however many phones there are', () => {
   const held = figures({ firstDay: { trip: 19 } });
   assert.deepEqual([held.firstUse, held.firstUseTrip], [TOO_FEW, TOO_FEW]);
-  const shown = figures({ firstDay: { trip: 20, none: 20 } });
-  assert.deepEqual([shown.firstUse, shown.firstUseTrip], ['50%', '50%']);
+  const shown = figures({ firstDay: { trip: 19, none: 1 } });
+  assert.deepEqual([shown.firstUse, shown.firstUseTrip], ['under 20', 'under 20']);
 });
 
 test('a share of a few, or leaving a few out, says so; one of nothing says none', () => {
@@ -108,6 +108,22 @@ test('a share of a few, or leaving a few out, says so; one of nothing says none'
   assert.equal(figures({ searches: 0, searches_none: 0 }).searchesNoneApp, 'none');
 });
 
+test('of two shares side by side, the second is held back when they leave a few between them', () => {
+  const firstUse = (routes) => {
+    const shown = figures({ firstDay: { trip: 50, routes, none: 50 } });
+    return [shown.firstUse, shown.firstUseTrip];
+  };
+  assert.deepEqual(firstUse(19), ['58%', TOO_FEW]);
+  assert.deepEqual(firstUse(undefined), ['50%', TOO_FEW]);
+  assert.deepEqual(firstUse(20), ['58%', '42%']);
+  const mapLoad = (within8) => {
+    const shown = figures({ mapLoad: { 2: 50, 8: within8, none: 50 } }, { mapLoad: {} });
+    return [shown.mapFast, shown.mapSlow];
+  };
+  assert.deepEqual(mapLoad(19), ['42%', TOO_FEW]);
+  assert.deepEqual(mapLoad(20), ['42%', '42%']);
+});
+
 test('a share near its ends is never rounded to 0% or 100%', () => {
   const stale = (stale_days, notes) => figures({ stale_days, notes }).stale;
   assert.equal(stale(20, 1818), '1.1%');
@@ -115,6 +131,10 @@ test('a share near its ends is never rounded to 0% or 100%', () => {
   assert.equal(stale(9950, 10_000), '99.5%');
   assert.equal(stale(99_980, 100_000), 'over 99.9%');
   assert.equal(figures({ near_empty: 0 }, { near_empty: 20, opens: 9000 }).nearEmpty, 'under 1');
+  assert.equal(
+    figures({ near_empty: 0, opens: 30 }, { near_empty: 9000, opens: 9000 }).nearEmpty,
+    'over 99',
+  );
 });
 
 const write = (week, issues = [], date = MONDAY) =>

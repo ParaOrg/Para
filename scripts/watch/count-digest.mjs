@@ -78,7 +78,7 @@ const QUESTION = [
   '',
 ];
 
-const LEGEND = `"${TOO_FEW}": it rests on under ${FLOOR} phones, or visits for the website. "under ${FLOOR}" and "all but under ${FLOOR}" count how many, in every line: they are not a percentage or a rate.`;
+const LEGEND = `"${TOO_FEW}": it rests on under ${FLOOR} phones, or visits for the website, or would give away a group that small. "under ${FLOOR}" and "all but under ${FLOOR}" count how many, in every line: they are not a percentage or a rate.`;
 
 /**
  * The digest's issue.
