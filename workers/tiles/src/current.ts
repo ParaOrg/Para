@@ -4,22 +4,45 @@ import type { R2Bucket } from './types';
 
 const CURRENT_TTL_MS = 5 * 60 * 1000;
 const FILE_NAME = /^parapo-[0-9A-Za-z._-]+\.pmtiles$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+
+/** What a phone checks a downloaded build against. */
+export interface Download {
+  bytes: number;
+  sha256: string;
+}
 
 export interface Current {
   file: string;
   builtAt: string;
   tiles: number;
+  /** Null for a build whose pointer carries no usable size and SHA-256, as the older ones do not. */
+  download: Download | null;
+}
+
+export function isBuildFile(name: string): boolean {
+  return FILE_NAME.test(name);
+}
+
+function parseDownload(bytes: unknown, sha256: unknown): Download | null {
+  const isSize = typeof bytes === 'number' && Number.isSafeInteger(bytes) && bytes > 0;
+  return isSize && typeof sha256 === 'string' && SHA256.test(sha256) ? { bytes, sha256 } : null;
 }
 
 function parseCurrent(value: unknown): Current {
   if (typeof value !== 'object' || value === null) throw new Error('current.json is not an object');
-  const { file, builtAt, tiles }: Record<string, unknown> = Object.fromEntries(
+  const { file, builtAt, tiles, bytes, sha256 }: Record<string, unknown> = Object.fromEntries(
     Object.entries(value),
   );
-  if (typeof file !== 'string' || !FILE_NAME.test(file))
+  if (typeof file !== 'string' || !isBuildFile(file))
     throw new Error('current.json names no PMTiles file');
   if (typeof builtAt !== 'string') throw new Error('current.json has no builtAt');
-  return { file, builtAt, tiles: typeof tiles === 'number' ? tiles : 0 };
+  return {
+    file,
+    builtAt,
+    tiles: typeof tiles === 'number' ? tiles : 0,
+    download: parseDownload(bytes, sha256),
+  };
 }
 
 /**

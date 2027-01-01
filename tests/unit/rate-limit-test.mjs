@@ -100,14 +100,17 @@ test('only /data/ is counted: pages, scripts and the contributor page never are'
   assert.deepEqual(data.keys, []);
 });
 
-test('the tiles Worker counts tiles, styles, sprites and glyphs together, and reads nothing past the limit', async () => {
+test('the tiles Worker counts tiles, styles, sprites, glyphs and the offline download together, and reads nothing past the limit', async () => {
   const tiles = limiter(0);
   const { read, get } = tilesWith(tiles);
   const paths = ['/14/13698/7520.pbf', '/styles/positron', '/assets/sprites/ofm.png'];
-  for (const path of [...paths, '/assets/fonts/Noto%20Sans%20Regular/0-255.pbf']) {
+  const offline = ['metro-manila.json', 'parapo-2027-01-03-20.pmtiles'];
+  paths.push('/assets/fonts/Noto%20Sans%20Regular/0-255.pbf');
+  paths.push(...offline.map((name) => `/offline/v1/${name}`));
+  for (const path of paths) {
     await assertRefused(await get(path));
   }
-  assert.deepEqual(tiles.keys, Array(4).fill(ADDRESS));
+  assert.deepEqual(tiles.keys, Array(6).fill(ADDRESS));
   assert.deepEqual(read, []);
 });
 

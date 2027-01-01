@@ -145,12 +145,18 @@ export function fakeBucket(files) {
       files.set(key, data);
       versions.set(key, (versions.get(key) ?? 0) + 1);
     },
-    async get(key, options) {
-      bucket.reads.push(key);
+    async head(key) {
       const data = files.get(key);
       if (!data) return null;
       const etag = `${key}@${versions.get(key) ?? 0}`;
-      const meta = { etag, httpEtag: `"${etag}"`, size: data.length };
+      return { etag, httpEtag: `"${etag}"`, size: data.length };
+    },
+    async get(key, options) {
+      bucket.reads.push(key);
+      const meta = await bucket.head(key);
+      if (!meta) return null;
+      const { etag } = meta;
+      const data = files.get(key);
       const wanted = options?.onlyIf?.etagMatches;
       if (wanted !== undefined && wanted !== etag) return meta;
       const part = options?.range

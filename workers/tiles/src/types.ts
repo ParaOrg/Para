@@ -19,6 +19,7 @@ export interface R2GetOptions {
 }
 
 export interface R2Bucket {
+  head(key: string): Promise<R2Object | null>;
   get(key: string, options?: R2GetOptions): Promise<R2Object | R2ObjectBody | null>;
 }
 

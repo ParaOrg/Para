@@ -10,6 +10,12 @@ import { edgeCache, throughCache } from './edge-cache';
 import { answerConditional, etagMatches, notModified, text, withCors } from './http';
 import { STAGING_KEY, STYLE_NAMES, styleKey } from './keys';
 import type { StyleName } from './keys';
+import {
+  describeOffline,
+  OFFLINE_DESCRIPTION_PATH,
+  offlineFile,
+  serveOfflineFile,
+} from './offline';
 import { isValidTile } from './pmtiles';
 import { isOverLimit, tooManyRequests } from './rate-limit';
 import { rewriteStyle } from './styles';
@@ -180,6 +186,11 @@ export function createApp() {
         serveAsset(env.TILES, keys),
       );
     }
+    // Production's build whoever asks: the app in the stores is its only reader.
+    if (url.pathname === OFFLINE_DESCRIPTION_PATH)
+      return describeOffline(await currentFor(env, 'production'));
+    const download = offlineFile(url.pathname);
+    if (download) return serveOfflineFile(request, env.TILES, download);
     // `?channel=staging` shows the build staging reads, for a check without a browser.
     const healthChannel = url.searchParams.get('channel') === 'staging' ? 'staging' : channel;
     if (url.pathname === '/health') return health(env, healthChannel);

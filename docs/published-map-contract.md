@@ -210,6 +210,47 @@ These readers are stricter than the index's: a file with a row they cannot read 
 - **Send no `Origin` header.** A native app has none, and is answered. An origin the tiles server does not know gets a 403.
 - The website draws its own changes over these styles in `src/features/routes/map/`. They are not in the style file.
 
+## The offline map
+
+The whole basemap's tiles as one file, for a download a person asks for. Two addresses, and no tile is ever fetched one by one to fill a phone: the rate limit refuses that.
+
+### What to download
+
+`https://tiles.para.ph/offline/v1/metro-manila.json`, shape 1 (`workers/tiles/src/offline.ts`). Always the build commuters are served now.
+
+| Field | What it is |
+| --- | --- |
+| `schema` | 1 |
+| `file` | The file's name. Treat it as text, and read nothing into it |
+| `bytes` | Its exact size |
+| `sha256` | The SHA-256 of the whole file, 64 lower-case hexadecimal digits |
+| `built_at` | When it was built, ISO 8601, UTC |
+
+It is sent with a strong `ETag` and `Cache-Control: public, max-age=300, no-transform`. **A 404 means there is nothing to offer now** (the live build has no SHA-256): don't show the download, or keep the one on the phone, and ask again another day.
+
+### The file
+
+`https://tiles.para.ph/offline/v1/<file>`, with `file` from the description. About 80 MB, a PMTiles v3 archive: gzipped vector tiles to zoom 14 in the OpenMapTiles schema, the same ones the style names. It holds no style, sprite or glyphs: keep those from the addresses the style gives.
+
+| Asked with | Answer |
+| --- | --- |
+| nothing, or `HEAD` | 200, with `Content-Length`, `Accept-Ranges: bytes`, a strong `ETag` and `Cache-Control: public, max-age=31536000, immutable` |
+| `Range: bytes=<n>-` | 206 from byte `n`, with `Content-Range`. One range at a time: several are answered with the whole file |
+| `Range`, and `If-Range` with another file's ETag | 200, the whole file from its start |
+| a `Range` that starts past the end | 416, with `Content-Range: bytes */<size>` |
+| a name that is no build, or a build no longer kept | 404 |
+
+### What a client must do
+
+- **Check the size and the SHA-256 of the whole file before using it,** after a resumed download too. When either is wrong, delete it and start again. Never draw from a file not checked yet.
+- **Resume with `Range` and `If-Range`,** the `If-Range` being the file's `ETag` from the first answer, exactly as received. **Look at the status:** a 206 goes on from where it stopped, a 200 is the whole file again and replaces what was kept.
+- **Finish the build that was started,** against the description it started with, even when the description has moved on. Older builds stay for a while (the last three are kept), so a download paused over a monthly build can finish. On a 404, forget the part and read the description again.
+- **Keep the old file until the new one is checked.**
+- **After a 429, wait** as for any other file (What a reader must do). Each request counts once, whatever its size, so one download is one request.
+- **Show the basemap's credit** over it, as online.
+
+A new field may be added to the description. Anything else gets a new folder, `/offline/v2/`, and `v1` keeps answering for as long as a store version reads it.
+
 ## What is not published
 
 - **Anything about a person,** a recording or a vote.
