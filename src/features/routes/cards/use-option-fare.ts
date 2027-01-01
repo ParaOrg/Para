@@ -5,6 +5,7 @@ import { prefetchTripDetail } from './trip-detail';
 import type { Fare } from './trip-fare';
 import type { LineStringGeoJSON } from '../model/geojson-schema';
 import type { OneRideOption } from '../model/one-ride-options';
+import { RefusedRead } from '../published/refused';
 
 /** Reads a direction's full line: null for one with none, and it throws when it cannot (fetchLine). */
 export type LoadLine = (directionId: string) => Promise<LineStringGeoJSON | null>;
@@ -29,6 +30,7 @@ export function useOptionFare(
   const [priced, setPriced] = useState<{ key: string; fare: Fare | undefined }>();
   useEffect(() => {
     let isGone = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = () => {
       Promise.all([loadLine(option.direction.id), prefetchTripDetail()])
         .then(([line]) => {
@@ -40,12 +42,15 @@ export function useOptionFare(
         })
         .catch((error: unknown) => {
           console.warn('A way’s fare is left blank: its full line could not be read.', error);
-          if (!isGone) window.addEventListener('online', ask, { once: true });
+          if (isGone) return;
+          if (error instanceof RefusedRead) timer = setTimeout(ask, error.waitMs);
+          else window.addEventListener('online', ask, { once: true });
         });
     };
     ask();
     return () => {
       isGone = true;
+      clearTimeout(timer);
       window.removeEventListener('online', ask);
     };
   }, [option, hotspots, hotspotsAlong, loadLine]);

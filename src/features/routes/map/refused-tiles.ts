@@ -16,33 +16,31 @@ export interface TileError {
 /** What asking again asks of the map. */
 export interface Refreshed {
   once(type: 'remove', listener: () => void): unknown;
-  getSource(id: string): unknown;
+  getSource(id: string): { type: string } | undefined;
   refreshTiles(sourceId: string, tiles: TileAddress[]): void;
 }
 
 /**
- * Asks again for the basemap tiles the tiles server refused (429). MapLibre itself leaves such a tile
- * empty until the map is moved off it and back. They are asked for together, a minute after the
- * first refusal (refused.ts); one refused again waits again, and one no longer in view is not asked
- * for. What it returns is to be told each map error.
+ * Asks again for each basemap tile the tiles server refused (429), once its wait is over
+ * (refused.ts). MapLibre itself leaves such a tile empty until the map is moved off it and back. One
+ * refused again waits again, and one no longer in view is not asked for. What it returns is to be
+ * told each map error.
+ *
+ * Vector tiles only: MapLibre draws a tile being refreshed as if it had something to draw, and a
+ * raster tile that never came has no texture, so every frame would throw. For the same reason a
+ * coarser tile standing in for a refused one steps aside while the request is out.
  */
 export function refusedTiles(map: Refreshed): (e: TileError) => void {
-  let refused = new Map<string, TileAddress[]>();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  map.once('remove', () => clearTimeout(timer));
-  const askAgain = () => {
-    const now = refused;
-    refused = new Map();
-    timer = undefined;
-    for (const [sourceId, tiles] of now) {
-      // Gone with a design switched away from.
-      if (map.getSource(sourceId)) map.refreshTiles(sourceId, tiles);
-    }
-  };
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  map.once('remove', () => timers.forEach(clearTimeout));
   return ({ error, sourceId, tile }) => {
     if (error?.status !== 429 || !sourceId || !tile) return;
     const { z, x, y } = tile.tileID.canonical;
-    refused.set(sourceId, [...(refused.get(sourceId) ?? []), { z, x, y }]);
-    timer ??= setTimeout(askAgain, waitAfterRefusal());
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      // No source: gone with a design switched away from.
+      if (map.getSource(sourceId)?.type === 'vector') map.refreshTiles(sourceId, [{ z, x, y }]);
+    }, waitAfterRefusal());
+    timers.add(timer);
   };
 }
