@@ -24,7 +24,7 @@ export interface CommuterLocationHandle {
   locate: () => void;
   /** The same, with no "No fix yet" said again until it has looked again (Go here says so). */
   look: () => void;
-  /** Where the dot stands now: the fix it is drawn on, every fix; null with none. */
+  /** The dot's fix, every fix: where it stands, or is gliding to; null with none. */
   fixAt: () => LngLat | null;
 }
 

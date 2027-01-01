@@ -787,6 +787,38 @@ check(
   (await centred(page, p)) < 4,
   `${(await centred(page, p)).toFixed(1)} px off`,
 );
+// A longer step, 60 m: the dot glides with the camera, so it keeps its place on the screen.
+await mapIdle(page);
+await page.evaluate(() => {
+  const dot = document.querySelector('[data-testid="locator-overlay"]');
+  const placeOf = () => {
+    const { x, y } = dot.getBoundingClientRect();
+    return [x, y];
+  };
+  const [restX, restY] = placeOf();
+  const seen = { offPx: 0, frames: 0 };
+  const look = () => {
+    const [x, y] = placeOf();
+    seen.offPx = Math.max(seen.offPx, Math.hypot(x - restX, y - restY));
+    seen.frames += 1;
+    window.__dotLook = requestAnimationFrame(look);
+  };
+  window.__dotSeen = seen;
+  look();
+});
+p = east(p, 60);
+await ctx.setGeolocation({ ...p, accuracy: 10 });
+await until(async () => (await centred(page, p)) < 4);
+await mapIdle(page);
+const dotSeen = await page.evaluate(() => {
+  window.cancelAnimationFrame(window.__dotLook);
+  return window.__dotSeen;
+});
+check(
+  '  and the dot glides with it, never off its place on the screen',
+  dotSeen.offPx < 5 && dotSeen.frames > 3,
+  `${dotSeen.offPx.toFixed(1)} px off at most over ${dotSeen.frames} frames`,
+);
 await button.click();
 // Tilted, it would be by the time the map is at rest.
 await mapIdle(page);
