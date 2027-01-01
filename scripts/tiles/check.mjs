@@ -2,6 +2,7 @@
 // will point at it. Exits non-zero, saying why, on the first failed check.
 // Usage: node scripts/tiles/check.mjs <file.pmtiles> <current.json to write> [previous current.json]
 // Environment: BUILD_DATE (YYYY-MM-DD), EXTRACT_DATE (the OSM extract's date), PLANETILER_VERSION.
+import { createHash } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
@@ -71,10 +72,14 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
+// What a phone checks its offline download against (workers/tiles/src/offline.ts).
+const sha256 = createHash('sha256').update(readFileSync(pmtilesPath)).digest('hex');
+
 const pointer = {
   file: basename(pmtilesPath),
   builtAt: new Date().toISOString(),
   bytes,
+  sha256,
   tiles,
   extractDate: EXTRACT_DATE,
   planetiler: PLANETILER_VERSION,
