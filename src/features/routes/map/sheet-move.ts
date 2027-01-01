@@ -1,7 +1,10 @@
 /** What a camera move made to follow a sheet carries on its events (sheet-follow.ts). */
 export interface SheetMove {
-  /** The middle of the map in sight above the sheet, in px down the map: where the subject is kept. */
-  sheetMiddleY: number;
+  /**
+   * The middle of the map in sight above the sheet, in px down the map: where the subject is kept.
+   * Null where nothing on screen moves, the padding alone brought right (restOnPadding).
+   */
+  sheetMiddleY: number | null;
 }
 
 /** Whether a move of the map is the sheet's: what is looked at stays where it was in sight. */

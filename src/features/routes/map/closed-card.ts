@@ -1,0 +1,31 @@
+import type { FramedTrip } from './camera-subject';
+
+/** A card that closed, for the map to be given back as it found it (sheet-follow.ts). */
+export interface ClosedCard {
+  /** What it covered as it first rested. */
+  openedAt: number;
+  /** What the camera stood clear of as it closed. */
+  from: number;
+  /** The trip it had whole, which goes back with the map though no longer in view after. */
+  trip: FramedTrip | null;
+}
+
+/** A card opened over the map, not one of the first sheets there, which come and go under cards. */
+const isCard = (sheet: HTMLElement): boolean =>
+  sheet.dataset.snap !== undefined && sheet.dataset.resting === undefined;
+
+/** What each sheet covered as it first rested, told as it does, and the card made of one closed. */
+export function openedSheets() {
+  const openedAt = new WeakMap<HTMLElement, number>();
+  return {
+    note: (sheet: HTMLElement, covered: number): void => {
+      if (!openedAt.has(sheet)) openedAt.set(sheet, covered);
+    },
+    /** `sheet`, gone from the page, as a closed card; null where it was none, or is only hidden. */
+    closed: (sheet: HTMLElement, rest: Omit<ClosedCard, 'openedAt'>): ClosedCard | null => {
+      const opened = openedAt.get(sheet);
+      if (opened === undefined || sheet.isConnected || !isCard(sheet)) return null;
+      return { openedAt: opened, ...rest };
+    },
+  };
+}

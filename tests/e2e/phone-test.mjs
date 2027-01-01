@@ -7772,12 +7772,19 @@ if (runsPart(3)) {
   if (eBox) await fingerPan(eBox.x + 24, eBox.y + 24, 0, (ePx ?? 0) - 40);
   await cardsSettled(page).catch(() => {});
   const lowRest = await explore.getAttribute('data-rest').catch(() => null);
+  const camAtLow = await camNow();
   await tapAt(lineAt && (await project(page, lineAt)));
+  const camWithList = await camNow();
   const listFromLow = (await chooser.count()) ? await shownOf(chooser) : null;
   check(
     '  the first card at Low, the list a line tap opens stands at the middle',
     lowRest === 'low' && near(listFromLow, await listMiddlePx()),
     `first card ${lowRest}; list ${listFromLow} px; the middle ${await listMiddlePx()} px`,
+  );
+  check(
+    '  and the map stays where it was as it opens',
+    sameCamera(camAtLow, camWithList),
+    JSON.stringify({ camAtLow, camWithList }),
   );
   await leaveTrip(allClosed);
   await explore.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});

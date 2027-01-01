@@ -76,6 +76,9 @@ test('a card that closes gives the map back as it found it', () => {
   assert.equal(givenBack(374, 30, 80), 80);
 });
 
+/** The explore cards, which carry no `data-snap`. */
+const EXPLORE = {};
+
 /**
  * A phone's map that follows its sheet, in a world of pixels: a flat stand-in for MapLibre, its
  * `centre` the y on the ground under the middle its padding leaves. `frames` plays the frames asked
@@ -138,8 +141,10 @@ function phone(t) {
       for (const step of steps) step(now);
     }
   };
-  const sheet = (covers) => ({
+  /** A card, or one of the first sheets on the map (the explore cards). */
+  const sheet = (covers, dataset = { snap: 'free' }) => ({
     covers,
+    dataset,
     isConnected: true,
     hidden: false,
     getAnimations: () => [],
@@ -178,14 +183,14 @@ test('a sheet raised takes the map up half as far, and a card that opens leaves 
 
 test('a card raised and closed gives the map back', (t) => {
   const { sheet, place, top } = phone(t);
-  place(sheet(80), 80);
+  place(sheet(80, EXPLORE), 80);
   const was = top();
   const card = sheet(400);
   place(card, 400);
   place(card, 800);
   assert.equal(top(), was + 200);
   card.isConnected = false;
-  place(sheet(80), 80);
+  place(sheet(80, EXPLORE), 80);
   assert.equal(top(), was);
 });
 
@@ -223,4 +228,41 @@ test('the map waits for a flight, and lets go under the commuter’s hand', (t) 
   map.fire('touchstart');
   place(card, 700, true);
   assert.equal(top(), was + 50);
+});
+
+test('a card opening over the explore cards, lowered before, moves nothing', (t) => {
+  const { sheet, place, top } = phone(t);
+  const explore = sheet(300, EXPLORE);
+  place(explore, 300);
+  place(explore, 80);
+  const was = top();
+  explore.isConnected = false;
+  place(sheet(422), 422);
+  assert.equal(top(), was);
+});
+
+test('a place flown to from the raised search stays where the flight put it', (t) => {
+  const { map, sheet, place, top } = phone(t);
+  const explore = sheet(300, EXPLORE);
+  place(explore, 300);
+  place(explore, 788);
+  map.fire('movestart', { appMove: true });
+  explore.isConnected = false;
+  const was = top();
+  place(sheet(422), 422);
+  map.fire('moveend', { appMove: true });
+  place(sheet(422), 422);
+  assert.equal(top(), was);
+});
+
+test('the routes near coming in the explore cards’ place tell the ghost of no move', (t) => {
+  const { map, sheet, place } = phone(t);
+  const explore = sheet(300, EXPLORE);
+  place(explore, 300);
+  place(explore, 80);
+  const seen = [];
+  map.on('movestart', (e) => seen.push(e.sheetMiddleY));
+  explore.isConnected = false;
+  place(sheet(422, { snap: 'free', resting: '' }), 422);
+  assert.deepEqual(seen, [null]);
 });

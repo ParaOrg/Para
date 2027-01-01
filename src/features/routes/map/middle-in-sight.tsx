@@ -56,7 +56,6 @@ export function MiddleInSight(props: MiddleInSightProps) {
   useEffect(() => {
     if (!map) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let isSettling = false;
     // The box's middle, where the dot is put, outside React; `y` down it where a sheet's move says.
     const placeDot = (el: HTMLElement, y = el.clientHeight / 2): [number, number] => {
       const here: [number, number] = [el.clientWidth / 2, y];
@@ -66,8 +65,6 @@ export function MiddleInSight(props: MiddleInSightProps) {
     };
     const ghost = (isMoving: boolean) => dot.current?.toggleAttribute('data-moving', isMoving);
     const settle = (sheetMiddleY?: number) => {
-      clearTimeout(timer);
-      isSettling = false;
       ghost(false);
       const el = frame.current;
       // Not while the ghost flies home: the routes near are the commuter's again.
@@ -80,26 +77,25 @@ export function MiddleInSight(props: MiddleInSightProps) {
       latest.current.onSettle([at.lng, at.lat]);
     };
     const start = (e: { originalEvent?: unknown }) => {
-      if (isSheetMove(e)) {
-        // A pan's rest not read yet: read now, before the sheet takes the middle with it.
-        if (isSettling) settle();
-        return;
-      }
+      const isSheets = isSheetMove(e);
+      if (isSheets && e.sheetMiddleY === null) return;
+      // A sheet takes a pan's point not read yet along, solid: read once the sheet rests.
       clearTimeout(timer);
-      isSettling = false;
-      ghost(true);
+      ghost(!isSheets);
+      if (isSheets) return;
       if (!e.originalEvent) return;
       if (frame.current) placeDot(frame.current);
       latest.current.onMoved();
     };
     const move = (e: object) => {
-      if (isSheetMove(e)) dot.current?.style.setProperty('top', `${e.sheetMiddleY}px`);
+      if (!isSheetMove(e) || e.sheetMiddleY === null) return;
+      dot.current?.style.setProperty('top', `${e.sheetMiddleY}px`);
     };
     const end = (e: object) => {
+      if (isSheetMove(e) && e.sheetMiddleY === null) return;
       clearTimeout(timer);
-      isSettling = true;
       // As the sheet left it: the explore cards raised for a search keep their low foot in CSS.
-      const middleY = isSheetMove(e) ? e.sheetMiddleY : undefined;
+      const middleY = isSheetMove(e) ? (e.sheetMiddleY ?? undefined) : undefined;
       timer = setTimeout(() => settle(middleY), SETTLE_MS);
     };
     // Used with the map at rest (a card closed): read its middle now.
