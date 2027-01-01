@@ -12,8 +12,8 @@ import { isInStudio } from '../studio-frame';
  * word or place: every way in is a function below, and none takes more than a yes or no.
  *
  * Nothing is counted in development, on a host with no channel (countChannelOf), in the studio's
- * Public map panel, where the browser
- * asks sites not to track, or once the commuter turned it off (usage-choice.ts).
+ * Public map panel, where the browser asks sites not to track, or once the commuter turned it off
+ * (usage-choice.ts).
  */
 
 interface UsageCountSender {

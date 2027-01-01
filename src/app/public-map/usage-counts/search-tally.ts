@@ -46,6 +46,7 @@ export function createSearchTally(onSearch: (hasFound: boolean) => void): Search
       const isSame = next.words === now.words;
       now = next;
       if (rested?.words === next.words && !next.isFiltered) rested.hasNoMatch = next.hasNoMatch;
+      if (next.words === '') searched = null;
       if (isSame) return;
       clearTimeout(timer);
       if (next.words === searched) return;

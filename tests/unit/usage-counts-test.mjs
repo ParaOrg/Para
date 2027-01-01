@@ -458,6 +458,16 @@ test('a filtered search, and the way back to the words already searched, are not
   assert.deepEqual(field.found, [true]);
 });
 
+test('the same words, entered whole in a field opened empty, are a new search', () => {
+  const field = searchTally();
+  field.type('cubao');
+  field.end(); // Cancel empties the field as it closes it.
+  field.type('');
+  field.type('cubao');
+  field.end();
+  assert.deepEqual(field.found, [true, true]);
+});
+
 test('leaving the page counts the search, and coming back to the same opening does not again', () => {
   const field = searchTally();
   field.type('xqz', { hasNoMatch: true });

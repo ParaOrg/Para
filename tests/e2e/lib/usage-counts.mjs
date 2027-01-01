@@ -48,10 +48,13 @@ async function visit(
   };
 }
 
-const hasSender = (page) =>
-  page.evaluate(() =>
-    performance.getEntriesByType('resource').some((r) => r.name.includes('usage-count-sender')),
+/** Whether the page has asked for a chunk, by its name. */
+const hasAsked = (page, chunk) =>
+  page.evaluate(
+    (name) => performance.getEntriesByType('resource').some((r) => r.name.includes(name)),
+    chunk,
   );
+const hasSender = (page) => hasAsked(page, 'usage-count-sender');
 
 /** The map's credits' sheet, and the switch in it. */
 async function openSwitch(page) {
@@ -131,6 +134,9 @@ export async function checkUsageCounts(check, browser, { mapLoad, openSomeTrip, 
   const lost = await visit(browser, { ...options, isSenderLost: true });
   await mapLoad(lost.page);
   const isAsked = await until(() => hasSender(lost.page), Boolean, 15_000);
+  // The reporter's own sender in too, which would send what it heard as the page is left.
+  await until(() => hasAsked(lost.page, 'error-report-sender'), Boolean, 15_000);
+  await lost.page.waitForTimeout(500);
   await lost.leave();
   check(
     'a sender that cannot be fetched sends no note, and no error report either',
