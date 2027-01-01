@@ -255,7 +255,7 @@ test('with production’s bindings, para.ph takes a report and a version’s own
   for (const host of ['para.ph', 'para.para-ph-info.workers.dev', 'localhost']) {
     assert.deepEqual(await askSite(host, PRODUCTION_BINDINGS), taken, host);
   }
-  for (const host of [VERSION, `${VERSION.toUpperCase()}.`, STAGING]) {
+  for (const host of [VERSION, `${VERSION}.`, STAGING]) {
     assert.deepEqual(await askSite(host, PRODUCTION_BINDINGS), unavailable, host);
   }
 });
@@ -271,6 +271,7 @@ test('a Preview and staging have no way to the database, so a report there is un
 
 test('only a name like a Preview’s, without the Previews’ setting, is a version’s own address', () => {
   assert.equal(isVersionAddress(VERSION, false), true);
+  assert.equal(isVersionAddress(`${VERSION.toUpperCase()}.`, false), true);
   assert.equal(isVersionAddress(VERSION, true), false);
   for (const host of ['para.ph', 'www.para.ph', 'para.para-ph-info.workers.dev', 'localhost']) {
     assert.equal(isVersionAddress(host, false), false, host);

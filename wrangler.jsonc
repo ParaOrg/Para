@@ -117,7 +117,7 @@
   // (<version>-para…workers.dev) runs with the settings above, though, so the
   // script keeps nothing sent to an address like a Preview's unless IS_PREVIEW
   // is set (isVersionAddress, workers/site/src/hosts.ts).
-  // Their limits have namespaces of their own too: two bindings with one
+  // The limits have namespaces of their own too: two bindings with one
   // namespace share its counts, and a busy Preview would use up production's.
   "previews": {
     "vars": { "IS_PREVIEW": "yes" },

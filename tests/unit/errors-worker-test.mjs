@@ -165,19 +165,26 @@ test('only a POST is taken', async () => {
   assert.deepEqual(seen.senders, []);
 });
 
-test('production for now, the old address, an unknown host and a bot are answered 204, and nothing is kept', async () => {
+test('production for now, the old address and an unknown host are answered 204, and nothing is kept', async () => {
   const { env, seen } = bindings({ IS_PREVIEW: undefined });
   const asked = [
     { host: 'para.ph' },
     { host: 'www.para-commute.org' },
     { host: 'localhost' },
     { host: 'para.ph.example.com' },
-    { headers: { 'user-agent': 'Googlebot/2.1' } },
-    { headers: { 'user-agent': '' } },
   ];
   for (const options of asked) {
     const response = await send(request(batch(NOTE), options), env);
     assert.equal(response.status, 204, JSON.stringify(options));
+  }
+  assert.deepEqual(seen, { points: [], senders: [], all: [] });
+});
+
+test('a bot is answered 204, and nothing is kept', async () => {
+  const { env, seen } = bindings();
+  for (const userAgent of ['Googlebot/2.1', '']) {
+    const headers = { 'user-agent': userAgent };
+    assert.equal((await send(request(batch(NOTE), { headers }), env)).status, 204, userAgent);
   }
   assert.deepEqual(seen, { points: [], senders: [], all: [] });
 });

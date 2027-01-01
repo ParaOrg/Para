@@ -11,9 +11,11 @@
 const PREVIEW_HOST = /^[a-z0-9-]+-para\.para-ph-info\.workers\.dev$/;
 const LOCAL_HOSTS: readonly string[] = ['localhost', '127.0.0.1'];
 
+const plainName = (hostname: string): string => hostname.toLowerCase().replace(/\.$/, '');
+
 /** Whether `hostname` is a Preview's or a local server's, in any case and with a trailing dot. */
 export function isPreviewHost(hostname: string): boolean {
-  const name = hostname.toLowerCase().replace(/\.$/, '');
+  const name = plainName(hostname);
   return PREVIEW_HOST.test(name) || LOCAL_HOSTS.includes(name);
 }
 
@@ -24,5 +26,5 @@ export function isPreviewHost(hostname: string): boolean {
  * wrangler.jsonc sets under `previews` alone).
  */
 export function isVersionAddress(hostname: string, isPreview: boolean): boolean {
-  return !isPreview && PREVIEW_HOST.test(hostname.toLowerCase().replace(/\.$/, ''));
+  return !isPreview && PREVIEW_HOST.test(plainName(hostname));
 }
