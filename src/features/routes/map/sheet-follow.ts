@@ -5,7 +5,8 @@ import type { LngLat } from '@/shared/utils/geo';
 import { prefersReducedMotion } from '@/shared/utils/motion';
 
 import { paddingOf } from './camera-padding';
-import { lookAtCommuter, lookAtTrip, tripInView, type FramedTrip } from './camera-subject';
+import { lookAtCommuter, lookAtTrip, tripInView } from './camera-subject';
+import { openedSheets, type ClosedCard } from './closed-card';
 import { cameraAbove, cameraNow, coveredBy, moveToSheet, restOnPadding } from './sheet-camera';
 import { cameraGap, givenBack, leftToCatchUp, withGap } from './sheet-follow-camera';
 import { isCommuterMove, isSheetMove } from './sheet-move';
@@ -31,9 +32,8 @@ export function followSheet(map: MapLibreMap): void {
   // The height of sheet the camera stands clear of: the sheet's own, once caught up with it.
   let above = placed ? coveredBy(placed.sheet, container) : 0;
   let hasRested = placed !== null;
-  // What each sheet covered as it first rested, and the one that closed, till the map is given back.
-  const openedAt = new WeakMap<HTMLElement, number>();
-  let closed: { openedAt: number; from: number; trip: FramedTrip | null } | null = null;
+  const opened = openedSheets();
+  let closed: ClosedCard | null = null;
   let isHandOn = false;
   let isFlying = false;
   // The point kept in the middle, through one move of the sheet after another.
@@ -74,7 +74,7 @@ export function followSheet(map: MapLibreMap): void {
     if (isHeld) closed = null;
     const isFollowed = (hasRested || isHeld || closed !== null) && !isHandOn;
     hasRested ||= isHeld || isAtRest;
-    if ((isHeld || isAtRest) && !openedAt.has(sheet)) openedAt.set(sheet, covered);
+    if (isHeld || isAtRest) opened.note(sheet, covered);
     let isCaughtUp = true;
     if (!isFollowed) above = covered;
     else if (isFlying) return;
@@ -99,10 +99,9 @@ export function followSheet(map: MapLibreMap): void {
     const was = placed?.sheet;
     placed = sheetLastPlaced(host);
     if (placed?.sheet !== was) {
-      const opened = was && !was.isConnected ? openedAt.get(was) : undefined;
-      // The trip a closing card had whole goes back with the map, though no longer in view after.
-      const trip = tripInView(map);
-      closed = opened === undefined ? null : { openedAt: opened, from: above, trip };
+      // A flight under way is where the camera goes, whatever closed.
+      const isLeft = was && !isFlying;
+      closed = isLeft ? opened.closed(was, { from: above, trip: tripInView(map) }) : null;
       hasRested = false;
       catchUp = null;
       kept = null;

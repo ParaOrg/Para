@@ -61,11 +61,11 @@ export function cameraAbove(
 
 /**
  * Puts the camera at `to`, its centre in the middle of the map in sight, and draws it in this
- * frame: left to MapLibre's next, the map trails the sheet by one.
+ * frame: left to MapLibre's next, the map trails the sheet by one. `isSeen`: something moves.
  */
-export function moveToSheet(map: MapLibreMap, to: SheetCamera): void {
+export function moveToSheet(map: MapLibreMap, to: SheetCamera, isSeen = true): void {
   const { clientHeight } = map.getContainer();
-  const sheetMiddleY = middleInSight(clientHeight, to.above);
+  const middleY = middleInSight(clientHeight, to.above);
   map.easeTo(
     {
       ...ONE_MOVE,
@@ -74,9 +74,9 @@ export function moveToSheet(map: MapLibreMap, to: SheetCamera): void {
       bearing: to.bearing,
       pitch: to.pitch,
       padding: { top: 0, bottom: to.padding, left: 0, right: 0 },
-      offset: [0, sheetMiddleY - middleInSight(clientHeight, to.padding)],
+      offset: [0, middleY - middleInSight(clientHeight, to.padding)],
     },
-    { sheetMiddleY },
+    { sheetMiddleY: isSeen ? middleY : null },
   );
   map.redraw();
 }
@@ -90,5 +90,5 @@ export function restOnPadding(map: MapLibreMap, covered: number): void {
   const { bottom } = paddingOf(map);
   if (bottom === 0 || Math.abs(bottom - covered) < 1) return;
   if (map.getPitch() !== 0 || map.isMoving()) return;
-  moveToSheet(map, { ...cameraNow(map, covered), padding: covered });
+  moveToSheet(map, { ...cameraNow(map, covered), padding: covered }, false);
 }
