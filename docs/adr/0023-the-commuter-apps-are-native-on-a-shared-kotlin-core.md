@@ -43,3 +43,11 @@ Supersedes [ADR 0008](0008-the-commuter-app-is-react-native-expo.md), and settle
 - **The new tools live in `para-mobile`:** Kotlin, Gradle, Compose, SwiftUI and the MapLibre libraries. The website's bundle and `package.json` do not change.
 - **iPhone builds need a Mac** (Xcode), on a person's desk or on CI. Android's do not.
 - The contributor's Capacitor app stays shelved, its code kept (ADR 0006, ADR 0019).
+
+## Amendment, 2027-01-01
+
+"The apps read only the published map and the tiles" stays true of what they read. They will also send one
+thing: a small anonymous note of the day's usage counts, once the day is over, to `para.ph`
+([ADR 0024](0024-apps-and-pages-send-anonymous-daily-usage-counts.md)). It carries no location, route, place,
+typed word or phone ID, and a commuter can turn it off. Android's comes first
+(`.scratch/kpi/issues/03-app-counters.md`); the iPhone app's follows it.

@@ -10,9 +10,10 @@ ever sending a coordinate or an identity. On 2026-10-17 the owner opened Para
 to contributors: anyone may make a contribution and send it, so the studio
 learns where jeeps really go and stand.
 
-The public map still sends nothing *(to be superseded in part, decided
-2026-12-22: once its reporter ships it will send an anonymous error report when
-something fails, never a location; see the amendment)*. A person's location leaves the phone only
+The public map still sends nothing *(to be superseded in part: once production
+turns each on, it will send an anonymous error report when something fails,
+decided 2026-12-22, and anonymous usage counts, decided 2027-01-01, never a
+location; see those two dates' amendments)*. A person's location leaves the phone only
 on the contributor page, a page of its own at `/contribute/`, only after a
 consent screen that says what is recorded, for what (including machine
 learning), who sees it, for how long and where, and only when they tap Save.
@@ -92,3 +93,10 @@ Whether a draft counts as already drawn. The owner decided that it does not.
 - The studio asks which rides a draft was drawn from before every publish (`contribution_use`), and publishes nothing
   while it can't be told. Which cases the records can't tell yet, a deleted ride among them, are in
   `.scratch/studio-drawing-screen/issues/07-draft-from-a-withdrawn-recording.md`.
+
+## Amendment, 2027-01-01
+
+Once its counter ships (`.scratch/kpi/issues/04-website-counters.md`), the public map will also send anonymous
+usage counts ([ADR 0024](0024-apps-and-pages-send-anonymous-daily-usage-counts.md)). They hold no location: at
+most, a count says that no Para route was within 400 m, never where that was, and never that a route was near.
+So a location will still leave the phone only on the contributor page.
