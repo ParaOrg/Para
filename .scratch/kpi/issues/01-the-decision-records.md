@@ -1,6 +1,6 @@
 # 01: The decision's records
 
-Status: ready-for-agent (the owner approved the plan on 2027-01-01)
+Status: built by the pull request from `claude/kpi-01-records`, 2027-01-01
 Type: task
 Who: Sonnet
 Blocked by: none

@@ -18,3 +18,5 @@ iPhone, once 11 is done:
 - The App Store listing and its privacy form.
 
 ## Comments
+
+- 2027-01-01, kpi 01: the data-safety form is no longer empty once the app sends its daily usage counts ([ADR 0024](../../../docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md)). "The app sends no location and has no account" stays true, but Google calls any data sent off the phone "collected", anonymous or not. The answers, question by question, are in [the usage counts' spec](../../kpi/spec.md), "Google Play's Data safety form". Answer it before the first release that counts, and tell the closed test's testers.

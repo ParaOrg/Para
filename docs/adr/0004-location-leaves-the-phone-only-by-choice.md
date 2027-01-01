@@ -92,3 +92,10 @@ Whether a draft counts as already drawn. The owner decided that it does not.
 - The studio asks which rides a draft was drawn from before every publish (`contribution_use`), and publishes nothing
   while it can't be told. Which cases the records can't tell yet, a deleted ride among them, are in
   `.scratch/studio-drawing-screen/issues/07-draft-from-a-withdrawn-recording.md`.
+
+## Amendment, 2027-01-01
+
+Once its counter ships (`.scratch/kpi/issues/04-website-counters.md`), the public map will also send anonymous
+usage counts ([ADR 0024](0024-apps-and-pages-send-anonymous-daily-usage-counts.md)). They hold no location: at
+most, a count says that no Para route was within 400 m, never where that was, and never that a route was near.
+So a location will still leave the phone only on the contributor page.

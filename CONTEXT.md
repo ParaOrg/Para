@@ -315,8 +315,11 @@ _Avoid_: admin, user
 
 **Commuter**:
 Anyone who opens the public map. Asks nothing of anyone: no account, no
-permission, no tracking. On the contributor page, a tab away (App tabs), the
-same person may become a contributor, by choice
+permission, no tracking. Para will count how it is used without knowing whose
+use it is
+([ADR 0024](docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md)).
+On the contributor page, a tab away (App tabs), the same person may become a
+contributor, by choice
 ([ADR 0004](docs/adr/0004-location-leaves-the-phone-only-by-choice.md)).
 _Avoid_: user, visitor
 
@@ -573,6 +576,14 @@ of browser and device. It never holds a location, a route or place looked at,
 what was typed, or who it was (ADR 0020). Not the route report, which a
 commuter writes and sends on purpose about a problem with a route.
 _Avoid_: crash report, telemetry, log
+
+**Usage counts**:
+The anonymous numbers the app or the public map sends Para about how it was
+used: how often it was opened, how many trips were looked up, how many
+searches found nothing. They never hold a location, a route or place looked
+at, what was typed, or whose phone it was, and a commuter can turn them off
+([ADR 0024](docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md)).
+_Avoid_: analytics, tracking, telemetry
 
 **Short turn**:
 A direction that ends early at a hotspot its parent already passes — "Tala to
