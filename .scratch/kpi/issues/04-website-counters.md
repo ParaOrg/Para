@@ -1,9 +1,9 @@
 # 04: The website's counters
 
-Status: needs-info (the owner approves the plan, `../spec.md`, says yes to question 5, and designs the switch)
+Status: needs-info (waits on 02, and on the owner's design of the switch). What it sends is kept only once the privacy policy is published
 Type: task
 Who: Opus
-Blocked by: 02; the switch's design (spec, questions 1 and 2)
+Blocked by: 02; the switch's design, in the map credits' sheet (spec, "The switch")
 
 ## What to build
 

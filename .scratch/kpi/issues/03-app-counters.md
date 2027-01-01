@@ -1,10 +1,10 @@
 # 03: The app's counters
 
-Status: needs-info (the owner approves the plan, `../spec.md`, and designs the switch)
+Status: needs-info (waits on 02, and on the owner's design of the switch; steps 1 and 2 need only 02's schema). What it sends is kept only once the privacy policy is published
 Type: task
 Who: Opus
 Where: `Roviicc/Para-mobile`, by a session that may push there
-Blocked by: 02; the switch's design (spec, questions 1 and 2)
+Blocked by: 02; the switch's design (spec, "The switch")
 
 ## What to build
 
@@ -20,11 +20,11 @@ The Android app's daily note. Read `../spec.md` ("The KPIs", "The note", "The ap
    | Searches | `SearchViewModel` |
    | Routes near | `NearViewModel`: only from the commuter's own place, with no filter, and only when it is empty. A list with routes in it is counted nowhere, `firstDay` included |
    | Offline | The index's own request (`PublishedMapSource.map()`), which waits for the answer. Not `MapFiles.latest()`, which gives up after 3 seconds, so slow would look like offline |
-   | Refused, last checked | `MapFiles.kt`. No answer and a bad status are both `Answer.None` today, apart only in its words: give it the status. The day of the last 200 or 304 has to be kept |
+   | Refused, last checked | `MapFiles.kt`. No answer and a bad status are both `Answer.None` today, apart only in its words: give it the status. Both change with the offline work: #21 adds `Refusals.kt`, and #23 keeps when the site last confirmed the map (`checkedAt`). Use theirs |
    | Tiles refused | MapLibre makes these requests itself. Check how 13.9 lets its HTTP client be watched. If it can't be without replacing it, count `para.ph` alone and say so in the spec |
    | Map load | `ParaMap.kt`. Check which of MapLibre's callbacks means "drawn" with the routes in |
 
-3. **Sending,** with `JobScheduler` and the permissions `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED`, so the job outlives a restart. No new library.
+3. **Sending,** with WorkManager, which the offline work brings in (#23, `DailyCheckWorker.kt`). If that hasn't landed, wait for it. Its daily check of the map is not an open, and counts nothing.
 4. **The switch,** from the owner's design, with its words in `strings.xml`. Off deletes the day's counts, the unsent notes and the waiting job, and keeps the two marks the spec names.
 5. **The rules of the repository:** `CLAUDE.md` and `README.md` say the apps touch only the published map and the tiles. Add the daily note, and that no location, route, place or typed word goes in it.
 

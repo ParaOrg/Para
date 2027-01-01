@@ -1,16 +1,16 @@
 # 02: The Worker's /api/counts
 
-Status: needs-info (the owner approves the plan, `../spec.md`)
+Status: ready-for-agent to build. To merge, it waits on the owner confirming that Analytics Engine is on (error reports' step 1)
 Type: task
 Who: Opus (Cloudflare: always Opus, `docs/agents/how-we-work.md`)
-Blocked by: 01
+Blocked by: none
 
 ## What to build
 
 `POST /api/counts` on the site's Worker, `para`, writing each note to Workers Analytics Engine. Read `../spec.md` ("The note", "The Worker", "Keeping and reading it") first, then `workers/site/src/errors.ts`, whose shape this follows.
 
 1. **The schema,** `src/shared/lib/usage-note-schema.ts` (Zod): the spec's table. Whole numbers with their ceilings, fixed lists, `day` a real date. `version` is the app's `^\d{1,3}\.\d{1,3}\.\d{1,3}$` for `android` and git's short id, `^[0-9a-f]{10,16}$`, for `website`: the error reports' wider rule would take a word. A part no more than its whole, but for the website's `nearEmpty`, which may pass `opens`: a visit's later notes have `opens: 0`. A field the source doesn't send is refused from it. Unknown fields are dropped.
-2. **The channel:** the error reports' host table, with a production switch of its own beside `PRODUCTION_CHANNEL` in `src/shared/config/report-channel.ts`, off, and holding for `para.ph` alone. Write no second copy of the table.
+2. **The channel:** the error reports' host table, with a production switch of its own beside `PRODUCTION_CHANNEL` in `src/shared/config/report-channel.ts`, off, and holding for `para.ph` alone. It is turned on in the change that publishes a policy naming usage counts, and not before. Write no second copy of the table.
 3. **The handler,** `workers/site/src/counts.ts`, with the host, the limits, the clock and the write passed in, as `errors.ts` has them. The same checks in the same order, the 1 KB cap with `readBoundedText`, then the day: no more than 30 days back, not after today in Manila, and before today for the app. The website's is today or yesterday.
 4. **The row,** `workers/site/src/count-point.ts`: the spec's columns.
 5. **The wiring,** `workers/site/src/index.ts`, beside `/api/errors`. The sender's key is `callerKey` (`workers/tiles/src/rate-limit.ts`). A missing binding: 204, nothing kept.

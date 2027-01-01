@@ -1,8 +1,8 @@
 # Usage counts: knowing whether Para helps
 
-Status: **a plan, waiting for the owner's approval.** Nothing is built. Written 2027-01-01.
+Status: **approved by the owner on 2027-01-01,** with one change: the weekly digest is private. Nothing is built. The answers are at the end.
 
-The owner's choices so far: measure the commuter's KPIs without PostHog or any third party, the way error reports work ([ADR 0020](../../docs/adr/0020-pages-send-anonymous-error-reports.md)), kept three months, with no phone ID, no location, nothing typed and no IP address kept; and don't rebuild what Play Console gives. The proposed record is [ADR 0024](../../docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md).
+The owner's choices so far: measure the commuter's KPIs without PostHog or any third party, the way error reports work ([ADR 0020](../../docs/adr/0020-pages-send-anonymous-error-reports.md)), kept three months, with no phone ID, no location, nothing typed and no IP address kept; and don't rebuild what Play Console gives. The record is [ADR 0024](../../docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md).
 
 "The app" below is the Android app, `Roviicc/Para-mobile`, read at commit `7a444cf`. Paths marked *(app)* are in that repository.
 
@@ -11,8 +11,8 @@ The owner's choices so far: measure the commuter's KPIs without PostHog or any t
 - **One question matters most:** how many trips are looked up each week. Eight more numbers say why it moves.
 - The app adds up a day on the phone, and sends one note the next day. The website sends its counts as the page is left.
 - The notes go to Para's own Worker, `POST /api/counts`, and are kept three months.
-- The owner reads a digest once a week, as a GitHub issue.
-- **Recommended: yes for the website too,** with fewer counts and nothing stored on the phone but the switch's "off". The website is where commuters will be until the app is on Play, and after. Without it the main number would leave out most of Para's use.
+- The owner reads a digest once a week, as an issue in a **private** GitHub repository.
+- **The website counts too,** with fewer counts and nothing stored on the phone but the switch's "off". The website is where commuters will be until the app is on Play, and after. Without it the main number would leave out most of Para's use.
 
 ## The KPIs
 
@@ -70,7 +70,7 @@ The owner's choices so far: measure the commuter's KPIs without PostHog or any t
 - **Source:** both, `nearEmpty`, against `opens`.
 - **Formula:** sum of `nearEmpty` ÷ sum of `opens`.
 - **Decides:** how much of where commuters stand Para doesn't cover yet, and so whether editors should draw new routes before refining old ones. It doesn't say where, by design.
-- **What it gives up.** The cleaner number is empty lists out of all lists. But a list with routes in it says the phone stood within 400 m of a Para route, so near Metro Manila, and that is a location. So a list that found something is not counted, and nor is a phone outside Metro Manila left out. Opens with the location off are in the bottom, so the number reads low. Watch whether it moves, not its height (question 7).
+- **What it gives up.** The cleaner number is empty lists out of all lists. But a list with routes in it says the phone stood within 400 m of a Para route, so near Metro Manila, and that is a location. So a list that found something is not counted, and nor is a phone outside Metro Manila left out. Opens with the location off are in the bottom, so the number reads low. Watch whether it moves, not its height (answer 7).
 
 ### 6. Map load time
 
@@ -158,7 +158,7 @@ A part can't be more than its whole (`searchesNone` than `searches`; in the app,
 ### The app
 
 1. **Counting.** Small numbers kept on the phone, in the app's own storage outside its backup, as the published map is (`AppModule.kt`, *(app)*), for the current day. Beside them it keeps only the unsent notes, the day the map was last checked, and two marks: that Para has been opened before, and which week was last counted. No list of what was opened, and no times.
-2. **When the day is over,** the day's note is made and sent, even if the app isn't opened again. At the day's first open, Android's own `JobScheduler` is asked to run at a random time between 01:00 and 13:00 the next day, once there is a connection, and to keep the job if the phone is restarted. It needs no new library. It does need two permissions, `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED`, which Android gives without asking the commuter ([Android's JobInfo page](https://developer.android.com/reference/android/app/job/JobInfo.Builder), read 2027-01-01).
+2. **When the day is over,** the day's note is made and sent, even if the app isn't opened again. At the day's first open, Android's WorkManager is asked to run at a random time between 01:00 and 13:00 the next day, once there is a connection, and keeps the job if the phone is restarted. The app's offline work already brings WorkManager in, for its daily check (Para-mobile #23), so this adds no library and no question to the commuter.
    - **Why not simply at the next open:** a phone that opens Para once and never again would never send. First-use success would then count only the people who came back, and look far better than it is.
    - **Why a random time:** sent at an open, it would tell when the phone was used, and every phone would send at the same hour. It can't always be had: a phone with no signal, or asleep, sends when it next can. From 01:00, so that a clock a few minutes fast isn't refused.
 3. **The answers.**
@@ -204,14 +204,15 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
   - the digest shows a number only when it rests on at least **20 phones**, or **20 visits** for the website. First-use success needs 20 first days, and any other share 20 phones that week. Visits are the sum of the website's `opens`;
   - a share whose top is under 20 says "under 20" in place of the share, and one that leaves under 20 out says "all but under 20". Stale maps and refusals will mostly say that, which is the good answer;
   - when the app or the website is held back, so is their total: else one is the total less the other;
-  - each week is published once, and never corrected later: the difference would be a few phones' notes;
+  - each week is written once, and never corrected later: the difference would be a few phones' notes;
   - nothing is split by version in the digest. A new version's first days would be a handful of phones;
-  - raw rows are read only with the owner's token, and are never copied into an issue, a chat or a file.
+  - raw rows are read only with the owner's token, and are never copied into an issue, a chat or a file;
+  - the digest is private, and the floors hold in it all the same: a private repository can gain readers.
 - **Testers are told,** in the closed test's own message, that the app sends counts and where the switch is.
 
 ## Keeping and reading it
 
-**Storage.** Workers Analytics Engine, binding `COUNTS`: dataset `para_counts` in production, `para_counts_preview` for staging and the Previews, each made by its first write. Kept three months, then gone by itself ([limits](https://developers.cloudflare.com/analytics/analytics-engine/limits/), read 2027-01-01). The digests stay on GitHub for good, so a year can still be compared.
+**Storage.** Workers Analytics Engine, binding `COUNTS`: dataset `para_counts` in production, `para_counts_preview` for staging and the Previews, each made by its first write. Kept three months, then gone by itself ([limits](https://developers.cloudflare.com/analytics/analytics-engine/limits/), read 2027-01-01). The digests stay in the private repository, so a year can still be compared.
 
 **A row.** `index1`: the source, so that a flood on one is never sampled out of the other. The rest, by place (a new one goes at the end):
 
@@ -226,7 +227,14 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
 | `double1` | `opens` | `double9` | `isStale`, 0 or 1 |
 | `double2` | `opensOffline` | `double10` | `isWeekFirst`, 0 or 1 |
 
-**The weekly digest.** One GitHub issue, labelled `usage-digest`, which closes the week before's, made as the error digest is: the same read token, query helper and issue-keeping (`scripts/watch/error-query.mjs`, `github.mjs`, `alert-body.mjs`). It is written by the first run from **Wednesday**, Manila time, for the week that ended on Sunday. Two days let the app's notes arrive. Later ones are left out, which makes the offline and stale shares a little low. It looks like this (made-up numbers):
+**Where the digest lives: a private repository, `ParaOrg/para-numbers`.** The owner asked for it to be private, and this repository is public: its issues, its workflow runs, their logs, summaries and files can all be seen by others. So nothing that reads the counts runs here.
+
+- The private repository holds **one small workflow** and the digest's issues, and nothing else. Once a day the workflow fetches the digest's script from this repository's `main`, reads Analytics Engine, and writes the issue in its own repository.
+- **Why this is the simplest private way.** The job writes issues where it runs, so it needs no key from one repository to another. Its logs are as private as the issues. The owner hears of a digest as they hear of an alarm today: GitHub's email and app.
+- **What it costs:** nothing. GitHub's free plan includes $12 of Actions a month for private repositories, about 2,000 minutes, and this uses about 30 ([GitHub's billing page](https://docs.github.com/en/billing/concepts/product-billing/github-actions), read 2027-01-01).
+- **Not picked:** a job here that writes to a private repository (its run and logs would be public, and it needs a key that expires); an email (another secret, and last week's numbers get lost in an inbox); a page in the studio (the owner's design, and every editor could open it).
+
+**The weekly digest.** One issue there, labelled `usage-digest`, which closes the week before's, made by the error digest's own code: its query helper and issue-keeping (`scripts/watch/error-query.mjs`, `github.mjs`, `alert-body.mjs`). It is written by the first run from **Wednesday**, Manila time, for the week that ended on Sunday. Two days let the app's notes arrive. Later ones are left out, which makes the offline and stale shares a little low. It looks like this (made-up numbers):
 
 > **Usage digest, week of 2027-03-01**
 >
@@ -297,18 +305,16 @@ Not legal advice. The lawyer who reads the policy (`.scratch/ready-for-100k/issu
 
 **The privacy policy.** For the owner to add, or rewrite, beside the error reports' paragraph:
 
-> **Usage counts.** To learn whether Para is useful, the app and the website send Para a few anonymous numbers: how many times Para was opened and how many trips were looked up, how many searches found nothing, how often there was no route near you (never where you were), how long the map took to load, whether there was no signal or the map was out of date, and how often our servers were too busy to answer. The app sends them once a day and also says whether it was your first day with Para, or your first that week. The website sends them when you leave the page, so the time they arrive is the time you left. They never include your location, the routes or places you looked at, what you typed, or anything that identifies you or your phone. Your IP address is used only to stop too many being sent from one place; Para doesn't store it. They are kept for three months by Cloudflare, which hosts Para. Each week's totals, never one phone's, are published in Para's open-source project on GitHub, where they stay. You can turn this off at any time with "Share anonymous usage counts". Because the numbers aren't linked to you, we can't find or delete yours once they are sent.
+> **Usage counts.** To learn whether Para is useful, the app and the website send Para a few anonymous numbers: how many times Para was opened and how many trips were looked up, how many searches found nothing, how often there was no route near you (never where you were), how long the map took to load, whether there was no signal or the map was out of date, and how often our servers were too busy to answer. The app sends them once a day and also says whether it was your first day with Para, or your first that week. The website sends them when you leave the page, so the time they arrive is the time you left. They never include your location, the routes or places you looked at, what you typed, or anything that identifies you or your phone. Your IP address is used only to stop too many being sent from one place; Para doesn't store it. They are kept for three months by Cloudflare, which hosts Para. Para keeps each week's totals, never one phone's, for longer, in a private project on GitHub. You can turn this off at any time with "Share anonymous usage counts". Because the numbers aren't linked to you, we can't find or delete yours once they are sent.
 
-The last two sentences about GitHub and the switch follow questions 1 and 3 below. Change them if the answers do.
-
-**The switch.** Recommended words, for the owner to rewrite:
+**The switch.** Its words, a draft for the owner to rewrite:
 
 > **Share anonymous usage counts**
 > How often Para is used and where it falls short. Never your location, your routes or what you type.
 
-- **On from the start** is recommended. Nothing in a note identifies anyone, and with it off few would ever find it, so the numbers would describe only those few, and almost no first day at all.
+- **On from the start** (the owner, 2027-01-01). Nothing in a note identifies anyone, and with it off few would ever find it, so the numbers would describe only those few, and almost no first day at all.
 - Off: counting stops at once, and the day's counts and any unsent notes are deleted. On again: counting starts from nothing. Two marks stay on the phone so that it isn't counted twice: that Para has been opened before, and which week was last counted.
-- The app has no settings screen today, and nor does the public map. Where the switch sits, and how it looks, is the owner's to design (question 2).
+- **Where:** on the website, the sheet the map's credits open in; in the app, the same place (the owner, 2027-01-01). The app's credits open no sheet today: they unfold where they stand (`MapNotes.kt`, *(app)*). Its offline work adds a Settings sheet (Para-mobile #28), which could hold the switch. The owner's design settles that, and how it looks.
 
 **Google Play's Data safety form.** Google's words: to "collect" is "transmitting data from your app off a user's device" ([the form's help page](https://support.google.com/googleplay/android-developer/answer/10787469), read 2027-01-01). It excuses anonymous data from "sharing", not from "collecting". So, for the counts alone:
 
@@ -345,12 +351,16 @@ Shared with error reports, so done once:
 | Step | State |
 | --- | --- |
 | Cloudflare → Analytics Engine turned on | Error reports' step 1. The owner to confirm |
-| The read-only token `CLOUDFLARE_ANALYTICS_TOKEN` in GitHub (`docs/operations.md`, Rotating a key) | Error reports' step 2. The owner to confirm |
 | The privacy policy, sent and read by a lawyer | Waiting (launch-v1 ticket 02) |
 
 Only for the counts:
 
-1. **Approve this plan,** and answer the questions below.
+1. **Make the private repository** and give it what the digest reads with. Any time before ticket 05:
+   1. GitHub → ParaOrg → New repository → name `para-numbers`, **Private**, with a README.
+   2. In it, Settings → Collaborators and teams: only the people who may see the numbers. In ParaOrg's Settings → Member privileges, look at "Base permissions": anything but "No permission" lets every member of ParaOrg read it.
+   3. Cloudflare → My Profile → API Tokens → Create Custom Token: name "Para usage digest (read)", Account → Account Analytics → Read, the Para account only. A token of its own, so that either can be replaced alone.
+   4. In `para-numbers`, Settings → Secrets and variables → Actions: `CLOUDFLARE_ANALYTICS_TOKEN` (that token) and `CLOUDFLARE_ACCOUNT_ID`.
+   5. Press Watch → All activity, for the email. Then tell a session it may add the workflow (ticket 05).
 2. **Add the usage counts' paragraph** to the policy. Until it is published, production keeps nothing.
 3. **Design the switch:** where it goes in the app and on the website, and its words.
 4. **Make the stop, and leave it off:** Cloudflare → `para.ph` → Security → WAF → Custom rules → "Stop usage counts", URI Path equals `/api/counts`, action Block. It covers `para.ph`, the only address production counts on. The zone's plan allows 5 rules, and error reports plan one.
@@ -361,24 +371,26 @@ Shared in the code: the host table, the bounded body reader, the bot check, the 
 
 ## Tickets
 
-Each is `needs-info` until the owner approves the plan.
+Each ticket's `Status` line says what it waits on.
 
 | # | Ticket | Where | Blocked by |
 | --- | --- | --- | --- |
-| 01 | [The decision's records](issues/01-the-decision-records.md) | Para | the owner's approval |
-| 02 | [The Worker's `/api/counts`](issues/02-worker-api-counts.md) | Para | 01 |
+| 01 | [The decision's records](issues/01-the-decision-records.md) | Para | – |
+| 02 | [The Worker's `/api/counts`](issues/02-worker-api-counts.md) | Para | – to build; Analytics Engine on, to merge |
 | 03 | [The app's counters](issues/03-app-counters.md) | Para-mobile | 02; the switch's design |
 | 04 | [The website's counters](issues/04-website-counters.md) | Para | 02; the switch's design |
-| 05 | [The weekly digest](issues/05-weekly-digest.md) | Para | 02; the read token for the live run |
+| 05 | [The weekly digest](issues/05-weekly-digest.md) | Para, and `para-numbers` | 02; the private repository and its secrets, for the live run |
 
-03 and 04 don't wait for each other. 03 should be in the app's first public release: a first day can only be counted by an app that already counts. 04 should come before Coming soon lifts if it can, but isn't a need for it.
+Production counts nothing until the privacy policy names usage counts, whatever is built (02). 03 and 04 don't wait for each other. 03 should be in the app's first public release: a first day can only be counted by an app that already counts. 04 should come before Coming soon lifts if it can, but isn't a need for it.
 
-## Questions for the owner
+## The owner's answers
 
-1. **Should the switch start on or off?** Recommended: **on**, said plainly in the policy, as above. Off is the stricter choice, and would make first-use success and most shares unusable.
-2. **Where does the switch go?** Neither the app nor the public map has a settings screen. Recommended: the sheet the map's credits open in on the website, and the same place in the app once it has one. Yours to draw.
-3. **May the weekly digest be a public GitHub issue?** Recommended: **yes**, as the error digests are. Anyone could then see how much Para is used, a slow week too, and it stays for good. The other way is a private repository for these issues, which needs one more token.
-4. **Is 2 seconds right for a trip looked up?** Recommended: **yes**, and look again after four weeks at how many are closed sooner.
-5. **Should the website count too?** Recommended: **yes**, the shorter list, with nothing stored on the phone but an "off".
-6. **Is 20 the right floor for showing a number?** Recommended: **yes**. During the closed test the digest will then mostly say "too few to show", which is right for 12 people you know.
-7. **May a note say that a list of routes near had routes in it?** Recommended: **no**. It would give a cleaner "empty routes near", but it would also tell Para the phone was near one of its routes, and you chose no location.
+Given on 2027-01-01. All are as this plan recommended, but the third.
+
+1. **The switch starts on,** and the policy says so.
+2. **The switch goes in the map credits' sheet** on the website, and the same place in the app.
+3. **The weekly digest is private.** The plan had recommended a public issue, like the error digests. How it is kept private: "Keeping and reading it".
+4. **2 seconds is a trip looked up.** Looked at again after four weeks of digests, by the share of trips closed early.
+5. **The website counts too,** the shorter list, with nothing stored on the phone but an "off".
+6. **A number is shown only from 20 phones or visits up.** During the closed test the digest will mostly say "too few to show".
+7. **No note says that a list of routes near had routes in it.** It would tell Para the phone was near one of its routes, and so where it was.
