@@ -9,7 +9,13 @@ import {
   alarmTimes,
   openFingerprints,
 } from './error-alarms.mjs';
-import { DIGEST_ERRORS, digestIssue, digestIssues, digestWeek } from './error-digest.mjs';
+import {
+  DIGEST_ERRORS,
+  closeOlder,
+  digestIssue,
+  digestIssues,
+  digestWeek,
+} from './error-digest.mjs';
 import { logText } from './error-text.mjs';
 
 // GitHub takes 500 issues and comments an hour. The open alarms' new counts get half a run's
@@ -89,11 +95,7 @@ async function keepDigest({ reader, digests, now, budget }) {
     const digest = digestIssue(rows, firstBuilds, week.date, now);
     number = await budget.spend(digests, [digest], 'Digest');
   }
-  return older.map((issue) => ({
-    type: 'close',
-    number: issue.number,
-    comment: `The next week's digest is #${number}.`,
-  }));
+  return closeOlder(older, number);
 }
 
 /**
