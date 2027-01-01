@@ -10,6 +10,20 @@ const FEW_OUT = `all but ${FEW_IN}`;
 
 const total = (counts) => counts.reduce((sum, count) => sum + (count ?? 0), 0);
 const whole = (count) => Math.round(count).toLocaleString('en-US');
+const countOf = (count) => (count < FLOOR ? FEW_IN : whole(count));
+
+/** Which notes the lines that add the app and the website up are about. */
+const BOTH = 'app and website';
+const APP_ONLY = 'app only';
+const WEBSITE_ONLY = 'website only';
+
+function addedUpOf(hasApp, hasWebsite) {
+  if (hasApp === hasWebsite) return BOTH;
+  return hasApp ? APP_ONLY : WEBSITE_ONLY;
+}
+
+/** Whether the lines that add up are about one of the two alone. */
+export const isOneOnly = (addedUp) => addedUp === APP_ONLY || addedUp === WEBSITE_ONLY;
 
 /** A share of 1 as a percentage, finer near the ends, where a whole number would say 0% or 100%. */
 function percent(share) {
@@ -49,38 +63,46 @@ const shareBeside = (figure, between) => (isShare(figure) && between < FLOOR ? T
  * @returns {Record<string, string>}
  */
 export function figuresOf({ app, website }) {
-  const ifApp = (figure) => (app.active_phones >= FLOOR ? figure() : TOO_FEW);
-  const ifWebsite = (figure) => (website.opens >= FLOOR ? figure() : TOO_FEW);
-  // With one of them held back, the two together would give it away: it is the total less the other.
-  const ifBoth = (figure) => ifApp(() => ifWebsite(figure));
-  const both = (name) => app[name] + website[name];
+  const hasApp = app.active_phones >= FLOOR;
+  const hasWebsite = website.opens >= FLOOR;
+  const ifApp = (figure) => (hasApp ? figure() : TOO_FEW);
+  const ifWebsite = (figure) => (hasWebsite ? figure() : TOO_FEW);
 
   const firstDays = total(Object.values(app.firstDay));
   const ifFirstDays = (figure) => (firstDays >= FLOOR ? figure() : TOO_FEW);
-  const mapLoads = total([app, website].flatMap(({ mapLoad }) => Object.values(mapLoad)));
+
+  // With one of them held back, the two together would give it away: it is the total less the other.
+  // So the lines that add the two are about the other alone, and say so.
+  const shown = [...(hasApp ? [app] : []), ...(hasWebsite ? [website] : [])];
+  const ifAny = (figure) => (shown.length > 0 ? figure() : TOO_FEW);
+  const sum = (name) => total(shown.map((source) => source[name]));
   const loadsOf = (...sizes) =>
-    total([app, website].flatMap(({ mapLoad }) => sizes.map((size) => mapLoad[size])));
+    total(shown.flatMap(({ mapLoad }) => sizes.map((size) => mapLoad[size])));
+  const mapLoads = total(shown.flatMap(({ mapLoad }) => Object.values(mapLoad)));
+
+  const hasAppTrips = hasApp && app.trips >= FLOOR;
+  const hasWebsiteTrips = hasWebsite && website.trips >= FLOOR;
 
   return {
-    trips: ifBoth(() => whole(both('trips'))),
-    tripsApp: ifApp(() => whole(app.trips)),
-    tripsWebsite: ifWebsite(() => whole(website.trips)),
-    tripsShort: ifBoth(() => shareOf(both('trips_short'), both('trips') + both('trips_short'))),
+    trips: hasAppTrips && hasWebsiteTrips ? whole(app.trips + website.trips) : TOO_FEW,
+    tripsApp: ifApp(() => countOf(app.trips)),
+    tripsWebsite: ifWebsite(() => countOf(website.trips)),
+    addedUp: addedUpOf(hasApp, hasWebsite),
+    tripsShort: ifAny(() => shareOf(sum('trips_short'), sum('trips') + sum('trips_short'))),
     firstUse: ifFirstDays(() =>
       shareOf(total([app.firstDay.trip, app.firstDay.routes]), firstDays),
     ),
     firstUseTrip: ifFirstDays(() =>
       shareBeside(shareOf(total([app.firstDay.trip]), firstDays), total([app.firstDay.routes])),
     ),
-    tripsPerPhone: ifApp(() => (app.trips / app.active_phones).toFixed(1)),
+    // Times the phones beside it, it is the app's trips.
+    tripsPerPhone: hasAppTrips ? (app.trips / app.active_phones).toFixed(1) : TOO_FEW,
     activePhones: ifApp(() => whole(app.active_phones)),
     searchesNoneApp: ifApp(() => shareOf(app.searches_none, app.searches)),
     searchesNoneWebsite: ifWebsite(() => shareOf(website.searches_none, website.searches)),
-    nearEmpty: ifBoth(() => shareOf(both('near_empty'), both('opens'), perHundred)),
-    mapFast: ifBoth(() => shareOf(loadsOf('2', '4'), mapLoads)),
-    mapSlow: ifBoth(() =>
-      shareBeside(shareOf(loadsOf('15', '30', 'none'), mapLoads), loadsOf('8')),
-    ),
+    nearEmpty: ifAny(() => shareOf(sum('near_empty'), sum('opens'), perHundred)),
+    mapFast: ifAny(() => shareOf(loadsOf('2', '4'), mapLoads)),
+    mapSlow: ifAny(() => shareBeside(shareOf(loadsOf('15', '30', 'none'), mapLoads), loadsOf('8'))),
     offline: ifApp(() => shareOf(app.opens_offline, app.opens)),
     stale: ifApp(() => shareOf(app.stale_days, app.notes)),
     refused: ifApp(() => shareOf(app.refused_days, app.notes)),

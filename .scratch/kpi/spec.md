@@ -204,7 +204,10 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
   - the digest shows a number only when it rests on at least **20 phones**, or **20 visits** for the website. First-use success needs 20 first days, and any other share 20 phones that week. Visits are the sum of the website's `opens`;
   - a share whose top is under 20 says "under 20" in place of the share, and one that leaves under 20 out says "all but under 20". Stale maps and refusals will mostly say that, which is the good answer;
   - two shares side by side (first-use success, the map's load) show the second as a percentage only when the group between them is 20 or more;
-  - when the app or the website is held back, so is their total: else one is the total less the other;
+  - a share counts cases, such as phone-days, not phones, and the digest says so;
+  - a count of trips under 20 says "under 20" too, however many phones there were;
+  - when the app's or the website's trips aren't shown, neither is their total: else one is the total less the other. Trips per phone goes with the app's;
+  - a share that adds the two (closed early, empty routes near, the map's load) is about the other alone when one is held back, and says "website only" or "app only";
   - each week is written once, and never corrected later: the difference would be a few phones' notes;
   - nothing is split by version in the digest. A new version's first days would be a handful of phones;
   - raw rows are read only with the owner's token, and are never copied into an issue, a chat or a file;

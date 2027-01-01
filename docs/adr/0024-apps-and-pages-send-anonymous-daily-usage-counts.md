@@ -24,7 +24,7 @@ It amends [ADR 0001](0001-commuters-read-a-published-file.md) and [ADR 0023](002
 - **No field can hold words.** Every one is a number with a ceiling, a date, a version or a value from a fixed list, and the Worker writes nothing else. So there is nothing for ADR 0020's scrub to cut. A field that could hold words would need that scrub, on the phone and in the Worker, and a change to this record.
 - **Weekly phones are counted without an ID:** the phone itself says "this is my first day this week". Adding those up gives the phones active that week, and nothing links one day's note to another's.
 - **A commuter can turn it off**, with a switch, "Share anonymous usage counts". Off, nothing is counted, and what waits on the phone is deleted. It is on from the start, and the privacy policy says so.
-- **The owner reads it in a private weekly digest**, an issue in a private GitHub repository. This repository is public, and so are its workflow runs and their logs, so neither the digest nor the job that reads the counts runs here. The code is here; only the numbers are not. It shows a number only when it rests on 20 or more phones, or 20 visits for the website, and says "under 20" where a share's own count is smaller.
+- **The owner reads it in a private weekly digest**, an issue in a private GitHub repository. This repository is public, and so are its workflow runs and their logs, so neither the digest nor the job that reads the counts runs here. The code is here; only the numbers are not. It shows a number only when it rests on 20 or more phones, or 20 visits for the website, and says "under 20" where the trips, or a share's own count, are fewer.
 
 ## Consequences
 
