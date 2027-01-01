@@ -92,6 +92,20 @@ test('each refused tile is asked for again once its own wait is over, and again 
   assert.deepEqual(map.refreshed[2], ['openmaptiles', [at(2)]]);
 });
 
+test('a tile refused twice, left and come back to, is asked for once, after the later wait', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(Math, 'random', () => 0);
+  const map = fakeMap({ openmaptiles: 'vector' });
+  const note = refusedTiles(map);
+  note(tileError(1));
+  t.mock.timers.tick(40_000);
+  note(tileError(1));
+  t.mock.timers.tick(59_999);
+  assert.deepEqual(map.refreshed, []);
+  t.mock.timers.tick(60_000);
+  assert.equal(map.refreshed.length, 1);
+});
+
 // MapLibre throws on every frame that draws a refreshed raster tile with no texture yet.
 test('a photo tile is never refreshed, nor a source since gone, another failure, or an error of no tile', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });

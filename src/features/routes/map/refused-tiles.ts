@@ -31,16 +31,19 @@ export interface Refreshed {
  * coarser tile standing in for a refused one steps aside while the request is out.
  */
 export function refusedTiles(map: Refreshed): (e: TileError) => void {
-  const timers = new Set<ReturnType<typeof setTimeout>>();
-  map.once('remove', () => timers.forEach(clearTimeout));
+  // One a tile: one left and come back to while it waits is refused again, and waits anew.
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  map.once('remove', () => timers.forEach((timer) => clearTimeout(timer)));
   return ({ error, sourceId, tile }) => {
     if (error?.status !== 429 || !sourceId || !tile) return;
     const { z, x, y } = tile.tileID.canonical;
+    const key = `${sourceId}/${z}/${x}/${y}`;
+    clearTimeout(timers.get(key));
     const timer = setTimeout(() => {
-      timers.delete(timer);
+      timers.delete(key);
       // No source: gone with a design switched away from.
       if (map.getSource(sourceId)?.type === 'vector') map.refreshTiles(sourceId, [{ z, x, y }]);
     }, waitAfterRefusal());
-    timers.add(timer);
+    timers.set(key, timer);
   };
 }
