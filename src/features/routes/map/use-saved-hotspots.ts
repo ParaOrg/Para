@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
+import { flyTo } from './flight';
 import { boxMarks, placeHull } from './hotspots-shown';
 import { loadOnce } from './load-once';
 import { APP_MOVE } from './map-view';
@@ -159,7 +160,8 @@ export function useSavedHotspots<S extends Hotspot>(
       const s = hotspots.find((x) => x.id === id);
       select(id, opts);
       if (s && map)
-        map.flyTo(
+        flyTo(
+          map,
           {
             center: s.point.coordinates,
             zoom: Math.max(map.getZoom(), 16),

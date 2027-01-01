@@ -1,6 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 
+import { flyTo } from '@/features/routes/map/flight';
 import { APP_MOVE } from '@/features/routes/map/map-view';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
@@ -58,7 +59,8 @@ export function useEditHotspot({ hotspot, map, draw, onCloseAll }: UseEditHotspo
     // Its middle goes to the middle of what the form leaves of the map.
     if (map && map.getZoom() < EDIT_ZOOM) {
       const { left, right, top, bottom } = drawingPadding(map, FORM_MARGIN_PX);
-      map.flyTo(
+      flyTo(
+        map,
         {
           center: hotspot.point.coordinates,
           zoom: EDIT_ZOOM,
