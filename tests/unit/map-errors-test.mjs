@@ -26,8 +26,8 @@ const watched = (t, over = {}) => {
         fire = listener;
       },
       once(type, listener) {
-        assert.equal(type, 'style.load');
-        styleLoads = listener;
+        // 'remove' is the refused tiles' (refused-read-test.mjs).
+        if (type === 'style.load') styleLoads = listener;
       },
     },
     {

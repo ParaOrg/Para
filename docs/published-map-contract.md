@@ -27,6 +27,7 @@ These are what the website's reader does (`fetch-index.ts`, `parse-index.ts`, `f
 - **Drop only the field** when a hotspot's `bound` or `entry_points`, or a direction's `lane_side`, cannot be read. The row stays.
 - **Check that the answer is JSON.** A JSON address with no file answers **200 with an HTML page**, not a 404. Never store that answer, and treat it as a failure. A signboard that does not exist answers 404.
 - **Keep the last good copy of the index,** and show it, marked as not refreshed, when there is no network, no answer in time (the website waits 3 seconds), any answer that is not a 200 or 304, or one that is not JSON. A file that is JSON but is refused (too new, another shape, no direction it can read) is said as it is, never covered by the copy.
+- **Wait after a 429.** It means this address, which a mobile network shares among many phones, asked for too much in a minute; it says nothing about the file. Keep showing what is there, never store the answer, and don't ask for that file again before the seconds in `Retry-After` have passed (a minute where there is none), plus a random 0 to 15 seconds so that phones refused together don't come back together. Refused again, wait again. `para.ph/data/` and `tiles.para.ph` each have a limit of their own. The website's is `refused.ts`.
 - **Show the credit** in the file's `attribution` wherever its data is shown. The basemap has a credit of its own, which its style does not carry (see The basemap).
 
 ## Caching

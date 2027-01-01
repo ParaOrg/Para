@@ -1,5 +1,6 @@
 import { lineFileSchema } from './line-file-schema';
 import { LINES_URL } from './map-file';
+import { failedRead, RefusedRead } from './refused';
 import type { LineStringGeoJSON } from '../model/geojson-schema';
 import { keepLinePass } from '../model/published-pass';
 
@@ -8,7 +9,8 @@ const lines = new Map<string, Promise<LineStringGeoJSON | null>>();
 /**
  * A direction's full line, read once a page and shared. Null for a
  * direction with no line; a failure is not kept, so the next light tries
- * again — until then the map keeps the overview, which is the same road.
+ * again — until then the map keeps the overview, which is the same road. One the server refused
+ * for now (refused.ts) is kept for as long as it asked us to wait.
  *
  * The orange stretches the file brings with the line are kept under the line
  * itself (published-pass.ts), and painted only if they were worked out against the
@@ -20,11 +22,13 @@ export function fetchLine(id: string): Promise<LineStringGeoJSON | null> {
   if (!line) {
     line = fetch(`${LINES_URL}${encodeURIComponent(id)}.json`, { cache: 'no-cache' })
       .then(async (res) => {
-        if (!res.ok) throw new Error(`${LINES_URL}${id}.json: HTTP ${res.status}`);
+        if (!res.ok) throw failedRead(`${LINES_URL}${id}.json`, res);
         return readLineFile(await res.json(), id);
       })
       .catch((e: unknown) => {
-        lines.delete(id);
+        // A refusal is kept until its wait is over, so nobody asks again before.
+        if (e instanceof RefusedRead) setTimeout(() => lines.delete(id), e.waitMs);
+        else lines.delete(id);
         throw e;
       });
     lines.set(id, line);
