@@ -1,6 +1,6 @@
 // A small made-up fares file for what the published one has none of: a fare that starts in the
 // future, a mode and a line the website prices no ride of, fields no reader knows, another
-// discount and rounding, half a rounding step, and two stations with no fare between them.
+// discount and rounding, half a rounding step, a discount with part of a centavo in it, and two stations with no fare between them.
 
 /** A rule or a table that starts after every date the other cases ask about. */
 export const FUTURE = '2030-01-01';
@@ -61,9 +61,9 @@ export const madeUpFares = () => ({
       rules: [
         {
           from: '2026-01-01',
-          minimum: 1500,
+          minimum: 1800,
           minimum_km: 5,
-          per_km: 265,
+          per_km: 298,
           discount_percent: 20,
           round_to: 25,
           source: 'Made up',

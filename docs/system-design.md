@@ -62,8 +62,8 @@ sequenceDiagram
   Note over DB: Saved. Commuters do not see it yet.
   P->>DB: 04:00 Manila, read the published rows as publish_reader (the publishable key until its secret is set)
   P->>P: Thin each line, check it stays within 0.5 m
-  P->>P: Write the fares file, from the website's own fare tables
   P->>P: Refuse if a table or the signboards shrank by over 30 percent
+  P->>P: Write the fares file, from the website's own fare tables
   P->>P: check-map-data: a broken link or a missing end stops it
   alt Nothing changed
     P->>P: Same bytes, no commit
@@ -136,6 +136,7 @@ What is cached where on the phone:
 | GPS traces (`gps_session`)               | Studio  | Table, unused today                   | The editor who recorded it               |
 | Drawing draft                            | Studio  | The browser's local storage           | That browser only                        |
 | Index, line files                        | Publish | JSON in `public/data/`, in git        | Everyone; served by Cloudflare          |
+| Fares                                    | The code (`fares.ts`, `rail-fares.ts`) | `public/data/fares.v1.json`, written from it | Everyone; the commuter apps read it      |
 | Signboard copies                         | Publish | SVG in the R2 bucket `para-signboards`, and in `public/data/signboards/` until they are untracked (ADR 0016) | Everyone; served at `/data/signboards/` by the site Worker |
 | Older indexes for installed apps         | Publish | `index.v5.json`, `index.v4.json`, `index.v3.json`, `index.json` | Everyone                            |
 | Cached map, lines, tiles                 | Phone   | Service worker caches                 | That phone only                          |

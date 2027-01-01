@@ -16,6 +16,9 @@ export const FARE_FILE_SCHEMA = 1;
 const isOldestFirst = (entries: readonly { from: string }[]): boolean =>
   entries.every(({ from }, i) => i === 0 || entries[i - 1].from < from);
 
+/** Each name once: a second entry for a mode or a line would say another fare. */
+const isEachOnce = (names: readonly string[]): boolean => new Set(names).size === names.length;
+
 const distanceRuleSchema = z.pipe(
   z.object({
     from: z.iso.date(),
@@ -40,7 +43,18 @@ export type DistanceRule = z.infer<typeof distanceRuleSchema>;
 const matrixSchema = z.array(z.array(z.nullable(z.int().check(z.nonnegative()))));
 
 /** What the card and the ticket cost, station to station. */
-const pricesSchema = z.object({ card: matrixSchema, ticket: matrixSchema });
+const pricesSchema = z.object({ card: matrixSchema, ticket: matrixSchema }).check(
+  z.refine(
+    ({ card, ticket }) =>
+      card.every((row, i) =>
+        row.every((fare, j) => {
+          const other = ticket[i]?.[j] ?? null;
+          return fare === null || other === null ? fare === other : fare <= other;
+        }),
+      ),
+    'a ticket costs less than the card, or only one of them has a fare',
+  ),
+);
 
 const stationTableSchema = z.object({
   from: z.iso.date(),
@@ -78,15 +92,23 @@ export const fareFileSchema = z.pipe(
   z.object({
     schema: z.literal(FARE_FILE_SCHEMA),
     free: z.array(z.object({ mode: z.string() })),
-    by_distance: z.array(
-      z.object({
-        mode: z.string(),
-        rules: z
-          .array(distanceRuleSchema)
-          .check(z.minLength(1), z.refine(isOldestFirst, 'its rules are not oldest first')),
-      }),
-    ),
-    by_station: z.array(lineSchema),
+    by_distance: z
+      .array(
+        z.object({
+          mode: z.string(),
+          rules: z
+            .array(distanceRuleSchema)
+            .check(z.minLength(1), z.refine(isOldestFirst, 'its rules are not oldest first')),
+        }),
+      )
+      .check(
+        z.refine((modes) => isEachOnce(modes.map(({ mode }) => mode)), 'a mode is listed twice'),
+      ),
+    by_station: z
+      .array(lineSchema)
+      .check(
+        z.refine((lines) => isEachOnce(lines.map(({ line }) => line)), 'a line is listed twice'),
+      ),
   }),
   z.transform(({ by_distance, by_station, ...file }) => ({
     ...file,

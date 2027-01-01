@@ -38,10 +38,15 @@ test('the committed file is what the fare tables say', () => {
   assert.deepEqual(fareFileProblems(COMMITTED), []);
 });
 
+/** The days of each change, and a day of every month: a change the file lacks lasts past one of them. */
+const SAMPLE = [...new Set([...CHANGES, ...DAYS.filter((day) => day.endsWith('-01'))])];
+const LEFT_OUT =
+  'a day a fare changes may be missing from RAIL_TABLES (scripts/publish/fare-file.mjs)';
+
 test('every mode is priced as the website prices it, the ferry free', () => {
   const metres = Array.from({ length: 140 }, (_, i) => i * 499.5);
   for (const mode of transportModeSchema.options)
-    for (const date of new Set([...CHANGES, '2031-12-31']))
+    for (const date of SAMPLE)
       for (const m of metres) {
         const regular = rideFare(mode, m, date);
         const discounted = rideFare(mode, m, date, 'discounted');
@@ -51,33 +56,25 @@ test('every mode is priced as the website prices it, the ferry free', () => {
       }
 });
 
-test('every two stations are priced as the website prices them, by each of their names', () => {
+test('every two stations are priced as the website prices them, whatever the month', () => {
   for (const [line, stations] of Object.entries(RAIL_STATIONS))
-    for (const date of new Set(CHANGES))
-      for (const from of stations.flat())
-        for (const to of stations.flat())
-          assert.deepEqual(
-            ofLine(line, from, to, date),
-            railFares(line, from, to, date) ?? null,
-            `${line}, ${from} → ${to}, ${date}`,
-          );
+    for (const date of SAMPLE)
+      for (const [from] of stations)
+        for (const [to] of stations) {
+          const website = railFares(line, from, to, date);
+          const fare = ofLine(line, from, to, date);
+          const isSame =
+            fare?.regular === website?.regular && fare?.discounted === website?.discounted;
+          assert.ok(isSame, `${line}, ${from} → ${to}, ${date}: ${LEFT_OUT}`);
+        }
 });
 
-test('no day a fare changes is missing from the file', () => {
-  for (const date of DAYS) {
-    for (const mode of ['jeepney', 'busway']) {
-      const ride = { mode, line: null, metres: 30_000, from: null, to: null, date };
-      const fare = fareFromFile(file, ride);
-      assert.equal(fare?.regular, rideFare(mode, 30_000, date), `${mode}, ${date}`);
-    }
-    for (const [line, stations] of Object.entries(RAIL_STATIONS))
-      for (const [to] of [stations[1], stations.at(-1)])
-        assert.deepEqual(
-          ofLine(line, stations[0][0], to, date),
-          railFares(line, stations[0][0], to, date) ?? null,
-          `${line} to ${to}, ${date}: add the day to RAIL_TABLES (scripts/publish/fare-file.mjs)`,
-        );
-  }
+test('a station is found by each of its names', () => {
+  const date = CHANGES.toSorted().at(-1);
+  for (const [line, stations] of Object.entries(RAIL_STATIONS))
+    for (const from of stations.flat())
+      for (const to of stations.flat())
+        assert.deepEqual(ofLine(line, from, to, date), railFares(line, from, to, date) ?? null);
 });
 
 test('the data check stops a file that is missing, broken or not what the tables say', () => {

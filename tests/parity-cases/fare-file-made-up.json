@@ -40,9 +40,9 @@
    "rules": [
     {
      "from": "2026-01-01",
-     "minimum": 1500,
+     "minimum": 1800,
      "minimum_km": 5,
-     "per_km": 265,
+     "per_km": 298,
      "discount_percent": 20,
      "round_to": 25,
      "source": "Made up"

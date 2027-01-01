@@ -33,7 +33,7 @@ const MRT3 = 'MRT-3 fare guide effective 4 Jan 2015';
  * Each train line's tables, oldest first: the first day of each, and where its fares come from
  * (docs/research/rail-fares.md). The first is the day both of a card's fares are known, regular
  * and discounted; before it the website shows none. A day railFare's answers change needs a row
- * here: the unit check walks the days to find one left out.
+ * here: the unit check prices every two stations in every month to find one left out.
  */
 const RAIL_TABLES = {
   'LRT-1': [

@@ -162,8 +162,8 @@ A table of `by_station`:
 ### Pricing a ride
 
 1. **Is its mode in `free`?** It is free, and has no regular or discounted fare.
-2. **Is its `route_code` a line of `by_station`?** Price it by its stations, and never by its metres. Find each station by any of its names, comparing lower-cased with everything but `a`–`z` and `0`–`9` left out. The low end of the fare is the card's, the high end the ticket's. A station the line does not have, or a null, is no fare.
-3. **Is its mode in `by_distance`?** Price it by its metres. Count a part kilometre both down and up, which gives the two ends of the fare. For each: `minimum + per_km × (km − minimum_km)`, or `minimum` under `minimum_km`. For the discounted fare, take the discount off that first. Then round.
+2. **Is its `route_code` a line of `by_station`?** Price it by its stations, and never by its metres. Find each station by any of its names, comparing lower-cased with everything but `a`–`z` and `0`–`9` left out. The low end of the fare is the card's, the high end the ticket's. A station the line does not have, or a null, is no fare. Show a fare only when it has both the regular and the discounted.
+3. **Is its mode in `by_distance`?** Price it by the metres ridden: between the two places picked, or the whole ride from the trip's Start to its End, which may be shorter than the direction's `metres` (`trip-timeline.ts`, `ride.ts`). Count a part kilometre both down and up, which gives the two ends of the fare. For each: `minimum + per_km × (km − minimum_km)`, or `minimum` under `minimum_km`. For the discounted fare, take the discount off that first. Then round, once: don't cut to whole centavos in between.
 4. **Anything else has no fare.** Say so. Never guess one.
 
 **Of a list of rules or tables, use the last whose `from` is on or before the day of the ride.** A new fare may be published before its date, and the app then changes by itself at Manila's midnight. None begun yet is no fare.
@@ -173,9 +173,10 @@ A table of `by_station`:
 ### Reading it
 
 - **Take the modes, lines and stations from the file,** not from a list in the app. One priced for the first time is a new entry in this shape. One the app does not know is simply never asked for.
-- **Check `schema` before the rest.** A higher number is a newer shape: refuse it.
-- **Refuse the file whole if any of it cannot be read,** unlike the index's rows: a rule left out would let an older fare pass for today's. Keep the last good copy.
-- **Ship a copy in the app** for a phone that has not reached the network yet, and replace it with the first good one fetched.
+- **Check `schema` before the rest.** Refuse any number but 1, or none.
+- **Refuse the file whole if any of it cannot be read,** unlike the index's rows: a rule left out would let an older fare pass for today's. Unreadable is also an empty `rules` or `tables`, one not oldest first, a mode or a line listed twice, a grid without one row and one column for each station, a ticket cheaper than the card, and a fare in one of the two grids and null in the other.
+- **Keep the last good copy whenever the new file does not come or is refused,** too new included. Here the fares differ from the index, whose refusal is said and never covered by the copy: a whole file a few days old is nearer the truth than no fare, and the map still shows.
+- **Ship a copy in the app** for a phone that has not reached the network yet. Any good copy fetched wins over it, after an app update too.
 - **A fare these fields cannot say** (another way of rounding, a fare by the hour) is a new shape at a new address. This one keeps what it can still say rightly, and leaves out the mode it cannot.
 
 ## Signboards
@@ -218,5 +219,5 @@ These readers are stricter than the index's: a file with a row they cannot read 
 1. Adding a field? Add it to the schema as optional, and to this page. No new shape.
 2. Anything else is a new shape: a new number at a new address, with the old one still written (`map-file.ts` has the steps, `scripts/publish/shapes.mjs` writes them).
 3. Before dropping an old shape, check that no store version in use reads it.
-4. A new fare is not a new shape. Change the table in `fares.ts` or `rail-fares.ts`, run `npm run fares:write`, and commit both, with the parity cases exported again. It reaches the website and the file with the same deploy, and a phone at its next daily check.
+4. A new fare is not a new shape. Change the table in `fares.ts` or `rail-fares.ts`, run `npm run fares:write`, and commit both, with the parity cases exported again. It reaches the website and the file with the same deploy, and a phone the next time it asks, which the app does daily.
 5. Export the parity cases again if an answer changed, and tell `para-mobile`.
