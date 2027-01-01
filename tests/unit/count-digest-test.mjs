@@ -57,6 +57,7 @@ test('a full week shows each number by its formula', () => {
     trips: '1,300',
     tripsApp: '300',
     tripsWebsite: '1,000',
+    addedUp: 'app and website',
     tripsShort: '13%',
     firstUse: '70%',
     firstUseTrip: '50%',
@@ -73,25 +74,66 @@ test('a full week shows each number by its formula', () => {
   });
 });
 
-test('19 phones hold back the app and every total with it; 20 show', () => {
+const ADDING_UP = ['tripsShort', 'nearEmpty', 'mapFast', 'mapSlow'];
+const pick = (from, names) => Object.fromEntries(names.map((name) => [name, from[name]]));
+
+test('19 phones hold back the app and the total; lines that add up are the website alone', () => {
   const held = figures({ active_phones: 19 });
-  for (const name of ['trips', 'tripsApp', 'tripsShort', 'tripsPerPhone', 'activePhones'])
+  const ofApp = ['tripsApp', 'tripsPerPhone', 'activePhones', 'searchesNoneApp', 'offline'];
+  for (const name of ['trips', ...ofApp, 'stale', 'refused'])
     assert.equal(held[name], TOO_FEW, name);
-  for (const name of ['searchesNoneApp', 'nearEmpty', 'mapFast', 'mapSlow', 'offline', 'stale'])
-    assert.equal(held[name], TOO_FEW, name);
-  assert.equal(held.refused, TOO_FEW);
   assert.equal(held.tripsWebsite, '1,000');
   assert.equal(held.searchesNoneWebsite, '10%');
-  assert.ok(!Object.values(figures({ active_phones: 20 })).includes(TOO_FEW));
+  assert.equal(held.addedUp, 'website only');
+  assert.deepEqual(pick(held, ADDING_UP), {
+    tripsShort: '13%',
+    nearEmpty: '10',
+    mapFast: '56%',
+    mapSlow: '37%',
+  });
+  const shown = figures({ active_phones: 20 });
+  assert.ok(!Object.values(shown).includes(TOO_FEW));
+  assert.equal(shown.addedUp, 'app and website');
 });
 
-test('19 website visits hold back the website and every total with it; 20 show', () => {
+test('19 website visits hold back the website and the total; lines that add up are the app alone', () => {
   const held = figures({}, { opens: 19 });
-  for (const name of ['trips', 'tripsWebsite', 'tripsShort', 'searchesNoneWebsite', 'nearEmpty'])
+  for (const name of ['trips', 'tripsWebsite', 'searchesNoneWebsite'])
     assert.equal(held[name], TOO_FEW, name);
-  assert.equal(held.mapFast, TOO_FEW);
   assert.equal(held.tripsApp, '300');
+  assert.equal(held.addedUp, 'app only');
+  assert.deepEqual(pick(held, ADDING_UP), {
+    tripsShort: '14%',
+    nearEmpty: '10',
+    mapFast: '65%',
+    mapSlow: '13%',
+  });
   assert.ok(!Object.values(figures({}, { opens: 20 })).includes(TOO_FEW));
+});
+
+test('with both held back, nothing that adds them up shows', () => {
+  const held = figures({ active_phones: 19 }, { opens: 19 });
+  for (const name of ADDING_UP) assert.equal(held[name], TOO_FEW, name);
+});
+
+test('under 20 trips say so, and neither the total nor the trips per phone gives them away', () => {
+  const few = figures({ trips: 19 });
+  assert.deepEqual(pick(few, ['trips', 'tripsApp', 'tripsWebsite', 'tripsPerPhone']), {
+    trips: TOO_FEW,
+    tripsApp: 'under 20',
+    tripsWebsite: '1,000',
+    tripsPerPhone: TOO_FEW,
+  });
+  assert.equal(few.activePhones, '100');
+  const fewOnWebsite = figures({}, { trips: 19 });
+  assert.deepEqual(
+    [fewOnWebsite.trips, fewOnWebsite.tripsWebsite, fewOnWebsite.tripsApp],
+    [TOO_FEW, 'under 20', '300'],
+  );
+  const none = figures({ trips: 0, trips_short: 0 }, { opens: 19 });
+  assert.deepEqual([none.tripsApp, none.tripsShort], ['under 20', 'under 20']);
+  const enough = figures({ trips: 20 }, { trips: 20 });
+  assert.deepEqual([enough.trips, enough.tripsApp, enough.tripsPerPhone], ['40', '20', '0.2']);
 });
 
 test('first-use success needs 20 first days, however many phones there are', () => {
@@ -153,6 +195,17 @@ test('a week with no notes is a digest that shows no number', () => {
   for (const line of cells) assert.match(line, /\| \**too few to show\** \| no digest \|$/);
 });
 
+test('a line that adds up names the one it is about, and the digest says what a share counts', () => {
+  const { body } = write({ app: { ...APP, active_phones: 19 }, website: WEBSITE });
+  assert.match(lineOf(body, 'closed early'), /\| 13% \(website only\) \|/);
+  assert.match(lineOf(body, 'per 100 opens'), /\| 10 \(website only\) \|/);
+  assert.match(lineOf(body, 'Map within'), /\| 56% \/ 37% \(website only\) \|/);
+  const ofApp = write({ app: APP, website: { ...WEBSITE, opens: 19 } }).body;
+  assert.match(lineOf(ofApp, 'closed early'), /\| 14% \(app only\) \|/);
+  assert.doesNotMatch(write({ app: APP, website: WEBSITE }).body, /only\)/);
+  assert.match(body, /counts cases, not phones/);
+});
+
 test("the week before repeats what its issue published, with no digest's line added up again", () => {
   const before = issueOf(4, write({ app: { ...APP, trips: 777 }, website: WEBSITE }).body);
   const { body } = write({ app: APP, website: WEBSITE }, [before], '2027-03-08');
@@ -175,13 +228,15 @@ test('the hidden line holds what was shown alone, and one changed by hand is not
 
 test('only the fourth digest that shows the share closed early asks about the 2 seconds', () => {
   const week = { app: APP, website: WEBSITE };
-  const held = { app: { ...APP, active_phones: 3 }, website: WEBSITE };
-  const weeks = [week, held, week, week, week, week];
+  const held = { app: { ...APP, active_phones: 3 }, website: { ...WEBSITE, opens: 3 } };
+  const websiteOnly = { app: held.app, website: WEBSITE };
+  const weeks = [week, held, websiteOnly, week, websiteOnly, week];
   const issues = [];
   const asked = weeks.map((each, index) => {
     const date = new Date(Date.parse(MONDAY) + index * 7 * 86_400_000).toISOString().slice(0, 10);
     const { body } = write(each, issues, date);
     issues.push(issueOf(index + 1, body));
+    assert.equal(body.includes('of one alone: website only.'), index === 4);
     return body.includes('are 2 seconds still right?');
   });
   assert.deepEqual(asked, [false, false, false, false, true, false]);
