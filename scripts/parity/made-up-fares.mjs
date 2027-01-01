@@ -1,6 +1,7 @@
 // A small made-up fares file for what the published one has none of: a fare that starts in the
 // future, a mode and a line the website prices no ride of, fields no reader knows, another
-// discount and rounding, half a rounding step, a discount with part of a centavo in it, and two stations with no fare between them.
+// discount and rounding, half a rounding step, a discount with part of a centavo in it, and two
+// stations with no fare between them.
 
 /** A rule or a table that starts after every date the other cases ask about. */
 export const FUTURE = '2030-01-01';

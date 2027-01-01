@@ -38,8 +38,8 @@ test('the committed file is what the fare tables say', () => {
   assert.deepEqual(fareFileProblems(COMMITTED), []);
 });
 
-/** The days of each change, and a day of every month: a change the file lacks lasts past one of them. */
-const SAMPLE = [...new Set([...CHANGES, ...DAYS.filter((day) => day.endsWith('-01'))])];
+/** The days of each change, and a day of every week: a fare that lasts a week is asked about. */
+const SAMPLE = [...new Set([...CHANGES, ...DAYS.filter((_, i) => i % 7 === 0)])];
 const LEFT_OUT =
   'a day a fare changes may be missing from RAIL_TABLES (scripts/publish/fare-file.mjs)';
 
@@ -56,7 +56,7 @@ test('every mode is priced as the website prices it, the ferry free', () => {
       }
 });
 
-test('every two stations are priced as the website prices them, whatever the month', () => {
+test('every two stations are priced as the website prices them, whatever the week', () => {
   for (const [line, stations] of Object.entries(RAIL_STATIONS))
     for (const date of SAMPLE)
       for (const [from] of stations)

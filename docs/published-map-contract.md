@@ -173,7 +173,7 @@ A table of `by_station`:
 ### Reading it
 
 - **Take the modes, lines and stations from the file,** not from a list in the app. One priced for the first time is a new entry in this shape. One the app does not know is simply never asked for.
-- **Check `schema` before the rest.** Refuse any number but 1, or none.
+- **Check `schema` before the rest.** Refuse any number but 1, and a file with no number.
 - **Refuse the file whole if any of it cannot be read,** unlike the index's rows: a rule left out would let an older fare pass for today's. Unreadable is also an empty `rules` or `tables`, one not oldest first, a mode or a line listed twice, a grid without one row and one column for each station, a ticket cheaper than the card, and a fare in one of the two grids and null in the other.
 - **Keep the last good copy whenever the new file does not come or is refused,** too new included. Here the fares differ from the index, whose refusal is said and never covered by the copy: a whole file a few days old is nearer the truth than no fare, and the map still shows.
 - **Ship a copy in the app** for a phone that has not reached the network yet. Any good copy fetched wins over it, after an app update too.
