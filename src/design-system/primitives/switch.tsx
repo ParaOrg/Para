@@ -3,8 +3,8 @@ import type { ComponentPropsWithoutRef } from 'react';
 /**
  * PalimosPoDesignSystem's Switch, from the Figma set (node 4461:5621): a
  * rounded track holding a square knob, both outlined in border-width/0-6.
- * Its Property 1 is `state`: Rest is off, the knob at the start of a grey
- * track; On is the brand track with the knob at its end; Error is a refused
+ * Its Property 1 is `state`: Rest is off, the knob at the start of a dark
+ * grey track; On is the brand track with the knob at its end; Error is a refused
  * switch, a red fill up to a knob that carries the warning mark.
  *
  * Only On reads as checked: Rest and Error are both off. Error is also
@@ -43,20 +43,22 @@ type Props = Omit<
       }
   );
 
+// Rest wears the colour a control's outline does, so an off switch stands at least 3:1 off a white
+// surface and a grey box (WCAG 1.4.11).
 const TRACK = {
-  rest: 'bg-surface-quaternary',
+  rest: 'bg-para-border-control',
   on: 'bg-brand-surface',
   error: 'bg-surface-quaternary',
 } satisfies Record<SwitchState, string>;
 
 const TRACK_BORDER = {
-  rest: 'border-border-secondary',
+  rest: 'border-para-border-control',
   on: 'border-brand-border',
   error: 'border-border-secondary',
 } satisfies Record<SwitchState, string>;
 
 const KNOB_BORDER = {
-  rest: 'border-border-secondary',
+  rest: 'border-para-border-control',
   on: 'border-brand-border',
   error: 'border-card-red-surface',
 } satisfies Record<SwitchState, string>;
