@@ -3,6 +3,8 @@
 
 const MARKER = /<!-- alert: (\S+) since=(\S+) failures=(\d+) -->/g;
 
+const THE_WATCH = 'the watch (`.github/workflows/watch.yml`)';
+
 /** The hidden marker of a problem's issue. */
 export function markerOf(key, since, failures) {
   return `<!-- alert: ${key} since=${since} failures=${failures} -->`;
@@ -34,7 +36,7 @@ export function alertBody(result, since, failures, now) {
     `**First thing to try:** ${result.hint ?? 'Open the run linked above and read its log.'}`,
     '',
     ...(result.runbook ? [`**Runbook:** ${result.runbook}`, ''] : []),
-    '_Kept by the watch (`.github/workflows/watch.yml`). It closes this issue itself when the check passes again._',
+    `_Kept by ${result.keeper ?? THE_WATCH}. It closes this issue itself when the check passes again._`,
     '',
     markerOf(result.key, since, failures),
   ].join('\n');

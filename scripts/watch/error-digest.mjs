@@ -12,6 +12,9 @@ const DAY_MS = 24 * HOUR_MS;
 const MANILA_MS = 8 * HOUR_MS;
 const KEY = 'digest:';
 
+/** The marker key of the digest for the week from `date`. */
+export const digestKey = (date) => `${KEY}${date}`;
+
 /**
  * The last whole week before `now`, in milliseconds, and the date of its Monday in Manila. With
  * `waitDays`, a week is taken only once that many days have passed since it ended.
@@ -36,8 +39,8 @@ export function digestIssues(issues, date) {
     .map((issue) => ({ ...issue, key: readMarker(issue.body)?.key ?? '' }))
     .filter(({ key }) => key.startsWith(KEY));
   return {
-    current: digests.find(({ key }) => key === `${KEY}${date}`),
-    older: digests.filter(({ key, state }) => state === 'open' && key !== `${KEY}${date}`),
+    current: digests.find(({ key }) => key === digestKey(date)),
+    older: digests.filter(({ key, state }) => state === 'open' && key !== digestKey(date)),
   };
 }
 
@@ -84,7 +87,7 @@ export function digestIssue(rows, firstBuilds, date, now) {
       ...top.flatMap((row, index) => entry(row, index, firstBuilds)),
       "_Written by `.github/workflows/error-reports.yml`, which closes it when the next week's is out._",
       '',
-      markerOf(`${KEY}${date}`, now, 1),
+      markerOf(digestKey(date), now, 1),
     ].join('\n'),
   };
 }

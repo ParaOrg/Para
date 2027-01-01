@@ -1,6 +1,6 @@
 # Usage counts: knowing whether Para helps
 
-Status: **approved by the owner on 2027-01-01,** with one change: the weekly digest is private. Built so far: the records (01) and the Worker's `/api/counts` (02), which nothing sends to yet and which keeps nothing in production. The answers are at the end.
+Status: **approved by the owner on 2027-01-01,** with one change: the weekly digest is private. Built so far: the records (01), the Worker's `/api/counts` (02), which nothing sends to yet and which keeps nothing in production, and the weekly digest's script (05), which waits on `para-numbers`. The answers are at the end.
 
 The owner's choices so far: measure the commuter's KPIs without PostHog or any third party, the way error reports work ([ADR 0020](../../docs/adr/0020-pages-send-anonymous-error-reports.md)), kept three months, with no phone ID, no location, nothing typed and no IP address kept; and don't rebuild what Play Console gives. The record is [ADR 0024](../../docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md).
 
@@ -203,6 +203,7 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
 - **Small numbers are the real risk.** In the closed test there are about 12 testers, and the owner knows them. A row that says "first day, 7 trips" could be guessed at. So:
   - the digest shows a number only when it rests on at least **20 phones**, or **20 visits** for the website. First-use success needs 20 first days, and any other share 20 phones that week. Visits are the sum of the website's `opens`;
   - a share whose top is under 20 says "under 20" in place of the share, and one that leaves under 20 out says "all but under 20". Stale maps and refusals will mostly say that, which is the good answer;
+  - two shares side by side (first-use success, the map's load) show the second as a percentage only when the group between them is 20 or more;
   - when the app or the website is held back, so is their total: else one is the total less the other;
   - each week is written once, and never corrected later: the difference would be a few phones' notes;
   - nothing is split by version in the digest. A new version's first days would be a handful of phones;
@@ -232,7 +233,7 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
 
 - The private repository holds **one small workflow** and the digest's issues, and nothing else. Once a day the workflow fetches the digest's script from this repository's `main`, reads Analytics Engine, and writes the issue in its own repository.
 - **Why this is the simplest private way.** The job writes issues where it runs, so it needs no key from one repository to another. Its logs are as private as the issues. The owner hears of a digest as they hear of an alarm today: GitHub's email and app.
-- **What it costs:** nothing. GitHub's free plan includes $12 of Actions a month for private repositories, about 2,000 minutes, and this uses about 30 ([GitHub's billing page](https://docs.github.com/en/billing/concepts/product-billing/github-actions), read 2027-01-01).
+- **What it costs:** nothing. GitHub's free plan includes $12 of Actions a month for private repositories, about 2,000 minutes, and this uses about 60 ([GitHub's billing page](https://docs.github.com/en/billing/concepts/product-billing/github-actions), read 2027-01-01).
 - **Not picked:** a job here that writes to a private repository (its run and logs would be public, and it needs a key that expires); an email (another secret, and last week's numbers get lost in an inbox); a page in the studio (the owner's design, and every editor could open it).
 
 **The weekly digest.** One issue there, labelled `usage-digest`, which closes the week before's, made by the error digest's own code: its query helper and issue-keeping (`scripts/watch/error-query.mjs`, `github.mjs`, `alert-body.mjs`). It is written by the first run from **Wednesday**, Manila time, for the week that ended on Sunday. Two days let the app's notes arrive. Later ones are left out, which makes the offline and stale shares a little low. It looks like this (made-up numbers):

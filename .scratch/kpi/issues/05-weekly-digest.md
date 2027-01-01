@@ -1,6 +1,6 @@
 # 05: The weekly digest
 
-Status: needs-info (02 is built, so the script can start; the workflow and its first run wait on the owner making the private repository `para-numbers` with its two secrets; spec, "What the owner does")
+Status: needs-info (the script is built, by the pull request from `claude/kpi-05-digest-script`, 2027-01-01; the workflow and its first run wait on the script reaching `main` and on the owner making the private repository `para-numbers` with its two secrets; spec, "What the owner does")
 Type: task
 Who: Opus (CI: always Opus)
 Blocked by: `para-numbers` and its secrets, for step 5
@@ -37,4 +37,92 @@ One issue a week, in a private repository, with the spec's table ("Keeping and r
 - Each of the spec's queries has been run on `para_counts_preview`, and its answer checked by hand against notes sent for it.
 - The first run in `para-numbers` ends green with no dataset.
 
+## The workflow, to paste
+
+For the owner, once `scripts/watch/counts.mjs` is on `main` (until then every run fails) and `para-numbers` is private and has its two secrets: in `para-numbers`, Add file → Create new file → `.github/workflows/usage-digest.yml`, paste this, Commit. Then Actions → Usage digest → Run workflow. The first run should end green with a notice that no count has been kept yet.
+
+```yaml
+# The weekly digest of Para's usage counts, as an issue here (ParaOrg/Para, docs/adr/0024). Once a
+# day it fetches the digest's script from Para's main, and the first run from Wednesday, Manila
+# time, writes the issue for the week that ended on Sunday. The script refuses to run if this
+# repository isn't private.
+#
+# It reads two repository secrets: CLOUDFLARE_ANALYTICS_TOKEN, a token that can only read analytics,
+# and CLOUDFLARE_ACCOUNT_ID. Without them a run ends green with a notice.
+name: Usage digest
+
+on:
+  schedule:
+    - cron: '23 1 * * *' # 09:23 in Manila
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: usage-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ParaOrg/Para
+          ref: main
+          persist-credentials: false
+          sparse-checkout: scripts/watch
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Write the week's digest, if it has none
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/watch/counts.mjs
+
+  # Opens or updates one `alert` issue when the run failed, and closes it when the next one passes.
+  alert:
+    needs: digest
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ParaOrg/Para
+          ref: main
+          persist-credentials: false
+          sparse-checkout: scripts/watch
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Keep the alert issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.digest.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/watch/report-digest-run.mjs
+```
+
 ## Comments
+
+**As built (2027-01-01).** What differs from the steps above, or fills them in, and why:
+
+- The query helper, the week's wait and the closing of older digests came first, in a pull request of their own.
+- A share that adds the app and the website together (closed early, empty routes near, the map's load) is held back as the total is, when either of them is. So until the app has 20 phones a week, those three lines say "too few to show", whatever the website has.
+- An app with no notes at all says "too few to show" like one with 19: "none" would be a number under the floor.
+- "Under 20" and "all but under 20" count cases in every line, the one per 100 opens included. A line under the table says so.
+- First-use success and the map's load each show two shares side by side, and what is left between them is a group too: phones that reached a route card but no trip, and maps drawn in 4 to 8 seconds. When that group is under 20, the second share says "too few to show", unless it is in words already.
+- A share under 2% or over 98% has one decimal, so that it never reads 0% or 100%.
+- The count towards the fourth digest is of earlier digests whose hidden line holds the share as a percentage. One that says "too few to show", "none", "under 20" or "all but under 20" doesn't count.
+- A run that finds the week's digest written reads no count. It still closes an older one left open by a run that failed half-way.
+- A repository is private only if GitHub says `private`, not `internal`. In any other the run fails.
+- The workflow has two jobs a day, and GitHub counts each as a whole minute: about 60 a month, not the 30 first planned.
+- The queries were run on made-up answers only. Both acceptance checks are open: the first needs notes in `para_counts_preview` and a token that reads it, the second `para-numbers`.
