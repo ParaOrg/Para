@@ -3,8 +3,6 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { centerOf } from '@/features/routes/map/look-at';
-import { BeforeTyping } from '@/features/routes/search/before-typing';
-import { LocationOffPill } from '@/features/routes/search/location-off-pill';
 import { resultId } from '@/features/routes/search/result-id';
 import { useBeforeTyping } from '@/features/routes/search/use-before-typing';
 import { useRecentPicks } from '@/features/routes/search/use-recent-picks';
@@ -13,9 +11,10 @@ import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { ResultsSheetHead } from './results-sheet-head';
+import { SearchBody } from './search-body';
 import type { SearchGoHere } from './search-go-here';
 import { SearchPlaceCard } from './search-place-card';
-import { TypedResults } from './typed-results';
+import { useSearchCount, type SearchCounter } from './usage-counts/use-search-count';
 import { useBackToResults } from './use-back-to-results';
 import { useClosingList } from './use-closing-list';
 import { useLocationOffPill } from './use-location-off-pill';
@@ -43,6 +42,7 @@ interface SearchResultsPartProps extends PagePlaceSearchInputs {
   goHere: SearchGoHere;
   /** "‹ Results": the picked route's cards closed. */
   onCloseCards: () => void;
+  counter: SearchCounter;
 }
 
 /**
@@ -55,7 +55,7 @@ interface SearchResultsPartProps extends PagePlaceSearchInputs {
  */
 export function SearchResultsPart(props: SearchResultsPartProps) {
   const { map, isUnderUpdate, search, searchPick, cardHeight, ...rest } = props;
-  const { whereFix, location, onCloseCards, goHere, ...inputs } = rest;
+  const { whereFix, location, onCloseCards, goHere, counter, ...inputs } = rest;
   const { query, bodyAt, fieldRef, isFloating } = search;
   const [routeName, setRouteName] = useState('');
   const recents = useRecentPicks(inputs.hotspots, inputs.directions);
@@ -63,6 +63,7 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
   const list = useClosingList(query, focus.presses);
   const placeSearch = usePagePlaceSearch(map, search, inputs, {
     onPicked: (result) => {
+      countPick();
       recents.remember(result);
       list.close();
     },
@@ -70,6 +71,8 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
   });
   const { found, results } = placeSearch;
   const isOpen = query.trim() !== '';
+  const counted = { search, results, focus, list, searchPick, modePicks: inputs.modePicks };
+  const countPick = useSearchCount(counter, counted);
   const back = useBackToResults(search);
   const focusField = () => fieldRef.current?.focus();
   const typing = useBeforeTyping({
@@ -116,14 +119,11 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
     comboOf(typing, results, isListUp),
   );
   const notice = useSearchNotice({ typing, isLocationOffShown: isPillShown, isListUp, results });
-
-  const body = typing.isShown ? (
-    <>
-      {isPillShown && <LocationOffPill onTurnOn={location.turnOn} onFocusField={focusField} />}
-      <BeforeTyping typing={typing} />
-    </>
-  ) : (
-    <TypedResults search={search} placeSearch={placeSearch} isListUp={isListUp} chips={typing} />
+  const body = (
+    <SearchBody
+      {...{ search, placeSearch, typing, isPillShown, isListUp }}
+      onTurnOnLocation={location.turnOn}
+    />
   );
   return (
     <>

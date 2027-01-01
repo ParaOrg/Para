@@ -10,6 +10,14 @@ export const PageToasts = retryingLazy(() =>
   retryingImport(() => import('./page-toasts'))().then((module) => module.PageToasts),
 );
 
+// The usage counts' switch, fetched with the map's credits' sheet, which waits for it: the opening
+// page does not carry it. Precached, as the toasts.
+export const UsageCountsBox = retryingLazy(() =>
+  retryingImport(() => import('./usage-counts/usage-counts-box'))().then(
+    (module) => module.UsageCountsBox,
+  ),
+);
+
 // The search behind the field (its rows, sources and list), fetched on the field's first focus:
 // the field itself is drawn with the opening page, which carries no search. A build with place
 // search off (isPlaceSearchShown) never asks for it. Precached, as the toasts.

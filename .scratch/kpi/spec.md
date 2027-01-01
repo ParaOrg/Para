@@ -1,6 +1,6 @@
 # Usage counts: knowing whether Para helps
 
-Status: **approved by the owner on 2027-01-01,** with one change: the weekly digest is private. Built so far: the records (01), the Worker's `/api/counts` (02), which nothing sends to yet and which keeps nothing in production, and the weekly digest's script (05), which waits on `para-numbers`. The answers are at the end.
+Status: **approved by the owner on 2027-01-01,** with one change: the weekly digest is private. Built so far: the records (01), the Worker's `/api/counts` (02), which keeps nothing in production, the website's counters and their switch (04), and the weekly digest's script (05), which waits on `para-numbers`. The answers are at the end.
 
 The owner's choices so far: measure the commuter's KPIs without PostHog or any third party, the way error reports work ([ADR 0020](../../docs/adr/0020-pages-send-anonymous-error-reports.md)), kept three months, with no phone ID, no location, nothing typed and no IP address kept; and don't rebuild what Play Console gives. The record is [ADR 0024](../../docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md).
 
@@ -182,6 +182,13 @@ A note whose 204 got lost on the way is sent twice and counted twice. Telling th
 - Off in development, on a local server and on the old address, as error reports are, and where the browser says Global Privacy Control.
 - One thing is stored, and only for a commuter who turns the switch off: that it is off.
 - **What it can't do:** wait for a random time. So a website note reaches the Worker as the visit ends.
+- **Where the definitions left a choice,** the website's counter does this (ticket 04):
+  - A search still open as the page is hidden counts then, since the page may never come back. Going on with it after is not another search.
+  - A search found nothing only once every source has answered and none matched. One whose files didn't load isn't said to have found nothing.
+  - A trip left under 2 seconds as the page is hidden waits for the page to come back; as the page is closed, it is one closed early.
+  - A trip that steps behind a place's card before its 2 seconds is one closed early, and isn't counted again as it comes back.
+  - A page opened out of sight, in a tab behind, records no load time: browsers hold such a page's drawing.
+  - A visit left before the page was idle and its sender fetched sends nothing. Turned on again in the same visit, it counts from nothing, and the open is still sent once.
 
 ### The Worker
 
@@ -312,15 +319,20 @@ Not legal advice. The lawyer who reads the policy (`.scratch/ready-for-100k/issu
 
 > **Usage counts.** To learn whether Para is useful, the app and the website send Para a few anonymous numbers: how many times Para was opened and how many trips were looked up, how many searches found nothing, how often there was no route near you (never where you were), how long the map took to load, whether there was no signal or the map was out of date, and how often our servers were too busy to answer. The app sends them once a day and also says whether it was your first day with Para, or your first that week. The website sends them when you leave the page, so the time they arrive is the time you left. They never include your location, the routes or places you looked at, what you typed, or anything that identifies you or your phone. Your IP address is used only to stop too many being sent from one place; Para doesn't store it. They are kept for three months by Cloudflare, which hosts Para. Para keeps each week's totals, never one phone's, for longer, in a private project on GitHub. You can turn this off at any time with "Share anonymous usage counts". Because the numbers aren't linked to you, we can't find or delete yours once they are sent.
 
-**The switch.** Its words, a draft for the owner to rewrite:
+**The switch.** Designed and approved by the owner on 2027-01-01: Figma, page ["Draft: usage counts switch"](https://www.figma.com/design/MGPQFPjemLbzjNqAI5Ny4D/?node-id=5540-2707). Its words, as they were drafted here:
 
 > **Share anonymous usage counts**
 > How often Para is used and where it falls short. Never your location, your routes or what you type.
 
 - **On from the start** (the owner, 2027-01-01). Nothing in a note identifies anyone, and with it off few would ever find it, so the numbers would describe only those few, and almost no first day at all.
 - Off: counting stops at once, and the day's counts and any unsent notes are deleted. On again: counting starts from nothing. Two marks stay on the phone so that it isn't counted twice: that Para has been opened before, and which week was last counted.
-- **Where:** on the website, the sheet the map's credits open in; in the app, the same place (the owner, 2027-01-01). The app's credits open no sheet today: they unfold where they stand (`MapNotes.kt`, *(app)*). Its offline work adds a Settings sheet (Para-mobile #28), which could hold the switch. The owner's design settles that, and how it looks.
+- **Where:** on the website, the sheet the map's credits open in; in the app, the same place (the owner, 2027-01-01). The app's credits open no sheet today: they unfold where they stand (`MapNotes.kt`, *(app)*). Its offline work adds a Settings sheet (Para-mobile #28), which could hold the switch. The design settles that: "The design", next.
 - **The app's first public release waits for the switch (owner, 2027-01-01).**
+- **The design** (the owner, 2027-01-01), a grey box holding the design system's own Switch, its label and explanation, and a "Privacy policy" row:
+  - On the website: under "What's new in Para" and above the credits. The sheet keeps the name "Map Data Source" for now.
+  - In the app: Settings, as its last row. "Download on Wi-Fi only" gets the same grey box, so that the two match.
+  - "Privacy policy" is a row with a chevron, a link of its own: a tap on it never turns the switch. A tap on the words does. The website leaves the row out until the policy has a page (launch-v1 ticket 02).
+  - **Where the browser asks sites not to track** (Global Privacy Control), Para counts nothing: the switch is off, faded and can't be turned, and its explanation is "Your browser asks sites not to track you, so Para counts nothing." Only the switch fades.
 
 **Google Play's Data safety form.** Google's words: to "collect" is "transmitting data from your app off a user's device" ([the form's help page](https://support.google.com/googleplay/android-developer/answer/10787469), read 2027-01-01). It excuses anonymous data from "sharing", not from "collecting". So, for the counts alone:
 

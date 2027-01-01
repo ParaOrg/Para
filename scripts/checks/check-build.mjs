@@ -18,6 +18,7 @@
 //   5b route-cards-weight.mjs the route cards' chunk, apart from `shared`, under its own cap
 //   5c error-reports-weight.mjs the error reporter's two chunks, each what it holds and its cap
 //   5d first-load.mjs         what each page downloads before it runs, printed
+//   5e usage-counts-weight.mjs the usage counts' sender and switch, out of the first load, and its cap
 //   6  stylesheet-order.mjs   stylesheets before scripts, MapLibre's corners in the safe area
 //   7  maplibre-worker.mjs    MapLibre's worker imports only MapLibre's shared code
 //   8  early-map-file.mjs     the root page asks for the map file as it is read
@@ -48,6 +49,7 @@ import { provePublicWorker } from './build/public-worker.mjs';
 import { proveRouteCardsWeight } from './build/route-cards-weight.mjs';
 import { proveStrings } from './build/strings.mjs';
 import { proveStylesheetOrder } from './build/stylesheet-order.mjs';
+import { proveUsageCountsWeight } from './build/usage-counts-weight.mjs';
 import { proveWeight } from './build/weight.mjs';
 
 const PROOFS = [
@@ -62,6 +64,7 @@ const PROOFS = [
   proveRouteCardsWeight,
   proveErrorReportsWeight,
   proveFirstLoad,
+  proveUsageCountsWeight,
   proveStylesheetOrder,
   proveMaplibreWorker,
   proveEarlyMapFile,

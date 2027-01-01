@@ -41,6 +41,7 @@ export function TripCard({
   dockRef,
   height,
   onOtherRoute,
+  onDrawn,
   signboardUrl = publishedSignboard,
   extras,
   onDrawOtherWay,
@@ -49,8 +50,7 @@ export function TripCard({
 }: {
   direction: Direction;
   directions: readonly Direction[];
-  /** Every hotspot, for the places "View N more destinations" reads (otherRoutesFrom). */
-  hotspots: readonly Hotspot[];
+  hotspots: readonly Hotspot[]; // Every one, for "View N more destinations" (otherRoutesFrom).
   timeline: TripTimeline;
   /** The colour it opened in, kept through SWITCH; its line wears it too. */
   livery: Livery;
@@ -83,10 +83,9 @@ export function TripCard({
   height: SheetHeight;
   /** A row behind "View N more destinations" tapped: that direction's trip in this one's place. Without it, no rows. */
   onOtherRoute?: (direction: Direction) => void;
-  /** Where a signboard's file is read: beside the published map, or the studio's bucket. */
-  signboardUrl?: (name: string) => string;
-  /** At the foot, the studio's alone: its facts and its Edit, Extend and Delete. */
-  extras?: ReactNode;
+  onDrawn?: () => void; // Its body is on the page (TripBody).
+  signboardUrl?: (name: string) => string; // Beside the published map, or the studio's bucket.
+  extras?: ReactNode; // At the foot, the studio's alone: its facts, and Edit, Extend and Delete.
   /** The studio's: with the other way not drawn, SWITCH starts drawing it, not resting disabled. */
   onDrawOtherWay?: () => void;
 }) {
@@ -101,6 +100,7 @@ export function TripCard({
       metres={metres}
       pickedMetres={pickedMetres}
       discounted={fareKind === 'discounted'}
+      onDrawn={onDrawn}
       onDiscounted={(d) => setFareKind(d ? 'discounted' : 'regular')}
       fare={fareFor(direction, metres, timeline)}
       routeOrigin={from}

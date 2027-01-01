@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 import { EntrancesWhenMarked } from './entrances-when-marked';
 import type { RideFacts } from './ride-facts-of';
 import { TimelineRouteDetail, type TimelineRouteDetailProps } from './timeline-route-detail';
@@ -43,6 +45,8 @@ export type TripBodyProps = Omit<TimelineRouteDetailProps, 'pickedPesos'> & {
   otherRoutes?: readonly OtherRoute[];
   /** A row tapped: that route's trip in this one's place. Without it, no rows. */
   onOtherRoute?: (id: string) => void;
+  /** Said once, as the body is first on the page: a trip opened in this one's place keeps it. */
+  onDrawn?: () => void;
 };
 
 /**
@@ -66,8 +70,10 @@ export function TripBody({
   entrancesOf,
   otherRoutes = [],
   onOtherRoute,
+  onDrawn,
   ...stops
 }: TripBodyProps) {
+  useEffect(() => onDrawn?.(), [onDrawn]);
   // An end picked: the tiles read the ride to it. A start alone is no ride yet.
   const hasRide =
     stops.picked !== null || ((stops.start ?? null) !== null && stops.endPicked !== null);

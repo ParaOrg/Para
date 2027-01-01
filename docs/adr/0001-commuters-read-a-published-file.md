@@ -5,7 +5,7 @@ date: 2026-09-22
 
 # Commuters read a published file, never the database
 
-> Amended 2026-10-07: the one `map.json` became the published map, an index and line files. See [the amendment](#amendment-2026-10-07). Since 2026-12-05 `map.json` is no longer written ([amendment](#amendment-2026-12-05)). The public map will send three things, each to Para's own Worker: the route report, when a commuter chooses to, and, decided 2026-12-22, an anonymous error report by itself when something fails ([amendment](#amendment-2026-12-22)); and, decided 2027-01-01, anonymous usage counts by itself as the page is left ([amendment](#amendment-2027-01-01)). The error report is built, and off in production until the privacy policy names it; the page's side of the other two isn't built yet.
+> Amended 2026-10-07: the one `map.json` became the published map, an index and line files. See [the amendment](#amendment-2026-10-07). Since 2026-12-05 `map.json` is no longer written ([amendment](#amendment-2026-12-05)). The public map sends three things, each to Para's own Worker: the route report, when a commuter chooses to, and, decided 2026-12-22, an anonymous error report by itself when something fails ([amendment](#amendment-2026-12-22)); and, decided 2027-01-01, anonymous usage counts by itself as the page is left ([amendment](#amendment-2027-01-01)). The error report and the usage counts are built, and off in production until the privacy policy names them; the page's side of the route report isn't built yet.
 
 The public map at `/` reads one static file, `public/data/map.json`, rebuilt
 from the studio's tables by a nightly workflow (and by hand on demand) and
@@ -78,9 +78,9 @@ database.
 
 ## Amendment, 2027-01-01
 
-The public map will send a third thing, by itself: anonymous **usage counts**, as the page is left
-([ADR 0024](0024-apps-and-pages-send-anonymous-daily-usage-counts.md)), once its counter ships
-(`.scratch/kpi/issues/04-website-counters.md`). They go to Para's own Worker, `/api/counts`, and production
+The public map sends a third thing, by itself: anonymous **usage counts**, as the page is left
+([ADR 0024](0024-apps-and-pages-send-anonymous-daily-usage-counts.md);
+`src/app/public-map/usage-counts/`). They go to Para's own Worker, `/api/counts`, and production
 keeps none until the privacy policy names them. A commuter can turn them off.
 
 They carry no coordinate and no identity, and the map itself still never makes a request to the database.

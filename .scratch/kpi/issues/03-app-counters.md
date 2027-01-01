@@ -1,10 +1,10 @@
 # 03: The app's counters
 
-Status: needs-info (02 is built, so steps 1 to 3 can start; step 4 waits on the owner's design of the switch). What it sends is kept only once the privacy policy is published
+Status: ready-for-agent (02 is built, and the owner approved the switch's design on 2027-01-01). What it sends is kept only once the privacy policy is published
 Type: task
 Who: Opus
 Where: `Roviicc/Para-mobile`, by a session that may push there
-Blocked by: the switch's design, for step 4 (spec, "The switch")
+Blocked by: none
 
 ## What to build
 
@@ -25,7 +25,7 @@ The Android app's daily note. Read `../spec.md` ("The KPIs", "The note", "The ap
    | Map load | `ParaMap.kt`. Check which of MapLibre's callbacks means "drawn" with the routes in |
 
 3. **Sending,** with WorkManager, which the app already has (#23, `DailyCheckWorker.kt`). Its daily check of the map is not an open, and counts nothing.
-4. **The switch,** from the owner's design, with its words in `strings.xml`. Off deletes the day's counts, the unsent notes and the waiting job, and keeps the two marks the spec names.
+4. **The switch,** from the owner's design (spec, "The switch"; Figma, page "Draft: usage counts switch", part 2): the last row of Settings, in a grey box with its "Privacy policy" row, and "Download on Wi-Fi only" in the same box. On a tablet, the app's card, 480 wide. Its words in `strings.xml`. Off deletes the day's counts, the unsent notes and the waiting job, and keeps the two marks the spec names.
 5. **The rules of the repository:** `CLAUDE.md` and `README.md` say the apps touch only the published map and the tiles. Add the daily note, and that no location, route, place or typed word goes in it.
 
 ## Rules
@@ -53,3 +53,4 @@ The Android app's daily note. Read `../spec.md` ("The KPIs", "The note", "The ap
 
 - 2027-01-01, from 02: staging is behind a Cloudflare Access login, so a debug build pointed at it gets a 302 to the login page and its note isn't kept. Before this ticket's first acceptance check, the owner decides how a test note gets through, such as an Access rule that lets `/api/counts` on staging past the login. The app must not follow a redirect: a 302 is "anything else", and keeps the note.
 - The app's first public release waits for the switch (owner, 2027-01-01).
+- 2027-01-01: the switch is designed and approved, so nothing here waits on the owner. Global Privacy Control is a browser's, and has no state in the app.
