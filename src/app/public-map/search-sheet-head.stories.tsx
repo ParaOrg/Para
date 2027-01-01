@@ -76,7 +76,10 @@ export const OverNearbySheet: Story = {
   },
 };
 
-/** Raised over the routes near: the sheet slides up to 56 from the top; Escape, empty, lowers it. */
+/**
+ * Raised over the routes near: the sheet slides up to 56 from the top; Escape, empty, lowers it,
+ * and a tap on the field, focused still, raises it again.
+ */
 export const OverNearbySheetRaised: Story = {
   args: { over: 'near' },
   play: async ({ canvasElement }) => {
@@ -88,6 +91,9 @@ export const OverNearbySheetRaised: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(topOf(sheet)).toBe(before));
     await expect(canvas.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    await expect(canvas.getByRole('combobox', { name: 'Search' })).toHaveFocus();
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Search' }));
+    await waitFor(() => expect(topOf(sheet)).toBe(56));
   },
 };
 
