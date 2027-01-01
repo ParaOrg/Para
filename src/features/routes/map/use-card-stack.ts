@@ -6,7 +6,7 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 import { useRideColours } from './direction-arrows';
 import { useLitLineColour } from './lighting';
 import { LIT_LINE, LIVERY_LINE, type LineLook } from './livery-line';
-import { clearOfSheet } from './sheet-room';
+import { clearOfSheet } from './sheet-clear';
 import type { Highlight } from './use-saved-routes';
 import { useSharedHeight } from './use-shared-height';
 import { isChoosing, isPickedRoute, tripBack, tripBehindHolds } from '../cards/card-stack';

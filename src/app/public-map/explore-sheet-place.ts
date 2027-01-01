@@ -1,6 +1,8 @@
 // How the explore cards and what rides on them are moved: written on the page, never read from it
 // in a drag (useExploreSheet).
 
+import { tellSheetMoved } from '@/shared/ui/sheet-moved';
+
 /** Whether `cards` lie along the map's bottom, as wide as it: a phone's layout, not floating. */
 export function isAlongBottom(cards: HTMLElement, host: HTMLElement) {
   return cards.offsetWidth >= host.clientWidth;
@@ -25,4 +27,5 @@ export function place(
     if (foot === null) el.style.removeProperty('--dock-foot');
     else el.style.setProperty('--dock-foot', foot);
   }
+  tellSheetMoved(host, cards);
 }

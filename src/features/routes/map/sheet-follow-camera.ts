@@ -1,0 +1,63 @@
+import { FRAMED_SHARE } from '@/shared/ui/sheet-gesture';
+import type { LngLat } from '@/shared/utils/geo';
+
+import { FIT_MARGIN_PX, FIT_ROOM_MIN_PX } from './sheet-room';
+
+/*
+ * The arithmetic of the map following a sheet (sheet-follow.ts): no map, no page. Heights are px
+ * of the map the sheet covers, up from its foot.
+ */
+
+/** How long the camera takes to catch up, where it did not start on its subject. */
+export const CATCH_UP_MS = 250;
+
+/** The camera as a sheet has it: the sheet it stands clear of, its subject, and how close. */
+export interface SheetCamera {
+  /** The height the subject is centred above. */
+  above: number;
+  /** MapLibre's bottom padding. */
+  padding: number;
+  center: LngLat;
+  zoom: number;
+}
+
+/** How much of a catch-up is left `ms` in: 1 as it starts, 0 from CATCH_UP_MS, slowing to it. */
+export function leftToCatchUp(ms: number): number {
+  const left = 1 - Math.min(1, Math.max(0, ms / CATCH_UP_MS));
+  return left * left;
+}
+
+/** `from` taken away from `to`, a part at a time. */
+export function cameraGap(from: SheetCamera, to: SheetCamera): SheetCamera {
+  return {
+    above: from.above - to.above,
+    padding: from.padding - to.padding,
+    center: [from.center[0] - to.center[0], from.center[1] - to.center[1]],
+    zoom: from.zoom - to.zoom,
+  };
+}
+
+/** `camera` with `left` of the gap it started with still to close. Never a padding below zero. */
+export function withGap(camera: SheetCamera, gap: SheetCamera, left: number): SheetCamera {
+  return {
+    above: Math.max(0, camera.above + gap.above * left),
+    padding: Math.max(0, camera.padding + gap.padding * left),
+    center: [camera.center[0] + gap.center[0] * left, camera.center[1] + gap.center[1] * left],
+    zoom: camera.zoom + gap.zoom * left,
+  };
+}
+
+/** The middle of the map in sight, in px down a map `mapPx` tall, under `above` px of sheet. */
+export const middleInSight = (mapPx: number, above: number): number =>
+  Math.max(0, mapPx - above) / 2;
+
+/**
+ * What a trip taken in whole gives up of the map's height as the sheet stands at `above`: the
+ * sheet, and the margins a fit keeps. Above FRAMED_SHARE, or above where it was framed if that was
+ * higher, the trip stays the size it was there and only slides: the strip left is too thin for one.
+ */
+export function heightOutOfFit(mapPx: number, above: number, framedAbove: number): number {
+  const sheet = Math.min(above, Math.max(framedAbove, mapPx * FRAMED_SHARE));
+  const margin = Math.max(0, Math.min(FIT_MARGIN_PX, (mapPx - sheet - FIT_ROOM_MIN_PX) / 2));
+  return sheet + 2 * margin;
+}

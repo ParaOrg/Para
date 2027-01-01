@@ -1,6 +1,9 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, type RefObject } from 'react';
 
+import { offsetInPadding } from '@/features/routes/map/camera-padding';
+import { lookAtCommuter } from '@/features/routes/map/camera-subject';
+import { COMMUTER_MOVE } from '@/features/routes/map/sheet-move';
 import { restingPitch } from '@/features/routes/map/view-mode';
 import type { Turn } from '@/shared/hooks/commit-turn';
 import type { Snap } from '@/shared/ui/sheet-gesture';
@@ -49,24 +52,35 @@ export function useFollowCamera({
   const lastSnap = useRef(snap);
   useEffect(() => {
     const follow = () => {
-      if (!map || !fix || camera === 'free') return;
-      const tapped = lastTaps.current !== taps || lastSnap.current !== snap;
+      if (!map) return;
+      if (!fix || camera === 'free') {
+        lookAtCommuter(map, null);
+        return;
+      }
+      const isTap = lastTaps.current !== taps;
+      const tapped = isTap || lastSnap.current !== snap;
       lastTaps.current = taps;
       lastSnap.current = snap;
       trackedZoomRef.current ??= trackedZoom(map.getZoom(), fix.at[1]);
-      map.easeTo({
-        ...commuterCamera({
-          camera,
-          fix,
-          turn,
-          keptZoom: trackedZoomRef.current,
-          mapBearing: map.getBearing(),
-          tapped,
-          // The view the commuter chose, read now: a tap on 2D/3D since the last fix counts.
-          restPitch: restingPitch(),
-        }),
-        offset: offsetRef.current(),
-      });
+      map.easeTo(
+        {
+          ...commuterCamera({
+            camera,
+            fix,
+            turn,
+            keptZoom: trackedZoomRef.current,
+            mapBearing: map.getBearing(),
+            tapped,
+            // The view the commuter chose, read now: a tap on 2D/3D since the last fix counts.
+            restPitch: restingPitch(),
+          }),
+          offset: offsetInPadding(map, offsetRef.current()),
+        },
+        // A sheet moving may take over from a follow, never from the flight a tap asked for.
+        isTap ? undefined : COMMUTER_MOVE,
+      );
+      // After the move starts, which lets go of whatever was in view before it.
+      lookAtCommuter(map, fix.at);
     };
     // The card's height changed: the camera following the commuter keeps
     // them clear of it, taking over from any overview the page starts in this

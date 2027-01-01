@@ -1,6 +1,9 @@
 import type { EaseToOptions, MapLibreMap } from 'maplibre-gl';
 
+import { FRAMED_SHARE } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
+
+import { offsetInPadding } from './camera-padding';
 
 /** How far inside the map's clear part a picked place must sit for the camera to stay put. */
 const IN_VIEW_PX = 48;
@@ -18,20 +21,22 @@ export function glideFor(
   offset: [number, number],
 ): EaseToOptions | null {
   if (isInClearView(map, at, offset)) return null;
-  return { center: at, zoom: map.getZoom(), offset };
+  return { center: at, zoom: map.getZoom(), offset: offsetInPadding(map, offset) };
 }
 
 /**
  * Whether `at` is on the screen, IN_VIEW_PX inside the part of the map a
  * card leaves clear. The offset is half what the card covers (clearOfDock):
- * a corner card's width on the left, a docked sheet's height at the bottom.
+ * a corner card's width on the left, a docked sheet's height at the bottom. Above a sheet higher
+ * than FRAMED_SHARE, the part it will leave once down at that height, which the map that follows
+ * the sheet brings back (sheet-follow.ts).
  */
 function isInClearView(map: MapLibreMap, at: LngLat, [dx, dy]: [number, number]): boolean {
   const { clientWidth: width, clientHeight: height } = map.getContainer();
   const { x, y } = map.project(at);
   const left = Math.max(0, 2 * dx) + IN_VIEW_PX;
   const right = width + Math.min(0, 2 * dx) - IN_VIEW_PX;
-  const top = Math.max(0, 2 * dy) + IN_VIEW_PX;
-  const bottom = height + Math.min(0, 2 * dy) - IN_VIEW_PX;
-  return x >= left && x <= right && y >= top && y <= bottom;
+  const inSight = Math.max(height - Math.abs(2 * dy), height * (1 - FRAMED_SHARE));
+  const isInHeight = Math.abs(y - (height / 2 + dy)) <= inSight / 2 - IN_VIEW_PX;
+  return x >= left && x <= right && isInHeight;
 }

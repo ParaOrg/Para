@@ -3,6 +3,8 @@ import type { FlyToOptions, MapLibreMap } from 'maplibre-gl';
 import { cssDurationMs } from '@/shared/utils/css-duration';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { offsetInPadding } from './camera-padding';
+
 /** The longest a flight takes (tokens.css). Written out whole, or Tailwind drops the token. */
 const FLIGHT_LIMIT = '--transition-duration-flight';
 /** MapLibre's own flight, its flyTo defaults: how far it climbs, and its screenfuls a second. */
@@ -60,7 +62,8 @@ export function flyTo(
   camera: FlyToCamera,
   data?: Readonly<Record<string, unknown>>,
 ): void {
-  const { center, zoom, offset: [right, down] = [0, 0] } = camera;
+  const { center, zoom } = camera;
+  const [right, down] = offsetInPadding(map, camera.offset ?? [0, 0]);
   const { clientWidth, clientHeight } = map.getContainer();
   const startZoom = map.getZoom();
   const middle = map.project(map.getCenter());
@@ -76,5 +79,6 @@ export function flyTo(
     getComputedStyle(document.documentElement).getPropertyValue(FLIGHT_LIMIT),
   );
   const isTooLong = limit !== null && natural > limit;
-  map.flyTo(isTooLong ? { ...camera, duration: limit } : camera, data);
+  const flight = { ...camera, offset: [right, down] satisfies [number, number] };
+  map.flyTo(isTooLong ? { ...flight, duration: limit } : flight, data);
 }

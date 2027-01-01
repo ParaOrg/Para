@@ -5,7 +5,7 @@ import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { clearOfSheet } from './sheet-room';
+import { clearOfSheet } from './sheet-clear';
 import { useOverview } from './use-overview';
 import { useCameraBefore, useRideOverview } from './use-overviews';
 import { useRideTo } from './use-ride-to';

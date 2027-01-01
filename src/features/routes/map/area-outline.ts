@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 import type { BBox } from '@/shared/utils/geo';
 
+import { paddedMiddle, roomInPadding } from './camera-padding';
 import { flyTo } from './flight';
 import { APP_MOVE } from './map-view';
 import { drawOnEachStyle, onceStyled } from './on-style';
@@ -19,7 +20,7 @@ const STEP_PX = 8;
 /** How close a fit comes: a barangay of a few streets still shows the streets around it. */
 const FIT_MAX_ZOOM = 16;
 /** Room at the fit's edges, so the outline clears the search and the map's controls. */
-const FIT_PADDING = 80;
+const FIT_PADDING = { top: 80, right: 80, bottom: 80, left: 80 };
 
 /**
  * Round dots along the line, `width` across and STEP_PX apart: a dash of nothing with round caps
@@ -99,17 +100,22 @@ export function useAreaOutline(map: MapLibreMap | null, outline: AreaOutlineGeom
 export function fitArea(
   map: MapLibreMap | null,
   [west, south, east, north]: BBox,
-  padding: number | PaddingOptions = FIT_PADDING,
+  padding: PaddingOptions = FIT_PADDING,
 ): void {
-  const camera = map?.cameraForBounds(
+  if (!map) return;
+  const camera = map.cameraForBounds(
     [
       [west, south],
       [east, north],
     ],
-    { padding, maxZoom: FIT_MAX_ZOOM },
+    { padding: roomInPadding(map, { ...FIT_PADDING, ...padding }), maxZoom: FIT_MAX_ZOOM },
   );
   // None: the padding leaves no room for it.
-  if (!map || !camera?.center || camera.zoom === undefined) return;
+  if (!camera?.center || camera.zoom === undefined) return;
   const { lng, lat } = LngLat.convert(camera.center);
-  flyTo(map, { ...camera, center: [lng, lat], zoom: camera.zoom }, APP_MOVE);
+  flyTo(
+    map,
+    { ...camera, center: [lng, lat], zoom: camera.zoom, offset: paddedMiddle(map) },
+    APP_MOVE,
+  );
 }

@@ -26,6 +26,7 @@ import {
   type SheetShape,
   type Snap,
 } from './sheet-gesture';
+import { tellSheetMoved } from './sheet-moved';
 import { useGlideIn } from './use-glide-in';
 import { useSheetGestures, type FittedSheet } from './use-sheet-gestures';
 
@@ -144,8 +145,7 @@ const FLOATS_AT = {
  * a drag does. A tap on the handle or Enter on it steps a third of the map, up from
  * Low and down from full (stepFrom); a wheel's push steps the same, but never raises it from Low.
  *
- * Its siblings: sheet-gesture.ts decides the heights and the drags, and
- * measures the status bar; use-sheet-gestures.ts binds the finger, the mouse
+ * Its siblings: sheet-gesture.ts decides the heights and the drags, and measures the status bar; use-sheet-gestures.ts binds the finger, the mouse
  * and the wheel; features/studio/common/reading-sheet.tsx is the studio's;
  * features/routes/map/sheet-room.ts is the room the sheet leaves the camera.
  *
@@ -226,19 +226,19 @@ export function BottomSheet({
 
   /**
    * Where the sheet slides to (--sheet-y does not pass down: map-frame.css).
-   * What sits on the map above follows (3870:5941) as `--dock-y`: on `[data-dock-host]` at rest, for
-   * a follower that comes later, and on the followers alone (`[data-dock-follower]`) on a move.
+   * What sits on the map follows (3870:5941), as does its camera: `--dock-y`, on `[data-dock-host]`
+   * at rest, for a follower that comes later, on `[data-dock-follower]` alone on a move.
    */
   function at(y: string, isMove = false) {
     const sheet = own.current;
     if (!sheet) return;
     sheet.style.setProperty('--sheet-y', y);
-    if (sheet.hidden) return;
     const host = sheet.closest<HTMLElement>('[data-dock-host]');
-    if (!host) return;
+    if (sheet.hidden || !host) return;
     if (!isMove) host.style.setProperty('--dock-y', y);
     for (const follower of host.querySelectorAll<HTMLElement>('[data-dock-follower]'))
       follower.style.setProperty('--dock-y', y);
+    tellSheetMoved(host, sheet);
   }
 
   // Shown in another sheet's place, it glides in from where that one stood: before the rest below.

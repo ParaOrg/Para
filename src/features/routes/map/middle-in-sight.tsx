@@ -5,6 +5,7 @@ import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { MiddleGhost } from './middle-ghost';
+import { isSheetMove } from './sheet-move';
 import { useSoulFlight } from './use-soul-flight';
 
 /** How long the map rests after a move before its middle in sight is read: one read per pause. */
@@ -37,8 +38,8 @@ interface MiddleInSightProps {
  * its middle while the routes near are listed from there (MiddleGhost): no ring, at any zoom; solid
  * at rest, see-through while the map moves. The commuter's camera keeps them under it
  * too (useCardCamera's clearOfOpen). The middle is read as a move starts and as the map comes to
- * rest, never as the sheet changes height, so the ghost stays on the point the routes offered were
- * found round. It flies out of the commuter's dot and home into it (useSoulFlight); reduced motion
+ * rest. A sheet moved takes the map's middle and the ghost together (sheet-follow.ts), solid, so it
+ * stays on the point the routes offered were found round. It flies out of the commuter's dot and home into it (useSoulFlight); reduced motion
  * keeps it and its eyes still.
  */
 export function MiddleInSight(props: MiddleInSightProps) {
@@ -76,10 +77,14 @@ export function MiddleInSight(props: MiddleInSightProps) {
     };
     const start = (e: { originalEvent?: unknown }) => {
       clearTimeout(timer);
+      if (isSheetMove(e)) return;
       ghost(true);
       if (!e.originalEvent) return;
       if (frame.current) placeDot(frame.current);
       latest.current.onMoved();
+    };
+    const move = (e: object) => {
+      if (isSheetMove(e)) dot.current?.style.setProperty('top', `${e.sheetMiddleY}px`);
     };
     const end = () => {
       clearTimeout(timer);
@@ -88,10 +93,12 @@ export function MiddleInSight(props: MiddleInSightProps) {
     // Used with the map at rest (a card closed): read its middle now.
     if (isUsed && !map.isMoving()) settle();
     map.on('movestart', start);
+    map.on('move', move);
     map.on('moveend', end);
     return () => {
       clearTimeout(timer);
       map.off('movestart', start);
+      map.off('move', move);
       map.off('moveend', end);
     };
   }, [map, isUsed]);
@@ -100,9 +107,11 @@ export function MiddleInSight(props: MiddleInSightProps) {
     <div
       ref={frame}
       aria-hidden
+      // Its height follows a held sheet, so a rest mid-drag reads the middle above it.
+      data-dock-follower
       data-testid="middle-in-sight"
       data-shown={isUsed || undefined}
-      className="pointer-events-none absolute inset-x-0 top-0 bottom-[var(--dock-foot,calc(100%-var(--dock-y,100%)))] overflow-clip @float:bottom-0"
+      className="pointer-events-none absolute inset-x-0 top-0 bottom-[var(--dock-foot,calc(100%-var(--dock-y,100%)))] @float:bottom-0"
     >
       {/* The point listed from. */}
       <span

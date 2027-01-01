@@ -163,6 +163,8 @@ function standInMap(log) {
     getZoom: () => 12,
     getBearing: () => 0,
     getPitch: () => 0,
+    getPadding: () => ({}),
+    getContainer: () => ({ clientWidth: 390, clientHeight: 844 }),
     easeTo: (o, e) => {
       log.push(`easeTo ${o.center ? 'commuter' : 'elsewhere'} ${o.duration}`);
       fire('movestart', e);
