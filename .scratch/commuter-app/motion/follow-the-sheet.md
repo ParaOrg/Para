@@ -65,3 +65,7 @@ Following the commuter, before on the left and after on the right (the map's til
 A trip after Overview is pressed:
 
 ![Before, the trip stays the same size, off centre or covered; after, it is fitted again as the sheet moves](follow-the-sheet-trip.gif)
+
+The ghost at 28 px on the left and 24 px on the right:
+
+![The ghost, before and after, its eyes in the same place on its face](ghost-24.png)

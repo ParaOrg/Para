@@ -96,11 +96,19 @@ export const Dead: Story = {
  */
 export const OnTheGhost: Story = {
   render: () => (
-    <div className="relative size-7">
+    <div className="relative size-6">
       <MiddleGhost eyes={<LocatorEyes />} />
     </div>
   ),
   play: async ({ canvasElement }) => {
+    const eyes = canvasElement.querySelector<HTMLElement>('.locator-eyes');
     await expect(canvasElement.querySelectorAll('.locator-eye')).toHaveLength(2);
+    // Held still to be measured: the eyes, drawn for a ghost 28 across, brought down with its shape.
+    const ghost = canvasElement.querySelector('[data-testid="middle-in-sight-ghost"]');
+    eyes?.style.setProperty('animation', 'none');
+    const [drawn, shape] = [eyes?.getBoundingClientRect(), ghost?.getBoundingClientRect()];
+    eyes?.style.removeProperty('animation');
+    await expect(shape?.width).toBe(24);
+    await expect(drawn?.width).toBeCloseTo((24 * 24) / 28, 1);
   },
 };
