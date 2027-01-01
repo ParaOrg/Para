@@ -1,6 +1,6 @@
 # 02: The Worker's /api/counts
 
-Status: ready-for-agent to build. To merge, it waits on the owner confirming that Analytics Engine is on (error reports' step 1)
+Status: ready-for-agent (Analytics Engine is on: the error reports already use it)
 Type: task
 Who: Opus (Cloudflare: always Opus, `docs/agents/how-we-work.md`)
 Blocked by: none
