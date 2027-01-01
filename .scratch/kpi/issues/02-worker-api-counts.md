@@ -1,6 +1,6 @@
 # 02: The Worker's /api/counts
 
-Status: ready-for-agent (Analytics Engine is on: the error reports already use it)
+Status: built by the pull request from `claude/kpi-02-worker`, 2027-01-01; production keeps nothing until the change that publishes the privacy policy turns it on (`workers/site/README.md`, "Turning production's counts on")
 Type: task
 Who: Opus (Cloudflare: always Opus, `docs/agents/how-we-work.md`)
 Blocked by: none
@@ -33,3 +33,6 @@ Blocked by: none
 - Production answers 204 and keeps nothing.
 
 ## Comments
+
+- 2027-01-01, the build: the Preview's acceptance check is still open. Every Preview and staging are behind a Cloudflare Access login, which answers a note sent without one 302, so the session couldn't send one or read the dataset. The same Worker was run in Cloudflare's local runtime (`wrangler dev`) instead: a good note 204, a coordinate as its `version` 400, today's day from the app 400, over 1 KB 413, and 429 past 30 in a minute.
+- Beyond the ticket: a production version's own address (`<version>-para…workers.dev`) looks like a Preview's but writes to production's dataset, so staging and preview counts are kept only where `IS_PREVIEW` is set (`workers/site/src/count-channel.ts`). `/api/errors` has the same gap, and was left as it is.
