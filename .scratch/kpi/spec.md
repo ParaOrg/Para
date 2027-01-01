@@ -1,6 +1,6 @@
 # Usage counts: knowing whether Para helps
 
-Status: **approved by the owner on 2027-01-01,** with one change: the weekly digest is private. Nothing is built. The answers are at the end.
+Status: **approved by the owner on 2027-01-01,** with one change: the weekly digest is private. Built so far: the records (01) and the Worker's `/api/counts` (02), which nothing sends to yet and which keeps nothing in production. The answers are at the end.
 
 The owner's choices so far: measure the commuter's KPIs without PostHog or any third party, the way error reports work ([ADR 0020](../../docs/adr/0020-pages-send-anonymous-error-reports.md)), kept three months, with no phone ID, no location, nothing typed and no IP address kept; and don't rebuild what Play Console gives. The record is [ADR 0024](../../docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md).
 
@@ -379,9 +379,9 @@ Each ticket's `Status` line says what it waits on.
 | --- | --- | --- | --- |
 | 01 | [The decision's records](issues/01-the-decision-records.md) | Para | – |
 | 02 | [The Worker's `/api/counts`](issues/02-worker-api-counts.md) | Para | – |
-| 03 | [The app's counters](issues/03-app-counters.md) | Para-mobile | 02; the switch's design |
-| 04 | [The website's counters](issues/04-website-counters.md) | Para | 02; the switch's design |
-| 05 | [The weekly digest](issues/05-weekly-digest.md) | Para, and `para-numbers` | 02 for the script; `para-numbers` and its secrets for the workflow |
+| 03 | [The app's counters](issues/03-app-counters.md) | Para-mobile | the switch's design, for its last step |
+| 04 | [The website's counters](issues/04-website-counters.md) | Para | the switch's design |
+| 05 | [The weekly digest](issues/05-weekly-digest.md) | Para, and `para-numbers` | `para-numbers` and its secrets, for the workflow |
 
 Production counts nothing until the privacy policy names usage counts, whatever is built (02). 03 and 04 don't wait for each other. 03 should be in the app's first public release: a first day can only be counted by an app that already counts. 04 should come before Coming soon lifts if it can, but isn't a need for it.
 

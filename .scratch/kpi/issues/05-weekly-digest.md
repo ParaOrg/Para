@@ -1,9 +1,9 @@
 # 05: The weekly digest
 
-Status: needs-info (the script waits on 02; the workflow and its first run wait on the owner making the private repository `para-numbers` with its two secrets; spec, "What the owner does")
+Status: needs-info (02 is built, so the script can start; the workflow and its first run wait on the owner making the private repository `para-numbers` with its two secrets; spec, "What the owner does")
 Type: task
 Who: Opus (CI: always Opus)
-Blocked by: 02; `para-numbers` and its secrets, for step 5
+Blocked by: `para-numbers` and its secrets, for step 5
 
 ## What to build
 

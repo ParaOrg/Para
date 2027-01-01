@@ -1,6 +1,6 @@
 # 02: The Worker's /api/counts
 
-Status: ready-for-agent (Analytics Engine is on: the error reports already use it)
+Status: built by the pull request from `claude/kpi-02-worker`, 2027-01-01; production keeps nothing until the change that publishes the privacy policy turns it on (`workers/site/README.md`, "Turning production's counts on")
 Type: task
 Who: Opus (Cloudflare: always Opus, `docs/agents/how-we-work.md`)
 Blocked by: none
