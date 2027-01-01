@@ -36,6 +36,7 @@ function bindings(overrides = {}) {
     COUNTS: { writeDataPoint: (point) => seen.points.push(point) },
     COUNT_LIMIT: limit(seen.senders),
     COUNT_ALL_LIMIT: limit(seen.all),
+    IS_PREVIEW: 'yes',
     ...overrides,
   };
   return { env, seen };
@@ -71,6 +72,12 @@ test('an app’s note is one row, its columns by place, and answered 204 with no
       doubles: [3, 1, 7, 2, 5, 4, 2, 6, 0, 1],
     },
   ]);
+});
+
+test('a stale map and the week’s first day are columns apart', async () => {
+  const { env, seen } = bindings();
+  await send(request({ ...ANDROID_NOTE, isStale: true, isWeekFirst: false }), env);
+  assert.deepEqual(seen.points[0].doubles.slice(-2), [1, 0]);
 });
 
 test('a website’s note, sent as a beacon’s text, leaves what it doesn’t send empty or 0', async () => {
@@ -139,6 +146,16 @@ test('production while its switch is off, the old address, an unknown host and a
   assert.deepEqual(seen, { points: [], senders: [], all: [] });
 });
 
+test('a production version’s own address looks like a Preview’s, and keeps nothing', async () => {
+  for (const IS_PREVIEW of [undefined, '']) {
+    const { env, seen } = bindings({ IS_PREVIEW });
+    for (const host of ['1a2b3c4d-para.para-ph-info.workers.dev', STAGING]) {
+      assert.equal((await send(request(ANDROID_NOTE, { host }), env)).status, 204, host);
+    }
+    assert.deepEqual(seen, { points: [], senders: [], all: [] });
+  }
+});
+
 test('switched on, production keeps para.ph’s notes and no other address’s', async () => {
   const points = [];
   const deps = {
@@ -167,18 +184,28 @@ test('another type is 415 and another site’s page 403, before a limit is asked
   for (const from of ['cross-site', 'same-site', 'none']) {
     assert.equal(await status({ 'sec-fetch-site': from }), 403, from);
   }
-  assert.deepEqual(seen.senders, []);
-  assert.deepEqual(seen.points, []);
+  const bot = { 'user-agent': 'Googlebot/2.1' };
+  assert.equal(await status({ ...bot, 'content-type': 'image/gif' }), 415);
+  assert.equal(await status({ ...bot, 'sec-fetch-site': 'cross-site' }), 403);
+  assert.deepEqual(seen, { points: [], senders: [], all: [] });
 });
 
-test('over either limit: 429, and nothing is written', async () => {
+test('over either limit: 429 whatever the body, and nothing is written', async () => {
   for (const name of ['COUNT_LIMIT', 'COUNT_ALL_LIMIT']) {
     const { env, seen } = bindings({ [name]: refused });
-    const response = await send(request(ANDROID_NOTE), env);
-    assert.equal(response.status, 429, name);
-    assert.equal(response.headers.get('retry-after'), '60');
+    for (const body of [ANDROID_NOTE, '{not json', ' '.repeat(MAX_COUNTS_BYTES + 1)]) {
+      const response = await send(request(body), env);
+      assert.equal(response.status, 429, name);
+      assert.equal(response.headers.get('retry-after'), '60');
+    }
     assert.deepEqual(seen.points, []);
   }
+});
+
+test('a sender over their own limit uses up none of everyone’s', async () => {
+  const { env, seen } = bindings({ COUNT_LIMIT: refused });
+  await send(request(ANDROID_NOTE), env);
+  assert.deepEqual(seen.all, []);
 });
 
 test('1 KB is read, and a byte more is 413', async () => {
@@ -273,6 +300,8 @@ test('wrangler.jsonc: Previews write counts to a dataset of their own, under the
   assert.equal(dataset(config), 'para_counts');
   assert.equal(dataset(config.previews), 'para_counts_preview');
   const limitOf = ({ ratelimits }, name) => ratelimits.find((limit) => limit.name === name).simple;
+  assert.equal(config.previews.vars.IS_PREVIEW, 'yes');
+  assert.equal(config.vars?.IS_PREVIEW, undefined);
   for (const each of [config, config.previews]) {
     assert.deepEqual(limitOf(each, 'COUNT_LIMIT'), { limit: 30, period: 60 });
     assert.deepEqual(limitOf(each, 'COUNT_ALL_LIMIT'), { limit: 600, period: 60 });

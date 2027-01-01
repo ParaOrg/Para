@@ -1,9 +1,9 @@
 # para (the site's Worker)
 
 The Worker that serves the site, `para` (`wrangler.jsonc` at the repo root). Every address runs this script
-first (`"run_worker_first": true`) and is served from `dist/` as before, but for what follows. It answers two
-addresses, `/api/report`, a commuter's route report, and `/api/errors`, the pages' anonymous error reports,
-redirects `/app` and everything under it to the map
+first (`"run_worker_first": true`) and is served from `dist/` as before, but for what follows. It answers three
+addresses, `/api/report`, a commuter's route report, `/api/errors`, the pages' anonymous error reports, and
+`/api/counts`, the apps' and the public map's anonymous usage counts, redirects `/app` and everything under it to the map
 (302): the download page that was there is gone, and old links and the posters' QR codes still land
 somewhere. It serves the published signboards (below). On the production site it shows Coming soon
 and on the old address it sends pages to `para.ph` (below). Its record and ADR are in open draft
@@ -232,6 +232,10 @@ from `sendBeacon`, as text, checked in this order:
    | `staging-para.para-ph-info.workers.dev` | `staging` |
    | any other `<name>-para.para-ph-info.workers.dev` | `preview` |
    | `para.para-ph-info.workers.dev`, the old address, a local server, any other name | none, whatever the switch says: the stop below can't cover them |
+
+   Each production version has an address that looks like a Preview's (`<version>-para.para-ph-info.workers.dev`)
+   but writes to production's dataset. So `staging` and `preview` are kept only where `IS_PREVIEW` is set, which
+   `wrangler.jsonc` does under `previews` alone, and a production version's own address keeps nothing.
 
 3. **Type:** `text/plain` or `application/json`, or 415.
 4. **Same site:** a `Sec-Fetch-Site` other than `same-origin` is 403. No header is let through: the apps send none.
