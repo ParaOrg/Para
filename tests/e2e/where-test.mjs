@@ -1458,14 +1458,12 @@ if (!onLine) {
     await page.keyboard.press('Enter');
     // The sheet at its new height, and the camera after it.
     await cardsSettled(page);
+    await until(async () => (await centred(page, p)) < 4, 3000);
     const now = await camera(page);
     const is = await onScreen(page, p);
     check(
-      'a card set to another height while the camera follows: it stays on the commuter, at its zoom',
-      Math.abs(now.zoom - following.zoom) < 0.05 &&
-        Math.abs(is.x - is.w / 2) < 4 &&
-        is.y > 0 &&
-        is.y < is.h,
+      'a card set to another height while the camera follows: the commuter in the middle above it, at its zoom',
+      Math.abs(now.zoom - following.zoom) < 0.05 && (await centred(page, p)) < 4,
       `zoom ${following.zoom.toFixed(2)} → ${now.zoom.toFixed(2)}, the commuter at ${is.x.toFixed(0)},${is.y.toFixed(0)} (was ${was.x.toFixed(0)},${was.y.toFixed(0)})`,
     );
   }
@@ -2227,7 +2225,146 @@ check(
     Math.abs(cam8.zoom - opening8) < 0.05,
   `${await where8.getAttribute('data-mode')}; ${(await centred(page8, P0)).toFixed(1)} px off, zoom ${cam8.zoom.toFixed(2)} for ${opening8.toFixed(2)}`,
 );
+
+// ---------------------------------------------------------- the map follows the sheet
+// The sheet dragged, thrown and settling: the commuter, and once the map is moved the ghost and the
+// point under it, in the middle of the map in sight at every frame (sheet-follow.ts).
+/**
+ * Runs `act` on the sheet and measures each frame as drawn, until the sheet and the map rest: how
+ * far `at` (or the ghost) was from the middle of the map above the sheet, at most and at the end,
+ * and how many places the map stood in.
+ */
+const offWhile = async (page, at, act) => {
+  await page.evaluate((point) => {
+    const map = window.__map;
+    const frames = [];
+    const seen = { isOn: true, frames };
+    window.__sheetFrames = seen;
+    const { port1, port2 } = new window.MessageChannel();
+    // After the frame's own callbacks, so the sheet and the map are both as it shows them.
+    port1.onmessage = () => {
+      const sheet = document.querySelector('[data-snap]:not([hidden])').getBoundingClientRect();
+      const top = map.getContainer().getBoundingClientRect().top;
+      const ghost = document
+        .querySelector('[data-testid="middle-in-sight-dot"]')
+        .getBoundingClientRect();
+      const middle = (sheet.top - top) / 2;
+      frames.push({
+        middle,
+        point: map.project(point).y - middle,
+        ghost: ghost.height > 0 ? ghost.top + ghost.height / 2 - top - middle : null,
+        y: Math.round(map.project(point).y),
+      });
+      if (seen.isOn) requestAnimationFrame(() => port2.postMessage(0));
+    };
+    port2.postMessage(0);
+  }, at);
+  await act();
+  await cardsSettled(page);
+  await mapIdle(page);
+  return page.evaluate(() => {
+    const { frames } = window.__sheetFrames;
+    window.__sheetFrames.isOn = false;
+    const last = frames.at(-1);
+    const most = (values) => Math.max(0, ...values.filter((v) => v !== null).map(Math.abs));
+    return {
+      most: most(frames.map((f) => f.point)),
+      end: Math.abs(last.point),
+      ghostMost: most(frames.map((f) => f.ghost)),
+      hasGhost: last.ghost !== null,
+      middle: last.middle,
+      places: [...new Set(frames.map((f) => f.y))],
+    };
+  });
+};
+/** A finger on the sheet's top, moved `dy` px in `steps` and lifted, held first unless thrown. */
+const dragSheet = async (page, dy, { steps = 20, isThrown = false } = {}) => {
+  const cdp = await page.context().newCDPSession(page);
+  const top = await page.evaluate(
+    () => document.querySelector('[data-snap]:not([hidden])').getBoundingClientRect().top,
+  );
+  const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const from = { x: 195, y: top + 12 };
+  await touch('touchStart', [from]);
+  for (let i = 1; i <= steps; i++) {
+    await touch('touchMove', [{ x: from.x, y: from.y + (dy * i) / steps }]);
+    await page.waitForTimeout(16);
+  }
+  if (!isThrown) await page.waitForTimeout(150);
+  await touch('touchEnd', []);
+};
+const fixPoint = [P0.longitude, P0.latitude];
+/** A frame's worth of a fast finger: what a busy runner may draw the map behind the sheet by. */
+const FRAME_PX = 30;
+const told = (off) =>
+  `at most ${off.most.toFixed(1)} px off, ${off.end.toFixed(1)} at rest, the middle at ${off.middle.toFixed(0)}, ${off.places.length} places`;
+const up8 = await offWhile(page8, fixPoint, () => dragSheet(page8, -500));
+check(
+  'the sheet dragged to its highest with the camera following: the commuter in the middle of the strip left, all the way',
+  up8.most < FRAME_PX && up8.end < 2 && up8.middle < 30 && up8.places.length > 5,
+  told(up8),
+);
+const down8 = await offWhile(page8, fixPoint, () => dragSheet(page8, 300));
+check(
+  '  and down again: still there, the camera still following',
+  down8.most < FRAME_PX &&
+    down8.end < 2 &&
+    (await where8.getAttribute('data-mode')) === 'TrackedLocation',
+  `${told(down8)}, ${await where8.getAttribute('data-mode')}`,
+);
+const thrown8 = await offWhile(page8, fixPoint, () =>
+  dragSheet(page8, 120, { steps: 5, isThrown: true }),
+);
+check(
+  '  thrown: there through the throw and the settle',
+  thrown8.most < FRAME_PX && thrown8.end < 2 && thrown8.places.length > 3,
+  told(thrown8),
+);
+// The map moved off the commuter: the point left in the middle is kept there, the ghost on it.
+const cdp8 = await page8.context().newCDPSession(page8);
+const pan8 = (type, touchPoints) => cdp8.send('Input.dispatchTouchEvent', { type, touchPoints });
+await pan8('touchStart', [{ x: 250, y: 100 }]);
+for (let i = 1; i <= 10; i++) {
+  await pan8('touchMove', [{ x: 250 - 8 * i, y: 100 + 4 * i }]);
+  await page8.waitForTimeout(16);
+}
+await page8.waitForTimeout(200);
+await pan8('touchEnd', []);
+await mapIdle(page8);
+await page8.waitForTimeout(800);
+const middle8 = await page8.evaluate(() => {
+  const sheet = document.querySelector('[data-snap]:not([hidden])').getBoundingClientRect();
+  return window.__map.unproject([195, sheet.top / 2]).toArray();
+});
+const moved8 = await offWhile(page8, middle8, () => dragSheet(page8, -150));
+check(
+  '  the map moved off them first: the point in the middle stays there, and the ghost on it',
+  moved8.most < FRAME_PX && moved8.end < 2 && moved8.hasGhost && moved8.ghostMost < FRAME_PX,
+  `${told(moved8)}; the ghost at most ${moved8.ghostMost.toFixed(1)}; ${await where8.getAttribute('data-mode')}`,
+);
 await ctx8.close();
+
+// Asked for less motion: the same end, in one move as the sheet rests.
+const ctxLess = await b.newContext({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  geolocation: { ...P0, accuracy: 30 },
+  permissions: ['geolocation'],
+  reducedMotion: 'reduce',
+});
+const pageLess = await ctxLess.newPage();
+await stubTiles(pageLess);
+await open(pageLess);
+await until(async () => (await centred(pageLess, P0)) < 4, 8000);
+await mapIdle(pageLess);
+const less = await offWhile(pageLess, fixPoint, () => dragSheet(pageLess, -200));
+check(
+  '  less motion asked for: the map moves once, as the sheet rests, to the same place',
+  less.end < 2 && less.places.length === 2,
+  `${less.end.toFixed(1)} px off at rest, at ${less.places.join(', ')} down the map`,
+);
+await ctxLess.close();
 
 // ---------------------------------------------------------- a walk along real streets
 // Where the basemap is the real one (a live run): at Quiapo Church, whose streets the street walk's

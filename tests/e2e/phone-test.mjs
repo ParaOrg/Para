@@ -873,6 +873,37 @@ const shownOf = (sheet) =>
     const unslid = (el.offsetParent?.getBoundingClientRect().top ?? 0) + el.offsetTop;
     return Math.round(el.offsetHeight - (el.getBoundingClientRect().top - unslid));
   });
+/** How far down the map the middle of what shows above the sheet is, in px. */
+const middleAboveSheet = () =>
+  page.evaluate(() => {
+    const sheet = document.querySelector('[data-snap]:not([hidden])').getBoundingClientRect();
+    return (sheet.top - window.__map.getContainer().getBoundingClientRect().top) / 2;
+  });
+/** The point in the middle of the map above the sheet, once the map is still. */
+const pointInMiddle = async () => {
+  await page
+    .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
+    .catch(() => {});
+  const y = await middleAboveSheet();
+  return page.evaluate((middleY) => {
+    const { clientWidth } = window.__map.getContainer();
+    return window.__map.unproject([clientWidth / 2, middleY]).toArray();
+  }, y);
+};
+/** How far `point` is from there now, in px: 0 while the map goes with the sheet (sheet-follow.ts). */
+const offMiddle = async (point) => {
+  await page
+    .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
+    .catch(() => {});
+  const y = await middleAboveSheet();
+  return page.evaluate(
+    ([at, middleY]) => {
+      const { x, y: down } = window.__map.project(at);
+      return Math.hypot(x - window.__map.getContainer().clientWidth / 2, down - middleY);
+    },
+    [point, y],
+  );
+};
 /** Whether two readings of camNow are one camera. */
 const sameCamera = (a, b) =>
   Math.abs(a.zoom - b.zoom) < 0.01 &&
@@ -5321,7 +5352,7 @@ if (runsPart(3)) {
     // does not report the next three as broken too. A start that cannot be
     // reached is itself a failure: the drag after it would prove nothing.
     const readyUp = await restore('low');
-    const camBeforeDrag = await camNow();
+    const middleBeforeDrag = await pointInMiddle();
     // The finger's first DRAG_PX (24 px) only takes hold: the sheet follows from there, no jump.
     const up = await dragHandle((await dragTo('low', 'half')) - 24);
     const leftAt = await shownNow();
@@ -5332,15 +5363,12 @@ if (runsPart(3)) {
       upRests,
       `${readyUp ? '' : 'could not get to Low first; '}${up.how}; data-snap=${await sheetState()}, ${leftAt} px shown for ${want}${upRests ? '' : `; ${await sheetDiag()}`}`,
     );
-    // A drag of the sheet moves the sheet alone: the camera stays where the commuter left it.
-    await page
-      .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 })
-      .catch(() => {});
-    const camAfterDrag = await camNow();
+    // The map goes with the sheet: what was in the middle of the map in sight still is.
+    const driftAfterDrag = await offMiddle(middleBeforeDrag);
     check(
-      '  and the camera stays where it was',
-      upRests && sameCamera(camBeforeDrag, camAfterDrag),
-      JSON.stringify({ camBeforeDrag, camAfterDrag }),
+      '  and the map goes with it: what was in the middle of the map in sight still is',
+      upRests && driftAfterDrag < 2,
+      `${driftAfterDrag.toFixed(1)} px off`,
     );
 
     const readyDown = await restore('half');
@@ -5931,17 +5959,21 @@ if (runsPart(1)) {
       await page.setViewportSize({ width: 390, height: 844 });
       await cardsSettled(page);
 
-      // The sheet at another height leaves the camera where it is: the camera is the
-      // commuter's until they ask, by the Overview button.
-      const toFull = await handleTo('full');
-      const camAtFull = await camNow();
+      // The sheet at another height takes the map with it: what is in the middle of the map in sight
+      // stays there, in the strip above full height too, and back at Low the map is where it was.
+      const toLowFirst = await handleTo('low');
+      const middleAtLow = await pointInMiddle();
+      const camAtLowFirst = await camNow();
+      const toFull = toLowFirst && (await handleTo('full'));
+      const driftAtFull = await offMiddle(middleAtLow);
       const toLow = toFull && (await handleTo('low'));
+      const driftAtLow = await offMiddle(middleAtLow);
       const camAtLow = await camNow();
       check(
-        '  the sheet up to full height, then Low: the camera stays where it was',
-        toLow && sameCamera(camAfterOpen, camAtFull) && sameCamera(camAfterOpen, camAtLow),
+        '  the sheet up to full height, then Low: the map goes with it and comes back',
+        toLow && driftAtFull < 2 && driftAtLow < 2 && camAtLow.zoom === camAtLowFirst.zoom,
         toLow
-          ? JSON.stringify({ camAfterOpen, camAtFull, camAtLow })
+          ? `${driftAtFull.toFixed(1)} px off at full height, ${driftAtLow.toFixed(1)} back at Low`
           : `the handle would not step there: data-snap=${await sheetState()}`,
       );
       // The sheet stepped and the screen resized (the small phone above, and back): nothing has
@@ -5962,6 +5994,20 @@ if (runsPart(1)) {
         pressed && fitted.inside && !(await overview.isVisible()),
         JSON.stringify(fitted),
       );
+      // The sheet raised a third: the route is fitted again above it, still at the overview.
+      const lowTop = await sheetTop();
+      await buttonTap(handle(), async () => (await sheetTop()) !== lowTop);
+      await cardsSettled(page);
+      await page
+        .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
+        .catch(() => {});
+      const refitted = await framedAboveCard(r.bbox);
+      check(
+        '  the sheet raised a third: the whole route still above it, smaller, and no button',
+        refitted.inside && refitted.zoom < fitted.zoom && !(await overview.isVisible()),
+        JSON.stringify({ fitted, refitted }),
+      );
+      await handleTo('low');
       // A finger's pan takes the camera off the overview: the button again.
       await fingerPan(195, 300, -90, -60);
       check(

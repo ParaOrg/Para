@@ -1,9 +1,10 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import { SHEET_MOVED, sheetLastMoved } from '@/shared/ui/sheet-moved';
+import { SHEET_MOVED, sheetLastPlaced } from '@/shared/ui/sheet-moved';
 import type { LngLat } from '@/shared/utils/geo';
 import { prefersReducedMotion } from '@/shared/utils/motion';
 
+import { paddingOf } from './camera-padding';
 import { lookAtCommuter, lookAtTrip } from './camera-subject';
 import { cameraAbove, cameraNow, coveredBy, moveToSheet } from './sheet-camera';
 import { cameraGap, leftToCatchUp, withGap, type SheetCamera } from './sheet-follow-camera';
@@ -26,10 +27,10 @@ export function followSheet(map: MapLibreMap): void {
   const host = container.closest<HTMLElement>('[data-dock-host]');
   if (!host) return;
   container.dataset.followsSheet = '';
-  let sheet = sheetLastMoved(host);
+  let placed = sheetLastPlaced(host);
   // The height of sheet the camera stands clear of: the sheet's own, once caught up with it.
-  let above = sheet ? coveredBy(sheet, container) : 0;
-  let hasRested = sheet !== null;
+  let above = placed ? coveredBy(placed.sheet, container) : 0;
+  let hasRested = placed !== null;
   let isHandOn = false;
   let isFlying = false;
   // The point kept in the middle, through one move of the sheet after another.
@@ -56,12 +57,14 @@ export function followSheet(map: MapLibreMap): void {
 
   function step() {
     frame = 0;
-    if (!sheet?.isConnected || sheet.hidden) {
+    if (!placed?.sheet.isConnected || placed.sheet.hidden) {
       catchUp = null;
       return;
     }
+    // The screen has turned and MapLibre has yet to hear of it: its 'resize' brings this back.
+    if (map.getCanvas().clientHeight !== container.clientHeight) return;
+    const { sheet, isHeld } = placed;
     const covered = coveredBy(sheet, container);
-    const isHeld = host?.hasAttribute('data-dock-dragging') ?? false;
     const isGliding = sheet.getAnimations().length > 0;
     const isAtRest = !isHeld && !isGliding;
     const isOwnMove = (hasRested || isHeld) && !isHandOn;
@@ -80,9 +83,9 @@ export function followSheet(map: MapLibreMap): void {
   }
 
   const handleSheetMoved = () => {
-    const moved = sheetLastMoved(host);
-    if (moved !== sheet) {
-      sheet = moved;
+    const was = placed?.sheet;
+    placed = sheetLastPlaced(host);
+    if (placed?.sheet !== was) {
       hasRested = false;
       catchUp = null;
     }
@@ -108,9 +111,10 @@ export function followSheet(map: MapLibreMap): void {
     isFlying = false;
     look();
   };
-  // A map the sheet has not moved yet keeps its own middle as the screen turns.
+  // The sheet settles at its place on the screen as it is now: a map it has not moved yet stays.
   const handleResize = () => {
-    if (sheet && map.getPadding().bottom === 0) above = coveredBy(sheet, container);
+    if (paddingOf(map).bottom === 0) hasRested = false;
+    look();
   };
 
   host.addEventListener(SHEET_MOVED, handleSheetMoved);

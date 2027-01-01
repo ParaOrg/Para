@@ -238,7 +238,7 @@ export function BottomSheet({
     if (!isMove) host.style.setProperty('--dock-y', y);
     for (const follower of host.querySelectorAll<HTMLElement>('[data-dock-follower]'))
       follower.style.setProperty('--dock-y', y);
-    tellSheetMoved(host, sheet);
+    tellSheetMoved(host, { sheet, isHeld: isMove });
   }
 
   // Shown in another sheet's place, it glides in from where that one stood: before the rest below.

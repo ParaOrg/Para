@@ -27,5 +27,5 @@ export function place(
     if (foot === null) el.style.removeProperty('--dock-foot');
     else el.style.setProperty('--dock-foot', foot);
   }
-  tellSheetMoved(host, cards);
+  tellSheetMoved(host, { sheet: cards, isHeld: isMove });
 }
