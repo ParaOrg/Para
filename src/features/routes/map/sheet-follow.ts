@@ -109,7 +109,6 @@ export function followSheet(map: MapLibreMap): void {
     }
     look();
   };
-  /** The camera is someone else's from here: what it was kept on, and a card's map, let go of. */
   const letGo = () => {
     catchUp = null;
     closed = null;
