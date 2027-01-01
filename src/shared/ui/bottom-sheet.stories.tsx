@@ -257,20 +257,17 @@ export const FlickRaisesIntoList: Story = {
     const row = canvas.getByText('Hintuan 1');
     const list = canvas.getByRole('list').parentElement;
     const { left, top } = row.getBoundingClientRect();
-    const at = (y: number) => ({
-      pointerId: 7,
-      button: 0,
-      clientX: left + 20,
-      clientY: y,
-      bubbles: true,
-    });
-    row.dispatchEvent(new PointerEvent('pointerdown', at(top)));
-    // A move a frame: its speed is read from the moves' own times.
-    for (let moved = 40; moved <= 240; moved += 40) {
-      await new Promise(requestAnimationFrame);
-      window.dispatchEvent(new PointerEvent('pointermove', at(top - moved)));
-    }
-    window.dispatchEvent(new PointerEvent('pointerup', at(top - 240)));
+    const from = performance.now();
+    // 2.5 px/ms by the events' own times, however slowly they are sent.
+    const send = (target: EventTarget, type: string, moved: number) => {
+      const place = { clientX: left + 20, clientY: top - moved };
+      const event = new PointerEvent(type, { pointerId: 7, button: 0, bubbles: true, ...place });
+      Object.defineProperty(event, 'timeStamp', { value: from + moved / 2.5 });
+      target.dispatchEvent(event);
+    };
+    send(row, 'pointerdown', 0);
+    for (let moved = 40; moved <= 240; moved += 40) send(window, 'pointermove', moved);
+    send(window, 'pointerup', 240);
     await waitFor(() => expect(sheet).toHaveAttribute('data-snap', 'full'));
     await waitFor(() => expect(list?.scrollTop).toBeGreaterThan(20), { timeout: 3000 });
   },

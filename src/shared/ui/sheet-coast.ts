@@ -89,10 +89,11 @@ function easeBetween(from: number, to: number, px: number, ms: number): string {
  * Where a sheet let go rests, with its momentum. Flicked up (CARRY_SPEED), or thrown past full, it
  * goes on to full as the top of one long surface: at the finger's speed all the way where the list
  * has room below (`listRoom` px) for the whole of its coast, which goes on from there at that
- * speed; the less room, the slower both arrive, to a soft stop at full where there is none. Slower, or down, it coasts on from where the finger lifted (`shown`, px on
- * screen), slowing on COAST_EASE, and rests where it stops, never below Low, with no bounce; Low's
- * magnet catches it there. A fast flick down begun at Low closes it (`from`, px on screen as the
- * drag began), and a sheet let go below half of Low still closes, as snapFor rules.
+ * speed; the less room, the slower both arrive, to a soft stop at full where there is none.
+ * Slower, or down, it coasts on from where the finger lifted (`shown`, px on screen), slowing on
+ * COAST_EASE, and rests where it stops, never below Low, with no bounce; Low's magnet catches it
+ * there. A fast flick down begun at Low closes it (`from`, px on screen as the drag began), and a
+ * sheet let go below half of Low still closes, as snapFor rules.
  */
 export function glideTo(
   shown: number,

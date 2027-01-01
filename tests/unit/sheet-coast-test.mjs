@@ -249,6 +249,13 @@ test('a swipe whose list is at its top as the finger lifts hands on the same', (
   scrolls(0, 28, 0);
   fling.lifted(36);
   near(speeds[0], 2, 0.1);
+  // Held still there before it lifts, the finger placed the list.
+  const held = listAt(60);
+  held.fling.touched(0);
+  held.fling.moved(40);
+  held.scrolls(0, 28, 0);
+  held.fling.lifted(130);
+  assert.deepEqual(held.speeds, []);
 });
 
 test('the keyboard, a wheel, a tap or a scroll after the fling is over moves no sheet', () => {

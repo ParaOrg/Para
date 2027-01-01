@@ -6,6 +6,9 @@ const RECENT_MS = 100;
 /** Still this long, a fling is over: what scrolls the list after it is something else's. */
 const OVER_MS = 300;
 
+/** A finger still this long before it lifts placed the list, as it places a sheet (follow). */
+const PLACED_MS = 80;
+
 interface ListFling {
   /** A finger came down on the list: its own fling, if it makes one, is the next. */
   touched: (now: number) => void;
@@ -36,18 +39,18 @@ export function followFling(
     isLifted = false;
   };
   /** At the top: the speed is the list's on its way there, its last step cut short by the end. */
-  const arrive = (now: number) => {
+  const arrive = (now: number, stillMs: number) => {
     const last = places.findLast((p) => p.top > 0);
     const first = last && places.find((p) => p.top > 0 && last.t - p.t <= RECENT_MS);
     forget();
-    if (!first || !last || now - last.t > OVER_MS) return;
+    if (!first || !last || now - last.t > stillMs) return;
     const end = last === first ? { top: 0, t: now } : last;
     if (end.t > first.t) onTop((first.top - end.top) / (end.t - first.t));
   };
   const scrolled = (e: Event) => {
     const last = places.at(-1);
     if (isLifted && last && e.timeStamp - last.t > OVER_MS) forget();
-    else if (isLifted && body.scrollTop <= 0) arrive(e.timeStamp);
+    else if (isLifted && body.scrollTop <= 0) arrive(e.timeStamp, OVER_MS);
     else places = [...places.slice(-9), { top: body.scrollTop, t: e.timeStamp }];
   };
   body.addEventListener('scroll', scrolled, { signal, passive: true });
@@ -64,7 +67,7 @@ export function followFling(
     lifted: (now) => {
       if (!isSwiped) return;
       isLifted = true;
-      if (body.scrollTop <= 0) arrive(now);
+      if (body.scrollTop <= 0) arrive(now, PLACED_MS);
     },
   };
 }

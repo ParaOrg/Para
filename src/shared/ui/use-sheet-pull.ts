@@ -85,7 +85,8 @@ export function useSheetPull({
     };
     const move = (e: TouchEvent) => {
       // Caught on its way to full, the sheet has the finger: not the browser's to scroll with.
-      if (now.current.isDragged() && e.cancelable) e.preventDefault();
+      const isCaught = now.current.isDragged() && now.current.snap === 'full';
+      if (isCaught && e.cancelable) e.preventDefault();
       if (!pull) return;
       const y = e.touches[0].clientY;
       if (!pull.track) {
