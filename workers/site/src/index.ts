@@ -1,4 +1,5 @@
 import { servePage } from './coming-soon';
+import { keptCountChannel } from './count-channel';
 import type { CountPoint } from './count-point';
 import { countsTaken, handleCounts } from './counts';
 import type { ErrorPoint } from './error-point';
@@ -9,8 +10,7 @@ import { handleSignboard, SIGNBOARDS_PATH } from './signboards';
 import type { BoardBucket } from './signboards';
 import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
-import { countChannelOf, reportChannelOf } from '../../../src/shared/config/report-channel';
-import type { ReportChannel } from '../../../src/shared/config/report-channel';
+import { reportChannelOf } from '../../../src/shared/config/report-channel';
 import { callerKey, isOverLimit, tooManyRequests } from '../../tiles/src/rate-limit';
 import type { RateLimit } from '../../tiles/src/rate-limit';
 
@@ -98,21 +98,11 @@ async function answerErrorReports(request: Request, env: Env): Promise<Response>
   });
 }
 
-/**
- * Each production version also has an address of its own, `<version>-para…workers.dev`, which looks
- * like a Preview's but writes to production's dataset. So a channel other than production's is kept
- * only where the Previews' own settings say it is one.
- */
-function usageChannelOf(hostname: string, env: Env): ReportChannel | null {
-  const channel = countChannelOf(hostname);
-  return channel === 'production' || env.IS_PREVIEW === 'yes' ? channel : null;
-}
-
 async function answerUsageCounts(request: Request, env: Env): Promise<Response> {
   const { COUNTS: dataset, COUNT_LIMIT: senderLimit, COUNT_ALL_LIMIT: allLimit } = env;
   if (!dataset || !senderLimit || !allLimit) return countsTaken();
   return handleCounts(request, {
-    channelOf: (hostname) => usageChannelOf(hostname, env),
+    channelOf: (hostname) => keptCountChannel(hostname, env.IS_PREVIEW === 'yes'),
     isAllowed: async () => (await senderLimit.limit({ key: callerKey(request) })).success,
     isAllAllowed: async () => (await allLimit.limit({ key: 'all' })).success,
     now: Date.now,

@@ -234,7 +234,7 @@ from `sendBeacon`, as text, checked in this order:
    | `para.para-ph-info.workers.dev`, the old address, a local server, any other name | none, whatever the switch says: the stop below can't cover them |
 
    Each production version has an address that looks like a Preview's (`<version>-para.para-ph-info.workers.dev`)
-   but writes to production's dataset. So `staging` and `preview` are kept only where `IS_PREVIEW` is set, which
+   but writes to production's dataset. So `staging` and `preview` are kept only where `IS_PREVIEW` is set (`src/count-channel.ts`), which
    `wrangler.jsonc` does under `previews` alone, and a production version's own address keeps nothing.
 
 3. **Type:** `text/plain` or `application/json`, or 415.

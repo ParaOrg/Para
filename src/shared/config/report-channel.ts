@@ -45,7 +45,7 @@ export function reportChannelOf(hostname: string): ReportChannel | null {
 }
 
 /**
- * The channel a usage note sent to `hostname` is kept under, or null where none is. A test passes
+ * The channel a usage note sent to `hostname` belongs to, or null where it has none. A test passes
  * `productionChannel` to see the switch on; nothing else does.
  */
 export function countChannelOf(

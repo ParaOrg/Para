@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 
-import { countChannelOf } from '../../src/shared/config/report-channel.ts';
+import { keptCountChannel } from '../../workers/site/src/count-channel.ts';
 import { handleCounts, MAX_COUNTS_BYTES } from '../../workers/site/src/counts.ts';
 import site from '../../workers/site/src/index.ts';
 
@@ -128,20 +128,27 @@ test('only a POST is taken', async () => {
   assert.deepEqual(seen.senders, []);
 });
 
-test('production while its switch is off, the old address, an unknown host and a bot: 204, nothing kept', async () => {
-  const { env, seen } = bindings();
+test('production while its switch is off, the old address, an unknown host: 204, nothing kept', async () => {
+  const { env, seen } = bindings({ IS_PREVIEW: undefined });
   const asked = [
     { host: 'para.ph' },
     { host: 'para.para-ph-info.workers.dev' },
     { host: 'www.para-commute.org' },
     { host: 'localhost' },
     { host: 'para.ph.example.com' },
-    { headers: { 'user-agent': 'Googlebot/2.1' } },
-    { headers: { 'user-agent': '' } },
   ];
   for (const options of asked) {
     const response = await send(request(ANDROID_NOTE, options), env);
     assert.equal(response.status, 204, JSON.stringify(options));
+  }
+  assert.deepEqual(seen, { points: [], senders: [], all: [] });
+});
+
+test('a bot is answered 204, and nothing is kept', async () => {
+  const { env, seen } = bindings();
+  for (const userAgent of ['Googlebot/2.1', '']) {
+    const headers = { 'user-agent': userAgent };
+    assert.equal((await send(request(ANDROID_NOTE, { headers }), env)).status, 204, userAgent);
   }
   assert.deepEqual(seen, { points: [], senders: [], all: [] });
 });
@@ -159,13 +166,19 @@ test('a production version’s own address looks like a Preview’s, and keeps n
 test('switched on, production keeps para.ph’s notes and no other address’s', async () => {
   const points = [];
   const deps = {
-    channelOf: (hostname) => countChannelOf(hostname, 'production'),
+    channelOf: (hostname) => keptCountChannel(hostname, false, 'production'),
     isAllowed: async () => true,
     isAllAllowed: async () => true,
     now: () => NOON,
     write: (point) => points.push(point),
   };
-  for (const host of ['para.para-ph-info.workers.dev', 'www.para.ph', 'www.para-commute.org']) {
+  for (const host of [
+    'para.para-ph-info.workers.dev',
+    '1a2b3c4d-para.para-ph-info.workers.dev',
+    STAGING,
+    'www.para.ph',
+    'www.para-commute.org',
+  ]) {
     assert.equal((await handleCounts(request(ANDROID_NOTE, { host }), deps)).status, 204, host);
     assert.deepEqual(points, [], host);
   }
