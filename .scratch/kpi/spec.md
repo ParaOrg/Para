@@ -1,0 +1,375 @@
+# Usage counts: knowing whether Para helps
+
+Status: **a plan, waiting for the owner's approval.** Nothing is built. Written 2027-01-01.
+
+The owner's choices so far: measure the commuter's KPIs without PostHog or any third party, the way error reports work ([ADR 0020](../../docs/adr/0020-pages-send-anonymous-error-reports.md)), kept three months, with no phone ID, no location, nothing typed and no IP address kept; and don't rebuild what Play Console gives. The proposed record is [ADR 0024](../../docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md).
+
+"The app" below is the Android app, `Roviicc/Para-mobile`, read at commit `7a444cf`. Paths marked *(app)* are in that repository.
+
+## In short
+
+- **One question matters most:** how many trips are looked up each week. Eight more numbers say why it moves.
+- The app adds up a day on the phone, and sends one note the next day. The website sends its counts as the page is left.
+- The notes go to Para's own Worker, `POST /api/counts`, and are kept three months.
+- The owner reads a digest once a week, as a GitHub issue.
+- **Recommended: yes for the website too,** with fewer counts and nothing stored on the phone but the switch's "off". The website is where commuters will be until the app is on Play, and after. Without it the main number would leave out most of Para's use.
+
+## The KPIs
+
+**Words used here.**
+
+- **A day** is a day in Manila. **A week** is Monday to Sunday, as in the error digest (`scripts/watch/error-digest.mjs`).
+- **An open**: the app comes to the front after a fresh start, or after 30 minutes or more away. Shorter trips out of it are the same open. On the website, an open is one loading of the page.
+- **A phone-day**: one phone, one day it was opened. Each of the app's notes is one.
+- **Sum** means over production's notes for the week's days. Analytics Engine keeps a sample when notes come very fast, so every sum is weighted by `_sample_interval`, as the error digest's are.
+
+### 1. Trips looked up per week (the north star)
+
+- **Definition:** a *trip* (the glossary's word: a direction opened as a card) whose card has been on the screen for 2 seconds.
+  - The 2 seconds start when the trip's own content is drawn, not at the tap, so a slow phone isn't counted for waiting at "Opening the route…". They stop while the app is out of sight.
+  - Vice Versa doesn't count again: it is the same route turned round. Another route opened from the card does.
+  - A trip put back by Android, or redrawn because the phone was turned, doesn't count. Opening the same trip again later does: remembering which trips were seen would mean keeping a list of routes on the phone.
+  - At most 20 a day from one phone, and 20 from one visit.
+- **Source:** the app's and the website's notes, `trips`.
+- **Formula:** sum of `trips`. Shown for the app, the website and both.
+- **Decides:** whether Para is growing in use, and whether a release helped or hurt. It is the number to look at first.
+
+**Why 2 seconds.** The card says its answer at the top: from, to, distance, time and fare. Two seconds is about enough to read that, and longer than it takes to see that a wrong line was tapped and press Back. At 0 every slip of the finger on a crowded map counts. At 5, a commuter who only wanted the fare and left is lost, and that is a success. This is a judgement, not a measurement, so the note also counts trips closed sooner (`tripsShort`). After four weeks: if under 10% are closed early, the threshold hardly matters and stays. If over 30% are, people are opening the wrong trips, and that is a design problem to look at before the threshold is touched.
+
+### 2. First-use success
+
+- **Definition:** of the phones that opened the app for the first time, the share that reached a route card or a trip that same day. A route card counts once a list with at least one route (routes near, routes here, or a hintuan's card) has been up for 2 seconds.
+- **Source:** the app's notes, `firstDay`: `trip`, `routes` (a route card but no trip) or `none`. It is there on a phone's first day only.
+- **Formula:** (`trip` + `routes`) ÷ all with a `firstDay`. The share with `trip` is shown beside it.
+- **Decides:** whether the first screen, the location question and the search need work before any money or effort goes into getting more installs.
+- **The first day, not the first open:** someone who installs at home and tries again at the terminal has succeeded, and a day needs no record of sessions. Reinstalling counts as a first use again, since the app keeps no backup (`AndroidManifest.xml`, *(app)*).
+- **Not on the website:** telling a first visit from a second would mean storing something on the phone for it.
+
+### 3. Trips per active phone
+
+- **Definition:** trips looked up in the week, for each phone that opened the app that week.
+- **Source:** the app's notes, `trips` and `isWeekFirst`.
+- **Formula:** sum of `trips` ÷ sum of `isWeekFirst`. The second is the week's active phones: each phone says yes once a week, and nothing else about itself.
+- **Decides:** whether growth is more phones or more use. Falling while installs rise means people try Para and don't rely on it.
+- Play Console's own active users aren't used here: they include phones with the switch off, which send no trips.
+
+### 4. Searches with no result
+
+- **Definition:** a search is one opening of the search field in which 2 letters or more rested for a second. It found nothing if nothing was listed for the last words that rested, and nothing was picked. The words are never counted, stored or sent.
+- **Source:** both, `searches` and `searchesNone`.
+- **Formula:** sum of `searchesNone` ÷ sum of `searches`. App and website apart: the website's search also finds streets and landmarks, the app's only routes and places (`SearchViewModel.kt`, *(app)*).
+- **Decides:** whether the next work is more aliases and places, or more routes. It can't say which place was missing. The route report, which a commuter writes on purpose, is the way to learn that.
+
+### 5. Empty "routes near"
+
+- **Definition:** of the lists worked out from the commuter's own place, the share with no route within 400 m.
+  - Counted once an open, 2 seconds after the first list from their own place.
+  - Not counted: a list from the middle of the map (panning makes many, some over water), one with the filter on (the filter may be why it is empty), and one made outside the map's own bounds (`METRO_MANILA`, `src/features/routes/map/map-view.tsx`), where empty is right. Nothing says that a list was left out, since "outside Metro Manila" would be a location.
+- **Source:** both, `near` and `nearEmpty`.
+- **Formula:** sum of `nearEmpty` ÷ sum of `near`.
+- **Decides:** how much of where commuters stand Para doesn't cover yet, and so whether editors should draw new routes before refining old ones. It doesn't say where, by design.
+
+### 6. Map load time
+
+- **Definition:** from the start of the app or page to the first time the streets and Para's routes are both drawn. For the app, the day's first fresh start. Six sizes: `2`, `4`, `8`, `15`, `30` (drawn within so many seconds) and `none` (not drawn by 30 seconds, or left undrawn after 4 or more). Left sooner than 4 seconds: not recorded.
+- **Source:** both, `mapLoad`.
+- **Formula:** the share within 4 seconds, and the share over 8 seconds or `none`. 8 and 30 are the website's own "seems slow" and "couldn't load" (`src/features/routes/map/map-load-state.ts`).
+- **Decides:** whether speed is the next work, and whether a release made it worse.
+
+### 7. Offline share
+
+- **Definition:** of the app's opens, those where the phone asked `para.ph` for the map and nothing answered at all. That is the signal as the commuter has it, which the phone's own "connected" doesn't tell. A refusal or an error is an answer, and doesn't count.
+- **Source:** the app's notes, `opensOffline` and `opens`.
+- **Formula:** sum of `opensOffline` ÷ sum of `opens`.
+- **Decides:** how much the offline map matters, and whether to offer its download sooner (about 80 MB, `docs/published-map-contract.md`).
+- **Not on the website:** a page with no signal can't send, so its number would always be too low.
+
+### 8. Stale-map share
+
+- **Definition:** of phone-days, those that ended with more than 14 days since the phone last heard from `para.ph` that its map was current (a new map, or "unchanged").
+- **Why not the map's own date:** that date moves only when the content does (`MapAge.kt`, *(app)*), so in a quiet fortnight every phone would look stale.
+- **Source:** the app's notes, `isStale`. The app doesn't keep the day of the last check today; ticket 03 adds it.
+- **Formula:** sum of `isStale` ÷ number of notes.
+- **Decides:** whether the app should warn about old routes and fares, or refresh in the background. Expect it near zero. If it isn't, refreshing is broken.
+
+### 9. Refusals (429s)
+
+- **Definition:** how many times `para.ph` or `tiles.para.ph` answered "too many requests" to this phone, up to 50 a day.
+- **Source:** both, `refused`. The total of every refusal is already in Cloudflare (`docs/operations.md`, "A commuter or a script is being refused (429)"); the notes add what it can't say, how many phones were hit.
+- **Formula:** the share of notes with `refused` above 0, and the sum.
+- **Decides:** whether to raise `DATA_LIMIT` or `TILES_LIMIT`. Many phones with a few each is a crowd behind one mobile network's address. Cloudflare's total high with few phones hit is a script.
+
+### From somewhere else, and not rebuilt
+
+| KPI | Where | Decides |
+| --- | --- | --- |
+| Installs and losses (user acquisitions, user loss) | Play Console → Statistics | Whether the listing and word of mouth work, and whether people leave |
+| Active devices, daily and monthly users | Play Console → Statistics | The size of the audience, and, against the digest's active phones, roughly how many left the switch on |
+| Retention (7-day, for one) | Play Console → Statistics | Whether Para is kept. The notes can't tell: they don't link days |
+| Ratings and reviews | Play Console | What people say is wrong |
+| Crashes and freezes (ANRs) | Play Console → Android vitals | Whether a release must be fixed or stopped |
+| The website's requests, and all 429s | Cloudflare → `para`, `para-tiles` → Metrics | Traffic, cost and the limits |
+| What breaks on the website | The error digest (ADR 0020) | What to fix |
+
+Google's definitions: [app statistics](https://support.google.com/googleplay/android-developer/answer/139628) and [Android vitals](https://support.google.com/googleplay/android-developer/answer/9844486), read 2027-01-01.
+
+## The note
+
+A JSON object, under 1 KB. The app sends one a day. The website sends up to five a visit, each with only what is new since the last, so that everything adds up; only the first has `opens: 1`.
+
+| Field | Values | App | Website |
+| --- | --- | --- | --- |
+| `schema` | `1` | yes | yes |
+| `source` | `android`, `website` (`iphone` later) | yes | yes |
+| `day` | `2027-02-03`, the day counted, in Manila | yes | yes, the day the page was opened |
+| `version` | the app's `0.1.0`, or the website's build id, as in an error report | yes | yes |
+| `opens` | 0–20 | 1 or more | 1, then 0 |
+| `opensOffline` | 0–20 | yes | – |
+| `trips` | 0–20 | yes | yes |
+| `tripsShort` | 0–20, closed before 2 seconds | yes | yes |
+| `searches` | 0–20 | yes | yes |
+| `searchesNone` | 0–20 | yes | yes |
+| `near` | 0–20 | yes | yes |
+| `nearEmpty` | 0–20 | yes | yes |
+| `refused` | 0–50 | yes | yes |
+| `mapLoad` | `2`, `4`, `8`, `15`, `30`, `none`; left out when not recorded | yes | yes, once a visit |
+| `isStale` | true or false | yes | – |
+| `isWeekFirst` | true or false: the phone's first day open this week | yes | – |
+| `firstDay` | `none`, `routes`, `trip`; only on the first day | yes | – |
+
+A part can't be more than its whole (`searchesNone` than `searches`, `nearEmpty` than `near`, `opensOffline` than `opens`). The phone stops both at their ceiling together, so that a capped day keeps its share.
+
+**Never sent, stored or logged:**
+
+- a phone, install or visit ID, an account, a name, an email or a phone number, a cookie;
+- a location, or anything that hints at one, such as "outside Metro Manila", the country, the time zone or the network;
+- a route, direction, hotspot, place or area, or the filter picked;
+- anything typed, or how long it was;
+- the phone's model, maker, system version, screen or language;
+- the time of day, or how long the app was used;
+- the IP address, which reaches Cloudflare's rate limiter in memory and nothing else, or the user-agent, which is read only to drop bots.
+
+**The scrub.** ADR 0020's scrub cuts coordinates, ids and quoted words out of text. Here there is no text: the schema is the stronger form of the same rule. The Worker takes only the fields above with the values above, drops any other field, and writes none of the body as it came. Ticket 02 has a test that no field accepts a free word or a coordinate. If a field that holds words is ever proposed, it goes through `src/shared/utils/error-scrub.ts` on both sides, and ADR 0024 changes first.
+
+## Sending it
+
+### The app
+
+1. **Counting.** Small numbers kept on the phone, in the app's own storage outside its backup, as the published map is (`AppModule.kt`, *(app)*), for the current day. Nothing else is kept: no list of what was opened, no times.
+2. **When the day is over,** the day's note is made and sent, even if the app isn't opened again. At the day's first open, Android's own `JobScheduler` is asked to run at a random time in the first 12 hours of the next day, once there is a connection. It needs no new library. It does need the permission `ACCESS_NETWORK_STATE`, which Android gives without asking the commuter ([Android's JobInfo page](https://developer.android.com/reference/android/app/job/JobInfo.Builder), read 2027-01-01).
+   - **Why not simply at the next open:** a phone that opens Para once and never again would never send. First-use success would then count only the people who came back, and look far better than it is.
+   - **Why a random time:** sent at an open, it would tell when the phone was used, and every phone would send at the same hour.
+3. **The answers.**
+
+   | Answer | The phone |
+   | --- | --- |
+   | 204 | Deletes the note |
+   | 400, 403, 405, 413, 415 | Deletes it: sending it again can't help |
+   | 429, a server's error, or none | Keeps it. Waits at least as long as `Retry-After`, plus a random while up to an hour, and tries at most 3 times a day |
+
+4. **Days with no signal.** The phone keeps the 7 newest unsent notes, none older than 30 days. They go one to a request, hours apart, so that they don't arrive as one phone's week.
+5. **A restart of the phone** can lose the job. The next open asks for it again, still at a random time. Asking Android to keep it across restarts would need another permission, and isn't worth it.
+6. **The address** is `https://para.ph/api/counts`, with a fixed user-agent, `Para-Android`. Debug builds send nothing unless pointed at staging by hand.
+
+A note whose 204 got lost on the way is sent twice and counted twice. Telling them apart would need an ID on each note. The error is small, and is accepted.
+
+### The website
+
+- Kept in the page's memory. Sent with `sendBeacon` when the page is hidden or closed, and only if there is something new: at most 5 a visit, never retried.
+- A chunk of its own, loaded after the page is idle, as the error reports' sender is. Under 2 kB gzipped, outside the first load.
+- Off in development, on a local server and on the old address, as error reports are, and where the browser says Global Privacy Control.
+- One thing is stored, and only for a commuter who turns the switch off: that it is off.
+- **What it can't do:** wait for a random time. So a website note reaches the Worker as the visit ends.
+
+### The Worker
+
+`POST /api/counts` on the site's Worker, `para`, beside `/api/errors`, in the same order of checks (`workers/site/README.md`): method, host, type, same site, bots, the two limits, size, shape, write. Always 204 with no body once past them, and 204 with nothing kept if a binding is missing. What differs:
+
+- **The host's channel** is the error reports' table (`src/shared/config/report-channel.ts`) with a production switch of its own, off until the privacy policy names usage counts. So one can go live without the other.
+- **The day** must be real, no more than 30 days back, and not after today in Manila; the app's must be over. Else 400: a phone whose clock is wrong is left out.
+- **The size:** over 1 KB is 413.
+- **The limits:** `COUNT_LIMIT`, 30 a minute from one address, since many phones share one, and `COUNT_ALL_LIMIT`, 600 a minute from everyone at each Cloudflare location. The address is cut to an IPv6 /64 as for `/data/` (`callerKey`, `workers/tiles/src/rate-limit.ts`). Namespaces `1030` and `1031`, and `1032` and `1033` for Previews; none is taken today.
+- **Is 600 enough?** 100,000 phones over 12 hours is about 140 a minute. It also bounds a flood: one location kept full for a whole month is 26 million notes, about $4 past the 10 million included, if Cloudflare starts to bill for it.
+
+**Anyone can send a note.** Nothing proves it came from a phone, as with error reports. One address at the limit could add 43,000 made-up notes a day, enough to spoil the week's numbers, though not to harm anyone. The signs are in the digest: active phones far above Play Console's, or a jump with no release. The answer is a WAF rule, "Stop usage counts", made ahead and left off. Checking each phone with Google's Play Integrity would stop more, but brings in a third party, which the owner ruled out.
+
+### Can a count be tied to a phone?
+
+- **No ID** is in a note, and none is kept for it. Two days from one phone look like two phones.
+- **The week's flag** says only "first time this week". It is the same yes for everyone.
+- **The time it arrives** is stamped by Analytics Engine. For the app it is random. For the website it is the end of the visit, and a page that fails then may send an error report in the same second. Someone with the owner's key to both could pair them, and would learn that a browser of some kind looked up so many trips: no person, place or route.
+- **Small numbers are the real risk.** In the closed test there are about 12 testers, and the owner knows them. A row that says "first day, 7 trips" could be guessed at. So:
+  - the digest shows a number only when it rests on at least **20 phones**, or **20 visits** for the website. First-use success needs 20 first days, and any other share 20 phones that week;
+  - when the app or the website is held back, so is their total: else one is the total less the other;
+  - each week is published once, and never corrected later: the difference would be a few phones' notes;
+  - nothing is split by version in the digest. A new version's first days would be a handful of phones;
+  - raw rows are read only with the owner's token, and are never copied into an issue, a chat or a file.
+- **Testers are told,** in the closed test's own message, that the app sends counts and where the switch is.
+
+## Keeping and reading it
+
+**Storage.** Workers Analytics Engine, binding `COUNTS`: dataset `para_counts` in production, `para_counts_preview` for staging and the Previews, each made by its first write. Kept three months, then gone by itself ([limits](https://developers.cloudflare.com/analytics/analytics-engine/limits/), read 2027-01-01). The digests stay on GitHub for good, so a year can still be compared.
+
+**A row.** `index1`: the source, so that a flood on one is never sampled out of the other. The rest, by place (a new one goes at the end):
+
+| Column | Holds | Column | Holds |
+| --- | --- | --- | --- |
+| `blob1` | channel | `double4` | `tripsShort` |
+| `blob2` | source | `double5` | `searches` |
+| `blob3` | day | `double6` | `searchesNone` |
+| `blob4` | version | `double7` | `near` |
+| `blob5` | `mapLoad`, or empty | `double8` | `nearEmpty` |
+| `blob6` | `firstDay`, or empty | `double9` | `refused` |
+| `double1` | `opens` | `double10` | `isStale`, 0 or 1 |
+| `double2` | `opensOffline` | `double11` | `isWeekFirst`, 0 or 1 |
+| `double3` | `trips` | | |
+
+**The weekly digest.** One GitHub issue, labelled `usage-digest`, which closes the week before's, made as the error digest is: the same read token, query helper and issue-keeping (`scripts/watch/error-query.mjs`, `github.mjs`, `alert-body.mjs`). It is written by the first run from **Wednesday**, Manila time, for the week that ended on Sunday. Two days let the app's notes arrive. Later ones are left out, which makes the offline and stale shares a little low. It looks like this (made-up numbers):
+
+> **Usage digest, week of 2027-03-01**
+>
+> | | This week | The week before |
+> | --- | --- | --- |
+> | **Trips looked up** | **4,120** | 3,655 |
+> | – app / website | 2,980 / 1,140 | 2,610 / 1,045 |
+> | First-use success (a trip) | 71% (54%) | 69% (51%) |
+> | Trips per active phone | 3.4 (877 phones) | 3.2 (815 phones) |
+> | Searches with no result, app / website | 18% / 9% | 19% / 9% |
+> | Empty routes near | 22% | 24% |
+> | Map within 4 s / over 8 s or not at all | 78% / 7% | 76% / 8% |
+> | Offline opens | 11% | 10% |
+> | Stale maps | 0.4% | 0.3% |
+> | Phones refused (429) | 0.2% | too few to show |
+
+**Example queries** (Analytics Engine has no `JOIN`, so each reads the one dataset). Trips and active phones in a week:
+
+```sql
+SELECT blob2 AS source,
+  sum(double3 * _sample_interval) AS trips,
+  sum(double11 * _sample_interval) AS active_phones,
+  sum(_sample_interval) AS notes
+FROM para_counts
+WHERE blob1 = 'production'
+  AND blob3 IN ('2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04',
+                '2027-03-05', '2027-03-06', '2027-03-07')
+GROUP BY source
+```
+
+First-use success, and the map's load time the same way with `blob5`:
+
+```sql
+SELECT blob6 AS first_day, sum(_sample_interval) AS phones
+FROM para_counts
+WHERE blob1 = 'production' AND blob2 = 'android' AND blob6 != ''
+  AND blob3 IN ('2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04',
+                '2027-03-05', '2027-03-06', '2027-03-07')
+GROUP BY first_day
+```
+
+The shares:
+
+```sql
+SELECT blob2 AS source,
+  sum(double6 * _sample_interval) / sum(double5 * _sample_interval) AS searches_none,
+  sum(double8 * _sample_interval) / sum(double7 * _sample_interval) AS near_empty,
+  sum(double2 * _sample_interval) / sum(double1 * _sample_interval) AS offline,
+  sum(double10 * _sample_interval) / sum(_sample_interval) AS stale,
+  sumIf(_sample_interval, double9 > 0) / sum(_sample_interval) AS refused
+FROM para_counts
+WHERE blob1 = 'production'
+  AND blob3 IN ('2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04',
+                '2027-03-05', '2027-03-06', '2027-03-07')
+GROUP BY source
+```
+
+None has been run: there is no dataset yet. Ticket 05 runs each on staging's first. A share whose bottom is 0 is the digest's to catch.
+
+## Consent and law
+
+Not legal advice. The lawyer who reads the policy (`.scratch/ready-for-100k/issues/06-privacy-policy-draft.md`) should read this too.
+
+**The privacy policy.** For the owner to add, or rewrite, beside the error reports' paragraph:
+
+> **Usage counts.** To learn whether Para is useful, the app and the website send Para a few anonymous numbers: how many times Para was opened and how many trips were looked up, how many searches or lists of nearby routes came back empty, how long the map took to load, whether there was no signal or the map was out of date, and how often our servers were too busy to answer. The app sends them once a day and also says whether it was your first day with Para, or your first that week. The website sends them when you leave the page. They never include your location, the routes or places you looked at, what you typed, or anything that identifies you or your phone. Your IP address is used only to stop too many being sent from one place; Para doesn't store it. They are kept for three months by Cloudflare, which hosts Para. Each week's totals, never one phone's, are published in Para's open-source project on GitHub, where they stay. You can turn this off at any time with "Share anonymous usage counts". Because the numbers aren't linked to you, we can't find or delete yours once they are sent.
+
+The last two sentences about GitHub and the switch follow questions 1 and 3 below. Change them if the answers do.
+
+**The switch.** Recommended words, for the owner to rewrite:
+
+> **Share anonymous usage counts**
+> How often Para is used and where it falls short. Never your location, your routes or what you type.
+
+- **On from the start** is recommended. Nothing in a note identifies anyone, and with it off few would ever find it, so the numbers would describe only those few, and almost no first day at all.
+- Off: counting stops at once, and the day's counts and any unsent notes are deleted. On again: counting starts from nothing, and no first day is claimed.
+- The app has no settings screen today, and nor does the public map. Where the switch sits, and how it looks, is the owner's to design (question 2).
+
+**Google Play's Data safety form.** Google's words: to "collect" is "transmitting data from your app off a user's device" ([the form's help page](https://support.google.com/googleplay/android-developer/answer/10787469), read 2027-01-01). It excuses anonymous data from "sharing", not from "collecting". So, for the counts alone:
+
+| Question | Answer |
+| --- | --- |
+| Does the app collect data? | Yes |
+| Which types? | App activity → **App interactions** (opens, trips, how many searches). App info and performance → **Diagnostics** (load time, offline, stale map, refusals) |
+| In-app search history? | No: no search is sent, only how many there were |
+| Location? Device or other IDs? | No |
+| Shared with others? | No. Cloudflare processes it for Para, as a service provider |
+| Processed only in memory? | No, it is kept three months |
+| Required, or can people choose? | Optional: Google counts opting out as a choice |
+| Why? | Analytics |
+| Encrypted on the way? | Yes, HTTPS |
+| Can people ask for deletion? | Read the form as it stands then. It allows the answer for data deleted or made anonymous within 90 days; three months is about that, so don't claim it without checking |
+
+Ticket 07 of the commuter app (`.scratch/commuter-app/issues/07-store-testing.md`) says "The app sends no location and has no account". Both stay true, but the form is no longer empty.
+
+**The Data Privacy Act (RA 10173), points to check.** From [the Act's text](https://lawphil.net/statutes/repacts/ra2012/ra_10173_2012.html), read 2027-01-01. The National Privacy Commission's site refused our reader, so its rules (the IRR), its circulars and its opinions were **not** read.
+
+1. **Is a note personal information?** Section 3(g) covers information from which a person's identity "is apparent or can be reasonably and directly ascertained by the entity holding the information". A note is meant to fall outside it. The closed test, with few testers the owner knows, is the weak spot.
+2. **The IP address** passes through Cloudflare. Ask whether the Commission treats it as personal information, and so whether limiting by it is processing, even if it is never stored.
+3. **If it is processing,** which ground: consent (12(a)), or legitimate interests (12(f)), which needs them weighed against the commuter's rights, in writing. Consent would mean the switch starts off.
+4. **Being told** (16(a), 16(b), and transparency in Section 11): the policy's paragraph, and a line where the switch is.
+5. **Proportionate** (Section 11): each field has a decision it serves, above. One that stops serving it should go.
+6. **Cloudflare as processor,** and data outside the Philippines (Sections 14 and 21): covered by Cloudflare's terms? The same question as for error reports.
+7. **Registration and a data protection officer:** whether Para needs either is a question for all of Para, contributors' rides first, and these counts don't change it.
+
+## What the owner does
+
+Shared with error reports, so done once:
+
+| Step | State |
+| --- | --- |
+| Cloudflare → Analytics Engine turned on | Error reports' step 1. The owner to confirm |
+| The read-only token `CLOUDFLARE_ANALYTICS_TOKEN` in GitHub (`docs/operations.md`, Rotating a key) | Error reports' step 2. The owner to confirm |
+| The privacy policy, sent and read by a lawyer | Waiting (launch-v1 ticket 02) |
+
+Only for the counts:
+
+1. **Approve this plan,** and answer the questions below.
+2. **Add the usage counts' paragraph** to the policy. Until it is published, production keeps nothing.
+3. **Design the switch:** where it goes in the app and on the website, and its words.
+4. **Make the stop, and leave it off:** Cloudflare → `para.ph` → Security → WAF → Custom rules → "Stop usage counts", URI Path equals `/api/counts`, action Block. The zone's plan allows 5 rules, and error reports plan one.
+5. **Answer Play's Data safety form** as above, before the first release that counts.
+6. **Tell the closed test's testers.**
+
+Shared in the code: the host table, the bounded body reader, the bot check, the limiter's key, the digest's query helper and issue-keeping. Apart: the address, the limits, the dataset, the production switch, and the schema.
+
+## Tickets
+
+Each is `needs-info` until the owner approves the plan.
+
+| # | Ticket | Where | Blocked by |
+| --- | --- | --- | --- |
+| 01 | [The decision's records](issues/01-the-decision-records.md) | Para | the owner's approval |
+| 02 | [The Worker's `/api/counts`](issues/02-worker-api-counts.md) | Para | 01 |
+| 03 | [The app's counters](issues/03-app-counters.md) | Para-mobile | 02; the switch's design |
+| 04 | [The website's counters](issues/04-website-counters.md) | Para | 02; the switch's design |
+| 05 | [The weekly digest](issues/05-weekly-digest.md) | Para | 02; the read token for the live run |
+
+03 and 04 don't wait for each other. 03 should be in the app's first public release: a first day can only be counted by an app that already counts. 04 should come before Coming soon lifts if it can, but isn't a need for it.
+
+## Questions for the owner
+
+1. **Should the switch start on or off?** Recommended: **on**, said plainly in the policy, as above. Off is the stricter choice, and would make first-use success and most shares unusable.
+2. **Where does the switch go?** Neither the app nor the public map has a settings screen. Recommended: the sheet the map's credits open in on the website, and the same place in the app once it has one. Yours to draw.
+3. **May the weekly digest be a public GitHub issue?** Recommended: **yes**, as the error digests are. Anyone could then see how much Para is used, a slow week too, and it stays for good. The other way is a private repository for these issues, which needs one more token.
+4. **Is 2 seconds right for a trip looked up?** Recommended: **yes**, and look again after four weeks at how many are closed sooner.
+5. **Should the website count too?** Recommended: **yes**, the shorter list, with nothing stored on the phone but an "off".
+6. **Is 20 the right floor for showing a number?** Recommended: **yes**. During the closed test the digest will then mostly say "too few to show", which is right for 12 people you know.
