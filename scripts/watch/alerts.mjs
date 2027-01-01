@@ -31,6 +31,7 @@ export function runbookLink(anchor) {
  * @property {string} [hint] The first thing to try, for a failure.
  * @property {string} [runbook] The runbook's link, from `runbookLink`.
  * @property {boolean} [isEvent] A failed run, not a state: each one is worth a comment.
+ * @property {string} [keeper] Who closes the issue, if not the watch.
  * @property {string[]} [labels] Labels beside `alert` for a new issue, e.g. `needs-triage`.
  */
 

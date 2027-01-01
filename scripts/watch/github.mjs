@@ -19,6 +19,10 @@ const LABELS = {
     color: 'c5def5',
     description: "The week's commonest errors; opened and closed by error-reports.yml",
   },
+  'usage-digest': {
+    color: 'c5def5',
+    description: "The week's usage counts; opened and closed by usage-digest.yml",
+  },
 };
 
 const API = 'https://api.github.com';
@@ -52,6 +56,13 @@ export function gitHub({ repository, token, label = ALERT_LABEL, beforeWrite }) 
   }
 
   return {
+    /** Whether only the people let into the repository can see it. False when GitHub doesn't say. */
+    async isPrivate() {
+      const answer = await call('GET', '');
+      // An `internal` one is private too, in GitHub's answer, but a whole company can open it.
+      return answer?.private === true && answer.visibility === 'private';
+    },
+
     /** Recent runs of one workflow file, newest first, with `status` e.g. `success`. */
     async workflowRuns(file, status) {
       const answer = await call(
