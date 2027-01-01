@@ -48,8 +48,11 @@
 // too. Against an older index, shape 3's or 2's, it stays a note: the line
 // files are written for the newest, and an older one may lack a hintuan
 // they were worked out against (none on the map of 2026-10-05).
+//
+// Checked with the index the app reads, and not with an older one: the fares file beside it, for
+// the commuter apps (fare-file-check.mjs). A problem there stops the publish too.
 import { existsSync, readFileSync, appendFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PASS_WITHIN_M, passBounds } from '../../src/features/routes/geo/pass.ts';
 import { boundIndex } from '../../src/features/routes/model/bound-rule.ts';
@@ -86,10 +89,12 @@ import { readablePass } from '../../src/features/routes/model/published-pass.ts'
 import { travelLine } from '../../src/features/routes/model/ride.ts';
 import { stopsOn, withDirections } from '../../src/features/routes/model/skips-box.ts';
 import { listedAlong } from '../../src/features/routes/model/timeline.ts';
-import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
+import { FARE_FILE_URL } from '../../src/features/routes/published/fare-file-schema.ts';
+import { MAP_FILE_SCHEMA, MAP_FILE_URL } from '../../src/features/routes/published/map-file.ts';
 import { isBusway } from '../../src/features/routes/model/busway.ts';
 import { laneSideNotes } from '../publish/lane-sides.mjs';
 import { boundFindings, entryPointWarnings } from './bound-checks.mjs';
+import { fareFileProblems } from './fare-file-check.mjs';
 
 /** The first shape whose readers take a loop (0021), and the first that take the EDSA Carousel. */
 const LOOP_SCHEMA = 5;
@@ -721,6 +726,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const result = checkMapData(file);
   result.problems.unshift(...reading);
+  if (basename(path) === basename(MAP_FILE_URL)) {
+    const fares = join(dirname(path), basename(FARE_FILE_URL));
+    result.problems.push(...fareFileProblems(fares));
+  }
   const md = markdownReport(file, result);
   if (mdPath) writeFileSync(mdPath, md);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');

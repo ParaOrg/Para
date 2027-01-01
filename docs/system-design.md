@@ -62,6 +62,7 @@ sequenceDiagram
   Note over DB: Saved. Commuters do not see it yet.
   P->>DB: 04:00 Manila, read the published rows as publish_reader (the publishable key until its secret is set)
   P->>P: Thin each line, check it stays within 0.5 m
+  P->>P: Write the fares file, from the website's own fare tables
   P->>P: Refuse if a table or the signboards shrank by over 30 percent
   P->>P: check-map-data: a broken link or a missing end stops it
   alt Nothing changed

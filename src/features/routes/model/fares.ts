@@ -22,7 +22,8 @@ interface FareRule {
 /**
  * Traditional jeepney (PUJ, Mega Manila), newest last. Only the traditional
  * class for now (the owner's call). When LTFRB changes the fare, add a row:
- * the card switches on its date by itself.
+ * the card switches on its date by itself. Then run `npm run fares:write`, which gives the
+ * commuter apps the same.
  */
 export const TRADITIONAL: FareRule[] = [
   {
@@ -60,8 +61,8 @@ export const CAROUSEL: FareRule[] = [
   },
 ];
 
-const DISCOUNT = 0.2;
-const ROUND_TO = 25;
+export const DISCOUNT = 0.2;
+export const ROUND_TO = 25;
 /** How long after a change the card warns that some jeeps still charge the old fare (§1.6). */
 const GRACE_DAYS = 30;
 

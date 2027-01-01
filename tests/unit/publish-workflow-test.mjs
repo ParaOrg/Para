@@ -6,7 +6,8 @@
 // only that step reads the bucket's secrets. The publish step alone is handed publish_reader's
 // address. And the copy onto staging carries only the files
 // the publish writes (write-files.mjs's dataPaths) but the signboards, which staging gets from
-// R2 through production (ADR 0016), never the rest of public/data.
+// R2 through production (ADR 0016), and the fares, which staging's own code says, never the rest of
+// public/data.
 //
 //   node --test tests/unit/publish-workflow-test.mjs
 import { test } from 'node:test';
@@ -87,11 +88,13 @@ test('only the publish step is handed the way into the database, and it is never
   assert.doesNotMatch(stepNamed('Publish the map'), /\$\{?PUBLISH_DATABASE_URL/);
 });
 
-test('staging is given the files the publish writes but the signboards, and no other data', async () => {
+test('staging is given the files the publish writes but the signboards and the fares, and no other data', async () => {
   const { dataPaths } = await import('../../scripts/publish/write-files.mjs');
   const root = '/repo';
-  const { signboards, ...copied } = dataPaths(root);
+  const { signboards, fares, ...copied } = dataPaths(root);
   assert.ok(signboards, 'the publish still writes the signboards');
+  // main's fares would undo a new fare on staging, committed there with its table, every night.
+  assert.ok(fares, 'the publish still writes the fares');
   const written = Object.values(copied)
     .map((path) => path.slice(root.length + 1))
     .sort();

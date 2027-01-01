@@ -4,7 +4,7 @@ What a reader of Para's published map may rely on, and what Para promises not to
 
 The published map is a set of static files. The publish writes them each night from what editors approved, and Cloudflare serves them. Commuters read these files and never the database ([ADR 0001](adr/0001-commuters-read-a-published-file.md)).
 
-**The schemas are the source of truth.** This page explains them and does not replace them. Each file's schema is in `src/features/routes/published/` or `src/features/routes/model/`, and the publish checks the index and every line file against it before writing. Words in _italics_ are the glossary's ([CONTEXT.md](../CONTEXT.md)).
+**The schemas are the source of truth.** This page explains them and does not replace them. Each file's schema is in `src/features/routes/published/` or `src/features/routes/model/`, and the publish checks the index, every line file and the fares against it before writing. Words in _italics_ are the glossary's ([CONTEXT.md](../CONTEXT.md)).
 
 ## The promises
 
@@ -123,6 +123,61 @@ A coordinate is always `[longitude, latitude]`.
 - **Use `pass` only when `passKey` matches** the key worked out from the index in hand (`passKey` in `line-pass.ts`, `publishedStretches` in `published-pass.ts`). An index and a line file kept from different nights may not agree. When they don't, work the stretches out from the line, or draw none.
 - A direction with no line has no file.
 
+## Fares
+
+`https://para.ph/data/fares.v1.json`, shape 1 (`FARE_FILE_URL` and `FARE_FILE_SCHEMA` in `fare-file-schema.ts`). What a ride costs, so that a new fare reaches a phone without an app update. About 32 kB, 3 kB compressed. Ask for it when you ask for the index, with its own `ETag`.
+
+The website does not read it. It prices from its own tables (`fares.ts`, `rail-fares.ts`), the file is written from those tables, and a check holds the two equal. `fare-file.ts` prices a ride from the file alone: port that.
+
+**Every amount is a whole number of centavos. Every date is a day in Manila,** `YYYY-MM-DD`, from its midnight.
+
+| Field | What it is |
+| --- | --- |
+| `schema` | 1 |
+| `free` | The modes nobody pays for, each `{ "mode": "ferry" }` |
+| `by_distance` | The modes priced by how far the ride is, each a `mode` and its `rules`, oldest first |
+| `by_station` | The lines priced from station to station, each a `line` (a route's `route_code`), its `stations` and its `tables`, oldest first |
+
+A rule of `by_distance`:
+
+| Field | What it is |
+| --- | --- |
+| `from` | The day it took effect, or will |
+| `minimum`, `minimum_km` | The fare of the first kilometres, and how many they are |
+| `per_km` | What each kilometre after them adds |
+| `discount_percent` | What students, seniors and PWDs are let off |
+| `round_to` | A fare is rounded to the nearest multiple of this, a half up |
+| `source` | Where the numbers come from, in words |
+
+A table of `by_station`:
+
+| Field | What it is |
+| --- | --- |
+| `from` | The first day of these prices, regular and discounted together. The operator's own matrix may be older: `source` says |
+| `source` | Where the numbers come from, in words |
+| `regular`, `discounted` | Each two grids, `card` (a beep card) and `ticket` (a single journey ticket). A row for each station ridden from and a column for each ridden to, in the order of `stations`; null where there is no ride |
+
+`stations` is a list of names for each station, the map's own first.
+
+### Pricing a ride
+
+1. **Is its mode in `free`?** It is free, and has no regular or discounted fare.
+2. **Is its `route_code` a line of `by_station`?** Price it by its stations, and never by its metres. Find each station by any of its names, comparing lower-cased with everything but `a`–`z` and `0`–`9` left out. The low end of the fare is the card's, the high end the ticket's. A station the line does not have, or a null, is no fare.
+3. **Is its mode in `by_distance`?** Price it by its metres. Count a part kilometre both down and up, which gives the two ends of the fare. For each: `minimum + per_km × (km − minimum_km)`, or `minimum` under `minimum_km`. For the discounted fare, take the discount off that first. Then round.
+4. **Anything else has no fare.** Say so. Never guess one.
+
+**Of a list of rules or tables, use the last whose `from` is on or before the day of the ride.** A new fare may be published before its date, and the app then changes by itself at Manila's midnight. None begun yet is no fare.
+
+**Show whole pesos:** the low end rounded down and the high end up, one number when they agree (`₱14`, `₱24–26`; `pesoRange` in `peso.ts`).
+
+### Reading it
+
+- **Take the modes, lines and stations from the file,** not from a list in the app. One priced for the first time is a new entry in this shape. One the app does not know is simply never asked for.
+- **Check `schema` before the rest.** A higher number is a newer shape: refuse it.
+- **Refuse the file whole if any of it cannot be read,** unlike the index's rows: a rule left out would let an older fare pass for today's. Keep the last good copy.
+- **Ship a copy in the app** for a phone that has not reached the network yet, and replace it with the first good one fetched.
+- **A fare these fields cannot say** (another way of rounding, a fare by the hour) is a new shape at a new address. This one keeps what it can still say rightly, and leaves out the mode it cannot.
+
 ## Signboards
 
 `https://para.ph/data/signboards/<name>`, where `<name>` comes from a direction's `signboards`. Each is an SVG picture. They are Para's own drawings under their own licence, CC BY-NC-ND, not the map data's ODbL (`public/data/signboards/LICENSE.md`).
@@ -156,7 +211,6 @@ These readers are stricter than the index's: a file with a row they cannot read 
 
 ## What is not published
 
-- **Fares.** The fare tables are in the code (`fares.ts`, `rail-fares.ts`), so an app carries its own copy, and a new fare reaches phones with a store release (ADR 0023, Consequences).
 - **Anything about a person,** a recording or a vote.
 
 ## Changing a published file
@@ -164,4 +218,5 @@ These readers are stricter than the index's: a file with a row they cannot read 
 1. Adding a field? Add it to the schema as optional, and to this page. No new shape.
 2. Anything else is a new shape: a new number at a new address, with the old one still written (`map-file.ts` has the steps, `scripts/publish/shapes.mjs` writes them).
 3. Before dropping an old shape, check that no store version in use reads it.
-4. Export the parity cases again if an answer changed, and tell `para-mobile`.
+4. A new fare is not a new shape. Change the table in `fares.ts` or `rail-fares.ts`, run `npm run fares:write`, and commit both, with the parity cases exported again. It reaches the website and the file with the same deploy, and a phone at its next daily check.
+5. Export the parity cases again if an answer changed, and tell `para-mobile`.
