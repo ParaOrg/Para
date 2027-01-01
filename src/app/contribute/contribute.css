@@ -14,6 +14,8 @@
  */
 @import 'tailwindcss' source(none);
 @import '../../design-system/foundation/tokens.css';
+/* The colours both designs share: the switch's off track wears one. */
+@import '../../design-system/foundation/para-colours.css';
 @import '../../design-system/foundation/fonts.css';
 @import '../../styles/map-frame.css';
 @source './';
