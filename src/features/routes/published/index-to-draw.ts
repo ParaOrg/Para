@@ -1,5 +1,6 @@
 import { fetchIndex, hasAnswered, indexIsStale, readKept } from './fetch-index';
 import type { Index } from './index-schema';
+import { RefusedRead } from './refused';
 
 /**
  * What the public map draws of the published index, and when: on a return visit the copy kept
@@ -26,7 +27,8 @@ let refused: Promise<Index> | null = null;
 /**
  * Told when what indexToDraw() answered has changed since: `file` when the network brought a
  * newer file than the copy drawn, or one this app cannot read (load again to read it, or say it);
- * `age` when it gave nothing but that copy (indexIsStale). Returns the unsubscribe.
+ * `age` when it gave nothing but that copy (indexIsStale). And `file` once a first load the server
+ * refused for now may be asked again (refused.ts). Returns the unsubscribe.
  */
 export function onIndexUpdate(listener: (update: IndexUpdate) => void): () => void {
   updates.add(listener);
@@ -61,8 +63,14 @@ export function indexToDraw(): Promise<Index> {
         tell('file');
       } else if (indexIsStale()) tell('age');
     },
-    () => {
-      if (!drawn) return;
+    (error: unknown) => {
+      if (!drawn) {
+        // Nothing to draw, and the server is busy: loaded again by itself later, unless Try again
+        // got there first.
+        if (error instanceof RefusedRead)
+          setTimeout(() => toDraw?.of === answered && tell('file'), error.waitMs);
+        return;
+      }
       refused = answered;
       try {
         tell('file');

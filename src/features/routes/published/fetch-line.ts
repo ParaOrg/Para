@@ -1,5 +1,6 @@
 import { lineFileSchema } from './line-file-schema';
 import { LINES_URL } from './map-file';
+import { failedRead } from './refused';
 import type { LineStringGeoJSON } from '../model/geojson-schema';
 import { keepLinePass } from '../model/published-pass';
 
@@ -20,7 +21,7 @@ export function fetchLine(id: string): Promise<LineStringGeoJSON | null> {
   if (!line) {
     line = fetch(`${LINES_URL}${encodeURIComponent(id)}.json`, { cache: 'no-cache' })
       .then(async (res) => {
-        if (!res.ok) throw new Error(`${LINES_URL}${id}.json: HTTP ${res.status}`);
+        if (!res.ok) throw failedRead(`${LINES_URL}${id}.json`, res);
         return readLineFile(await res.json(), id);
       })
       .catch((e: unknown) => {

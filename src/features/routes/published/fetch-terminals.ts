@@ -1,3 +1,4 @@
+import { fetchPatiently } from './refused';
 import { terminalFileSchema, type TerminalFile } from './terminal-file-schema';
 
 /** Where the terminal file is served (scripts/landmarks/build.sh writes it to public/data/). */
@@ -11,7 +12,7 @@ let read: Promise<TerminalFile> | null = null;
  * failure is not kept, so the next try asks again.
  */
 export function fetchTerminals(): Promise<TerminalFile> {
-  read ??= fetch(TERMINAL_FILE_URL)
+  read ??= fetchPatiently(TERMINAL_FILE_URL)
     .then(async (response) => {
       if (!response.ok) throw new Error(`${TERMINAL_FILE_URL}: HTTP ${response.status}`);
       return terminalFileSchema.parse(await response.json());

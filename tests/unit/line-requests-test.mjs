@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { requestLine } from '../../src/features/routes/map/line-requests.ts';
+import { RefusedRead } from '../../src/features/routes/published/refused.ts';
 
 const LINE = {
   type: 'LineString',
@@ -120,4 +121,50 @@ test('a direction with no line file is kept as nothing', async () => {
   read.answer(null);
   await settled();
   assert.deepEqual(kept, []);
+});
+
+test('a line the server refused for now stays asked, and is asked for again once the wait is over', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const b = books();
+  const kept = [];
+  let asked = 0;
+  const load = async () => {
+    asked += 1;
+    if (asked < 3) throw new RefusedRead('HTTP 429', 60_000);
+    return LINE;
+  };
+  requestLine(
+    'd1',
+    load,
+    b,
+    () => true,
+    (line) => kept.push(line),
+  );
+  for (const times of [1, 2]) {
+    await settled();
+    t.mock.timers.tick(59_999);
+    await settled();
+    assert.equal(asked, times);
+    assert.deepEqual([[...b.requested], [...b.failed]], [['d1'], []], 'nothing else asks for it');
+    t.mock.timers.tick(1);
+  }
+  await settled();
+  assert.deepEqual(kept, [LINE]);
+  assert.equal(asked, 3);
+});
+
+test('a refused line is not asked for again once the routes were loaded anew', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let asked = 0;
+  let isLatest = true;
+  const load = async () => {
+    asked += 1;
+    throw new RefusedRead('HTTP 429', 60_000);
+  };
+  requestLine('d1', load, books(), () => isLatest, assert.fail);
+  await settled();
+  isLatest = false;
+  t.mock.timers.tick(60_000);
+  await settled();
+  assert.equal(asked, 1);
 });
