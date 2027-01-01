@@ -117,6 +117,8 @@ jobs:
 
 - The query helper, the week's wait and the closing of older digests came first, in a pull request of their own.
 - The owner's answers of 2027-01-01, after the first build: a share that adds the app and the website together (closed early, empty routes near, the map's load) shows the one that has enough alone, marked "website only" or "app only", when the other is held back. Under 20 trips say "under 20", however many phones there were; the total then says "too few to show", and so does trips per phone when they are the app's, or the two would give them away. Shares go on counting cases, not phones, and the line under the table says so.
+- The share closed early never says "none", which would say that the trips are 0: with none of either it says "under 20".
+- Accepted: in a rare week the exact counts shown can still give a small one away by arithmetic. About 20 trips closed early beside about 19 looked up fix each other, and with about 40 to 60 active phones and 20 to 40 first days, so can the phones that came back. Holding those lines back would blank them in most early weeks.
 - A share marked "website only" or "app only" counts towards the fourth digest too.
 - An app with no notes at all says "too few to show" like one with 19: "none" would be a number under the floor.
 - "Under 20" and "all but under 20" count cases in every line, the one per 100 opens included. A line under the table says so.
