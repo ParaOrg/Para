@@ -2285,9 +2285,20 @@ check(
   await keys.aloud(),
 );
 await mapIdle(keys.phone);
+// Turned in the page itself, 250 ms after the tap: a slow machine here would come after its glide.
+await keys.where.evaluate((button) =>
+  button.addEventListener(
+    'click',
+    () =>
+      setTimeout(() => {
+        const turned = { alpha: 260, absolute: true };
+        window.dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', turned));
+      }, 250),
+    { once: true },
+  ),
+);
 await keys.where.click();
 await keys.isIn('TracksTheMapBasedOnCompassFacing');
-await face(keys.phone, 100);
 await mapIdle(keys.phone);
 await face(keys.phone, 120);
 await mapIdle(keys.phone);
