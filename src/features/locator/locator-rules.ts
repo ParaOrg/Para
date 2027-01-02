@@ -13,12 +13,10 @@ export interface Fix {
   accuracy: number;
   /** Metres a second, the browser's or derived from the last fixes. */
   speed: number;
-  /** Degrees clockwise from north, from the fixes; null until they have shown one. */
-  heading: number | null;
   time: number;
 }
 
-/** Below this the GPS's own heading is noise: a slow shuffle, or drift while still. */
+/** Below this the commuter stands still: a slow shuffle, or the GPS drifting. */
 export const STILL_BELOW_MPS = 0.5;
 
 /**

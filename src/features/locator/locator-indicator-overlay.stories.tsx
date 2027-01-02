@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type PointerEvent } from 'react';
+import { expect } from 'storybook/test';
 
 import { cursorDeg, cursorOffset } from './cursor-gaze';
-import { BEAM_DRAWN_DEG, DOT_PX, LocatorIndicatorOverlay } from './locator-indicator-overlay';
+import { DOT_PX, LocatorIndicatorOverlay } from './locator-indicator-overlay';
 import type { Face, Mood } from './locator-mood';
 
 const meta = {
@@ -20,13 +21,35 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** As Figma draws it (3870:5247): a 240 circle with its hairline, the beam pointing south. */
-export const AsDrawn: Story = { args: { haloPx: 240, beamDeg: BEAM_DRAWN_DEG } };
+/** As Figma draws it (3870:5247), its beam the soft cone (5576:2743): a 240 circle with its hairline. */
+export const AsDrawn: Story = { args: { haloPx: 240, beamDeg: 60 } };
+
+/** On the Dark design, the beam in the circle's lighter purple (5576:2745). */
+export const OnDark: Story = {
+  args: { haloPx: 70, beamDeg: 60 },
+  decorators: [
+    (Story) => (
+      <div data-map-design="fiord" className="bg-neutral-800 p-24">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const beam = canvasElement.querySelector('[data-part="beam"]');
+    if (!beam) throw new Error('no beam drawn');
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--color-map-locator-indicator-overlay-surface)';
+    canvasElement.append(probe);
+    const lighter = getComputedStyle(probe).color;
+    probe.remove();
+    await expect(getComputedStyle(beam).color).toBe(lighter);
+  },
+};
 
 /** Facing up the screen. */
 export const FacingUp: Story = { args: { haloPx: 240, beamDeg: 0 } };
 
-/** No heading yet — no compass, and the fixes have shown none: no beam. */
+/** No heading — the phone has no compass, or gives none: no beam, even on a walk. */
 export const NoHeading: Story = { args: { haloPx: 240, beamDeg: null } };
 
 /** A good fix zoomed out: the circle would hide under the dot, so it is gone. */

@@ -40,6 +40,7 @@ test('a basemap switch skips the check too: MapLibreâ€™s setStyle takes the mapâ
     const asked = [];
     const map = Object.assign(Object.create(MapLibreMap.prototype), {
       _validateStyle: false,
+      _container: { dataset: {} },
       _localIdeographFontFamily: 'sans-serif',
       style: {},
       _diffStyle: (style, options) => asked.push({ way: 'diff', style, options }),
@@ -48,6 +49,7 @@ test('a basemap switch skips the check too: MapLibreâ€™s setStyle takes the mapâ
     applyBasemap(map, b, false);
     assert.equal(asked.length, 1, b.id);
     assert.equal(asked[0].way, 'diff', b.id);
+    assert.equal(map.getContainer().dataset.mapDesign, b.id, 'what is over the map is told');
     assert.equal(asked[0].style, b.url, b.id);
     assert.equal(asked[0].options.validate, false, `${b.id}: the switch validates the whole style`);
     assert.equal(

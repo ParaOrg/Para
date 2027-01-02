@@ -265,11 +265,11 @@ function styleTransform(b: Basemap, map: MapLibreMap, areLabelsShown: boolean) {
 
 /**
  * Swap the basemap under everything drawn on it, its labels shown or hidden; the same design
- * again only shows or hides them, as setStyle's diff changes no more than that. The new style is
- * not checked against the spec as a whole: setStyle takes the map's `validateStyle: false`
- * (map-view.tsx) as its default, so no option is passed here.
+ * again only shows or hides them, as setStyle's diff changes no more than that. Not checked against
+ * the spec as a whole: setStyle takes the map's `validateStyle: false` (map-view.tsx).
  */
 export function applyBasemap(map: MapLibreMap, b: Basemap, areLabelsShown: boolean): void {
   leaveTerrain(map, b);
+  map.getContainer().dataset.mapDesign = b.id; // For what is drawn over it, in CSS (locator.css).
   map.setStyle(b.url, { transformStyle: styleTransform(b, map, areLabelsShown) });
 }

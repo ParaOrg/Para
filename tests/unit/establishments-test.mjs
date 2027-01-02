@@ -253,6 +253,7 @@ const orderedMap = (style) => {
     addImage: () => {},
     getZoom: () => 0,
     getTerrain: () => null,
+    getContainer: () => ({ dataset: {} }),
     on: (type, listener) => {
       if (type === 'styledata') listeners.push(listener);
     },

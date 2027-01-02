@@ -1,8 +1,8 @@
 // The LocatorButton's rules (src/features/locator/locator-rules.ts and
 // locator-motion.ts, the owner's 3870:5408, 2026-10-01): the button's look
 // for where the camera is, where a tap takes it, the zooms its "1000 ft" and
-// "200 ft" come to, the phone's compass read; and the speed and heading worked
-// out from the fixes when the browser gives neither.
+// "200 ft" come to, the phone's compass read; and the speed worked out from the
+// fixes when the browser gives none.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/locator-test.mjs
 import { test } from 'node:test';
@@ -11,7 +11,6 @@ import {
   ACCURACY_MAX_M,
   ACCURACY_MIN_M,
   COMPASS_SCALE_M,
-  STILL_BELOW_MPS,
   TRACKED_SCALE_M,
   circleRadius,
   afterTap,
@@ -22,10 +21,9 @@ import {
 } from '../../src/features/locator/locator-rules.ts';
 import {
   apart,
-  bearing,
   compassHeading,
   fixFrom,
-  motionFrom,
+  speedFrom,
 } from '../../src/features/locator/locator-motion.ts';
 import { cameraEase, glideDot } from '../../src/features/locator/glide-dot.ts';
 import { M_PER_DEG, SCALE_PX, metresPerPixel, zoomForScale } from '../../src/shared/utils/geo.ts';
@@ -35,7 +33,7 @@ const at = (east, north = 0) => [
   121.05 + east / (M_PER_DEG * Math.cos((14.7 * Math.PI) / 180)),
   14.7 + north / M_PER_DEG,
 ];
-const fix = (point, time, accuracy = 5) => ({ at: point, accuracy, time });
+const fix = (point, time) => ({ at: point, time });
 
 test('the button: LocationOff with no fix, TrackOwnLocation until the camera is on it', () => {
   assert.equal(modeFor('free', false), 'LocationOff');
@@ -89,57 +87,22 @@ test('apart: the short way round', () => {
   assert.equal(apart(90, 90), 0);
 });
 
-test('bearing: degrees clockwise from north, always from 0 up to 360', () => {
-  for (const [to, expected] of [
-    [at(0, 100), 0],
-    [at(100, 100), 45],
-    [at(100, 0), 90],
-    [at(0, -100), 180],
-    [at(-100, 0), 270],
-  ]) {
-    const b = bearing(at(0), to);
-    assert.ok(b >= 0 && b < 360, `${b}`);
-    assert.ok(apart(b, expected) < 0.05, `${b}° for ${expected}°`);
-  }
+test('speed: nothing to go on is standing still', () => {
+  assert.equal(speedFrom([]), 0);
+  assert.equal(speedFrom([fix(at(0), 0)]), 0);
 });
 
-test('motion: nothing to go on is standing still, keeping the last heading', () => {
-  assert.deepEqual(motionFrom([], 123), { speed: 0, heading: 123 });
-  assert.deepEqual(motionFrom([fix(at(0), 0)], null), { speed: 0, heading: null });
-});
-
-test('motion: fixes under 2 s apart are not read as a sprint', () => {
+test('speed: fixes under 2 s apart are not read as a sprint', () => {
   // 50 m in a second would be 180 km/h: GPS jitter, not the commuter.
-  assert.deepEqual(motionFrom([fix(at(0), 0), fix(at(0, 50), 1000)], 90), {
-    speed: 0,
-    heading: 90,
-  });
+  assert.equal(speedFrom([fix(at(0), 0), fix(at(0, 50), 1000)]), 0);
 });
 
-test('motion: a walk north gives its speed and faces north', () => {
-  const { speed, heading } = motionFrom([fix(at(0), 0), fix(at(0, 14), 10_000)], null);
-  assert.ok(Math.abs(speed - 1.4) < 0.01, `${speed} m/s`);
-  assert.ok(apart(heading, 0) < 0.05, `${heading}°`);
-});
-
-test('motion: measured against the newest fix at least 2 s older, not the first', () => {
+test('speed: a walk, measured against the newest fix at least 2 s older, not the first', () => {
+  const walk = speedFrom([fix(at(0), 0), fix(at(0, 14), 10_000)]);
+  assert.ok(Math.abs(walk - 1.4) < 0.01, `${walk} m/s`);
   // From the first fix it would be 104 m in 10 s; from the fix 2 s back it is 4 m in 2 s.
   const fixes = [fix(at(0), 0), fix(at(0, 100), 8_000), fix(at(0, 104), 10_000)];
-  const { speed, heading } = motionFrom(fixes, null);
-  assert.ok(Math.abs(speed - 2) < 0.01, `${speed} m/s`);
-  assert.ok(apart(heading, 0) < 0.05, `${heading}°`);
-});
-
-test('motion: a move within the jitter keeps the last heading, whatever its speed', () => {
-  // 40 m accuracy: a move under 10 m (a quarter of it) could be the fix wandering.
-  const wander = [fix(at(0), 0, 40), fix(at(4), 4_000, 40)];
-  const moved = motionFrom(wander, 200);
-  assert.ok(Math.abs(moved.speed - 1) < 0.01, `${moved.speed} m/s`);
-  assert.equal(moved.heading, 200);
-  assert.equal(motionFrom(wander, null).heading, null);
-  // Past it, the heading is the move's own: east.
-  const east = motionFrom([fix(at(0), 0, 40), fix(at(12), 4_000, 40)], 200);
-  assert.ok(apart(east.heading, 90) < 0.05, `${east.heading}°`);
+  assert.ok(Math.abs(speedFrom(fixes) - 2) < 0.01, `${speedFrom(fixes)} m/s`);
 });
 
 test('the dot and cone: full size from street level, smaller zoomed out, never under 54 %', () => {
@@ -171,56 +134,37 @@ const position = (point, time, extra = {}) => ({
     latitude: point[1],
     accuracy: 5,
     speed: null,
-    heading: null,
     ...extra,
   },
   timestamp: time,
 });
 
 test("a fix keeps the browser's speed when it gives one, else works it out from the run", () => {
-  const first = fixFrom(position(at(0), 1000, { speed: 7 }), [], null, 99_000);
+  const first = fixFrom(position(at(0), 1000, { speed: 7 }), [], 99_000);
   assert.equal(first.fix.speed, 7);
   assert.equal(first.fix.time, 1000);
   // Zero is a speed too; a negative one, or none, is not.
-  assert.equal(fixFrom(position(at(0), 1000, { speed: 0 }), [], null, 0).fix.speed, 0);
+  assert.equal(fixFrom(position(at(0), 1000, { speed: 0 }), [], 0).fix.speed, 0);
   const run = [fix(at(0), 0)];
   for (const speed of [null, -1]) {
-    const next = fixFrom(position(at(10), 5000, { speed }), run, null, 0);
+    const next = fixFrom(position(at(10), 5000, { speed }), run, 0);
     assert.ok(Math.abs(next.fix.speed - 2) < 0.01, `${next.fix.speed}`);
   }
 });
 
-test("a fix keeps the browser's heading only while moving, else the one worked out", () => {
-  const run = [fix(at(0), 0)];
-  const moving = fixFrom(position(at(10), 5000, { speed: 5, heading: 123 }), run, null, 0);
-  assert.equal(moving.fix.heading, 123);
-  const still = fixFrom(
-    position(at(0), 5000, { speed: STILL_BELOW_MPS - 0.1, heading: 123 }),
-    run,
-    40,
-    0,
-  );
-  assert.equal(still.fix.heading, 40);
-  const nan = fixFrom(position(at(10), 5000, { speed: 5, heading: NaN }), run, null, 0);
-  assert.ok(Math.abs(nan.fix.heading - 90) < 0.5, `${nan.fix.heading}`);
-  const none = fixFrom(position(at(10), 5000, { speed: 5 }), run, null, 0);
-  assert.ok(Math.abs(none.fix.heading - 90) < 0.5, `${none.fix.heading}`);
-});
-
 test('a fix joins a run of the last 15 s, and takes its time from the position or from now', () => {
   const run = [fix(at(0), 0), fix(at(1), 10_000), fix(at(2), 14_000)];
-  const next = fixFrom(position(at(3), 16_000), run, null, 0);
+  const next = fixFrom(position(at(3), 16_000), run, 0);
   assert.deepEqual(
     next.run.map((f) => f.time),
     [10_000, 14_000, 16_000],
   );
   assert.equal(next.fix.time, 16_000);
-  assert.equal(next.run[2].accuracy, 5);
   // No timestamp from the browser: now stands in for it.
-  assert.equal(fixFrom(position(at(3), 0), [], null, 123).fix.time, 123);
+  assert.equal(fixFrom(position(at(3), 0), [], 123).fix.time, 123);
 });
 
-const locatedAt = { at: [121.05, 14.7], accuracy: 5, speed: 0, heading: null, time: 0 };
+const locatedAt = { at: [121.05, 14.7], accuracy: 5, speed: 0, time: 0 };
 
 test('the tracked camera: on the fix at the kept zoom, flat, north up', () => {
   const view = commuterCamera({

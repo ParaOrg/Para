@@ -13,7 +13,7 @@ import type { Locator as State } from './use-locator';
 /** A hand-made hook state: the Locator is pure display over it. */
 const locator = (over: Partial<State> = {}): State => ({
   status: 'on',
-  fix: { at: [121.0467, 14.7478], accuracy: 12, speed: 0, heading: null, time: 0 },
+  fix: { at: [121.0467, 14.7478], accuracy: 12, speed: 0, time: 0 },
   heading: null,
   compass: true,
   camera: 'free',
