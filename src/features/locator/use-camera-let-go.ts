@@ -15,9 +15,11 @@ export function useCameraLetGo(map: MapLibreMap | null, setCamera: (camera: Came
     const letGo = (e: { originalEvent?: unknown }) => {
       if (e.originalEvent) setCamera('free');
     };
-    // A trackpad's swipe pans with no drag: its move carries the wheel (trackpad-wheel.ts).
+    // A trackpad's swipe and the arrow keys pan with no drag: their move carries the wheel
+    // (trackpad-wheel.ts) or the key.
     const appMoved = (e: { appMove?: boolean; originalEvent?: { type: string } }) => {
-      if (e.appMove || e.originalEvent?.type === 'wheel') setCamera('free');
+      const by = e.originalEvent?.type;
+      if (e.appMove || by === 'wheel' || by === 'keydown') setCamera('free');
     };
     map.on('dragstart', letGo);
     map.on('zoomstart', letGo);

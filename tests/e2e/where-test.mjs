@@ -33,6 +33,8 @@
 // moved the routes near follow the middle of the screen, the panel on the left drawn over it.
 // Also the sheet: the map follows it, and it and its list are one scroll, up from Low into the list
 // and back, by a flick, a slow drag and with less motion asked for; the keyboard never moves it.
+// And the button's three looks by the keyboard, each said aloud; by an iPhone, which asks for its
+// compass in the tap that would turn the map; and with less motion asked for, turning in steps.
 import { chromium } from 'playwright';
 import { mkdirSync, renameSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -2198,6 +2200,251 @@ check(
   `pitch ${(await pitch7()).toFixed(1)}; ${await view7.getAttribute('aria-label')}`,
 );
 await ctx7.close();
+
+// ------------------------------------------------- the button's three looks, by every way in
+/** A phone that allows its location from the start, so the page comes up on the commuter. */
+const onThem = async (options = {}, init = null, arg = undefined) => {
+  const context = await b.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    geolocation: { ...P0, accuracy: 30 },
+    permissions: ['geolocation'],
+    ...options,
+  });
+  const phone = await context.newPage();
+  if (init) await phone.addInitScript(init, arg);
+  await stubTiles(phone);
+  await open(phone);
+  const where = phone.locator('[data-testid="where"]');
+  const isIn = (look) => until(async () => (await where.getAttribute('data-mode')) === look, 8000);
+  await isIn('TrackedLocation');
+  await mapIdle(phone);
+  return {
+    context,
+    phone,
+    where,
+    isIn,
+    label: () => where.getAttribute('aria-label'),
+    aloud: () => phone.getByTestId('where-aloud').textContent(),
+    hasBeam: async () => (await overlay(phone).locator('[data-part="beam"]').count()) === 1,
+  };
+};
+
+const keys = await onThem();
+await keys.phone.evaluate(() => {
+  const easeTo = window.__map.easeTo.bind(window.__map);
+  window.__moves = [];
+  window.__map.easeTo = (options, data) => {
+    window.__moves.push(options.duration);
+    return easeTo(options, data);
+  };
+});
+await face(keys.phone, 90);
+await until(keys.hasBeam, 3000);
+check(
+  'a phone with a compass shows its beam while the map is north up',
+  (await keys.hasBeam()) && Math.abs((await camera(keys.phone)).bearing) < 0.5,
+);
+await keys.where.focus();
+await keys.phone.keyboard.press('Enter');
+const isTurnedByKey = await keys.isIn('TracksTheMapBasedOnCompassFacing');
+await mapIdle(keys.phone);
+check(
+  'by the keyboard, Enter turns the map the way the phone faces, and a screen reader hears it',
+  isTurnedByKey &&
+    apart((await camera(keys.phone)).bearing, 90) < 1 &&
+    (await keys.aloud()) === 'Map turns with you' &&
+    (await keys.label()) === 'Put north up',
+  `${await keys.aloud()}; ${await keys.label()}`,
+);
+await keys.phone.keyboard.press('Space');
+const isNorthByKey = await keys.isIn('TrackedLocation');
+await mapIdle(keys.phone);
+check(
+  '  Space puts north up, still following, and says so',
+  isNorthByKey &&
+    Math.abs((await camera(keys.phone)).bearing) < 0.5 &&
+    (await keys.aloud()) === 'North is up' &&
+    (await keys.label()) === 'Turn the map the way I face',
+  `${await keys.aloud()}; ${await keys.label()}`,
+);
+await keys.phone.evaluate(() => window.__map.getCanvas().focus());
+await keys.phone.keyboard.press('ArrowRight');
+check(
+  '  an arrow key that moves the map lets go of them, and says so',
+  (await keys.isIn('TrackOwnLocation')) && (await keys.aloud()) === 'Not following you',
+  await keys.aloud(),
+);
+await mapIdle(keys.phone);
+await keys.where.focus();
+await keys.phone.keyboard.press('Enter');
+check(
+  '  and Enter on the button comes back to them',
+  (await keys.isIn('TrackedLocation')) && (await keys.aloud()) === 'Following you',
+  await keys.aloud(),
+);
+await mapIdle(keys.phone);
+// Turned in the page itself, 250 ms after the tap: a slow machine here would come after its glide.
+await keys.where.evaluate((button) =>
+  button.addEventListener(
+    'click',
+    () =>
+      setTimeout(() => {
+        const turned = { alpha: 260, absolute: true };
+        window.dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', turned));
+      }, 250),
+    { once: true },
+  ),
+);
+await keys.where.click();
+await keys.isIn('TracksTheMapBasedOnCompassFacing');
+await mapIdle(keys.phone);
+await face(keys.phone, 120);
+await mapIdle(keys.phone);
+const moves = await keys.phone.evaluate(() => window.__moves.slice(-3));
+check(
+  'the phone turning as the tap glides takes what is left of its 800 ms; after it, a turn takes 200 ms',
+  moves[0] === 800 && moves[1] > 200 && moves[1] < 800 && moves[2] === 200,
+  moves.map(Math.round).join(', '),
+);
+await keys.phone.mouse.move(150, 120);
+await keys.phone.mouse.down();
+await keys.phone.mouse.move(110, 170, { steps: 6 });
+await keys.phone.mouse.up();
+const isLetGo = await keys.isIn('TrackOwnLocation');
+await mapIdle(keys.phone);
+const letGoAt = (await camera(keys.phone)).bearing;
+await face(keys.phone, 200);
+await mapIdle(keys.phone);
+check(
+  'the map moved by finger in the compass view lets go: it stops turning with the phone',
+  isLetGo && apart((await camera(keys.phone)).bearing, letGoAt) < 0.5,
+  `bearing ${letGoAt.toFixed(1)}, then ${(await camera(keys.phone)).bearing.toFixed(1)}`,
+);
+await keys.context.close();
+
+// Less motion asked for: the map still turns, in steps of 15°, each in one frame.
+const calm = await onThem({ reducedMotion: 'reduce' });
+await face(calm.phone, 100);
+await until(calm.hasBeam, 3000);
+await calm.where.click();
+await calm.isIn('TracksTheMapBasedOnCompassFacing');
+await mapIdle(calm.phone);
+/** Each bearing the map is drawn at while the phone turns from `from` to `to`, a degree at a time. */
+const bearingsOver = (page, from, to) =>
+  page.evaluate(
+    async ([from, to]) => {
+      const seen = [Math.round(window.__map.getBearing())];
+      for (let h = from; h <= to; h++) {
+        const alpha = 360 - h;
+        window.dispatchEvent(
+          new DeviceOrientationEvent('deviceorientationabsolute', { alpha, absolute: true }),
+        );
+        for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+        const now = Math.round(window.__map.getBearing());
+        if (now !== seen.at(-1)) seen.push(now);
+      }
+      return seen;
+    },
+    [from, to],
+  );
+const steps = await bearingsOver(calm.phone, 101, 146);
+check(
+  'with less motion asked for, the map turns with the phone in steps of 15°, with nothing between',
+  steps.join() === '100,115,130,145',
+  steps.join(),
+);
+await calm.context.close();
+
+// An iPhone: it asks before it gives its compass, and only in a tap. Stood in for as Safari is,
+// its `deviceorientation` carrying webkitCompassHeading once allowed. `known`: answered before.
+const asIPhone = (known) => {
+  delete window.ondeviceorientationabsolute;
+  window.__asked = 0;
+  window.__answer = 'denied';
+  let isAllowed = known === 'granted';
+  DeviceOrientationEvent.requestPermission = () => {
+    if (known) return Promise.resolve(known);
+    if (!navigator.userActivation.isActive)
+      return Promise.reject(new DOMException('needs a tap', 'NotAllowedError'));
+    window.__asked += 1;
+    isAllowed = window.__answer === 'granted';
+    return Promise.resolve(window.__answer);
+  };
+  window.__faceIPhone = (heading) => {
+    if (!isAllowed) return;
+    const event = new DeviceOrientationEvent('deviceorientation', { alpha: 10 });
+    Object.defineProperty(event, 'webkitCompassHeading', { value: heading });
+    window.dispatchEvent(event);
+  };
+};
+const asked = (phone) => phone.evaluate(() => window.__asked);
+const no = await onThem({}, asIPhone);
+check(
+  'an iPhone not asked yet: no beam, nothing asked as the page opens, and its button offers to turn',
+  !(await no.hasBeam()) &&
+    (await asked(no.phone)) === 0 &&
+    (await no.label()) === 'Turn the map the way I face',
+  `asked ${await asked(no.phone)}; ${await no.label()}`,
+);
+await no.where.click();
+const refusal = no.phone.getByTestId('toast').getByText('Can’t turn the map');
+check(
+  '  asked by the tap, and refused: it says how to allow it, and stays north up, following',
+  (await until(() => refusal.isVisible(), 4000)) &&
+    (await asked(no.phone)) === 1 &&
+    (await no.where.getAttribute('data-mode')) === 'TrackedLocation' &&
+    !(await no.hasBeam()),
+  `asked ${await asked(no.phone)}; ${await no.where.getAttribute('data-mode')}`,
+);
+check(
+  '  the button now only brings the map back',
+  (await no.label()) === 'Show where I am',
+  await no.label(),
+);
+await no.where.click();
+check(
+  '  and the next tap takes the words back, asking nothing',
+  (await until(async () => !(await refusal.isVisible()), 4000)) && (await asked(no.phone)) === 1,
+  `asked ${await asked(no.phone)}`,
+);
+await no.context.close();
+
+const before = await onThem({}, asIPhone, 'granted');
+await until(async () => {
+  await before.phone.evaluate(() => window.__faceIPhone(70));
+  return before.hasBeam();
+}, 3000);
+check('an iPhone that said yes before: its beam shows with no tap', await before.hasBeam());
+await before.context.close();
+const never = await onThem({}, asIPhone, 'denied');
+check(
+  '  and one that said no before: nothing is said, and its button only brings the map back',
+  (await until(async () => (await never.label()) === 'Show where I am', 3000)) &&
+    (await never.phone.getByTestId('toast').count()) === 0,
+  await never.label(),
+);
+await never.context.close();
+
+const yes = await onThem({}, asIPhone);
+await yes.phone.evaluate(() => {
+  window.__answer = 'granted';
+});
+await yes.where.click();
+await until(async () => (await asked(yes.phone)) === 1, 3000);
+await until(async () => {
+  await yes.phone.evaluate(() => window.__faceIPhone(70));
+  return yes.hasBeam();
+}, 2000);
+const isTurnedByYes = await yes.isIn('TracksTheMapBasedOnCompassFacing');
+await mapIdle(yes.phone);
+check(
+  '  asked and allowed: the same tap turns the map at its first reading, and the beam shows',
+  isTurnedByYes && (await yes.hasBeam()) && apart((await camera(yes.phone)).bearing, 70) < 1,
+  `bearing ${(await camera(yes.phone)).bearing.toFixed(1)}`,
+);
+await yes.context.close();
 
 // ---------------------------------------------------------- location allowed from the start
 // The browser allows location already: the locator starts with no tap (useFirstLook), and its

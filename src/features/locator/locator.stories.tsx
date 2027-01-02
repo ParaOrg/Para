@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
 
 import { BASEMAPS } from '@/features/routes/map/basemap';
@@ -20,6 +21,7 @@ const locator = (over: Partial<State> = {}): State => ({
   mode: 'TrackOwnLocation',
   noFix: false,
   isHushed: false,
+  isTurnRefused: false,
   tap: fn(),
   look: fn(),
   taps: 0,
@@ -175,6 +177,47 @@ export const NoFixYet: Story = {
         expect.objectContaining({ id: 'location', title: 'No fix yet' }),
       ),
     );
+  },
+};
+
+/** An iPhone asked for its compass, and they said no: the map stays north up. */
+export const TurnRefused: Story = {
+  args: {
+    state: locator({
+      camera: 'tracked',
+      mode: 'TrackedLocation',
+      compass: false,
+      isTurnRefused: true,
+    }),
+  },
+  play: async ({ args }) => {
+    await waitFor(() =>
+      expect(args.onNote).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'location', title: 'Can’t turn the map' }),
+      ),
+    );
+  },
+};
+
+function Tapped() {
+  const [mode, setMode] = useState<State['mode']>('TrackOwnLocation');
+  const tap = () =>
+    setMode(mode === 'TrackedLocation' ? 'TracksTheMapBasedOnCompassFacing' : 'TrackedLocation');
+  return <Specimen snap={0.55} state={locator({ mode, tap })} />;
+}
+
+/** Each change is said once to a screen reader, whose name for the button says what comes next. */
+export const SaidAloud: Story = {
+  render: () => <Tapped />,
+  play: async ({ canvas, userEvent }) => {
+    const aloud = canvas.getByTestId('where-aloud');
+    await expect(aloud).toBeEmptyDOMElement();
+    await userEvent.click(canvas.getByRole('button', { name: 'Show where I am' }));
+    await expect(aloud).toHaveTextContent('Following you');
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn the map the way I face' }));
+    await expect(aloud).toHaveTextContent('Map turns with you');
+    await userEvent.click(canvas.getByRole('button', { name: 'Put north up' }));
+    await expect(aloud).toHaveTextContent('North is up');
   },
 };
 
