@@ -16,7 +16,7 @@ interface ResultsSheetHeadProps {
 export function ResultsSheetHead({ title, onBack }: ResultsSheetHeadProps) {
   return (
     <div className="flex flex-col rounded-t-2xl bg-bg-surface pb-2 shadow-bottom-sheet-top-shadow in-data-near-top:shadow-none @float:rounded-none @float:pt-2 @float:shadow-none">
-      <SheetGrabber className="pb-2.5" />
+      <SheetGrabber over="field" />
       <ResultsBackRow title={title} onBack={onBack} />
     </div>
   );

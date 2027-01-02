@@ -179,7 +179,7 @@ const openListAtFull = async (page, cdp) => {
   const snap = await snapOf(page);
   if (snap !== 'full') return { why: `the list rests at ${snap}, not full` };
   const shape = await page.evaluate((sel) => {
-    const body = document.querySelector(sel).lastElementChild;
+    const body = document.querySelector(`${sel} [data-sheet-content]`).lastElementChild;
     const under = (y) => {
       const el = document.elementFromPoint(195, y);
       return el?.closest('[data-testid]')?.getAttribute('data-testid') ?? el?.tagName ?? 'nothing';
@@ -228,7 +228,7 @@ const applyProbe = (page, probe) =>
     { css: probe.css, pauseMap: !!probe.pauseMap, svgBlob: !!probe.svgBlob },
   );
 
-const BODY = `${LIST} > div:last-child`;
+const BODY = `${LIST} [data-sheet-content] > div:last-child`;
 
 /**
  * A finger's flick through DevTools' touch events, as a person's reaches the page: down on the

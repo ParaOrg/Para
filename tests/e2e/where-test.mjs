@@ -2581,6 +2581,7 @@ for (const inset of [0, INSET]) {
       pulled.bar === lowTop.bar,
     toldTop(pulled),
   );
+  await cardsSettled(pageTop);
   await toLow(pageTop);
   const back = await topOfSheet(pageTop);
   check(
@@ -2607,6 +2608,27 @@ check(
   '  a screen reader finds the sheet’s button at full height, the keyboard shows it, and it lowers the sheet',
   isSaid && focused.top === INSET && focused.height > 10 && stepped.snap === 'free',
   `${JSON.stringify(focused)}; then ${toldTop(stepped)}`,
+);
+// A route opened from full height: its card glides down from the top, not there at once at its height.
+await dragSheet(pageTop, -720);
+await cardsSettled(pageTop);
+const glidedFrom = await pageTop.evaluate(async () => {
+  document.querySelector('[data-testid="near"] [data-testid="near-item"]').click();
+  for (let i = 0; i < 120; i++) {
+    await new Promise(requestAnimationFrame);
+    const card = document.querySelector('[data-testid="card"]:not([hidden])');
+    if (card) return { top: card.getBoundingClientRect().top, glides: card.getAnimations().length };
+  }
+  return null;
+});
+await cardsSettled(pageTop);
+const barOnCard = await pageTop.evaluate(
+  () => document.querySelector('meta[name="theme-color"]').content,
+);
+check(
+  '  a route opened from full height: its card glides in from there, the status bar the map’s again',
+  glidedFrom?.glides === 1 && glidedFrom.top < 84 && barOnCard === lowTop.bar,
+  `${JSON.stringify(glidedFrom)}; the bar ${barOnCard}`,
 );
 await pageTop.context().close();
 

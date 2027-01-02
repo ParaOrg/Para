@@ -21,7 +21,7 @@ export function SearchSheetHead({ search }: SearchSheetHeadProps) {
   const handleCancel = (event: MouseEvent<HTMLButtonElement>) => search.cancel(event.detail === 0);
   return (
     <div className="flex flex-col rounded-t-2xl bg-bg-surface px-4 pb-3 shadow-bottom-sheet-top-shadow in-data-near-top:shadow-none">
-      <SheetGrabber className="pb-2.5" />
+      <SheetGrabber over="field" />
       <div role="search" className="flex w-full items-center gap-3">
         <CommuterSearchField {...search.field} />
         {search.isRaised && (

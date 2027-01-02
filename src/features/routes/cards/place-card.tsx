@@ -93,7 +93,7 @@ export function PlaceCard({
         handle="hidden"
         header={
           <div className="flex flex-col rounded-t-2xl bg-bg-surface shadow-bottom-sheet-top-shadow in-data-near-top:shadow-none @float:rounded-none @float:shadow-none">
-            <SheetGrabber className="pb-1" />
+            <SheetGrabber over="title" />
             <div className="flex items-start gap-3 px-4 pb-3">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <h2 className="text-xl/7 font-bold wrap-break-word text-text-primary">{name}</h2>

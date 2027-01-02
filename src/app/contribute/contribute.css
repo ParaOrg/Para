@@ -36,6 +36,7 @@
 @source '../../features/routes/cards/livery-card.ts';
 @source '../../design-system/primitives/';
 @source '../../shared/ui/bottom-sheet.tsx';
+@source '../../shared/ui/sheet-handle.ts';
 @source '../../shared/ui/toast.tsx';
 @source '../../shared/ui/turnstile.tsx';
 @source '../../shared/ui/toast-host.tsx';

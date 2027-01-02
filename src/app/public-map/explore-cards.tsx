@@ -61,7 +61,8 @@ export function ExploreCards({ onLocate, onRest, startsAt, search }: ExploreCard
       onPointerDown={isRaised ? undefined : sheet.onPointerDown}
       onFocus={sheet.onFocus}
       className={cn(
-        'absolute inset-x-0 bottom-0 z-10 flex flex-col text-text-on-fill',
+        // White under the status bar on the way down from the top too.
+        'absolute inset-x-0 bottom-0 z-10 flex flex-col text-text-on-fill data-near-top:bg-bg-surface',
         isRaised ? 'top-0 touch-auto overflow-clip bg-bg-surface' : 'touch-none',
         // Its own layer, as BottomSheet's: a move is the compositor's alone, never a repaint of the
         // cards' blurred glows, which a finger on a phone feels as lag.
@@ -84,7 +85,13 @@ export function ExploreCards({ onLocate, onRest, startsAt, search }: ExploreCard
         </button>
       )}
       {/* Raised, moved clear of the status bar as one, and as much taller as BottomSheet's is. */}
-      <div data-sheet-content className={cn('flex flex-col', isRaised && '-mb-3 min-h-0 flex-1')}>
+      <div
+        data-sheet-content
+        className={cn(
+          'flex flex-col in-data-near-top:will-change-[translate]',
+          isRaised && '-mb-3 min-h-0 flex-1',
+        )}
+      >
         {search?.head}
         <div
           className={cn(

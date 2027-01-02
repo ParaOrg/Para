@@ -95,7 +95,7 @@ export function GoHereSheet({
         handle="hidden"
         header={
           <div className="flex flex-col rounded-t-2xl bg-bg-surface shadow-bottom-sheet-top-shadow in-data-near-top:shadow-none @float:rounded-none @float:shadow-none">
-            <SheetGrabber className="pb-1" />
+            <SheetGrabber over="title" />
             {step !== 'ask' && (
               <div className="flex items-center gap-3 px-4 pb-3">
                 <h2

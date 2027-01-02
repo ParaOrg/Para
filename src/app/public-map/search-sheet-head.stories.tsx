@@ -42,6 +42,7 @@ export const OverExploreCardsRaised: Story = {
     await userEvent.click(field);
     await expect(cards).toHaveAttribute('data-rest', 'raised');
     await waitFor(() => expect(topOf(cards)).toBe(0));
+    await waitFor(() => expect(topOf(field)).toBe(12));
     await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeVisible();
   },
 };
@@ -88,6 +89,7 @@ export const OverNearbySheetRaised: Story = {
     const before = topOf(sheet);
     await userEvent.click(canvas.getByRole('combobox', { name: 'Search' }));
     await waitFor(() => expect(topOf(sheet)).toBe(0));
+    await waitFor(() => expect(topOf(canvas.getByRole('combobox', { name: 'Search' }))).toBe(12));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(topOf(sheet)).toBe(before));
     await expect(canvas.queryByRole('button', { name: 'Cancel' })).toBeNull();

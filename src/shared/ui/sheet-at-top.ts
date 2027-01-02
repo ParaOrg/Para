@@ -19,9 +19,12 @@ export function nearTop(topPx: number, isReduced: boolean): number {
   return isReduced ? 0 : Math.max(0, 1 - topPx / TOP_FADE_PX);
 }
 
+/** A sheet's own handle (BottomSheet): the keyboard's and the screen reader's. */
+export const HANDLE = '[data-testid="dock-handle"]';
+
 /** The sheet's own handle, drawn: always, or while the keyboard is on it (BottomSheet's `handle`). */
 function isHandleDrawn(sheet: HTMLElement): boolean {
-  const handle = sheet.querySelector<HTMLElement>('[data-testid="dock-handle"]');
+  const handle = sheet.querySelector<HTMLElement>(HANDLE);
   return !!handle && handle.offsetHeight > 1;
 }
 

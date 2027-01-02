@@ -11,6 +11,7 @@ import {
   fitHeightsFor,
   follow,
   heightsFor,
+  measureSafeTop,
   shownAt,
   slide,
   slideShowing,
@@ -244,4 +245,15 @@ test("a sheet's handle fades over the last 64 px to the top; with less motion it
     [64, 32, 1, 0].map((top) => nearTop(top, true)),
     [0, 0, 0, 1],
   );
+});
+
+// Last: the status bar is read once a page, so every test after this one would have it.
+test('a card as tall as the screen less its status bar goes all the way up, clear of the bar', () => {
+  const probe = { style: {}, remove: () => undefined };
+  globalThis.document = { createElement: () => probe };
+  globalThis.getComputedStyle = () => ({ paddingTop: '47px' });
+  measureSafeTop({ appendChild: () => undefined });
+  const list = { lowPx: 80, isMaxFull: true };
+  assert.equal(fitHeightsFor(800, 753, list).full, 800);
+  assert.equal(fitHeightsFor(800, 752, list).full, 752);
 });

@@ -134,7 +134,7 @@ const FLOATS_AT = {
  * the top: a HandleNotch over the header. It opens at Low, the header and the
  * top of the first card, and moves freely from there to full height, which
  * leaves only a strip of map (MAX_STRIP_PX), clear of a phone's notch, or none
- * (`shape`), its handle fading at the screen's top (sheet-at-top.ts): the owner's rule. It is always the whole map tall and slides (`--sheet-y`), so
+ * (`shape`), its header's SheetGrabber fading at the screen's top (sheet-at-top.ts): the owner's rule. It is always the whole map tall and slides (`--sheet-y`), so
  * moving is one smooth `translate`: a drag on the handle or the header follows
  * the finger and rests where it is let go, or, thrown, where its coast stops
  * (sheetCoast's glideTo); only Low keeps a magnet, let go or coming to rest
@@ -200,7 +200,8 @@ export function BottomSheet({
     fits && fit ? { heightsFor: (h) => fitHeightsFor(h, fit.contentPx, shape) } : null;
   // Content whole within Low: nothing there needs cutting short (`sheet-low:` reads it).
   const isWholeAtLow = !!fit && !!fitted && fit.contentPx <= fitted.heightsFor(fit.mapPx).low + 1;
-  const reachesTop = !fit || fit.contentPx >= heightsFor(fit.mapPx, shape).full; // Its full, the top's.
+  const reachesTop = // Its full, the top's.
+    !fit || !fitted || fitted.heightsFor(fit.mapPx).full >= heightsFor(fit.mapPx, shape).full;
   const snap = height?.snap ?? ownSnap;
   /**
    * Where the sheet rests at `to`: a CSS length that follows the map's size, or, for a fitted
@@ -225,10 +226,6 @@ export function BottomSheet({
     if (!own.current?.closest('[inert]')) onClose();
   }, !hidden && !isResting);
 
-  /** Docked, not floating: the notch is drawn only then. */
-  const docked = () => handleRef.current?.offsetParent != null;
-  // Its handle fades at the screen's top, where full height takes it there and it is docked.
-  useSheetAtTop(own, () => shape.isMaxFull && reachesTop && docked(), hidden);
   /**
    * Where the sheet slides to (--sheet-y does not pass down: map-frame.css).
    * What sits on the map follows (3870:5941), as does its camera: `--dock-y`, on `[data-dock-host]`
@@ -270,6 +267,12 @@ export function BottomSheet({
     };
   }, []);
 
+  /** Docked, not floating: the notch is drawn only then. */
+  const docked = () => handleRef.current?.offsetParent != null;
+  // Its handle fades at the screen's top, where full height takes it there and it is docked. After
+  // the glide and the rest above: it reads where the sheet stands, which would end their start.
+  const isFullTheTop = shape.isMaxFull && reachesTop;
+  useSheetAtTop(own, () => isFullTheTop && docked(), isFullTheTop, hidden);
   const show = (shown: number) => at(slideShowing(shown, shape), true);
   const rest = (to: Snap) => at(restAt(to));
   const { onPointerDown, onBodyFocus, afterTap, isStepUp } = useSheetGestures({
@@ -334,7 +337,7 @@ export function BottomSheet({
       <div
         data-sheet-content
         className={cn(
-          'flex min-h-0 flex-1 flex-col sheet-floating:mb-0 sheet-floating:translate-none!',
+          'flex min-h-0 flex-1 flex-col in-data-near-top:will-change-[translate] sheet-floating:mb-0 sheet-floating:translate-none! sheet-floating:will-change-auto',
           shape.isMaxFull && '-mb-3',
         )}
       >
@@ -360,6 +363,7 @@ export function BottomSheet({
           onFocus={isResting ? undefined : onBodyFocus}
           // At full, no bounce: a pull down at the top moves the sheet.
           className={
+            (shape.isMaxFull ? 'sheet-floating:pb-0! ' : '') +
             'min-h-0 flex-1 scrollbar-none sheet-floating:touch-auto sheet-floating:overflow-y-auto [&::-webkit-scrollbar]:hidden ' +
             (snap === 'full' ? 'overflow-y-auto overscroll-y-none' : 'touch-none overflow-hidden')
           }

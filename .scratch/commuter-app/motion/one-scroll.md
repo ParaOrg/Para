@@ -50,7 +50,7 @@ The same ends, with no glide: the sheet is at once where the gesture would have 
 
 - **Time the list from the release, not from the sheet's arrival.** Started by a timer as the sheet arrives, a late frame shows as a stop between the two.
 - **The search field opens on a tap, not as the finger lands.** At Low a flick starts on it; the website raised the sheet to search at the press, so the sheet jumped ahead of the finger.
-- **Nothing in the list may change size as the sheet reaches full.** The website makes room for the status bar there; it now eases in with the sheet, where it was a jump of 47 px on an iPhone.
+- **Nothing in the list may change size as the sheet reaches full.** The website makes room for the status bar there by moving everything as one (`full-height-sheet.md`), where it was a jump of 47 px on an iPhone.
 - **The map still follows the sheet** (`follow-the-sheet.md`), through these longer glides too.
 
 Measured in Chromium at 390 × 844, with touches sent by a script. Not yet tried on a real phone: how a fling feels in Android's Chrome and iPhone's Safari, and where the list hands over to the sheet under one finger there, is still to be checked by hand.
