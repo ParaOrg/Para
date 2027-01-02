@@ -9,6 +9,8 @@ import { apart, compassHeading } from './locator-motion';
 const TURN_DEG = 3;
 /** With less motion asked for, the map and the beam turn in steps this far apart, each at once. */
 const STEP_DEG = 15;
+/** How often it is asked whether a tap is over: a browser counts one for about 5 s. */
+const TAP_OVER_MS = 1000;
 /** How long a first reading may take after the yes, for that tap to still turn the map. */
 const FIRST_READING_MS = 2000;
 
@@ -57,12 +59,18 @@ export function useCompass(on: boolean, onTurn: () => void): Compass {
   /** Until when a first reading turns the map. */
   const turnsUntil = useRef(0);
 
-  // An answer the browser already has, taken as the page opens and as the location comes, so the
-  // beam needs no tap: never just after one, which would prompt.
+  // An answer the browser already has, taken as the page opens, so the beam needs no tap. Just after
+  // a tap the question would prompt, so it waits until that is over.
   useEffect(() => {
-    if (permission !== 'unasked' || navigator.userActivation?.isActive) return;
-    compassQuestion()?.().then((answer) => setPermission(answered(answer)), noop);
-  }, [on, permission]);
+    if (permission !== 'unasked') return;
+    let timer = 0;
+    const look = () => {
+      if (navigator.userActivation?.isActive) timer = window.setTimeout(look, TAP_OVER_MS);
+      else compassQuestion()?.().then((answer) => setPermission(answered(answer)), noop);
+    };
+    look();
+    return () => window.clearTimeout(timer);
+  }, [permission]);
 
   // Listening afresh once allowed: a browser may leave out those who listened before.
   useEffect(() => {
