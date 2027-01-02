@@ -18,6 +18,7 @@ import {
   snapShowing,
   stepFrom,
 } from '../../src/shared/ui/sheet-gesture.ts';
+import { nearTop } from '../../src/shared/ui/sheet-at-top.ts';
 import { tripBackRoom, tripSheet } from '../../src/app/public-map/trip-back-room.ts';
 
 // A phone's map 844 tall: Low shows 133, full all of it but a 24 px strip.
@@ -232,4 +233,15 @@ test('raised past full, how far the finger has gone beyond it: the list’s to s
   f.move(200, 32);
   assert.equal(f.beyond(), 80);
   assert.equal(f.beyond(500), 0);
+});
+
+test("a sheet's handle fades over the last 64 px to the top; with less motion it swaps there", () => {
+  assert.deepEqual(
+    [200, 64, 48, 32, 0.5, 0].map((top) => nearTop(top, false)),
+    [0, 0, 0.25, 0.5, 1, 1],
+  );
+  assert.deepEqual(
+    [64, 32, 1, 0].map((top) => nearTop(top, true)),
+    [0, 0, 0, 1],
+  );
 });

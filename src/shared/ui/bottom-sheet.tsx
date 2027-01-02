@@ -17,7 +17,6 @@ import {
   CARD_SHAPE,
   fitHeightsFor,
   heightsFor,
-  maxGapCss,
   measureSafeTop,
   shownAt,
   slide,
@@ -26,8 +25,10 @@ import {
   type SheetShape,
   type Snap,
 } from './sheet-gesture';
+import { fullBodyStyle, HANDLE, handleLabelFor } from './sheet-handle';
 import { tellSheetMoved } from './sheet-moved';
 import { useGlideIn } from './use-glide-in';
+import { useSheetAtTop } from './use-sheet-at-top';
 import { useSheetGestures, type FittedSheet } from './use-sheet-gestures';
 
 interface Props {
@@ -132,8 +133,8 @@ const FLOATS_AT = {
  * On a phone it is BottomSheetConfiguration (Figma 3815:5637), square along
  * the top: a HandleNotch over the header. It opens at Low, the header and the
  * top of the first card, and moves freely from there to full height, which
- * leaves only a strip of map (MAX_STRIP_PX), clear of a phone's notch: the
- * owner's rule. It is always the whole map tall and slides (`--sheet-y`), so
+ * leaves only a strip of map (MAX_STRIP_PX), clear of a phone's notch, or none
+ * (`shape`), its handle fading at the screen's top (sheet-at-top.ts): the owner's rule. It is always the whole map tall and slides (`--sheet-y`), so
  * moving is one smooth `translate`: a drag on the handle or the header follows
  * the finger and rests where it is let go, or, thrown, where its coast stops
  * (sheetCoast's glideTo); only Low keeps a magnet, let go or coming to rest
@@ -224,6 +225,10 @@ export function BottomSheet({
     if (!own.current?.closest('[inert]')) onClose();
   }, !hidden && !isResting);
 
+  /** Docked, not floating: the notch is drawn only then. */
+  const docked = () => handleRef.current?.offsetParent != null;
+  // Its handle fades at the screen's top, where full height takes it there and it is docked.
+  useSheetAtTop(own, () => shape.isMaxFull && reachesTop && docked(), hidden);
   /**
    * Where the sheet slides to (--sheet-y does not pass down: map-frame.css).
    * What sits on the map follows (3870:5941), as does its camera: `--dock-y`, on `[data-dock-host]`
@@ -265,8 +270,6 @@ export function BottomSheet({
     };
   }, []);
 
-  /** Docked, not floating: the notch is drawn only then. */
-  const docked = () => handleRef.current?.offsetParent != null;
   const show = (shown: number) => at(slideShowing(shown, shape), true);
   const rest = (to: Snap) => at(restAt(to));
   const { onPointerDown, onBodyFocus, afterTap, isStepUp } = useSheetGestures({
@@ -326,62 +329,45 @@ export function BottomSheet({
         FLOATS_AT[floats]
       }
     >
-      {/* HandleNotch (3813:2963), 22 tall; the header drags the sheet too, some 80 together.
-          `touch-none`, or the browser takes the pull for a scroll. */}
-      <button
-        ref={handleRef}
-        type="button"
-        data-testid="dock-handle"
-        aria-label={handleLabel}
-        title={handleLabel}
-        onClick={() => setSnap(afterTap(snap))}
-        // HandleNotch: 8 above the bar, 4 below (Figma 3742:1049).
-        className={cn(HANDLE[handle], 'shrink-0 touch-none justify-center sheet-floating:hidden')}
-      >
-        <span aria-hidden className="h-1.5 w-12 rounded-full bg-surface-quaternary" />
-      </button>
-      <div ref={headRef} className="shrink-0 touch-none sheet-floating:touch-auto">
-        {header}
-      </div>
+      {/* Moved as one clear of the status bar at the top (sheet-at-top.ts): 12 taller than the sheet,
+          as it may move up by as much as the handle leaves. */}
       <div
-        ref={bodyRef}
-        onFocus={isResting ? undefined : onBodyFocus}
-        // At full, no bounce: a pull down at the top moves the sheet. The status bar's room eases in.
-        className={
-          'min-h-0 flex-1 scrollbar-none transition-[padding-top] duration-sheet ease-enter motion-reduce:transition-none sheet-floating:touch-auto sheet-floating:overflow-y-auto [&::-webkit-scrollbar]:hidden ' +
-          (snap === 'full' ? 'overflow-y-auto overscroll-y-none' : 'touch-none overflow-hidden')
-        }
-        style={snap === 'full' ? fullBodyStyle(shape) : undefined}
+        data-sheet-content
+        className={cn(
+          'flex min-h-0 flex-1 flex-col sheet-floating:mb-0 sheet-floating:translate-none!',
+          shape.isMaxFull && '-mb-3',
+        )}
       >
-        {fits ? <div ref={contentRef}>{children}</div> : children}
+        {/* HandleNotch (3813:2963), 22 tall; the header drags the sheet too, some 80 together.
+            `touch-none`, or the browser takes the pull for a scroll. */}
+        <button
+          ref={handleRef}
+          type="button"
+          data-testid="dock-handle"
+          aria-label={handleLabel}
+          title={handleLabel}
+          onClick={() => setSnap(afterTap(snap))}
+          // HandleNotch: 8 above the bar, 4 below (Figma 3742:1049).
+          className={cn(HANDLE[handle], 'shrink-0 touch-none justify-center sheet-floating:hidden')}
+        >
+          <span aria-hidden className="h-1.5 w-12 rounded-full bg-surface-quaternary" />
+        </button>
+        <div ref={headRef} className="shrink-0 touch-none sheet-floating:touch-auto">
+          {header}
+        </div>
+        <div
+          ref={bodyRef}
+          onFocus={isResting ? undefined : onBodyFocus}
+          // At full, no bounce: a pull down at the top moves the sheet.
+          className={
+            'min-h-0 flex-1 scrollbar-none sheet-floating:touch-auto sheet-floating:overflow-y-auto [&::-webkit-scrollbar]:hidden ' +
+            (snap === 'full' ? 'overflow-y-auto overscroll-y-none' : 'touch-none overflow-hidden')
+          }
+          style={snap === 'full' ? fullBodyStyle(shape) : undefined}
+        >
+          {fits ? <div ref={contentRef}>{children}</div> : children}
+        </div>
       </div>
     </div>
   );
-}
-
-/** The handle drawn, or kept for the keyboard alone (BottomSheet's `handle`). */
-const HANDLE = {
-  shown: 'flex w-full pt-2 pb-1',
-  // Focused from the keyboard, it shows as the notch every other card draws: focus is always seen.
-  hidden:
-    'sr-only focus-visible:not-sr-only focus-visible:flex focus-visible:w-full focus-visible:pt-2 focus-visible:pb-1 data-held:not-sr-only data-held:flex data-held:w-full data-held:pt-2 data-held:pb-1',
-} satisfies Record<NonNullable<Props['handle']>, string>;
-
-/**
- * The body at full height, where it scrolls. A sheet leaving a strip of map stands that gap down the
- * map, as much of it under the screen's bottom; a sheet filling the screen runs behind the status
- * bar. Padded by those, its end scrolls clear.
- */
-function fullBodyStyle(shape: SheetShape): CSSProperties {
-  return shape.isMaxFull
-    ? { paddingTop: 'var(--map-safe-top)' }
-    : { paddingBottom: maxGapCss(shape) };
-}
-
-/** The handle's spoken name: the height, and which way Enter steps it a third (stepFrom). */
-function handleLabelFor(snap: Snap, isUp: boolean): string {
-  const step = `${isUp ? 'Raise' : 'Lower'} it a third`;
-  if (snap === 'low') return `Sheet lowered. ${step}`;
-  if (snap === 'full') return `Sheet at full height. ${step}`;
-  return `Sheet at ${Math.round(snap * 100)}% of the map. ${step}`;
 }

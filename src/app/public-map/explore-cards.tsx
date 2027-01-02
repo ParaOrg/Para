@@ -6,6 +6,7 @@ import { cn } from '@/shared/utils/cn';
 import { CardBlob } from './card-blob';
 import { DonationCard } from './donation-card';
 import { LocationIcon, RouteIcon } from './explore-cards-icons';
+import { useExploreAtTop } from './use-explore-at-top';
 import { useExploreSheet, type ExploreRest } from './use-explore-sheet';
 import { useRaiseGlide } from './use-raise-glide';
 
@@ -26,7 +27,7 @@ export interface ExploreSearch {
   head: ReactNode;
   /** Where the search draws its list (useSearchField's `bodyAt`). */
   body: ReactNode;
-  /** The field focused: their top stands 56 under the status bar, the map in sight above. */
+  /** The field focused: they stand to the screen's top, no map above. */
   isRaised: boolean;
   /** The list stands in the cards' place. */
   isSearching: boolean;
@@ -47,6 +48,8 @@ export function ExploreCards({ onLocate, onRest, startsAt, search }: ExploreCard
   const isRaised = search?.isRaised ?? false;
   const sheet = useExploreSheet(own, onRest, startsAt, isRaised);
   useRaiseGlide(own, isRaised);
+  // At the screen's top while the field is raised, and on the way down from there.
+  useExploreAtTop(own, isRaised);
   const isOpen = sheet.rest === 'open';
   return (
     <div
@@ -59,9 +62,7 @@ export function ExploreCards({ onLocate, onRest, startsAt, search }: ExploreCard
       onFocus={sheet.onFocus}
       className={cn(
         'absolute inset-x-0 bottom-0 z-10 flex flex-col text-text-on-fill',
-        isRaised
-          ? 'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+3.5rem)] touch-auto bg-bg-surface'
-          : 'touch-none',
+        isRaised ? 'top-0 touch-auto overflow-clip bg-bg-surface' : 'touch-none',
         // Its own layer, as BottomSheet's: a move is the compositor's alone, never a repaint of the
         // cards' blurred glows, which a finger on a phone feels as lag.
         'translate-y-(--explore-y) will-change-[translate] motion-reduce:transition-none',
@@ -82,15 +83,24 @@ export function ExploreCards({ onLocate, onRest, startsAt, search }: ExploreCard
           {isOpen ? 'Lower these cards' : 'Raise these cards'}
         </button>
       )}
-      {search?.head}
-      <div className={cn('flex flex-col', isRaised && 'min-h-0 flex-1 overflow-y-auto')}>
-        {search?.body}
-        {!search?.isSearching && (
-          <>
-            <WaysToExplore onLocate={onLocate} />
-            <DonationCard />
-          </>
-        )}
+      {/* Raised, moved clear of the status bar as one, and as much taller as BottomSheet's is. */}
+      <div data-sheet-content className={cn('flex flex-col', isRaised && '-mb-3 min-h-0 flex-1')}>
+        {search?.head}
+        <div
+          className={cn(
+            'flex flex-col',
+            isRaised &&
+              'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--map-safe-top,env(safe-area-inset-top))+0.75rem)]',
+          )}
+        >
+          {search?.body}
+          {!search?.isSearching && (
+            <>
+              <WaysToExplore onLocate={onLocate} />
+              <DonationCard />
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

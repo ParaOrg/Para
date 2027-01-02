@@ -1,4 +1,5 @@
 import { ResultsBackRow } from '@/features/routes/search/results-back-row';
+import { SheetGrabber } from '@/shared/ui/sheet-grabber';
 
 interface ResultsSheetHeadProps {
   /** The picked route's name. */
@@ -14,12 +15,8 @@ interface ResultsSheetHeadProps {
  */
 export function ResultsSheetHead({ title, onBack }: ResultsSheetHeadProps) {
   return (
-    <div className="flex flex-col items-center gap-2.5 rounded-t-2xl bg-bg-surface py-2 shadow-bottom-sheet-top-shadow @float:rounded-none @float:shadow-none">
-      {/* SheetGrabber (5385:2714): drawn only; the sheet's own handle is the keyboard's. */}
-      <span
-        aria-hidden
-        className="h-1.25 w-9 shrink-0 rounded-full bg-stroke-secondary @float:hidden"
-      />
+    <div className="flex flex-col rounded-t-2xl bg-bg-surface pb-2 shadow-bottom-sheet-top-shadow in-data-near-top:shadow-none @float:rounded-none @float:pt-2 @float:shadow-none">
+      <SheetGrabber className="pb-2.5" />
       <ResultsBackRow title={title} onBack={onBack} />
     </div>
   );

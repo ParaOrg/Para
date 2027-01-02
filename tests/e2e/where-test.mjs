@@ -32,7 +32,8 @@
 // and with a mouse there is no compass, the button sitting bottom right, and once the map is
 // moved the routes near follow the middle of the screen, the panel on the left drawn over it.
 // Also the sheet: the map follows it, and it and its list are one scroll, up from Low into the list
-// and back, by a flick, a slow drag and with less motion asked for; the keyboard never moves it.
+// and back, by a flick, a slow drag and with less motion asked for; the keyboard never moves it. And its full height: the top of the
+// screen, no map over it and no handle, the field under the status bar, and a way down for a screen reader.
 import { chromium } from 'playwright';
 import { mkdirSync, renameSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -2357,7 +2358,7 @@ await ctx8.close();
 const surface = (page) =>
   page.evaluate(() => {
     const sheet = document.querySelector('[data-testid="near"]:not([hidden])');
-    const list = sheet.children[2];
+    const list = sheet.querySelector('[data-sheet-content]').children[2];
     return {
       snap: sheet.dataset.snap,
       top: Math.round(sheet.getBoundingClientRect().top),
@@ -2400,7 +2401,9 @@ const toldSurface = (s) => `${s.snap}, its top at ${s.top}, scrolled ${s.scrolle
 /** The sheet put at Low by a slow pull on its top, held before it lifts. */
 const toLow = async (page) => {
   await page.evaluate(() => {
-    document.querySelector('[data-testid="near"]:not([hidden])').children[2].scrollTop = 0;
+    document.querySelector(
+      '[data-testid="near"]:not([hidden]) [data-sheet-content]',
+    ).children[2].scrollTop = 0;
   });
   const { top, snap } = await surface(page);
   if (snap !== 'low') await dragSheet(page, 700 - top);
@@ -2459,7 +2462,8 @@ check(
 );
 // The keyboard scrolls the list to its top and past it: the sheet stays where it is.
 await pageOne.evaluate(() => {
-  const list = document.querySelector('[data-testid="near"]:not([hidden])').children[2];
+  const list = document.querySelector('[data-testid="near"]:not([hidden]) [data-sheet-content]')
+    .children[2];
   list.querySelector('button')?.focus({ preventScroll: true });
 });
 for (const key of ['PageUp', 'PageUp', 'Home', 'PageUp', 'ArrowUp']) {
@@ -2507,6 +2511,118 @@ check(
   `held ${toldSurface(slowDown.held)}; now ${toldSurface(slowDown.rest)}`,
 );
 await pageOne.context().close();
+
+// ---------------------------------------------------------- full height: the top of the screen
+/** The phone's status bar the page runs behind, as an iPhone's Home Screen gives it. */
+const INSET = 47;
+const runBehindStatusBar = async (page, top) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top } });
+};
+/** The routes near's top: the sheet, its grabber and search field, and the phone's status bar. */
+const topOfSheet = (page) =>
+  page.evaluate(() => {
+    const sheet = document.querySelector('[data-testid="near"]:not([hidden])');
+    const grabber = sheet.querySelector('[data-sheet-grabber]');
+    const field = sheet.querySelector('input');
+    return {
+      snap: sheet.dataset.snap,
+      top: sheet.getBoundingClientRect().top,
+      grabber: Number(getComputedStyle(grabber).opacity),
+      field: Math.round(field.getBoundingClientRect().top),
+      bar: document.querySelector('meta[name="theme-color"]').content,
+      // What is drawn at the very top of the screen: the sheet, not the map.
+      isTopSheet: sheet.contains(document.elementFromPoint(195, 1)),
+    };
+  });
+const toldTop = (t) => JSON.stringify(t);
+const WHITE = 'rgb(255, 255, 255)';
+/** A finger on the list at full height, pulled `dy` px down and held there. Gives what lifts it. */
+const pullAndHold = async (page, dy) => {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', [{ x: 195, y: 400 }]);
+  for (let y = 4; y <= dy; y += 4) {
+    await touch('touchMove', [{ x: 195, y: 400 + y }]);
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(150);
+  return () => touch('touchEnd', []);
+};
+const isAtTop = (t, inset) =>
+  t.snap === 'full' &&
+  t.top === 0 &&
+  t.isTopSheet &&
+  t.grabber === 0 &&
+  t.field === inset + 12 &&
+  t.bar === WHITE;
+const pageTop = await oneScrollPage();
+const lowTop = await topOfSheet(pageTop);
+for (const inset of [0, INSET]) {
+  await runBehindStatusBar(pageTop, inset);
+  await toLow(pageTop);
+  await dragSheet(pageTop, -720);
+  await cardsSettled(pageTop);
+  await until(async () => isAtTop(await topOfSheet(pageTop), inset), 3000);
+  const full = await topOfSheet(pageTop);
+  check(
+    `full height, a status bar of ${inset} over the page: white to the top, no map, no handle, the field 12 under the bar`,
+    isAtTop(full, inset) && lowTop.grabber === 1 && lowTop.bar !== WHITE,
+    `at Low ${toldTop(lowTop)}; at full ${toldTop(full)}`,
+  );
+  const letGo = await pullAndHold(pageTop, 40);
+  const pulled = await topOfSheet(pageTop);
+  await letGo();
+  check(
+    '  pulled down a little and held: the handle is coming back, the status bar the map’s again',
+    pulled.top > 4 &&
+      pulled.top < 64 &&
+      Math.abs(pulled.grabber - pulled.top / 64) < 0.05 &&
+      pulled.bar === lowTop.bar,
+    toldTop(pulled),
+  );
+  await toLow(pageTop);
+  const back = await topOfSheet(pageTop);
+  check(
+    '  left: the handle back whole, the field where it was under it',
+    back.grabber === 1 && Math.round(back.field - back.top) === lowTop.field - lowTop.top,
+    toldTop(back),
+  );
+}
+// With no handle drawn, a screen reader and the keyboard still lower it.
+await dragSheet(pageTop, -720);
+await cardsSettled(pageTop);
+const lowerer = pageTop.getByRole('button', { name: 'Sheet at full height. Lower it a third' });
+const isSaid = (await lowerer.count()) === 1;
+await lowerer.focus();
+await pageTop.waitForTimeout(100);
+const focused = await lowerer.evaluate((el) => {
+  const { top, height } = el.getBoundingClientRect();
+  return { top: Math.round(top), height: Math.round(height) };
+});
+await pageTop.keyboard.press('Enter');
+await cardsSettled(pageTop);
+const stepped = await topOfSheet(pageTop);
+check(
+  '  a screen reader finds the sheet’s button at full height, the keyboard shows it, and it lowers the sheet',
+  isSaid && focused.top === INSET && focused.height > 10 && stepped.snap === 'free',
+  `${JSON.stringify(focused)}; then ${toldTop(stepped)}`,
+);
+await pageTop.context().close();
+
+const pageTopStill = await oneScrollPage({ reducedMotion: 'reduce' });
+await dragSheet(pageTopStill, -720);
+await cardsSettled(pageTopStill);
+const fullStill = await topOfSheet(pageTopStill);
+const letGoStill = await pullAndHold(pageTopStill, 40);
+const pulledStill = await topOfSheet(pageTopStill);
+await letGoStill();
+check(
+  '  less motion asked for: the handle is gone at the top and whole the moment the sheet leaves it',
+  isAtTop(fullStill, 0) && pulledStill.top > 4 && pulledStill.top < 64 && pulledStill.grabber === 1,
+  `${toldTop(fullStill)}; pulled ${toldTop(pulledStill)}`,
+);
+await pageTopStill.context().close();
 
 const pageStill = await oneScrollPage({ reducedMotion: 'reduce' });
 const lowStill = await surface(pageStill);

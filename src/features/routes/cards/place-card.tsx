@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type Ref } from
 
 import { Button } from '@/design-system/primitives/button';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
+import { SheetGrabber } from '@/shared/ui/sheet-grabber';
 
 import { EntrancesWhenMarked } from './entrances-when-marked';
 import { PlaceCardRoutesNear } from './place-card-routes-near';
@@ -91,11 +92,8 @@ export function PlaceCard({
         fits
         handle="hidden"
         header={
-          <div className="flex flex-col rounded-t-2xl bg-bg-surface shadow-bottom-sheet-top-shadow @float:rounded-none @float:shadow-none">
-            {/* SheetGrabber (5385:2714): drawn only; the sheet's own handle is the keyboard's. */}
-            <div aria-hidden className="flex justify-center pt-2 pb-1 @float:hidden">
-              <span className="h-1.25 w-9 rounded-full bg-stroke-secondary" />
-            </div>
+          <div className="flex flex-col rounded-t-2xl bg-bg-surface shadow-bottom-sheet-top-shadow in-data-near-top:shadow-none @float:rounded-none @float:shadow-none">
+            <SheetGrabber className="pb-1" />
             <div className="flex items-start gap-3 px-4 pb-3">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <h2 className="text-xl/7 font-bold wrap-break-word text-text-primary">{name}</h2>

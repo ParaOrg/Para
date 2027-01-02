@@ -3,7 +3,6 @@ import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 
 import { useIsFloating } from './map-width';
-import { raisedSnapOn } from './raised-snap';
 import { NO_COMBO, type SearchCombo, type SearchKeys } from './search-combo';
 import type { SearchPick } from './use-search-pick';
 
@@ -11,8 +10,8 @@ import type { SearchPick } from './use-search-pick';
  * The commuter's search field and what hangs on it, held by the page: the field is drawn before
  * any search code is fetched (in a phone's first card, or the wide map's panel), and the search
  * (SearchResultsPart) is fetched on its first focus, then answers through `keysRef` and `onCombo`.
- * On a phone a tap, a focus or a letter typed raises the first card's sheet (`raised`, its
- * numeric snap), and Cancel, a pick or a card opening lowers it again. While a picked place's card
+ * On a phone a tap, a focus or a letter typed raises the first card's sheet to full height
+ * (`isRaised`), and Cancel, a pick or a card opening lowers it again. While a picked place's card
  * is open the field says its name; pressed then, on a wide map, it goes back to what was typed.
  */
 export function useSearchField(
@@ -23,8 +22,7 @@ export function useSearchField(
   const isFloating = useIsFloating(host);
   const [query, setQuery] = useState('');
   const [isAsked, setAsked] = useState(false);
-  // Raised: the snap a phone's NearbySheet takes then (null: not measured, it keeps its own).
-  const [raised, setRaised] = useState<{ snap: number | null } | null>(null);
+  const [isRaised, setRaised] = useState(false);
   const [isFocused, setFocused] = useState(false);
   const [combo, setCombo] = useState<SearchCombo>(NO_COMBO);
   const [bodyAt, setBodyAt] = useState<HTMLElement | null>(null);
@@ -34,7 +32,7 @@ export function useSearchField(
   // Focus given back to the field by Cancel from the keyboard: it does not raise the sheet again.
   const isReturningFocus = useRef(false);
   // A card opening lowers the first card's sheet, as a pick does, and takes the field, unblurred.
-  if (isCardOpen && raised) setRaised(null);
+  if (isCardOpen && isRaised) setRaised(false);
   if (isCardOpen && isFocused) setFocused(false);
 
   const change = (text: string) => {
@@ -42,17 +40,16 @@ export function useSearchField(
     else setQuery(text);
   };
   const lower = (focus: 'keep' | 'blur' | 'return') => {
-    setRaised(null);
+    setRaised(false);
     if (focus === 'blur') fieldRef.current?.blur();
     if (focus !== 'return') return;
     isReturningFocus.current = true;
     fieldRef.current?.focus();
     isReturningFocus.current = false;
   };
-  // Pressed, focused or typed in on a phone: its sheet rises to 56, once.
-  const raise = (field: HTMLElement) => {
-    if (isFloating || raised) return;
-    setRaised({ snap: raisedSnapOn(field.closest('[data-dock-host]')) });
+  // Pressed, focused or typed in on a phone: its sheet rises to full height.
+  const raise = () => {
+    if (!isFloating) setRaised(true);
   };
 
   return {
@@ -62,20 +59,19 @@ export function useSearchField(
     query,
     setQuery,
     isAsked,
-    isRaised: raised !== null,
-    raisedSnap: raised?.snap ?? null,
+    isRaised,
     /** A phone's field raised or focused: its first card stays, though routes near come or go. */
-    isHeld: !isFloating && !isCardOpen && (raised !== null || isFocused),
+    isHeld: !isFloating && !isCardOpen && (isRaised || isFocused),
     /**
-     * A first card's height (NearbySheet's): raised while the field is, at the share of the map
-     * 56 under the status bar; dragged then, it rests where it is let go, no longer raised.
+     * A first card's height (NearbySheet's): full while the field is raised; dragged then, it rests
+     * where it is let go, no longer raised.
      */
     sheetHeight: (snap: Snap, onSnap: (to: Snap) => void) =>
-      raised
+      isRaised
         ? {
-            snap: raised.snap ?? snap,
+            snap: 'full' as const,
             onSnap: (to: Snap) => {
-              setRaised(null);
+              setRaised(false);
               onSnap(to);
             },
           }
@@ -106,33 +102,31 @@ export function useSearchField(
     /** A pick made: the sheet goes back down, the phone's keyboard with it. */
     afterPick: () => lower(isFloating ? 'keep' : 'blur'),
     /** "‹ Results", or a chip under "No place called…": a phone's sheet raised again. */
-    raiseAgain: () => {
-      if (!isFloating) setRaised({ snap: raisedSnapOn(host.current) });
-    },
+    raiseAgain: raise,
     field: {
       ref: fieldRef,
       value: picked?.name ?? query,
       onChange: (event: { currentTarget: HTMLInputElement }) => {
-        raise(event.currentTarget);
+        raise();
         change(event.currentTarget.value);
       },
       onClear: () => change(''),
       onPointerDown: picked ? () => back() : undefined,
       // Focused already (after Escape, or Cancel from the keys), a tap brings no focus event. A tap,
       // not a press: a finger that drags the sheet up by the field is not asking to search.
-      onClick: (event: { currentTarget: HTMLElement }) => {
-        if (!picked) raise(event.currentTarget);
+      onClick: () => {
+        if (!picked) raise();
       },
-      onFocus: (event: { currentTarget: HTMLElement }) => {
+      onFocus: () => {
         setAsked(true);
         setFocused(true);
-        if (!isReturningFocus.current) raise(event.currentTarget);
+        if (!isReturningFocus.current) raise();
       },
       onBlur: () => setFocused(false),
       onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
         keysRef.current?.keyDown(event);
         // Nothing typed, Escape lowers a raised sheet as Cancel does, the focus kept.
-        if (event.key === 'Escape' && query === '' && raised) lower('keep');
+        if (event.key === 'Escape' && query === '' && isRaised) lower('keep');
       },
       role: 'combobox',
       'aria-expanded': combo.listId !== undefined,

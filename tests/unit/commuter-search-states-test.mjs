@@ -1108,7 +1108,7 @@ test('a phone quiet for a while still was, when its first fix after it is where 
 /** Go here as the page wires it (useSearchGoHere), its cards and camera only noted in `log`. */
 async function goHerePage() {
   const log = [];
-  // As much of a map 800 high as its sheets' raised height is read from (raisedSnapOn).
+  // As much of a map 800 high as the page reads.
   const styles = { getPropertyValue: () => '', fontSize: '16px' };
   const stands = {
     getComputedStyle: () => styles,
@@ -1131,7 +1131,7 @@ async function goHerePage() {
       openTrip: ({ id }) => log.push(`trip ${id}`),
       ride: { resume: noop },
     };
-    const cards = { snap: 0.45, setIdleSnap: (snap) => log.push(`height ${snap.toFixed(2)}`) };
+    const cards = { snap: 0.45, setIdleSnap: (snap) => log.push(`height ${snap}`) };
     const leaveTrip = () => {
       log.push('trip left');
       searchPick.setWay(null);
@@ -1202,8 +1202,8 @@ test('"Re-plan from here" leaves the trip for the list, raised, from where the c
   await page.does(({ goHere }) => goHere.trip.onReplan());
   assert.deepEqual([page.start().from, page.start().replans], [FAR_FIX, 1]);
   assert.equal(page.now().way, null);
-  // 56 under the top of its 800, as the search is raised.
-  assert.deepEqual(page.log.toSorted(), ['height 0.93', 'trip left']);
+  // To full height, as the search is raised.
+  assert.deepEqual(page.log.toSorted(), ['height full', 'trip left']);
   // Its fix was an old one: put right once, the list in sight.
   await page.told(FARTHER_FIX, 10, true);
   assert.deepEqual(page.start().from, FARTHER_FIX);

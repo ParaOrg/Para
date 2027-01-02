@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
+import { SheetGrabber } from '@/shared/ui/sheet-grabber';
 
 import { CloseGoHere } from './close-go-here';
 import { GoHerePlan, type GoHerePlanProps } from './go-here-plan';
@@ -93,11 +94,8 @@ export function GoHereSheet({
         fits
         handle="hidden"
         header={
-          <div className="flex flex-col rounded-t-2xl bg-bg-surface shadow-bottom-sheet-top-shadow @float:rounded-none @float:shadow-none">
-            {/* SheetGrabber (5385:2714): drawn only; the sheet's own handle is the keyboard's. */}
-            <div aria-hidden className="flex justify-center pt-2 pb-1 @float:hidden">
-              <span className="h-1.25 w-9 rounded-full bg-stroke-secondary" />
-            </div>
+          <div className="flex flex-col rounded-t-2xl bg-bg-surface shadow-bottom-sheet-top-shadow in-data-near-top:shadow-none @float:rounded-none @float:shadow-none">
+            <SheetGrabber className="pb-1" />
             {step !== 'ask' && (
               <div className="flex items-center gap-3 px-4 pb-3">
                 <h2
