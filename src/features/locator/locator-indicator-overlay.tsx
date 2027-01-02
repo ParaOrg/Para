@@ -1,12 +1,7 @@
-import { useId } from 'react';
-
 import './locator.css';
 import { eyesDeg, gazeOffset } from './dot-gaze';
 import { LocatorEyes } from './locator-eyes';
 import type { Face, Mood } from './locator-mood';
-
-/** Where the beam points as drawn: due south, so it is turned by the heading less this. */
-export const BEAM_DRAWN_DEG = 180;
 
 /**
  * The dot drawn at 24 px in 4 px of white, then grown as a whole, its ring,
@@ -48,11 +43,12 @@ interface Props {
  * LocatorIndicatorOverlay (Figma 3870:5247): the commuter on the map
  * — a 28 px Brand/surface dot in white, lifted by LocatorDotShadow,
  * breathing, its eyes looking the way the phone faces, or glancing about
- * with no heading (locator.css); a beam the way they face fading out from it; and the circle the fix is good to, in
+ * with no heading (locator.css); a soft beam the way it faces, fading out from
+ * it (5576:2743); and the circle the fix is good to, in
  * Map/LocatorIndicatorOverlay/surface with its border's hairline. The circle
  * matters: GPS in Metro Manila is often 20–50 m out, and a dot alone would
  * claim a certainty the phone does not have. Figma's is 240 across; here the
- * circle is the fix's metres, the beam as drawn.
+ * circle is the fix's metres.
  */
 export function LocatorIndicatorOverlay({
   haloPx,
@@ -68,7 +64,6 @@ export function LocatorIndicatorOverlay({
   const look = lookDeg === null ? null : gazeOffset(lookDeg);
   const Dot = pokeable ? 'button' : 'div';
   const halo = haloFor(haloPx, scale);
-  const gradient = useId();
   return (
     <div className="pointer-events-none relative size-0">
       {halo > 0 && (
@@ -81,35 +76,11 @@ export function LocatorIndicatorOverlay({
       {/* The dot and its beam, smaller zoomed out; the circle is metres, and keeps its own size. */}
       <div className="absolute inset-0" style={{ scale }}>
         {beamDeg !== null && (
-          // From the dot's centre, drawn pointing south and turned to the
-          // heading, in the border's blue as Figma's is. Figma's (3876:6051)
-          // leans 2.7 px to one side; here it is made even, then cut to 7/10
-          // of its length at the same spread: 59 long, 70 across at its end.
           <div
-            className="absolute top-1/2 left-1/2 size-0 text-map-locator-indicator-overlay-border"
-            style={{ rotate: `${beamDeg - BEAM_DRAWN_DEG}deg` }}
-          >
-            <svg
-              viewBox="0 0 86 59"
-              className="absolute top-0 -left-[43px] h-[59px] w-[86px]"
-              aria-hidden
-            >
-              <defs>
-                <linearGradient
-                  id={gradient}
-                  x1="43"
-                  y1="0"
-                  x2="43"
-                  y2="59"
-                  gradientUnits="userSpaceOnUse"
-                >
-                  <stop stopColor="currentColor" stopOpacity="0.8" />
-                  <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d="M27 0H59L78 59H8Z" fill={`url(#${gradient})`} />
-            </svg>
-          </div>
+            data-part="beam"
+            className="locator-beam absolute top-1/2 left-1/2 size-36 -translate-1/2 text-map-locator-indicator-overlay-border"
+            style={{ rotate: `${beamDeg}deg` }}
+          />
         )}
         {/* A button when it can be poked: the only part of the overlay that takes a tap.
             Grown in a group of its own, as its breathing scales the dot itself. */}

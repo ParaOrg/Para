@@ -54,7 +54,7 @@ const greyParts = (canvasElement: HTMLElement) => {
     circle:
       look('[data-part="circle"]')?.borderTopColor ===
       colourOf(canvasElement, `color-mix(in oklab, ${GREY} 75%, transparent)`),
-    beam: look('.text-map-locator-indicator-overlay-border')?.color === grey,
+    beam: look('[data-part="beam"]')?.color === grey,
   };
 };
 
@@ -87,6 +87,20 @@ export const Dead: Story = {
     await expect(greyParts(canvasElement)).toEqual({ body: true, circle: true, beam: true });
     const eyes = canvasElement.querySelector('.locator-eyes');
     await expect(eyes && getComputedStyle(eyes).animationName).toBe('none');
+  },
+};
+
+/** Dead on the Dark design: the same grey, its beam no stronger and not the design's purple. */
+export const DeadOnDark: Story = {
+  render: () => (
+    <div data-map-design="fiord" className="bg-neutral-800 p-24">
+      <div data-in-use="false">
+        <LocatorIndicatorOverlay haloPx={160} beamDeg={0} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(greyParts(canvasElement)).toEqual({ body: true, circle: true, beam: true });
   },
 };
 

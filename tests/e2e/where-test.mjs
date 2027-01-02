@@ -16,8 +16,8 @@
 // a circle the size of its accuracy, and brings the camera to it 200 m on the scale bar
 // across, north up (TrackedLocation); the routes near them rest at the middle, a tap on the
 // empty map closing nothing, and keep them in one place as the list changes; one opened shows the
-// walk to where it is boarded and its line split there, Vice Versa turning it; a walk turns the
-// beam its way and the camera follows; a drag lets go (TrackOwnLocation), the routes near then
+// walk to where it is boarded and its line split there, Vice Versa turning it; a walk with no compass draws
+// no beam and the camera follows; a drag lets go (TrackOwnLocation), the routes near then
 // following the middle of the map in sight out at a city's zoom, a ghost on it with no ring,
 // out of their own dot, see-through mid-drag and solid at rest, their dot dead meanwhile, and a
 // tap comes back, the ghost flying home into the dot before it comes alive; the
@@ -780,8 +780,9 @@ for (let i = 1; i <= 4; i++) {
   await page.waitForTimeout(1000);
 }
 check(
-  'a walk turns the beam its way (east)',
-  await until(async () => apart(Number(await attr(page, 'data-heading')), 90) < 10),
+  "a walk with no compass read draws no beam: a beam is the phone's own heading",
+  (await attr(page, 'data-heading')) === '' &&
+    (await overlay(page).locator('[data-part="beam"]').count()) === 0,
   `heading ${await attr(page, 'data-heading')}`,
 );
 await until(async () => (await centred(page, p)) < 4);
@@ -897,7 +898,7 @@ const inUse = () =>
     };
     const disabled = colourOf('var(--color-content-disabled)');
     const circle = own?.querySelector('[data-part="circle"]');
-    const beam = own?.querySelector('.text-map-locator-indicator-overlay-border');
+    const beam = own?.querySelector('[data-part="beam"]');
     return {
       ghost: isShown(ghost),
       ghostOpacity: ghost ? Number(getComputedStyle(ghost.querySelector('svg')).opacity) : null,

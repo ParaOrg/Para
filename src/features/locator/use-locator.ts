@@ -22,7 +22,7 @@ import { useFollowCamera } from './use-follow-camera';
 export interface Locator {
   status: LocatorStatus;
   fix: Fix | null;
-  /** The way the commuter faces: the phone's compass, else the way the fixes go. Null: unknown. */
+  /** The way the phone faces, by its own compass alone. Null: it gives none. */
   heading: number | null;
   /**
    * The phone's compass has been read: TrackedLocation's tap turns the map
@@ -104,12 +104,10 @@ export function useLocator(
   // When the watch last gave a fix, or was started: a tap after QUIET_MS without one asks again.
   const heardRef = useRef(0);
   const fixesRef = useRef<Sample[]>([]);
-  const headingRef = useRef<number | null>(null);
   const offsetRef = useRef(offset);
 
-  const phone = useCompass(compass && status === 'on');
-  const heading = phone ?? fix?.heading ?? null;
-  const read = phone !== null;
+  const heading = useCompass(compass && status === 'on');
+  const read = heading !== null;
   const readRef = useRef(read);
 
   // TrackedLocation's zoom, chosen as the camera comes to the commuter from
@@ -152,9 +150,8 @@ export function useLocator(
       (p) => {
         const now = Date.now();
         heardRef.current = now;
-        const next = fixFrom(p, fixesRef.current, headingRef.current, now);
+        const next = fixFrom(p, fixesRef.current, now);
         fixesRef.current = next.run;
-        headingRef.current = next.fix.heading;
         setFix(next.fix);
         setNoFix(false);
         setStatus('on');
@@ -171,7 +168,6 @@ export function useLocator(
           // The last fix goes too, so the dot does not stay where the commuter was
           // when they took the permission back, and the next tap does not ease
           // the camera there.
-          headingRef.current = null;
           setFix(null);
           setCamera('free');
           setNoFix(false);

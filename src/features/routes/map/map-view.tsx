@@ -495,7 +495,7 @@ export function MapView({
         data-credits-hidden={!areCreditsShown || undefined}
         className="absolute inset-0 bg-surface-secondary"
       >
-        <div ref={containerRef} className="h-full w-full" />
+        <div ref={containerRef} data-map-design={basemap.id} className="h-full w-full" />
       </div>
 
       {ready && !error && hasMapStyleButton && (

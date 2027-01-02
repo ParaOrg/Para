@@ -35,7 +35,14 @@ const design = (id) => STUDIO_BASEMAPS.find((b) => b.id === id);
 /** The map, as far as a switch asks it: which style files it was told to draw. */
 const fakeMap = () => {
   const drawn = [];
-  return { drawn, setStyle: (url) => drawn.push(url), getTerrain: () => null, setTerrain() {} };
+  const container = { dataset: {} };
+  return {
+    drawn,
+    setStyle: (url) => drawn.push(url),
+    getTerrain: () => null,
+    setTerrain() {},
+    getContainer: () => container,
+  };
 };
 const seen = ({ basemap, areLabelsShown }) => [basemap.id, areLabelsShown];
 

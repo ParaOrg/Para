@@ -1024,7 +1024,7 @@ test('a phone that only gives vague fixes is put right by one, and an open trip 
 });
 
 test('the page hears that the phone was quiet by its fixes’ own times', async () => {
-  const fixAtTime = (at, time) => ({ at, accuracy: 10, speed: 0, heading: null, time });
+  const fixAtTime = (at, time) => ({ at, accuracy: 10, speed: 0, time });
   const page = await rendered(
     ({ fix }) => {
       const told = useCommuterWhere();
@@ -1066,7 +1066,7 @@ async function hearing(first) {
 }
 const heardFix = (northM, time, accuracy = 10) => {
   const at = [FIX[0], FIX[1] + northM / 111_195];
-  return { fix: { at, accuracy, speed: 0, heading: null, time } };
+  return { fix: { at, accuracy, speed: 0, time } };
 };
 
 test('a ride with the phone awake corrects nothing, however long', async () => {
