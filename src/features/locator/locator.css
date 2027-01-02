@@ -19,6 +19,23 @@
   }
 }
 /*
+ * The way the phone faces: a soft cone from the dot's middle, drawn pointing up and turned by the
+ * heading, 60° wide between the middles of its soft sides and 72 long, fading to nothing. Lighter
+ * and stronger on the Dark design (`data-map-design`, basemap.ts), where its own purple sinks into the map.
+ */
+.locator-beam {
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in oklab, currentColor var(--beam-strength, 70%), transparent) 28%,
+    transparent
+  );
+  mask-image: conic-gradient(from -38deg, transparent, #000 16deg, #000 60deg, transparent 76deg);
+}
+[data-map-design='fiord'] .locator-beam {
+  --beam-strength: 90%;
+  color: var(--color-map-locator-indicator-overlay-surface);
+}
+/*
  * Its wandering eyes: they dart to a spot, hold it, and dart on — right, as
  * drawn, then left, up, down and about — and blink now and then. The
  * glances run 11 s and the blinks 5.3 s, so the two drift against each
@@ -414,12 +431,12 @@
 /*
  * Its accuracy circle and beam go the same grey, at the strengths their blue is drawn at
  * (locator-indicator-overlay.tsx): the circle's edge at 75%, its fill at 15%, the beam by its
- * colour, found by its utility.
+ * colour.
  */
 [data-in-use='false'] [data-part='circle'] {
   border-color: color-mix(in oklab, var(--color-content-disabled) 75%, transparent);
   background-color: color-mix(in oklab, var(--color-content-disabled) 15%, transparent);
 }
-[data-in-use='false'] .text-map-locator-indicator-overlay-border {
+[data-in-use='false'] .locator-beam.locator-beam {
   color: var(--color-content-disabled);
 }

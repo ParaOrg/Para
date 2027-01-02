@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { NavigationOffIcon } from '@/features/routes/search/navigation-off-icon';
 
 import { BusySpinner } from '../common/busy-spinner';
-import { NavigationSign, NorthSign } from '../common/map-signs';
+import { CompassSign, NavigationOutlineSign, NavigationSign } from '../common/map-signs';
 import { MAP_TOOL_CARD, MapTool } from '../common/map-tool';
 
 /**
@@ -15,9 +15,9 @@ export type LocateState = 'off' | 'asking' | 'away' | 'following' | 'turned';
 const ICON = {
   off: <NavigationOffIcon />,
   asking: <BusySpinner />,
-  away: <NavigationSign />,
+  away: <NavigationOutlineSign />,
   following: <NavigationSign />,
-  turned: <NorthSign />,
+  turned: <CompassSign />,
 } satisfies Record<LocateState, ReactNode>;
 
 interface LocateToolProps {
