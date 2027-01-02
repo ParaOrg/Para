@@ -2203,7 +2203,7 @@ await ctx7.close();
 
 // ------------------------------------------------- the button's three looks, by every way in
 /** A phone that allows its location from the start, so the page comes up on the commuter. */
-const onThem = async (options = {}, init = null) => {
+const onThem = async (options = {}, init = null, arg = undefined) => {
   const context = await b.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -2213,7 +2213,7 @@ const onThem = async (options = {}, init = null) => {
     ...options,
   });
   const phone = await context.newPage();
-  if (init) await phone.addInitScript(init);
+  if (init) await phone.addInitScript(init, arg);
   await stubTiles(phone);
   await open(phone);
   const where = phone.locator('[data-testid="where"]');
@@ -2232,6 +2232,14 @@ const onThem = async (options = {}, init = null) => {
 };
 
 const keys = await onThem();
+await keys.phone.evaluate(() => {
+  const easeTo = window.__map.easeTo.bind(window.__map);
+  window.__moves = [];
+  window.__map.easeTo = (options, data) => {
+    window.__moves.push(options.duration);
+    return easeTo(options, data);
+  };
+});
 await face(keys.phone, 90);
 await until(keys.hasBeam, 3000);
 check(
@@ -2279,7 +2287,16 @@ check(
 await mapIdle(keys.phone);
 await keys.where.click();
 await keys.isIn('TracksTheMapBasedOnCompassFacing');
+await face(keys.phone, 100);
 await mapIdle(keys.phone);
+await face(keys.phone, 120);
+await mapIdle(keys.phone);
+const moves = await keys.phone.evaluate(() => window.__moves.slice(-3));
+check(
+  'the phone turning as the tap glides takes what is left of its 800 ms; after it, a turn takes 200 ms',
+  moves[0] === 800 && moves[1] > 200 && moves[1] < 800 && moves[2] === 200,
+  moves.map(Math.round).join(', '),
+);
 await keys.phone.mouse.move(150, 120);
 await keys.phone.mouse.down();
 await keys.phone.mouse.move(110, 170, { steps: 6 });
@@ -2330,13 +2347,14 @@ check(
 await calm.context.close();
 
 // An iPhone: it asks before it gives its compass, and only in a tap. Stood in for as Safari is,
-// its `deviceorientation` carrying webkitCompassHeading once allowed.
-const asIPhone = () => {
+// its `deviceorientation` carrying webkitCompassHeading once allowed. `known`: answered before.
+const asIPhone = (known) => {
   delete window.ondeviceorientationabsolute;
   window.__asked = 0;
   window.__answer = 'denied';
-  let isAllowed = false;
+  let isAllowed = known === 'granted';
   DeviceOrientationEvent.requestPermission = () => {
+    if (known) return Promise.resolve(known);
     if (!navigator.userActivation.isActive)
       return Promise.reject(new DOMException('needs a tap', 'NotAllowedError'));
     window.__asked += 1;
@@ -2381,6 +2399,22 @@ check(
   `asked ${await asked(no.phone)}`,
 );
 await no.context.close();
+
+const before = await onThem({}, asIPhone, 'granted');
+await until(async () => {
+  await before.phone.evaluate(() => window.__faceIPhone(70));
+  return before.hasBeam();
+}, 3000);
+check('an iPhone that said yes before: its beam shows with no tap', await before.hasBeam());
+await before.context.close();
+const never = await onThem({}, asIPhone, 'denied');
+check(
+  '  and one that said no before: nothing is said, and its button only brings the map back',
+  (await until(async () => (await never.label()) === 'Show where I am', 3000)) &&
+    (await never.phone.getByTestId('toast').count()) === 0,
+  await never.label(),
+);
+await never.context.close();
 
 const yes = await onThem({}, asIPhone);
 await yes.phone.evaluate(() => {

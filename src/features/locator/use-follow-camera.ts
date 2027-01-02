@@ -58,6 +58,8 @@ export function useFollowCamera({
   const lastSnap = useRef(snap);
   const lastCamera = useRef(camera);
   const lastFix = useRef(fix);
+  /** When the move a tap or a fix asked for ends: a turn on the way takes what is left of it. */
+  const movesUntil = useRef(0);
   useEffect(() => {
     const follow = () => {
       if (!map) return;
@@ -84,12 +86,16 @@ export function useFollowCamera({
         // The view the commuter chose, read now: a tap on 2D/3D since the last fix counts.
         restPitch: restingPitch(),
       });
+      const now = performance.now();
+      if (!isTurnAlone) movesUntil.current = now + duration;
       map.easeTo(
         {
           ...view,
           duration,
           offset: offsetInPadding(map, offsetRef.current()),
-          ...(isTurnAlone ? TURN : {}),
+          ...(isTurnAlone
+            ? { ...TURN, duration: Math.max(TURN.duration, movesUntil.current - now) }
+            : {}),
         },
         // A sheet moving may take over from a follow, never from the flight a tap asked for.
         isTap ? undefined : COMMUTER_MOVE,

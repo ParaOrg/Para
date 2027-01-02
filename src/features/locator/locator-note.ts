@@ -2,7 +2,8 @@ import { FIX_WAIT_MS } from './locator-rules';
 import type { Locator } from './use-locator';
 
 /**
- * What the locator has to say when it cannot show where the commuter is, for the page to say
+ * What the locator has to say when it cannot show where the commuter is, or turn the map the way
+ * they face, for the page to say
  * as a problem toast with the location drawing. One id for every kind, the one the contributor
  * page's own location problems use, so a tap again, or one kind turning into another, says it
  * in the same toast and never stacks a second.
@@ -42,11 +43,11 @@ export const LOCATION_OFF_NOTE: LocatorNote = {
   body: 'Turn it on in Quick Settings to see where you are.',
 };
 
-/** Safari asks again only in a tab opened anew. */
+/** Safari asks again only once the page is opened anew. */
 const TURN_REFUSED_NOTE: LocatorNote = {
   id: LOCATOR_NOTE_ID,
   title: 'Can’t turn the map',
-  body: 'Close this tab, open Para again, then allow motion.',
+  body: 'Close Para, open it again, then allow motion.',
 };
 
 const NO_FIX_NOTE: LocatorNote = {
@@ -74,7 +75,6 @@ export function noteFor({
   if (status === 'denied') return DENIED_NOTE;
   if (status === 'unavailable') return UNAVAILABLE_NOTE;
   if (noFix) return isHushed ? HUSHED_NO_FIX_NOTE : NO_FIX_NOTE;
-  if (isTurnRefused) return TURN_REFUSED_NOTE;
-  if (status === 'on') return null;
+  if (status === 'on') return isTurnRefused ? TURN_REFUSED_NOTE : null;
   return undefined;
 }

@@ -129,9 +129,9 @@ export function useLocator(
 
   const ask = useCallback(() => {
     setTaps((n) => n + 1);
+    tapped(cameraRef.current === 'tracked');
     if (cameraRef.current === 'free') trackedZoomRef.current = null;
     if (watchRef.current !== null) {
-      tapped(cameraRef.current === 'tracked');
       setCamera((c) => afterTap(c, readRef.current));
       if (Date.now() - heardRef.current < QUIET_MS) return;
       // A quiet watch means location was off when it started or was turned off

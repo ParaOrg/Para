@@ -10,11 +10,15 @@ function wordsFor(was: LocatorMode, now: LocatorMode): string {
   return was === 'TracksTheMapBasedOnCompassFacing' ? 'North is up' : 'Following you';
 }
 
+interface LocatorAloudProps {
+  mode: LocatorMode;
+}
+
 /**
  * Each change of the LocatorButton said once to a screen reader, the button's own name saying only
  * what the next press does: a press, or the map moved off the commuter.
  */
-export function LocatorAloud({ mode }: { mode: LocatorMode }) {
+export function LocatorAloud({ mode }: LocatorAloudProps) {
   const [said, setSaid] = useState({ mode, words: '' });
   if (said.mode !== mode) setSaid({ mode, words: wordsFor(said.mode, mode) });
   return (

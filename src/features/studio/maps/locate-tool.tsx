@@ -22,7 +22,7 @@ const ICON = {
 
 interface LocateToolProps {
   state: LocateState;
-  /** The map can turn the way they face: a phone with a compass that has been read. */
+  /** A press can turn the map the way they face: a phone with a compass, read or still to be asked for. */
   canTurn: boolean;
   /** The way they face, degrees from up, while the map stays north up. */
   heading: number | null;

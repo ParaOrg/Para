@@ -57,7 +57,7 @@ const LABEL = {
  * top is as `--dock-y`, on the page at rest and on this layer (`data-dock-follower`) as a finger
  * drags it; this layer slides the same way.
  *
- * Denied, unavailable or no fix yet: it tells the page (onNote); the button stays as it was. */
+ * Denied, unavailable, no fix yet or the compass refused: it tells the page (onNote); the button stays as it was. */
 export function Locator({
   locator,
   map,

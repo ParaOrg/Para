@@ -57,12 +57,12 @@ export function useCompass(on: boolean, onTurn: () => void): Compass {
   /** Until when a first reading turns the map. */
   const turnsUntil = useRef(0);
 
-  // An answer the browser already has, taken as the page opens, so the beam needs no tap: never just
-  // after one, which would prompt.
+  // An answer the browser already has, taken as the page opens and as the location comes, so the
+  // beam needs no tap: never just after one, which would prompt.
   useEffect(() => {
-    if (navigator.userActivation?.isActive) return;
+    if (permission !== 'unasked' || navigator.userActivation?.isActive) return;
     compassQuestion()?.().then((answer) => setPermission(answered(answer)), noop);
-  }, []);
+  }, [on, permission]);
 
   // Listening afresh once allowed: a browser may leave out those who listened before.
   useEffect(() => {
