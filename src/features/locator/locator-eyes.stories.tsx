@@ -90,6 +90,20 @@ export const Dead: Story = {
   },
 };
 
+/** Dead on the Dark design: the same grey, its beam no stronger and not the design's purple. */
+export const DeadOnDark: Story = {
+  render: () => (
+    <div data-map-design="fiord" className="bg-neutral-800 p-24">
+      <div data-in-use="false">
+        <LocatorIndicatorOverlay haloPx={160} beamDeg={0} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(greyParts(canvasElement)).toEqual({ body: true, circle: true, beam: true });
+  },
+};
+
 /**
  * On the middle in sight's ghost, as the public map shows it once the map is moved: the commuter's
  * dot's eyes, looking about and blinking as his do. Still under reduced motion.

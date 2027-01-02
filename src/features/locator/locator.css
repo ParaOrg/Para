@@ -438,5 +438,6 @@
   background-color: color-mix(in oklab, var(--color-content-disabled) 15%, transparent);
 }
 [data-in-use='false'] .locator-beam.locator-beam {
+  --beam-strength: 70%;
   color: var(--color-content-disabled);
 }
