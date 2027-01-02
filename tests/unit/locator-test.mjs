@@ -33,7 +33,7 @@ const at = (east, north = 0) => [
   121.05 + east / (M_PER_DEG * Math.cos((14.7 * Math.PI) / 180)),
   14.7 + north / M_PER_DEG,
 ];
-const fix = (point, time, accuracy = 5) => ({ at: point, accuracy, time });
+const fix = (point, time) => ({ at: point, time });
 
 test('the button: LocationOff with no fix, TrackOwnLocation until the camera is on it', () => {
   assert.equal(modeFor('free', false), 'LocationOff');
@@ -160,7 +160,6 @@ test('a fix joins a run of the last 15 s, and takes its time from the position o
     [10_000, 14_000, 16_000],
   );
   assert.equal(next.fix.time, 16_000);
-  assert.equal(next.run[2].accuracy, 5);
   // No timestamp from the browser: now stands in for it.
   assert.equal(fixFrom(position(at(3), 0), [], 123).fix.time, 123);
 });

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type PointerEvent } from 'react';
+import { expect } from 'storybook/test';
 
 import { cursorDeg, cursorOffset } from './cursor-gaze';
 import { DOT_PX, LocatorIndicatorOverlay } from './locator-indicator-overlay';
@@ -33,6 +34,16 @@ export const OnDark: Story = {
       </div>
     ),
   ],
+  play: async ({ canvasElement }) => {
+    const beam = canvasElement.querySelector('[data-part="beam"]');
+    if (!beam) throw new Error('no beam drawn');
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--color-map-locator-indicator-overlay-surface)';
+    canvasElement.append(probe);
+    const lighter = getComputedStyle(probe).color;
+    probe.remove();
+    await expect(getComputedStyle(beam).color).toBe(lighter);
+  },
 };
 
 /** Facing up the screen. */

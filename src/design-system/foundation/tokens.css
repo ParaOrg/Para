@@ -350,12 +350,12 @@
      Figma names these card/blue-(don't-add) and card/green-(don't-add): the map's, never a card's. */
   --map-pin-terminal-surface: var(--color-blue-700);
   --map-pin-hintuan-surface: var(--color-green-700);
-  /* The commuter's own place: LocatorIndicatorOverlay's accuracy circle and
-     heading cone, and the LocatorButton's ring (3870:5247). Figma gives it
+  /* The commuter's own place: LocatorIndicatorOverlay's accuracy circle, and
+     its beam on the Dark design (3870:5247, 5576:2745). Figma gives it
      15% opacity with the colour; here the colour, and `/15` where it is
      used. */
   --map-locator-indicator-overlay-surface: var(--color-parabrand-500);
-  /* Its circle's hairline, at 75%, and the beam's colour (3870:5247). */
+  /* Its circle's hairline, at 75%, and the beam's colour on the others (3870:5247). */
   --map-locator-indicator-overlay-border: var(--color-parabrand-800);
   /* A recording's line, on the contributor page and the studio's Contributors map: walked (Lakad:
      round dashes, a foot along it) in the blue and ridden (Sakay: solid) in the green of the recording tint's Lakad and Sakay states

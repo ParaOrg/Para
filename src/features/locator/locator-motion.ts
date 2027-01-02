@@ -10,7 +10,6 @@ export function apart(a: number, b: number): number {
 /** One fix of a run, as the speed is worked out from it. */
 export interface Sample {
   at: LngLat;
-  accuracy: number;
   time: number;
 }
 
@@ -51,10 +50,7 @@ export function fixFrom(position: WatchPosition, run: readonly Sample[], now: nu
   const { coords } = position;
   const at: LngLat = [coords.longitude, coords.latitude];
   const time = position.timestamp || now;
-  const next = [
-    ...run.filter((f) => time - f.time < 15_000),
-    { at, accuracy: coords.accuracy, time },
-  ];
+  const next = [...run.filter((f) => time - f.time < 15_000), { at, time }];
   const speed = coords.speed !== null && coords.speed >= 0 ? coords.speed : speedFrom(next);
   return { fix: { at, accuracy: coords.accuracy, speed, time }, run: next };
 }

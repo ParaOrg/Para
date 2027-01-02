@@ -54,7 +54,7 @@ const greyParts = (canvasElement: HTMLElement) => {
     circle:
       look('[data-part="circle"]')?.borderTopColor ===
       colourOf(canvasElement, `color-mix(in oklab, ${GREY} 75%, transparent)`),
-    beam: look('.text-map-locator-indicator-overlay-border')?.color === grey,
+    beam: look('[data-part="beam"]')?.color === grey,
   };
 };
 
