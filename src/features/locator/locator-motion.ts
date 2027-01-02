@@ -70,7 +70,8 @@ export interface Orientation {
  */
 export function compassHeading(e: Orientation, screenAngle: number): number | null {
   let h: number | null = null;
-  if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading))
+  // Below zero, Safari has no heading yet.
+  if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading >= 0)
     h = e.webkitCompassHeading;
   else if (e.absolute && e.alpha !== null) h = 360 - e.alpha;
   return h === null ? null : (((h + screenAngle) % 360) + 360) % 360;

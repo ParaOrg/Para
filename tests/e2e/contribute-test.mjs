@@ -318,9 +318,11 @@ const toastSettled = (page) =>
   });
 /**
  * What the page's status regions say, together: its own announcer, and the toasts' polite one
- * (empty but for info toasts) once a problem has brought the toasts in.
+ * (empty but for info toasts) once a problem has brought the toasts in. Not the locator's, which
+ * where-test checks.
  */
-const statusText = async (page) => (await page.getByRole('status').allInnerTexts()).join('');
+const statusText = async (page) =>
+  (await page.locator('[role="status"]:not([data-testid="where-aloud"])').allInnerTexts()).join('');
 /** The fold: the grabber on the panel's top edge, or the chevron on the pill it folds into. */
 const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the recording card$/ });
 

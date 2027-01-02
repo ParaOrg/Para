@@ -409,8 +409,8 @@ test('no pill while a browser that already allows location is finding it', async
 const FIX = [121.06, 14.65];
 /** A fix there, as the page has it: sharp, unless said otherwise. */
 const fixAt = (at, accuracyM = 10) => ({ at, accuracyM, correction: null });
-const REFUSED = { note: noteFor('denied', false), saying: 1 };
-const SLOW = { note: noteFor('asking', true), saying: 2 };
+const REFUSED = { note: noteFor({ status: 'denied', noFix: false }), saying: 1 };
+const SLOW = { note: noteFor({ status: 'asking', noFix: true }), saying: 2 };
 
 async function starting(where = {}) {
   const log = [];
@@ -423,7 +423,11 @@ async function starting(where = {}) {
       const look = () => {
         log.push('on');
         if (note?.note.isStillLooking)
-          setAgain({ note: noteFor('asking', true, true), saying: note.saying + 1, of: told });
+          setAgain({
+            note: noteFor({ status: 'asking', noFix: true, isHushed: true }),
+            saying: note.saying + 1,
+            of: told,
+          });
       };
       const where = { fix, note, look, turnOn: noop, now: () => fix, went };
       return useGoHereStart(where, isOpen, () => log.push('raised'));
@@ -582,8 +586,7 @@ async function locatingOn(steps) {
     /** The browser's error: 1 refused, 2 unavailable, 3 timed out. */
     const fails = (code) => act(async () => watches.at(-1)({ code, PERMISSION_DENIED: 1 }));
     const saysNoFix = () => {
-      const { status, noFix, isHushed } = locator.now();
-      const note = noteFor(status, noFix, isHushed);
+      const note = noteFor(locator.now());
       return note?.isStillLooking === true && !note.isHushed;
     };
     await steps({ locator, watches, does, waits, fails, saysNoFix });

@@ -16,8 +16,9 @@ import {
   type LocatorStatus,
 } from './locator-rules';
 import { useCameraLetGo } from './use-camera-let-go';
-import { askForCompass, useCompass } from './use-compass';
+import { useCompass } from './use-compass';
 import { useFollowCamera } from './use-follow-camera';
+import { useHush } from './use-hush';
 
 export interface Locator {
   status: LocatorStatus;
@@ -25,10 +26,9 @@ export interface Locator {
   /** The way the phone faces, by its own compass alone. Null: it gives none. */
   heading: number | null;
   /**
-   * The phone's compass has been read: TrackedLocation's tap turns the map
-   * by it. Not merely a touch screen — Safari's prompt refused, Firefox, a
-   * tablet with no magnetometer give none, and the map would tilt with
-   * nothing to turn by.
+   * TrackedLocation's tap turns the map: the phone's compass has been read, or is still to be
+   * asked for, as on an iPhone. Not merely a touch screen — the question refused, Firefox, a tablet
+   * with no magnetometer give none, and there would be nothing to turn by.
    */
   compass: boolean;
   camera: Camera;
@@ -42,6 +42,8 @@ export interface Locator {
   noFix: boolean;
   /** With `noFix`: asked again by `look`, and the browser may still be looking. */
   isHushed: boolean;
+  /** The last tap asked for the phone's compass, and they said no. */
+  isTurnRefused: boolean;
   /** The button: ask, or move the camera on round. */
   tap: () => void;
   /** The same, for a part of the page that says itself they are being found. */
@@ -82,11 +84,10 @@ interface Options {
  *  - TrackedLocation, the camera on them, north up, following each fix. A
  *    tap turns on the compass.
  *  - TracksTheMapBasedOnCompassFacing, the camera at the chosen view's tilt, 200 m on the bar,
- *    turned the way the phone faces. A tap goes back to TrackedLocation's
- *    view, at its zoom, and the next to this again.
+ *    turned the way the phone faces. A tap goes back to TrackedLocation's view, at its zoom.
  *
- * With no compass to read (a laptop) a tap on TrackedLocation brings the
- * camera back to the commuter instead.
+ * An iPhone is asked for its compass by the tap that would turn the map, which turns at its first
+ * reading. With none to read (a laptop) that tap brings the camera back to the commuter.
  */
 export function useLocator(
   map: MapLibreMap | null,
@@ -106,7 +107,10 @@ export function useLocator(
   const fixesRef = useRef<Sample[]>([]);
   const offsetRef = useRef(offset);
 
-  const heading = useCompass(compass && status === 'on');
+  const phone = useCompass(compass && status === 'on', () =>
+    setCamera((c) => (c === 'tracked' ? 'compass' : c)),
+  );
+  const { heading, tapped } = phone;
   const read = heading !== null;
   const readRef = useRef(read);
 
@@ -125,10 +129,9 @@ export function useLocator(
 
   const ask = useCallback(() => {
     setTaps((n) => n + 1);
+    tapped(cameraRef.current === 'tracked');
     if (cameraRef.current === 'free') trackedZoomRef.current = null;
     if (watchRef.current !== null) {
-      // Each tap is a gesture Safari's prompt may need: asked again until it is answered.
-      if (compass && !readRef.current) askForCompass();
       setCamera((c) => afterTap(c, readRef.current));
       if (Date.now() - heardRef.current < QUIET_MS) return;
       // A quiet watch means location was off when it started or was turned off
@@ -141,7 +144,6 @@ export function useLocator(
         setStatus('unavailable');
         return;
       }
-      if (compass) askForCompass();
       setStatus('asking');
       setCamera('tracked');
     }
@@ -179,7 +181,7 @@ export function useLocator(
       },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: FIX_WAIT_MS },
     );
-  }, [compass]);
+  }, [tapped]);
   const tap = useCallback(() => {
     setIsHushed(false);
     ask();
@@ -188,15 +190,7 @@ export function useLocator(
     setIsHushed(true);
     ask();
   }, [ask]);
-  // A look with a watch not yet quiet starts no new one, which may have no more to say: the hush
-  // ends with the longest the browser may look, from the last look. Only over a "no fix" that
-  // stands, as the end of it says a note again.
-  const isNoFixHushed = isHushed && noFix;
-  useEffect(() => {
-    if (!isNoFixHushed) return;
-    const timer = window.setTimeout(() => setIsHushed(false), FIX_WAIT_MS);
-    return () => window.clearTimeout(timer);
-  }, [isNoFixHushed, taps]);
+  const isNoFixHushed = useHush(isHushed && noFix, taps, setIsHushed);
 
   useCameraLetGo(map, setCamera);
 
@@ -214,11 +208,12 @@ export function useLocator(
     status,
     fix,
     heading,
-    compass: read,
+    compass: phone.canTurn,
     camera,
     mode: modeFor(camera, status === 'on' && !!fix),
     noFix,
     isHushed: isNoFixHushed,
+    isTurnRefused: phone.isJustRefused,
     tap,
     look,
     taps,

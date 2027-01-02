@@ -25,6 +25,7 @@ import {
   fixFrom,
   speedFrom,
 } from '../../src/features/locator/locator-motion.ts';
+import { noteFor } from '../../src/features/locator/locator-note.ts';
 import { cameraEase, glideDot } from '../../src/features/locator/glide-dot.ts';
 import { M_PER_DEG, SCALE_PX, metresPerPixel, zoomForScale } from '../../src/shared/utils/geo.ts';
 
@@ -73,6 +74,10 @@ test("compass: Safari's own heading, else an absolute alpha turned round, and th
   // Held sideways, its top turned right: the screen faces 90° further round.
   assert.equal(compassHeading({ alpha: 0, absolute: true }, 90), 90);
   assert.equal(compassHeading({ alpha: null, absolute: false, webkitCompassHeading: 300 }, 90), 30);
+});
+
+test('compass: below zero, Safari has no heading yet', () => {
+  assert.equal(compassHeading({ alpha: 10, absolute: false, webkitCompassHeading: -1 }, 0), null);
 });
 
 test('compass: an alpha relative to wherever the phone started is no heading', () => {
@@ -324,4 +329,12 @@ test('with less motion asked for, every fix is jumped to', (t) => {
   glideDot(still.marker, at(10));
   assert.ok(Math.abs(still.eastM() - 10) < 0.001);
   assert.ok(!still.isMoving());
+});
+
+test('a compass refused is said only while the location is on: never in place of its own notes', () => {
+  const refused = { noFix: false, isHushed: false, isTurnRefused: true };
+  assert.equal(noteFor({ ...refused, status: 'on' }).title, 'Can’t turn the map');
+  assert.equal(noteFor({ ...refused, status: 'denied' }).title, 'Location is off for this site');
+  assert.equal(noteFor({ ...refused, status: 'asking' }), undefined);
+  assert.equal(noteFor({ ...refused, status: 'on', isTurnRefused: false }), null);
 });
