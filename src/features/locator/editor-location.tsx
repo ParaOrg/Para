@@ -6,6 +6,7 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 import { isCoarsePointer } from '@/shared/utils/coarse-pointer';
 
 import { gazeSubjects, type Picks } from './dot-gaze';
+import { LocatorAloud } from './locator-aloud';
 import type { LocatorMode } from './locator-button';
 import { noteFor, type LocatorNote } from './locator-note';
 import { LocatorOnMap } from './locator-on-map';
@@ -17,7 +18,7 @@ import { useLocatorMood } from './use-locator-mood';
 export interface EditorLocator {
   mode: LocatorMode;
   status: LocatorStatus;
-  /** A compass has been read, so the map can turn the way the editor faces. */
+  /** A press can turn the map the way the editor faces (Locator's `compass`). */
   hasCompass: boolean;
   /** The way they face, degrees from north, while the map stays north up; else null. */
   heading: number | null;
@@ -55,7 +56,7 @@ export function EditorLocation({
   children,
 }: EditorLocationProps) {
   const locator = useLocator(map, { compass: isCoarsePointer, snap, offset, cameraTurn });
-  const { mode, status, noFix, isHushed, taps, heading } = locator;
+  const { mode, status, noFix, isHushed, isTurnRefused, taps, heading } = locator;
   const { mood, face, beat, poke } = useLocatorMood(locator);
 
   // The page's message is outside React's reach from here: it is told, not rendered. Each press
@@ -65,12 +66,13 @@ export function EditorLocation({
     latestOnNote.current = onNote;
   });
   useEffect(() => {
-    const note = noteFor(status, noFix, isHushed);
+    const note = noteFor({ status, noFix, isHushed, isTurnRefused });
     if (note !== undefined) latestOnNote.current(note);
-  }, [status, noFix, isHushed, taps]);
+  }, [status, noFix, isHushed, isTurnRefused, taps]);
 
   return (
     <>
+      <LocatorAloud mode={mode} />
       {children({
         mode,
         status,

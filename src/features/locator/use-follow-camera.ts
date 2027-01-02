@@ -25,6 +25,12 @@ interface FollowCameraInput {
 }
 
 /**
+ * A turn of the phone: it starts fast and slows to its end. The camera's own easing starts slowly, and
+ * each reading starts it again, so a phone that kept turning would leave the map far behind.
+ */
+const TURN = { duration: 200, easing: (t: number): number => 1 - (1 - t) ** 3 };
+
+/**
  * The camera with the commuter (useLocator's), the whole view on every fix, turn and tap
  * (commuterCamera). The tracked view rests at the tilt of the view the commuter chose, 2D's flat or
  * 3D's (restingPitch), read on each move, so the compass view comes back to it and a tilt under way
@@ -50,6 +56,8 @@ export function useFollowCamera({
   // the card's height: the commuter stays clear of it as it moves.
   const turn = camera === 'compass' ? heading : null;
   const lastSnap = useRef(snap);
+  const lastCamera = useRef(camera);
+  const lastFix = useRef(fix);
   useEffect(() => {
     const follow = () => {
       if (!map) return;
@@ -57,10 +65,14 @@ export function useFollowCamera({
         lookAtCommuter(map, null);
         return;
       }
-      const isTap = lastTaps.current !== taps;
+      // The first reading after a yes moves the camera round as its tap would have.
+      const isTap = lastTaps.current !== taps || lastCamera.current !== camera;
       const tapped = isTap || lastSnap.current !== snap;
+      const isTurnAlone = !tapped && camera === 'compass' && lastFix.current === fix;
       lastTaps.current = taps;
       lastSnap.current = snap;
+      lastCamera.current = camera;
+      lastFix.current = fix;
       trackedZoomRef.current ??= trackedZoom(map.getZoom(), fix.at[1]);
       const { duration, ...view } = commuterCamera({
         camera,
@@ -73,7 +85,12 @@ export function useFollowCamera({
         restPitch: restingPitch(),
       });
       map.easeTo(
-        { ...view, duration, offset: offsetInPadding(map, offsetRef.current()) },
+        {
+          ...view,
+          duration,
+          offset: offsetInPadding(map, offsetRef.current()),
+          ...(isTurnAlone ? TURN : {}),
+        },
         // A sheet moving may take over from a follow, never from the flight a tap asked for.
         isTap ? undefined : COMMUTER_MOVE,
       );

@@ -20,6 +20,7 @@ const locator = (over: Partial<State> = {}): State => ({
   mode: 'TrackOwnLocation',
   noFix: false,
   isHushed: false,
+  isTurnRefused: false,
   tap: fn(),
   look: fn(),
   taps: 0,
@@ -173,6 +174,25 @@ export const NoFixYet: Story = {
     await waitFor(() =>
       expect(args.onNote).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'location', title: 'No fix yet' }),
+      ),
+    );
+  },
+};
+
+/** An iPhone asked for its compass, and they said no: the map stays north up. */
+export const TurnRefused: Story = {
+  args: {
+    state: locator({
+      camera: 'tracked',
+      mode: 'TrackedLocation',
+      compass: false,
+      isTurnRefused: true,
+    }),
+  },
+  play: async ({ args }) => {
+    await waitFor(() =>
+      expect(args.onNote).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'location', title: 'Can’t turn the map' }),
       ),
     );
   },

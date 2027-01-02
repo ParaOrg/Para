@@ -75,6 +75,10 @@ test("compass: Safari's own heading, else an absolute alpha turned round, and th
   assert.equal(compassHeading({ alpha: null, absolute: false, webkitCompassHeading: 300 }, 90), 30);
 });
 
+test('compass: below zero, Safari has no heading yet', () => {
+  assert.equal(compassHeading({ alpha: 10, absolute: false, webkitCompassHeading: -1 }, 0), null);
+});
+
 test('compass: an alpha relative to wherever the phone started is no heading', () => {
   assert.equal(compassHeading({ alpha: 120, absolute: false }, 0), null);
   assert.equal(compassHeading({ alpha: null, absolute: true }, 0), null);

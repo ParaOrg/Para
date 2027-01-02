@@ -6,6 +6,7 @@ import type { LabelsPlace } from '@/features/routes/map/location-labels';
 import { DOCK_TOP_CSS, FRAMED_SHARE, slide } from '@/shared/ui/sheet-gesture';
 
 import { LocationAndMapControl } from './location-and-map-control';
+import { LocatorAloud } from './locator-aloud';
 import { LocatorButton } from './locator-button';
 import { noteFor, type LocatorNote } from './locator-note';
 import type { Locator as State } from './use-locator';
@@ -70,7 +71,7 @@ export function Locator({
   hasMapStyle = true,
   onNote,
 }: Props) {
-  const { status, noFix, isHushed, mode, heading, compass, tap, taps } = locator;
+  const { status, noFix, isHushed, isTurnRefused, mode, heading, compass, tap, taps } = locator;
   // The page's toast is outside React's reach from here: it is told, not rendered.
   const latestOnNote = useRef(onNote);
   useEffect(() => {
@@ -79,7 +80,7 @@ export function Locator({
   // A note is out, so a fix has one to take back.
   const hasSaidRef = useRef(false);
   useEffect(() => {
-    const note = noteFor(status, noFix, isHushed);
+    const note = noteFor({ status, noFix, isHushed, isTurnRefused });
     if (note === undefined) return;
     if (note === null) {
       if (!hasSaidRef.current) return;
@@ -90,7 +91,7 @@ export function Locator({
     // Each tap still refused says it again: the toast comes back if it was closed.
     hasSaidRef.current = true;
     latestOnNote.current?.(note);
-  }, [status, noFix, isHushed, taps]);
+  }, [status, noFix, isHushed, isTurnRefused, taps]);
 
   // Never above the framed height's top (FRAMED_SHARE). With no card, the map's foot: short of a
   // phone's home bar, and of what the page stands in the corner (`--dock-foot`,
@@ -124,6 +125,7 @@ export function Locator({
       }
       style={{ translate: `0 ${y}` }}
     >
+      <LocatorAloud mode={mode} />
       <div className="pointer-events-auto absolute right-[calc(var(--dock-right,0.75rem)+env(safe-area-inset-right))] bottom-full mb-[var(--dock-gap,0.75rem)] flex flex-col items-end gap-1 @float:bottom-[max(var(--dock-float-bottom,2.5rem),calc(var(--dock-foot,0px)+0.75rem))] @float:mb-0">
         {hasMapStyle ? (
           <LocationAndMapControl
