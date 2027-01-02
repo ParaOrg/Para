@@ -5,7 +5,6 @@ import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { fetchLine } from '@/features/routes/published/fetch-line';
 
 import { useIsWide } from './map-width';
-import { raisedSnapOn } from './raised-snap';
 import type { SearchGoHere } from './search-go-here';
 import { tripSheet } from './trip-back-room';
 import { useGoHereStart, type StartWhere } from './use-go-here-start';
@@ -34,10 +33,7 @@ export function useSearchGoHere({
   const [fareKind] = useFareKind();
   const isWide = useIsWide(camera.root);
   // Raised as the search is, for its box and more than one of its ways (Figma frame 8).
-  const raise = () => {
-    const raised = raisedSnapOn(camera.root.current);
-    if (raised !== null) cards.setIdleSnap(raised);
-  };
+  const raise = () => cards.setIdleSnap('full');
   const start = useGoHereStart(where, searchPick.isGoHereOpen, raise);
   const handleGoHere = () => {
     const cardSnap = cards.snap;

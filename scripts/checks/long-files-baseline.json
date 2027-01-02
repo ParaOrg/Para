@@ -87,8 +87,8 @@
   "src/features/studio/panels/studio-save-sheets.tsx": 192,
   "src/features/studio/panels/use-save-facts.ts": 256,
   "src/features/studio/panels/use-save-panel.ts": 162,
-  "src/shared/ui/bottom-sheet.tsx": 387,
-  "src/shared/ui/sheet-gesture.ts": 266,
+  "src/shared/ui/bottom-sheet.tsx": 377,
+  "src/shared/ui/sheet-gesture.ts": 265,
   "src/shared/ui/toast.tsx": 163,
   "src/shared/ui/use-sheet-gestures.ts": 250,
   "src/shared/utils/geo.ts": 248

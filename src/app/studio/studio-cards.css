@@ -8,7 +8,7 @@
   background: var(--para-surface-default);
   border-radius: var(--radius-3xl) var(--radius-3xl) 0 0;
 }
-[data-app='studio'] [data-floats='card'] > [data-testid='dock-handle'] > span {
+[data-app='studio'] [data-floats='card'] [data-testid='dock-handle'] > span {
   width: 2.5rem;
   height: 0.25rem;
   background: var(--para-border-strong);
@@ -31,7 +31,7 @@
     border-radius: var(--radius-2xl);
     box-shadow: var(--shadow-large);
   }
-  [data-app='studio'] [data-floats='card'] > :last-child {
+  [data-app='studio'] [data-floats='card'] > [data-sheet-content] > :last-child {
     border-radius: 0 0 var(--radius-2xl) var(--radius-2xl);
     /* The sheet's own room for what a phone's full height leaves under the screen: none is here. */
     padding-bottom: 0 !important;

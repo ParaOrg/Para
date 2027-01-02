@@ -3277,10 +3277,10 @@ const endClearsFooter = async (sel) => {
     const sheet = document.querySelector(`${sheetSel}:not([hidden])`);
     // The body is the sheet's own child that scrolls; the footer, drawn before it, may hold a
     // scrolling part of its own.
-    const body =
-      sheet && [...sheet.children].find((el) => getComputedStyle(el).overflowY === 'auto');
+    const parts = sheet?.querySelector('[data-sheet-content]')?.children;
+    const body = parts && [...parts].find((el) => getComputedStyle(el).overflowY === 'auto');
     if (!body) return { ok: false, why: 'no scrolling body: is the sheet at full height?' };
-    const footer = [...sheet.children].find((el) => el.hasAttribute('data-sheet-footer'));
+    const footer = [...parts].find((el) => el.hasAttribute('data-sheet-footer'));
     const overflow = body.scrollHeight - body.clientHeight;
     body.scrollTop = body.scrollHeight;
     // What a finger reaches at the end, and a trip's last stop: with picking off (VITE_RIDE_PICKS)
@@ -5509,7 +5509,7 @@ if (runsPart(3)) {
       card()
         .first()
         .evaluate((el) => {
-          const body = el.children[2];
+          const body = el.querySelector('[data-sheet-content]').children[2];
           return { top: body.scrollTop, room: body.scrollHeight - body.clientHeight };
         });
     const roomFor = readyCarry ? (await bodyOf()).room : 0;
@@ -5523,7 +5523,7 @@ if (runsPart(3)) {
       );
       await card()
         .first()
-        .evaluate((el) => (el.children[2].scrollTop = 0));
+        .evaluate((el) => (el.querySelector('[data-sheet-content]').children[2].scrollTop = 0));
     } else
       skip(
         '  thrown hard past full, the sheet rests at full and the list scrolls on',
@@ -6554,8 +6554,8 @@ if (runsPart(2) && isPlaceSearchShown) {
     );
     const field = page.getByRole('combobox', { name: 'Search', exact: true });
     await field.waitFor({ timeout: 10000 });
-    // The field tops the first card's sheet (Figma 5388:2720): a tap raises the sheet to 56 from
-    // the map's top (5388:2784), with Cancel at the field's right, which lowers it back and lets
+    // The field tops the first card's sheet (Figma 5388:2720): a tap raises the sheet to full
+    // height, the top of the screen, with Cancel at the field's right, which lowers it back and lets
     // the field go.
     await closeCard();
     const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
@@ -6575,10 +6575,10 @@ if (runsPart(2) && isPlaceSearchShown) {
         };
       });
     await buttonTap(field, async () => (await fieldTop()) < 120);
-    const raised = await until(sheetOf, ({ top }) => Math.abs(top - 56) < 2, 2000);
+    const raised = await until(sheetOf, ({ top, field: at }) => top === 0 && at === 12, 2000);
     check(
-      'a tap on the search field raises its sheet to 56 from the top, Cancel at its right',
-      Math.abs(raised.top - 56) < 2 && (await cancel.isVisible()),
+      'a tap on the search field raises its sheet to the top of the screen, the field 12 under it, Cancel at its right',
+      raised.top === 0 && raised.field === 12 && (await cancel.isVisible()),
       JSON.stringify(raised),
     );
     await buttonTap(cancel, async () => (await fieldTop()) > 200);

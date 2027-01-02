@@ -2,12 +2,14 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { firstLayerOfType } from '@/features/routes/map/layers';
+import { SHEET_AT_TOP } from '@/shared/ui/sheet-at-top';
 
 /**
  * The phone's status bar in the map's own colour. Android lets a web page
  * colour that bar but never draw behind it, so it takes the
  * basemap's background — Gray, Colour or Dark, whichever is up — and reads
- * as part of the map. On an iPhone opened from the Home Screen the page
+ * as part of the map; and, while a sheet stands at the screen's top, that
+ * sheet's white, so no strip of map is left over it. On an iPhone opened from the Home Screen the page
  * runs behind it instead (index.html, black-translucent). The manifest keeps
  * the brand purple for the installed app's splash.
  */
@@ -17,13 +19,22 @@ export function useStatusBarColour(map: MapLibreMap | null): void {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (!meta) return;
     const brand = meta.content;
+    const host = map.getContainer().closest<HTMLElement>('[data-dock-host]');
+    let mapColour = brand;
+    const wear = () => {
+      const sheet = host?.querySelector('[data-at-top]');
+      meta.content = sheet ? getComputedStyle(sheet).backgroundColor : mapColour;
+    };
     const background = backgroundColour(map, (colour) => {
-      meta.content = colour;
+      mapColour = colour;
+      wear();
     });
     background.paint();
+    host?.addEventListener(SHEET_AT_TOP, wear);
     map.on('style.load', background.find);
     map.on('styledata', background.paint);
     return () => {
+      host?.removeEventListener(SHEET_AT_TOP, wear);
       map.off('style.load', background.find);
       map.off('styledata', background.paint);
       meta.content = brand;

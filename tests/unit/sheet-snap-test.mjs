@@ -11,6 +11,7 @@ import {
   fitHeightsFor,
   follow,
   heightsFor,
+  measureSafeTop,
   shownAt,
   slide,
   slideShowing,
@@ -18,6 +19,7 @@ import {
   snapShowing,
   stepFrom,
 } from '../../src/shared/ui/sheet-gesture.ts';
+import { nearTop } from '../../src/shared/ui/sheet-at-top.ts';
 import { tripBackRoom, tripSheet } from '../../src/app/public-map/trip-back-room.ts';
 
 // A phone's map 844 tall: Low shows 133, full all of it but a 24 px strip.
@@ -232,4 +234,26 @@ test('raised past full, how far the finger has gone beyond it: the list’s to s
   f.move(200, 32);
   assert.equal(f.beyond(), 80);
   assert.equal(f.beyond(500), 0);
+});
+
+test("a sheet's handle fades over the last 64 px to the top; with less motion it swaps there", () => {
+  assert.deepEqual(
+    [200, 64, 48, 32, 0.5, 0].map((top) => nearTop(top, false)),
+    [0, 0, 0.25, 0.5, 1, 1],
+  );
+  assert.deepEqual(
+    [64, 32, 1, 0].map((top) => nearTop(top, true)),
+    [0, 0, 0, 1],
+  );
+});
+
+// Last: the status bar is read once a page, so every test after this one would have it.
+test('a card as tall as the screen less its status bar and home bar goes all the way up, clear of both', () => {
+  const probe = { style: {}, remove: () => undefined };
+  globalThis.document = { createElement: () => probe };
+  globalThis.getComputedStyle = () => ({ paddingTop: '47px', paddingBottom: '34px' });
+  measureSafeTop({ appendChild: () => undefined });
+  const list = { lowPx: 80, isMaxFull: true };
+  assert.equal(fitHeightsFor(800, 719, list).full, 800);
+  assert.equal(fitHeightsFor(800, 718, list).full, 718);
 });

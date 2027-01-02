@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
 
 import { CommuterSearchField } from '@/features/routes/search/commuter-search-field';
+import { SheetGrabber } from '@/shared/ui/sheet-grabber';
 
 import type { SearchField } from './use-search-field';
 
@@ -19,9 +20,8 @@ export function SearchSheetHead({ search }: SearchSheetHeadProps) {
   // From the keyboard (no pointer: `detail` 0), focus goes back to the field; a tap lets it go.
   const handleCancel = (event: MouseEvent<HTMLButtonElement>) => search.cancel(event.detail === 0);
   return (
-    <div className="flex flex-col items-center gap-2.5 rounded-t-2xl bg-bg-surface px-4 pt-2 pb-3 shadow-bottom-sheet-top-shadow">
-      {/* SheetGrabber (5385:2714): drawn only; the sheet's own handle is the keyboard's. */}
-      <span aria-hidden className="h-1.25 w-9 shrink-0 rounded-full bg-stroke-secondary" />
+    <div className="flex flex-col rounded-t-2xl bg-bg-surface px-4 pb-3 shadow-bottom-sheet-top-shadow in-data-near-top:shadow-none">
+      <SheetGrabber over="field" />
       <div role="search" className="flex w-full items-center gap-3">
         <CommuterSearchField {...search.field} />
         {search.isRaised && (

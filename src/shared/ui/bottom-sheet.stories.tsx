@@ -9,6 +9,7 @@ import { cn } from '@/shared/utils/cn';
 import { BottomSheet } from './bottom-sheet';
 import { CloseIcon } from './route-icons';
 import type { Snap } from './sheet-gesture';
+import { SheetGrabber } from './sheet-grabber';
 
 /** Sample rows only: enough of them to need the sheet's whole height. */
 const rows = (count: number) =>
@@ -86,6 +87,7 @@ const meta = {
             : ctx.parameters.phone
               ? '@container relative h-[700px] w-[390px] overflow-clip bg-surface-quaternary'
               : '@container relative h-[40rem] w-[1024px] overflow-clip bg-surface-quaternary',
+          ctx.parameters.statusBar && '[--map-safe-top:47px]',
           ctx.parameters.underSearch && '[--sheet-float-top:4.5rem]',
         )}
       >
@@ -390,6 +392,46 @@ export const ShapeFullFills: Story = {
         0,
       ),
     );
+  },
+};
+
+const grabbed = (
+  <div className="bg-bg-surface pb-3">
+    <SheetGrabber over="title" />
+    <h2 className="px-4 text-lg font-semibold text-content-primary">Tala Jeepney Terminal</h2>
+  </div>
+);
+
+/** At the screen's top, the page running behind a status bar of 47: the grabber gone, the title 12 under the bar. */
+export const TopUnderStatusBar: Story = {
+  render: (args) => <Keeping {...args} startsAt="full" />,
+  args: {
+    shape: LIST_SHAPE,
+    handle: 'hidden',
+    header: grabbed,
+    height: { snap: 'full', onSnap: fn() },
+    children: <Rows count={30} />,
+  },
+  parameters: { statusBar: true },
+  play: async ({ canvasElement }) => {
+    const top = canvasElement.querySelector('[data-dock-host]')?.getBoundingClientRect().top ?? 0;
+    const title = within(canvasElement).getByRole('heading', { name: 'Tala Jeepney Terminal' });
+    await waitFor(() => expect(Math.round(title.getBoundingClientRect().top - top)).toBe(47 + 12));
+    await expect(canvasElement.querySelector('[data-sheet-grabber]')).toHaveStyle({ opacity: '0' });
+    // Still there for a screen reader, which draws nothing.
+    const handle = within(canvasElement).getByTestId('dock-handle');
+    await expect(handle).toHaveAccessibleName('Sheet at full height. Lower it a third');
+    await expect(handle.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+  },
+};
+
+/** 32 from the top: the grabber half gone. */
+export const NearTop: Story = {
+  ...TopUnderStatusBar,
+  render: (args) => <Keeping {...args} startsAt={1 - 32 / 700} />,
+  play: async ({ canvasElement }) => {
+    const grabber = canvasElement.querySelector<HTMLElement>('[data-sheet-grabber]');
+    await waitFor(() => expect(Number(grabber?.style.opacity)).toBeCloseTo(0.5, 1));
   },
 };
 

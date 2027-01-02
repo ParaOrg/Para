@@ -5,7 +5,7 @@ import { SearchStory } from './search-story-harness';
 
 /**
  * The commuter's search field on a phone (Figma 5388:2720, 5388:2784): at the top of the first
- * card, under the grabber; a tap raises the sheet to 56 from the top, with Cancel.
+ * card, under the grabber; a tap raises the sheet to full height, with Cancel.
  */
 const meta = {
   title: 'App/PublicMap/SearchSheetHead',
@@ -41,7 +41,8 @@ export const OverExploreCardsRaised: Story = {
     const field = canvas.getByRole('combobox', { name: 'Search' });
     await userEvent.click(field);
     await expect(cards).toHaveAttribute('data-rest', 'raised');
-    await waitFor(() => expect(topOf(cards)).toBe(56));
+    await waitFor(() => expect(topOf(cards)).toBe(0));
+    await waitFor(() => expect(topOf(field)).toBe(12));
     await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeVisible();
   },
 };
@@ -77,7 +78,7 @@ export const OverNearbySheet: Story = {
 };
 
 /**
- * Raised over the routes near: the sheet slides up to 56 from the top; Escape, empty, lowers it,
+ * Raised over the routes near: the sheet slides up to the map's top, its handle gone; Escape, empty, lowers it,
  * and a tap on the field, focused still, raises it again.
  */
 export const OverNearbySheetRaised: Story = {
@@ -87,13 +88,14 @@ export const OverNearbySheetRaised: Story = {
     const sheet = canvas.getByTestId('near');
     const before = topOf(sheet);
     await userEvent.click(canvas.getByRole('combobox', { name: 'Search' }));
-    await waitFor(() => expect(topOf(sheet)).toBe(56));
+    await waitFor(() => expect(topOf(sheet)).toBe(0));
+    await waitFor(() => expect(topOf(canvas.getByRole('combobox', { name: 'Search' }))).toBe(12));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(topOf(sheet)).toBe(before));
     await expect(canvas.queryByRole('button', { name: 'Cancel' })).toBeNull();
     await expect(canvas.getByRole('combobox', { name: 'Search' })).toHaveFocus();
     await userEvent.click(canvas.getByRole('combobox', { name: 'Search' }));
-    await waitFor(() => expect(topOf(sheet)).toBe(56));
+    await waitFor(() => expect(topOf(sheet)).toBe(0));
   },
 };
 

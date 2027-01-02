@@ -15,9 +15,7 @@ export const DRAG_PX = 24;
  * capture phase on the document, before MapLibre or React sees it, and only where the finger
  * lifted: a tap on the sheet's ✕ right after lands elsewhere, and is one the commuter meant.
  * Forgotten when the next gesture starts, if none came, not after a set time: on a busy page the
- * click can come a second after the finger lifted, and 300 ms was too short (seen on a phone-sized
- * page slowed 20×, and on the Philcoa card on GitHub's runners once its routes flowed), so it
- * landed on the RouteCard the sheet had pulled up under it. Armed after a drag too: a finger's
+ * click can come a second later, and land on the card the sheet pulled up. Armed after a drag too: a finger's
  * sends no click, and the next touch ends the watch; a mouse's ends with a click on the handle it
  * was held on, which would toggle the sheet straight back (the handle's onClick).
  */
@@ -55,7 +53,7 @@ export const snapName = (snap: Snap): SnapName => (typeof snap === 'number' ? 'f
 /** A flick down faster than this, in px/ms, takes the sheet to Low from anywhere (snapFor). */
 export const FLICK = 1.25;
 
-/** How far back the speed at release is read: the last moves, near a speeding flick's last speed. */
+/** How far back the speed at release is read. */
 const RECENT_MS = 50;
 
 /** Let go this close above Low, a sheet goes to Low: Low's magnet, the owner's ~80 px. */
@@ -84,29 +82,28 @@ export const LOW_PX = 133;
  */
 const MAX_STRIP_PX = 24;
 
-/**
- * The status bar's height as the page reads it (BottomSheet measures it): 0
- * where the page does not run behind it.
- */
+/** The status bar's height as the page reads it (measureSafeTop). */
 let safeTop = 0;
-function setSafeTop(px: number) {
-  safeTop = Math.max(0, Math.round(px));
-}
+/** And a phone's home bar's, which a sheet below full stands clear of (slideShowing). */
+let safeBottom = 0;
 
-/** Whether measureSafeTop has read it: once a page. */
+/** Whether measureSafeTop has read them: once a page. */
 let safeTopRead = false;
 /**
- * Reads the status bar's height, what full height leaves above its strip of map, as
- * `sheet` sees it: inside the studio's map box the variable is 0. 0 where the
- * page does not run behind the bar.
+ * Reads the status bar's height and the home bar's as `sheet` sees them: 0 inside the studio's map
+ * box, and where the page does not run behind them.
  */
 export function measureSafeTop(sheet: Element | null) {
   if (safeTopRead || !sheet) return;
   safeTopRead = true;
   const probe = document.createElement('div');
-  probe.style.cssText = 'position:fixed;top:0;visibility:hidden;padding-top:var(--map-safe-top)';
+  probe.style.cssText =
+    'position:fixed;top:0;visibility:hidden;padding-top:var(--map-safe-top);' +
+    'padding-bottom:var(--map-safe-bottom,env(safe-area-inset-bottom))';
   sheet.appendChild(probe);
-  setSafeTop(parseFloat(getComputedStyle(probe).paddingTop) || 0);
+  const { paddingTop, paddingBottom } = getComputedStyle(probe);
+  safeTop = Math.round(parseFloat(paddingTop) || 0);
+  safeBottom = Math.round(parseFloat(paddingBottom) || 0);
   probe.remove();
 }
 
@@ -149,10 +146,12 @@ export type SheetHeights = ReturnType<typeof heightsFor>;
 
 /**
  * A fitted sheet's two ends (BottomSheet's `fits`): its shape's Low, and its content's height,
- * `contentPx`, never above full nor below Low. It moves freely between them.
+ * `contentPx`, never above full nor below Low. It moves freely between them. At the screen's top what
+ * it holds stands between the status bar and the home bar: content that tall goes all the way up.
  */
 export function fitHeightsFor(h: number, contentPx: number, shape?: SheetShape): SheetHeights {
   const { low, full } = heightsFor(h, shape);
+  if (shape?.isMaxFull && contentPx + safeTop + safeBottom >= full) return { low, full };
   return { low, full: Math.max(low, Math.min(full, Math.round(contentPx))) };
 }
 
