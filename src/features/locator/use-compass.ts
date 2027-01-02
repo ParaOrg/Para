@@ -29,6 +29,11 @@ function compassQuestion(): (() => Promise<unknown>) | null {
   return typeof ask === 'function' ? () => Promise.resolve(ask.call(event, true)) : null;
 }
 
+/**
+ * `unknown`: not yet looked at whether it is answered; `unasked`: it is not, and a tap would prompt.
+ */
+type Permission = 'unknown' | 'unasked' | 'granted' | 'refused';
+
 const answered = (answer: unknown) => (answer === 'granted' ? 'granted' : 'refused');
 
 export interface Compass {
@@ -52,8 +57,8 @@ export interface Compass {
  */
 export function useCompass(on: boolean, onTurn: () => void): Compass {
   const [heading, setHeading] = useState<number | null>(null);
-  const [permission, setPermission] = useState<'unasked' | 'granted' | 'refused'>(() =>
-    compassQuestion() ? 'unasked' : 'granted',
+  const [permission, setPermission] = useState<Permission>(() =>
+    compassQuestion() ? 'unknown' : 'granted',
   );
   const [isJustRefused, setIsJustRefused] = useState(false);
   /** Until when a first reading turns the map. */
@@ -62,11 +67,15 @@ export function useCompass(on: boolean, onTurn: () => void): Compass {
   // An answer the browser already has, taken as the page opens, so the beam needs no tap. Just after
   // a tap the question would prompt, so it waits until that is over.
   useEffect(() => {
-    if (permission !== 'unasked') return;
+    if (permission !== 'unknown') return;
     let timer = 0;
     const look = () => {
       if (navigator.userActivation?.isActive) timer = window.setTimeout(look, TAP_OVER_MS);
-      else compassQuestion()?.().then((answer) => setPermission(answered(answer)), noop);
+      else
+        compassQuestion()?.().then(
+          (answer) => setPermission(answered(answer)),
+          () => setPermission((was) => (was === 'unknown' ? 'unasked' : was)),
+        );
     };
     look();
     return () => window.clearTimeout(timer);
@@ -106,7 +115,9 @@ export function useCompass(on: boolean, onTurn: () => void): Compass {
     if (isRead) turnIfAwaited();
   }, [isRead]);
 
-  const canAsk = on && permission === 'unasked' && !isRead;
+  const isAskable = on && !isRead;
+  // A tap asks while it is still unknown too; the button offers it only once it is sure to be asked.
+  const canAsk = isAskable && (permission === 'unasked' || permission === 'unknown');
   const tapped = useCallback(
     (isToTurn: boolean) => {
       setIsJustRefused(false);
@@ -121,5 +132,10 @@ export function useCompass(on: boolean, onTurn: () => void): Compass {
     [canAsk],
   );
 
-  return { heading, canTurn: isRead || canAsk, isJustRefused, tapped };
+  return {
+    heading,
+    canTurn: isRead || (isAskable && permission === 'unasked'),
+    isJustRefused,
+    tapped,
+  };
 }
