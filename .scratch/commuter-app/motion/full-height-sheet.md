@@ -43,7 +43,7 @@ A tap on the search field takes the sheet to full height. Before, it stopped 56 
 ## What stays as it was
 
 - **An open trip** still stops 84 under the status bar, under its round back button. Its handle, where it has one, stays drawn.
-- **A short card** rises only as high as what it holds. If that is not the top of the screen, its handle stays. One whose content, with the status bar, is as tall as the screen goes all the way up.
+- **A short card** rises only as high as what it holds. If that is not the top of the screen, its handle stays. One whose content, with the status bar and the home bar, is as tall as the screen goes all the way up.
 - **The wide layout** (1024 and up), where the list is a panel at the left.
 
 ## For a screen reader

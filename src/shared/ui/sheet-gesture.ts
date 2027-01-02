@@ -82,29 +82,28 @@ export const LOW_PX = 133;
  */
 const MAX_STRIP_PX = 24;
 
-/**
- * The status bar's height as the page reads it (BottomSheet measures it): 0
- * where the page does not run behind it.
- */
+/** The status bar's height as the page reads it (measureSafeTop). */
 let safeTop = 0;
-function setSafeTop(px: number) {
-  safeTop = Math.max(0, Math.round(px));
-}
+/** And a phone's home bar's, which a sheet below full stands clear of (slideShowing). */
+let safeBottom = 0;
 
-/** Whether measureSafeTop has read it: once a page. */
+/** Whether measureSafeTop has read them: once a page. */
 let safeTopRead = false;
 /**
- * Reads the status bar's height, what full height leaves above its strip of map, as
- * `sheet` sees it: inside the studio's map box the variable is 0. 0 where the
- * page does not run behind the bar.
+ * Reads the status bar's height and the home bar's as `sheet` sees them: 0 inside the studio's map
+ * box, and where the page does not run behind them.
  */
 export function measureSafeTop(sheet: Element | null) {
   if (safeTopRead || !sheet) return;
   safeTopRead = true;
   const probe = document.createElement('div');
-  probe.style.cssText = 'position:fixed;top:0;visibility:hidden;padding-top:var(--map-safe-top)';
+  probe.style.cssText =
+    'position:fixed;top:0;visibility:hidden;padding-top:var(--map-safe-top);' +
+    'padding-bottom:var(--map-safe-bottom,env(safe-area-inset-bottom))';
   sheet.appendChild(probe);
-  setSafeTop(parseFloat(getComputedStyle(probe).paddingTop) || 0);
+  const { paddingTop, paddingBottom } = getComputedStyle(probe);
+  safeTop = Math.round(parseFloat(paddingTop) || 0);
+  safeBottom = Math.round(parseFloat(paddingBottom) || 0);
   probe.remove();
 }
 
@@ -148,11 +147,11 @@ export type SheetHeights = ReturnType<typeof heightsFor>;
 /**
  * A fitted sheet's two ends (BottomSheet's `fits`): its shape's Low, and its content's height,
  * `contentPx`, never above full nor below Low. It moves freely between them. At the screen's top what
- * it holds stands under the status bar, so content that tall with it goes all the way up.
+ * it holds stands between the status bar and the home bar: content that tall goes all the way up.
  */
 export function fitHeightsFor(h: number, contentPx: number, shape?: SheetShape): SheetHeights {
   const { low, full } = heightsFor(h, shape);
-  if (shape?.isMaxFull && contentPx + safeTop >= full) return { low, full };
+  if (shape?.isMaxFull && contentPx + safeTop + safeBottom >= full) return { low, full };
   return { low, full: Math.max(low, Math.min(full, Math.round(contentPx))) };
 }
 

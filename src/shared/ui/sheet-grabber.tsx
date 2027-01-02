@@ -1,7 +1,7 @@
 import { cn } from '@/shared/utils/cn';
 
 interface SheetGrabberProps {
-  /** What is under it: the search's field, or a card's title, which stands closer. */
+  /** What is under it: the search's field (or the row in its place), or a card's title, which stands closer. */
   over: 'field' | 'title';
 }
 

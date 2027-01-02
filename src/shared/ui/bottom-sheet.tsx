@@ -270,7 +270,7 @@ export function BottomSheet({
   /** Docked, not floating: the notch is drawn only then. */
   const docked = () => handleRef.current?.offsetParent != null;
   // Its handle fades at the screen's top, where full height takes it there and it is docked. After
-  // the glide and the rest above: it reads where the sheet stands, which would end their start.
+  // the glide and the rest above: read before they set its start, the glide in would be lost.
   const isFullTheTop = shape.isMaxFull && reachesTop;
   useSheetAtTop(own, () => isFullTheTop && docked(), isFullTheTop, hidden);
   const show = (shown: number) => at(slideShowing(shown, shape), true);

@@ -35,6 +35,7 @@ export function useSheetAtTop(
       frame ||= requestAnimationFrame(draw);
     };
     const draw = () => {
+      cancelAnimationFrame(frame); // Called outside a frame too: one loop, never two.
       frame = 0;
       const isShown = !own.hidden;
       const top =
@@ -50,7 +51,7 @@ export function useSheetAtTop(
     const bound = new AbortController();
     host?.addEventListener(SHEET_MOVED, look, { signal: bound.signal });
     // A phone turned makes a sheet float, and the keyboard on the handle draws it.
-    const resized = new ResizeObserver(look);
+    const resized = new ResizeObserver(() => draw());
     resized.observe(own);
     const handle = own.querySelector(HANDLE);
     if (handle) resized.observe(handle);
